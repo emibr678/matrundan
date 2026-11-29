@@ -19,9 +19,7 @@ describe("OSM search catalogue contract (#512 H3)", () => {
   });
 
   test("types use the actual indexed amenity/shop tags, not guessed cuisines", () => {
-    expect(osmSearchCriteria("category:restaurang", "direct")[0].amenities).toEqual([
-      "restaurant",
-    ]);
+    expect(osmSearchCriteria("category:restaurang", "direct")[0].amenities).toEqual(["restaurant"]);
     expect(osmSearchCriteria("category:café", "direct")[0].amenities).toEqual(["cafe"]);
     expect(osmSearchCriteria("category:bageri", "direct")[0].shops).toEqual(["bakery"]);
     expect(osmSearchCriteria("category:snabbmat", "direct")[0].amenities).toEqual(["fast_food"]);

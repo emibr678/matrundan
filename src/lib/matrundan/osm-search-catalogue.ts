@@ -13,9 +13,7 @@ export interface OsmSearchCriterion {
   dietOnly?: "vegetarian" | "vegan";
 }
 
-const CATEGORY_TAGS: Partial<
-  Record<PlaceCategory, { amenities: string[]; shops: string[] }>
-> = {
+const CATEGORY_TAGS: Partial<Record<PlaceCategory, { amenities: string[]; shops: string[] }>> = {
   restaurang: { amenities: ["restaurant"], shops: [] },
   café: { amenities: ["cafe"], shops: [] },
   bageri: { amenities: [], shops: ["bakery"] },
@@ -59,10 +57,7 @@ function criterion(concept: SearchConcept): OsmSearchCriterion | undefined {
  * Keeping concept IDs separate lets the future search RPC return evidence
  * for the actual matching concept rather than guessing a relation.
  */
-export function osmSearchCriteria(
-  id: string,
-  phase: "direct" | "related",
-): OsmSearchCriterion[] {
+export function osmSearchCriteria(id: string, phase: "direct" | "related"): OsmSearchCriterion[] {
   const direct = searchConceptById(id);
   if (!direct) return [];
   const concepts = phase === "direct" ? [direct] : relatedSearchConcepts(id);

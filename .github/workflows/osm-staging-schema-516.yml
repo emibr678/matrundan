@@ -6,11 +6,15 @@ on:
     paths:
       - scripts/diagnostics/osm-staging-schema-516.sql
       - scripts/diagnostics/osm-staging-smoke-516.sql
+      - scripts/diagnostics/osm-search-v2-512.sql
+      - scripts/diagnostics/osm-search-v2-smoke-512.sql
       - .github/workflows/osm-staging-schema-516.yml
   pull_request:
     paths:
       - scripts/diagnostics/osm-staging-schema-516.sql
       - scripts/diagnostics/osm-staging-smoke-516.sql
+      - scripts/diagnostics/osm-search-v2-512.sql
+      - scripts/diagnostics/osm-search-v2-smoke-512.sql
       - .github/workflows/osm-staging-schema-516.yml
 
 permissions:
@@ -78,3 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-staging-smoke-516.sql
+      - name: Exercise H3 mixed geography and catalogue contract
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-512.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-smoke-512.sql
