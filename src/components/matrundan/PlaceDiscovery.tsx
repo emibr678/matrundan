@@ -70,8 +70,8 @@ import { APP_ENVIRONMENT } from "@/lib/app-environment";
 import { canUseStagingTestTools } from "@/lib/matrundan/staging-test-tools";
 import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
+import { isOsmCatalogueFilter } from "@/lib/matrundan/osm-search-v2";
 import {
-  isOsmPreviewFilter,
   mergeHybridPreviewResults,
   retainHybridPreviewOrder,
 } from "@/lib/matrundan/osm-staging-preview";
@@ -345,17 +345,16 @@ export function PlaceDiscovery({
     return [...selected, ...temporaryAreas].slice(0, 5);
   }, [savedAreas, selectedAreaIds, temporaryAreas]);
 
-  // Only the tested point/radius cases run this staging experiment. The token
-  // mapping is generic and derives from the main Matrundan search catalogue.
+  // All main catalogue filters use the isolated index in authenticated staging.
   const osmPreviewEnabled =
     canCompareOsm &&
-    activeAreas.length === 1 &&
-    searchAreaMode(activeAreas[0]) === "point" &&
-    (radiusKm === 3 || radiusKm === 5) &&
-    isOsmPreviewFilter(selectedFilter?.id);
+    Boolean(groupId) &&
+    activeAreas.length > 0 &&
+    isOsmCatalogueFilter(selectedFilter?.id);
   const osmSearch = useOsmHybridSearch({
     enabled: osmPreviewEnabled,
-    area: activeAreas[0] ?? null,
+    groupId,
+    areas: activeAreas,
     radiusKm,
     filterId: selectedFilter?.id ?? null,
     searchKey: currentSearchKey,
@@ -389,8 +388,7 @@ export function PlaceDiscovery({
           osmId: parsed[2],
           lat: result.lat!,
           lng: result.lng!,
-          filterId: selectedFilter!.id as
-            "specialty:pasta" | "specialty:ramen" | "search:asiatiskt",
+          filterId: selectedFilter.id,
           phase: result.searchEvidence?.kind === "association" ? "related" : "direct",
         },
       });
@@ -1027,6 +1025,7 @@ export function PlaceDiscovery({
   const isReloadingResults = searchInFlight && visibleResults.length > 0;
   const isInitialSearchLoading = searchInFlight && visibleResults.length === 0;
 
+  const nextHybridMore = React.useRef({ key: currentSearchKey, source: "osm" });
   const showMoreResults = React.useCallback(async () => {
     const targetActionable = shownActionableCount + RESULT_PAGE_SIZE;
     if (bufferedRemaining > 0) {
@@ -1038,11 +1037,16 @@ export function PlaceDiscovery({
       setQueuedMore(true);
       return;
     }
-    if (osmHasMore && !osmLoadingMore) {
+    if (loadingMore || osmLoadingMore) return;
+    if (nextHybridMore.current.key !== currentSearchKey)
+      nextHybridMore.current = { key: currentSearchKey, source: "osm" };
+    if (osmHasMore && (!hasMore || nextHybridMore.current.source === "osm")) {
+      nextHybridMore.current.source = "geoapify";
       await loadOsmMore();
       setDisplayLimit(targetActionable);
       return;
     }
+    nextHybridMore.current.source = "osm";
     if (!hasMore || !isLive || loadingMore || osmLoadingMore) return;
     const requestId = requestRef.current;
     setLoadingMore(true);
@@ -1052,7 +1056,9 @@ export function PlaceDiscovery({
         startOffset: nextOffset,
         startProgress: areaProgress,
         startBudget: EXPLICIT_MORE_BUDGET,
-        targetActionable,
+        targetActionable: osmPreviewEnabled
+          ? countActionableSuggestions(results, isActionableRef.current) + RESULT_PAGE_SIZE
+          : targetActionable,
         isStale: () => requestId !== requestRef.current,
       });
       if (!filled) return;
@@ -1064,6 +1070,8 @@ export function PlaceDiscovery({
       setDisplayLimit(targetActionable);
       if (
         !filled.failedAreaLabels.length &&
+        !osmHasMore &&
+        !osmPreviewEnabled &&
         countActionableSuggestions(filled.results, isActionableRef.current) <= shownActionableCount
       ) {
         toast.info("Inga nya träffar i den här omgången.", {
@@ -1085,6 +1093,7 @@ export function PlaceDiscovery({
     areaProgress,
     bufferedActionableCount,
     bufferedRemaining,
+    currentSearchKey,
     fillProviderPages,
     hasMore,
     isLive,
@@ -1094,6 +1103,7 @@ export function PlaceDiscovery({
     osmHasMore,
     loadOsmMore,
     osmLoadingMore,
+    osmPreviewEnabled,
     results,
     shownActionableCount,
   ]);
@@ -1709,7 +1719,7 @@ export function PlaceDiscovery({
           <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
             <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Söker…
           </div>
-        ) : error ? (
+        ) : error && !osmPreviewEnabled ? (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
             <p className="min-w-0 flex-1 text-destructive">{error}</p>
             <Button
@@ -1738,6 +1748,14 @@ export function PlaceDiscovery({
                 Verifierar matstället mot karttjänsten…
               </p>
             ) : null}
+            {osmPreviewEnabled && error ? (
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs" role="status">
+                Karttjänsten kunde inte nås. Övriga resultat visas.{" "}
+                <Button type="button" variant="link" size="sm" onClick={() => setRetry((value) => value + 1)}>
+                  Försök igen
+                </Button>
+              </div>
+            ) : null}
             {osmPreviewEnabled && osmSearch.error ? (
               <div
                 className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs"
@@ -1764,29 +1782,29 @@ export function PlaceDiscovery({
               <div className="space-y-3 rounded-xl border border-dashed border-border/70 bg-card/60 p-5 text-center">
                 <div>
                   <p className="text-sm font-medium">
-                    {failedAreas.length > 0
+                    {failedAreas.length > 0 || (osmPreviewEnabled && (error || osmSearch.error))
                       ? "Sökningen kunde inte slutföras"
-                      : hasMore
+                      : canShowMore
                         ? "Inga träffar i det hämtade urvalet"
                         : "Inga matställen hittades"}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {hasMore
+                    {canShowMore
                       ? "Sökningen är inte uttömd. Sök vidare för att hämta fler ställen i samma område."
                       : hasPointAreas
                         ? "Prova större avstånd runt punktvalen eller andra sökområden. Om stället saknas kan du lägga till det."
                         : "Prova andra sökområden. Om stället saknas kan du lägga till det."}
                   </p>
                 </div>
-                {hasMore ? (
+                {canShowMore ? (
                   <Button
                     type="button"
                     variant="secondary"
                     className="min-h-11"
-                    disabled={loadingMore || mapFilling}
+                    disabled={loadingMore || osmLoadingMore || mapFilling}
                     onClick={() => void showMoreResults()}
                   >
-                    {loadingMore ? "Söker…" : "Sök vidare i området"}
+                    {loadingMore || osmLoadingMore ? "Söker…" : "Sök vidare i området"}
                   </Button>
                 ) : null}
                 <MissingPlaceButton disabled={interactionsDisabled} onActivate={onMissingPlace} />

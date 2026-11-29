@@ -87,3 +87,10 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-512.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-smoke-512.sql
+      - name: Generate forward migration filename with pinned Supabase CLI
+        run: |
+          set -euo pipefail
+          cd "$(mktemp -d)"
+          npx --yes supabase@2.115.0 init
+          npx --yes supabase@2.115.0 migration new issue_512_osm_search_v2
+          find supabase/migrations -maxdepth 1 -type f -name '*_issue_512_osm_search_v2.sql' -printf '%f\n'

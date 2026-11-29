@@ -45,7 +45,7 @@ export function osmPreviewKey(row: Pick<OsmPreviewRow, "osmType" | "osmId">): st
   return row.osmType + ":" + row.osmId;
 }
 
-function osmCategory(row: OsmPreviewRow): PlaceCategory {
+export function osmCategory(row: Pick<OsmPreviewRow, "amenity" | "shop">): PlaceCategory {
   if (row.shop === "bakery") return "bageri";
   if (row.amenity === "cafe") return "café";
   if (row.amenity === "fast_food") return "snabbmat";
@@ -136,11 +136,28 @@ export function mergeHybridPreviewResults(
     // Keep Geoapify's server-reviewed identity and addable action intact.
     // OSM provides only ephemeral search evidence, not persisted cuisines.
     if (existing.provider !== "openstreetmap") {
+      const closer =
+        result.distanceKm != null &&
+        (existing.distanceKm == null || result.distanceKm < existing.distanceKm);
       merged.set(key, {
         ...existing,
+        ...(closer
+          ? {
+              distanceKm: result.distanceKm,
+              nearestAreaId: result.nearestAreaId,
+              nearestAreaLabel: result.nearestAreaLabel,
+            }
+          : {}),
+        matchingAreaIds: [
+          ...new Set([...(existing.matchingAreaIds ?? []), ...(result.matchingAreaIds ?? [])]),
+        ],
+        matchingAreaLabels: [
+          ...new Set([...(existing.matchingAreaLabels ?? []), ...(result.matchingAreaLabels ?? [])]),
+        ],
         searchEvidence:
           existing.searchEvidence?.kind === "association" &&
-          result.searchEvidence?.kind !== "association"
+          result.searchEvidence &&
+          result.searchEvidence.kind !== "association"
             ? result.searchEvidence
             : (existing.searchEvidence ?? result.searchEvidence),
       });

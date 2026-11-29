@@ -6,6 +6,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { IS_STAGING } from "@/lib/app-environment";
+import { osmSearchCriteria } from "./osm-search-catalogue";
+import {
+  osmCatalogueCursorSchema,
+  osmCatalogueFilterSchema,
+  osmCatalogueResponseSchema,
+} from "./osm-search-v2";
 import {
   normalizeLocationFeature,
   normalizePlaceFeature,
@@ -515,6 +522,69 @@ const multiAreaInputSchema = z.object({
   providerCreditLimit: z.number().int().min(0).max(40).optional(),
   searchPhase: z.enum(["primary", "recovery", "complete", "hints"]).optional(),
 });
+
+/** H3: one bounded read of the isolated OSM index across all selected areas.
+ * Boundary geometries are resolved by the same server provider/cache as ordinary search.
+ */
+export const searchOsmCatalogue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) =>
+    z
+      .object({
+        groupId: z.string().uuid(),
+        centers: multiAreaInputSchema.shape.centers,
+        radiusKm: radiusSchema,
+        filterId: osmCatalogueFilterSchema,
+        cursor: osmCatalogueCursorSchema.nullable().optional(),
+      })
+      .parse(input),
+  )
+  .handler(({ data, context }) =>
+    withPlaceSearchBudget({ requests: 10, credits: 20, timeoutMs: 9_000 }, async () => {
+      if (!IS_STAGING) throw new Error("OSM-sökningen finns endast i staging.");
+      const access = await context.supabase.rpc("get_place_discovery_context_v1", {
+        _group_id: data.groupId,
+      });
+      if (access.error) throw new Error("Gruppen kunde inte verifieras.");
+      const resolved = await Promise.allSettled(
+        data.centers.map(async (center) => {
+          const mode = center.searchMode ?? "point";
+          const area = { id: center.id, mode, lat: center.lat, lng: center.lng };
+          if (mode === "point") return area;
+          const geometry = center.placeId ? await loadBoundary(center.placeId) : null;
+          if (!geometry) throw new Error("Sökområdets gräns kunde inte verifieras.");
+          return { ...area, geometry };
+        }),
+      );
+      const areas = resolved.flatMap((item) => (item.status === "fulfilled" ? [item.value] : []));
+      const failedAreaIds = data.centers
+        .filter((_, index) => resolved[index].status === "rejected")
+        .map((center) => center.id);
+      if (!areas.length) throw new Error("Sökområdena kunde inte verifieras.");
+      // The v2 contract is still being proven against a disposable database.
+      // Generated RPC types are updated when the migration is committed.
+      const call = context.supabase.rpc.bind(context.supabase) as unknown as (
+        name: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { code?: string } | null }>;
+      const result = await call("osm_staging_search_v2", {
+        _areas: areas,
+        _radius_km: data.radiusKm ?? WIDE_AREA_RADIUS_KM,
+        _direct: osmSearchCriteria(data.filterId, "direct"),
+        _related: osmSearchCriteria(data.filterId, "related"),
+        _limit: DISCOVERY_PAGE_SIZE,
+        _cursor: data.cursor ?? null,
+      });
+      if (result.error) {
+        if (result.error.code === "PGRST202" || result.error.code === "42883")
+          throw new Error("Det kompletterande sökindexet är inte tillgängligt.");
+        throw new Error("Den kompletterande sökningen kunde inte slutföras.");
+      }
+      const page = osmCatalogueResponseSchema.parse(result.data);
+      if (page.status !== "ok") throw new Error("Det kompletterande sökindexet är inte inläst.");
+      return { page, failedAreaIds };
+    }),
+  );
 
 async function searchProviderAreas(
   data: z.infer<typeof multiAreaInputSchema>,

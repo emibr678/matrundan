@@ -1,214 +1,147 @@
-/** Read-only OSM supplement for the ordinary staging discovery list. */
+/** One OSM cursor over the union of selected areas and catalogue criteria. */
 import * as React from "react";
-import { searchOsmStagingPreview, type OsmStagingPreviewResponse } from "./osm-staging.functions";
-import {
-  isOsmPreviewFilter,
-  mergeOsmPreviewPages,
-  osmPreviewSuggestion,
-  type OsmPreviewFilterId,
-  type OsmPreviewPhase,
-} from "./osm-staging-preview";
+import { searchOsmCatalogue } from "./geoapify.functions";
+import { isOsmCatalogueFilter, osmCatalogueSuggestion, type OsmCatalogueCursor } from "./osm-search-v2";
+import { mergeOsmPreviewPages } from "./osm-staging-preview";
 import type { PlaceSuggestion } from "./places-provider";
 import type { SearchArea, SearchRadiusKm } from "./types";
 
-type Cursor = NonNullable<OsmStagingPreviewResponse["cursor"]>;
 interface State {
   key: string;
   pending: boolean;
   loadingMore: boolean;
   rows: PlaceSuggestion[];
-  generation: number | null;
-  directCursor: Cursor | null;
-  relatedStarted: boolean;
-  relatedCursor: Cursor | null;
+  cursor: OsmCatalogueCursor | null;
+  settled: boolean;
   error: string | null;
 }
+
+const EMPTY_ROWS: PlaceSuggestion[] = [];
+
 function blank(key: string): State {
   return {
     key,
-    pending: false,
+    pending: true,
     loadingMore: false,
-    rows: [],
-    generation: null,
-    directCursor: null,
-    relatedStarted: false,
-    relatedCursor: null,
+    rows: EMPTY_ROWS,
+    cursor: null,
+    settled: false,
     error: null,
   };
 }
 
 export function useOsmHybridSearch({
   enabled,
-  area,
+  groupId,
+  areas,
   radiusKm,
   filterId,
   searchKey,
 }: {
   enabled: boolean;
-  area: SearchArea | null;
+  groupId: string | null | undefined;
+  areas: SearchArea[];
   radiusKm: SearchRadiusKm;
   filterId: string | null;
   searchKey: string;
 }) {
-  const [state, setState] = React.useState<State>(() => blank(searchKey));
+  const key = JSON.stringify([groupId, searchKey]);
+  const [state, setState] = React.useState<State>(() => blank(key));
   const [attempt, setAttempt] = React.useState(0);
-  const currentKey = React.useRef(searchKey);
-  currentKey.current = searchKey;
-  const moreInFlight = React.useRef(false);
-  const filter: OsmPreviewFilterId | null = isOsmPreviewFilter(filterId) ? filterId : null;
-  const radius = radiusKm === 3 || radiusKm === 5 ? radiusKm : null;
-  const eligible = enabled && area != null && filter !== null && radius !== null;
+  const requestRef = React.useRef(0);
+  const inFlightRef = React.useRef<number | null>(null);
+  const currentKeyRef = React.useRef(key);
+  currentKeyRef.current = key;
+  const filter = isOsmCatalogueFilter(filterId) ? filterId : null;
+  const eligible = enabled && Boolean(groupId) && areas.length > 0 && filter !== null;
 
-  React.useEffect(() => {
-    let cancelled = false;
-    moreInFlight.current = false;
-    setState({ ...blank(searchKey), pending: eligible });
-    if (!eligible || !area || !filter || !radius) return;
-    const center = area;
-    const selectedFilter = filter;
-    const selectedRadius = radius;
-    void (async () => {
-      try {
-        const direct = await searchOsmStagingPreview({
-          data: {
-            lat: center.lat,
-            lng: center.lng,
-            radiusKm: selectedRadius,
-            filterId: selectedFilter,
-            phase: "direct",
-            cursor: null,
-          },
-        });
-        if (cancelled || currentKey.current !== searchKey) return;
-        if (direct.status !== "ok") throw new Error("OSM-indexet är inte inläst i staging.");
-        let rows = direct.results.map((row) =>
-          osmPreviewSuggestion(row, selectedFilter, "direct", center.id, center.label),
-        );
-        let relatedStarted = false;
-        let relatedCursor: Cursor | null = null;
-        if (!direct.hasMore && selectedFilter === "specialty:pasta") {
-          const related = await searchOsmStagingPreview({
-            data: {
-              lat: center.lat,
-              lng: center.lng,
-              radiusKm: selectedRadius,
-              filterId: selectedFilter,
-              phase: "related",
-              cursor: null,
-            },
-          });
-          if (cancelled || currentKey.current !== searchKey) return;
-          if (related.status !== "ok" || related.generation !== direct.generation)
-            throw new Error("OSM-indexet ändrades under sökningen. Försök igen.");
-          rows = mergeOsmPreviewPages(
-            rows,
-            related.results.map((row) =>
-              osmPreviewSuggestion(row, selectedFilter, "related", center.id, center.label),
-            ),
-          );
-          relatedStarted = true;
-          relatedCursor = related.cursor ?? null;
-        }
-        if (!cancelled && currentKey.current === searchKey) {
-          setState({
-            key: searchKey,
-            pending: false,
-            loadingMore: false,
-            rows,
-            generation: direct.generation ?? null,
-            directCursor: direct.cursor ?? null,
-            relatedStarted,
-            relatedCursor,
-            error: null,
-          });
-        }
-      } catch (error) {
-        if (!cancelled && currentKey.current === searchKey)
-          setState({
-            ...blank(searchKey),
-            error: error instanceof Error ? error.message : "OSM-sökningen misslyckades.",
-          });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [searchKey, attempt, eligible, area, filter, radius]);
-
-  const ready = state.key === searchKey && eligible;
-  const hasMore = Boolean(
-    ready &&
-    state.generation &&
-    (state.directCursor ||
-      (filter === "specialty:pasta" && !state.relatedStarted) ||
-      state.relatedCursor),
-  );
-
-  const loadMore = React.useCallback(async () => {
-    if (!ready || !hasMore || !area || !radius || !filter || moreInFlight.current) return;
-    moreInFlight.current = true;
-    const prior = state;
-    const phase: OsmPreviewPhase = prior.directCursor ? "direct" : "related";
-    const cursor = phase === "direct" ? prior.directCursor : prior.relatedCursor;
-    setState((current) =>
-      current.key === searchKey ? { ...current, loadingMore: true, error: null } : current,
-    );
-    try {
-      const page = await searchOsmStagingPreview({
+  const fetchPage = React.useCallback(
+    async (cursor: OsmCatalogueCursor | null) => {
+      if (!groupId || !filter) throw new Error("OSM-sökningen saknar sökkontext.");
+      const response = await searchOsmCatalogue({
         data: {
-          lat: area.lat,
-          lng: area.lng,
-          radiusKm: radius,
+          groupId,
+          centers: areas.map((area) => ({
+            id: area.id,
+            label: area.label,
+            lat: area.lat,
+            lng: area.lng,
+            searchMode: area.searchMode ?? "point",
+            placeId: area.placeId,
+          })),
+          radiusKm,
           filterId: filter,
-          phase,
           cursor,
         },
       });
-      if (currentKey.current !== searchKey) return;
-      if (page.status !== "ok" || page.generation !== prior.generation)
-        throw new Error("OSM-indexet ändrades under sökningen. Sök igen för att fortsätta.");
-      setState((current) =>
-        current.key !== searchKey
-          ? current
-          : {
-              ...current,
-              rows: mergeOsmPreviewPages(
-                current.rows,
-                page.results.map((row) =>
-                  osmPreviewSuggestion(row, filter, phase, area.id, area.label),
-                ),
-              ),
-              directCursor: phase === "direct" ? (page.cursor ?? null) : current.directCursor,
-              relatedStarted: current.relatedStarted || phase === "related",
-              relatedCursor: phase === "related" ? (page.cursor ?? null) : current.relatedCursor,
-            },
-      );
+      const { page, failedAreaIds } = response;
+      return {
+        rows: page.results.map((row) => osmCatalogueSuggestion(row, filter, areas)),
+        cursor: page.cursor ?? null,
+        error: failedAreaIds.length ? "Alla valda områden kunde inte sökas." : null,
+      };
+    },
+    [areas, filter, groupId, radiusKm],
+  );
+
+  React.useEffect(() => {
+    const request = ++requestRef.current;
+    inFlightRef.current = null;
+    setState(blank(key));
+    if (!eligible) return;
+    void fetchPage(null)
+      .then((page) => {
+        if (requestRef.current !== request || currentKeyRef.current !== key) return;
+        setState({ key, ...page, pending: false, loadingMore: false, settled: true });
+      })
+      .catch((error) => {
+        if (requestRef.current !== request || currentKeyRef.current !== key) return;
+        setState({
+          ...blank(key),
+          pending: false,
+          settled: true,
+          error: error instanceof Error ? error.message : "OSM-sökningen misslyckades.",
+        });
+      });
+    return () => {
+      ++requestRef.current;
+    };
+  }, [key, attempt, eligible, fetchPage]);
+
+  const ready = state.key === key && eligible;
+  const hasMore = Boolean(ready && state.cursor);
+  const loadMore = React.useCallback(async () => {
+    if (!ready || !state.cursor || inFlightRef.current !== null) return;
+    const request = requestRef.current;
+    inFlightRef.current = request;
+    setState((current) => ({ ...current, loadingMore: true }));
+    try {
+      const page = await fetchPage(state.cursor);
+      if (requestRef.current !== request || currentKeyRef.current !== key) return;
+      setState((current) => ({
+        ...current,
+        ...page,
+        rows: mergeOsmPreviewPages(current.rows, page.rows),
+        loadingMore: false,
+      }));
     } catch (error) {
-      if (currentKey.current === searchKey)
-        setState((current) =>
-          current.key === searchKey
-            ? {
-                ...current,
-                error:
-                  error instanceof Error ? error.message : "Kunde inte hämta fler OSM-träffar.",
-              }
-            : current,
-        );
+      if (requestRef.current !== request || currentKeyRef.current !== key) return;
+      setState((current) => ({
+        ...current,
+        loadingMore: false,
+        error: error instanceof Error ? error.message : "Kunde inte hämta fler träffar.",
+      }));
     } finally {
-      moreInFlight.current = false;
-      if (currentKey.current === searchKey)
-        setState((current) =>
-          current.key === searchKey ? { ...current, loadingMore: false } : current,
-        );
+      if (inFlightRef.current === request) inFlightRef.current = null;
     }
-  }, [area, filter, hasMore, radius, ready, searchKey, state]);
+  }, [fetchPage, key, ready, state.cursor]);
 
   return {
-    rows: ready ? state.rows : [],
-    pending: ready ? state.pending : false,
-    loadingMore: ready ? state.loadingMore : false,
+    rows: ready ? state.rows : EMPTY_ROWS,
+    pending: ready && state.pending,
+    loadingMore: ready && state.loadingMore,
     hasMore,
-    settled: ready && !state.pending && (state.generation !== null || state.error !== null),
+    settled: ready && state.settled,
     error: ready ? state.error : null,
     loadMore,
     retry: () => setAttempt((value) => value + 1),
