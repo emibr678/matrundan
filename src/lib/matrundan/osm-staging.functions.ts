@@ -43,7 +43,7 @@ export const resolveOsmStagingSelection = createServerFn({ method: "POST" })
     const related = osmSearchCriteria(data.filterId, "related");
     if (!osmSearchCriteria(data.filterId, data.phase).length)
       throw new Error("OSM-sökvalet kunde inte verifieras.");
-     const { resolveOsmGeoapifyIdentity, verifyOsmIndexSelection } =
+    const { resolveOsmGeoapifyIdentity, verifyOsmIndexSelection } =
       await import("./osm-geoapify-bridge.server");
     let provider: Awaited<ReturnType<typeof resolveOsmGeoapifyIdentity>>;
     try {

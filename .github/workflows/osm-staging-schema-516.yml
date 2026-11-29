@@ -87,16 +87,3 @@ jobs:
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-smoke-512.sql
-      - name: Check generated public RPC signature in disposable database
-        run: |
-          set -euo pipefail
-          npx --yes supabase@2.115.0 gen types --help
-          npx --yes supabase@2.115.0 gen types typescript --db-url postgresql://poc:poc@localhost:5432/osm_poc --schema public > /tmp/osm-v2-types.ts
-          grep -A 13 'osm_staging_search_v2:' /tmp/osm-v2-types.ts
-      - name: Report exact formatting differences (read-only iteration)
-        run: |
-          set -euo pipefail
-          for path in src/components/matrundan/PlaceDiscovery.tsx src/lib/matrundan/osm-search-catalogue.test.ts src/lib/matrundan/osm-search-v2.test.ts src/lib/matrundan/osm-staging-preview.ts src/lib/matrundan/use-osm-hybrid-search.ts src/lib/matrundan/osm-staging.functions.ts src/lib/matrundan/geoapify.functions.ts; do
-            npx --yes prettier@3.9.6 "$path" > /tmp/expected-prettier
-            diff -u "$path" /tmp/expected-prettier || true
-          done

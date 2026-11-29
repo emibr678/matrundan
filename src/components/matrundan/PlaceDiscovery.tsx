@@ -1023,8 +1023,7 @@ export function PlaceDiscovery({
     loading ||
     hiddenLoading ||
     !resultMatchesSearch ||
-    (osmPreviewEnabled &&
-      (!osmSearch.settled || hybridPresentation.key !== hybridPresentationKey));
+    (osmPreviewEnabled && (!osmSearch.settled || hybridPresentation.key !== hybridPresentationKey));
   const isReloadingResults = searchInFlight && visibleResults.length > 0;
   const isInitialSearchLoading = searchInFlight && visibleResults.length === 0;
 
