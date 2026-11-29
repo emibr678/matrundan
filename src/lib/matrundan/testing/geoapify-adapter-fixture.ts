@@ -40,6 +40,7 @@ export function adapter(
   response: (url: URL) => FixtureResponse | Promise<FixtureResponse>,
   context?: FixtureContext,
   directory = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
+  isStaging = false,
 ) {
   const calls: URL[] = [];
   const modules = new Map<string, { exports: Record<string, unknown> }>();
@@ -75,6 +76,7 @@ export function adapter(
         require: (specifier: string) => {
           if (specifier === "node:async_hooks") return { AsyncLocalStorage };
           if (specifier === "zod") return { z };
+          if (specifier === "@/lib/app-environment") return { IS_STAGING: isStaging };
           if (specifier === "@/integrations/supabase/auth-middleware")
             return { requireSupabaseAuth: {} };
           if (specifier === "@tanstack/react-start")
