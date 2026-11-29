@@ -23,11 +23,7 @@ describe("OSM search catalogue contract (#512 H3)", () => {
     expect(osmSearchCriteria("category:café", "direct")[0].amenities).toEqual(["cafe"]);
     expect(osmSearchCriteria("category:bageri", "direct")[0].shops).toEqual(["bakery"]);
     expect(osmSearchCriteria("category:snabbmat", "direct")[0].amenities).toEqual(["fast_food"]);
-    expect(osmSearchCriteria("category:pub", "direct")[0].amenities).toEqual([
-      "pub",
-      "bar",
-      "biergarten",
-    ]);
+    expect(osmSearchCriteria("category:pub", "direct")[0].amenities).toEqual(["pub", "bar", "biergarten"]);
     const fika = osmSearchCriteria("specialty:fika", "direct")[0];
     expect(fika.amenities).toEqual(["cafe"]);
     expect(fika.shops).toEqual(["bakery"]);

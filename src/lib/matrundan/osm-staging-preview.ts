@@ -112,8 +112,8 @@ export function mergeOsmPreviewPages(
   ];
 }
 
-/** One read-only mixed list. Only exact OSM object identity may deduplicate.
- * Geoapify remains the only addable provider for this staging pilot.
+/** One mixed list. Only exact OSM object identity may deduplicate.
+ * Geoapify retains the canonical write path after identity verification.
  */
 export function mergeHybridPreviewResults(
   geoapify: PlaceSuggestion[],
@@ -152,7 +152,10 @@ export function mergeHybridPreviewResults(
           ...new Set([...(existing.matchingAreaIds ?? []), ...(result.matchingAreaIds ?? [])]),
         ],
         matchingAreaLabels: [
-          ...new Set([...(existing.matchingAreaLabels ?? []), ...(result.matchingAreaLabels ?? [])]),
+          ...new Set([
+            ...(existing.matchingAreaLabels ?? []),
+            ...(result.matchingAreaLabels ?? []),
+          ]),
         ],
         searchEvidence:
           existing.searchEvidence?.kind === "association" &&

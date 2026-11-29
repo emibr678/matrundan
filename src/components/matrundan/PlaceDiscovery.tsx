@@ -932,6 +932,7 @@ export function PlaceDiscovery({
 
   // Wait for the first result page from both sources, then freeze displayed
   // order across subsequent provider pages. Avoid resorting rows under users.
+  const hybridPresentationKey = JSON.stringify([groupId, currentSearchKey]);
   const [hybridPresentation, setHybridPresentation] = React.useState<{
     key: string;
     rows: PlaceSuggestion[];
@@ -944,9 +945,9 @@ export function PlaceDiscovery({
       selectedFilter ? "" : effectiveQuery,
     );
     setHybridPresentation((previous) => ({
-      key: currentSearchKey,
+      key: hybridPresentationKey,
       rows:
-        previous.key === currentSearchKey
+        previous.key === hybridPresentationKey
           ? retainHybridPreviewOrder(previous.rows, incoming)
           : incoming,
     }));
@@ -954,6 +955,7 @@ export function PlaceDiscovery({
     completedSearchKey,
     currentSearchKey,
     effectiveQuery,
+    hybridPresentationKey,
     osmPreviewEnabled,
     osmSearch.rows,
     osmSearch.settled,
@@ -965,7 +967,7 @@ export function PlaceDiscovery({
     () =>
       presentPlaceSearchResults(
         (osmPreviewEnabled
-          ? hybridPresentation.key === currentSearchKey
+          ? hybridPresentation.key === hybridPresentationKey
             ? hybridPresentation.rows
             : []
           : resultMatchesSearch
@@ -993,9 +995,9 @@ export function PlaceDiscovery({
           .filter((result) => !hiddenKeys.has(hiddenPlaceSuggestionKey(result))),
       ),
     [
-      currentSearchKey,
       hiddenKeys,
       hybridPresentation,
+      hybridPresentationKey,
       osmPreviewEnabled,
       resolutions,
       resultMatchesSearch,
@@ -1021,11 +1023,12 @@ export function PlaceDiscovery({
     loading ||
     hiddenLoading ||
     !resultMatchesSearch ||
-    (osmPreviewEnabled && (!osmSearch.settled || hybridPresentation.key !== currentSearchKey));
+    (osmPreviewEnabled &&
+      (!osmSearch.settled || hybridPresentation.key !== hybridPresentationKey));
   const isReloadingResults = searchInFlight && visibleResults.length > 0;
   const isInitialSearchLoading = searchInFlight && visibleResults.length === 0;
 
-  const nextHybridMore = React.useRef({ key: currentSearchKey, source: "osm" });
+  const nextHybridMore = React.useRef({ key: hybridPresentationKey, source: "osm" });
   const showMoreResults = React.useCallback(async () => {
     const targetActionable = shownActionableCount + RESULT_PAGE_SIZE;
     if (bufferedRemaining > 0) {
@@ -1038,12 +1041,13 @@ export function PlaceDiscovery({
       return;
     }
     if (loadingMore || osmLoadingMore) return;
-    if (nextHybridMore.current.key !== currentSearchKey)
-      nextHybridMore.current = { key: currentSearchKey, source: "osm" };
+    if (nextHybridMore.current.key !== hybridPresentationKey)
+      nextHybridMore.current = { key: hybridPresentationKey, source: "osm" };
     if (osmHasMore && (!hasMore || nextHybridMore.current.source === "osm")) {
       nextHybridMore.current.source = "geoapify";
+      const requestId = requestRef.current;
       await loadOsmMore();
-      setDisplayLimit(targetActionable);
+      if (requestId === requestRef.current) setDisplayLimit(targetActionable);
       return;
     }
     nextHybridMore.current.source = "osm";
@@ -1093,8 +1097,8 @@ export function PlaceDiscovery({
     areaProgress,
     bufferedActionableCount,
     bufferedRemaining,
-    currentSearchKey,
     fillProviderPages,
+    hybridPresentationKey,
     hasMore,
     isLive,
     loadingMore,
@@ -1749,9 +1753,17 @@ export function PlaceDiscovery({
               </p>
             ) : null}
             {osmPreviewEnabled && error ? (
-              <div className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs" role="status">
+              <div
+                className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs"
+                role="status"
+              >
                 Karttjänsten kunde inte nås. Övriga resultat visas.{" "}
-                <Button type="button" variant="link" size="sm" onClick={() => setRetry((value) => value + 1)}>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  onClick={() => setRetry((value) => value + 1)}
+                >
                   Försök igen
                 </Button>
               </div>

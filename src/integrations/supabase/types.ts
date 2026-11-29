@@ -3137,6 +3137,17 @@ export type Database = {
         }
         Returns: Json
       }
+      osm_staging_search_v2: {
+        Args: {
+          _areas: Json
+          _cursor?: Json
+          _direct: Json
+          _limit?: number
+          _radius_km: number
+          _related?: Json
+        }
+        Returns: Json
+      }
       personal_journey_can_view_global_stats_v1: {
         Args: { _subject_id: string; _viewer_id: string }
         Returns: boolean

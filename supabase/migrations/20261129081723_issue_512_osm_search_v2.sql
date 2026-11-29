@@ -1,5 +1,6 @@
--- H3 contract candidate: disposable database only. Do not apply to staging.
--- The v1 migration is already applied and remains immutable.
+-- Issue #512: bounded OSM-only catalogue search across up to five areas.
+-- Forward migration; leaves the existing v1 schema and generations intact.
+-- Live database apply requires separate approval.
 BEGIN;
 CREATE SCHEMA osm_search_api;
 REVOKE ALL ON SCHEMA osm_search_api FROM PUBLIC, anon, authenticated, service_role;

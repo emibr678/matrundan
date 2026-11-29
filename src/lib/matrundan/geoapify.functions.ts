@@ -561,17 +561,11 @@ export const searchOsmCatalogue = createServerFn({ method: "POST" })
         .filter((_, index) => resolved[index].status === "rejected")
         .map((center) => center.id);
       if (!areas.length) throw new Error("Sökområdena kunde inte verifieras.");
-      // The v2 contract is still being proven against a disposable database.
-      // Generated RPC types are updated when the migration is committed.
-      const call = context.supabase.rpc.bind(context.supabase) as unknown as (
-        name: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { code?: string } | null }>;
-      const result = await call("osm_staging_search_v2", {
-        _areas: areas,
+      const result = await context.supabase.rpc("osm_staging_search_v2", {
+        _areas: JSON.parse(JSON.stringify(areas)),
         _radius_km: data.radiusKm ?? WIDE_AREA_RADIUS_KM,
-        _direct: osmSearchCriteria(data.filterId, "direct"),
-        _related: osmSearchCriteria(data.filterId, "related"),
+        _direct: JSON.parse(JSON.stringify(osmSearchCriteria(data.filterId, "direct"))),
+        _related: JSON.parse(JSON.stringify(osmSearchCriteria(data.filterId, "related"))),
         _limit: DISCOVERY_PAGE_SIZE,
         _cursor: data.cursor ?? null,
       });

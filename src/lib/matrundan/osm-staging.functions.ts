@@ -43,11 +43,7 @@ export const resolveOsmStagingSelection = createServerFn({ method: "POST" })
     const related = osmSearchCriteria(data.filterId, "related");
     if (!osmSearchCriteria(data.filterId, data.phase).length)
       throw new Error("OSM-sökvalet kunde inte verifieras.");
-    const call = context.supabase.rpc.bind(context.supabase) as unknown as (
-      name: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { code?: string } | null }>;
-    const { resolveOsmGeoapifyIdentity, verifyOsmIndexSelection } =
+     const { resolveOsmGeoapifyIdentity, verifyOsmIndexSelection } =
       await import("./osm-geoapify-bridge.server");
     let provider: Awaited<ReturnType<typeof resolveOsmGeoapifyIdentity>>;
     try {
@@ -55,13 +51,13 @@ export const resolveOsmStagingSelection = createServerFn({ method: "POST" })
         source,
         { lat: data.lat, lng: data.lng },
         async (cursor) => {
-          const response = await call("osm_staging_search_v2", {
+          const response = await context.supabase.rpc("osm_staging_search_v2", {
             _areas: [{ id: "selection", mode: "point", lat: data.lat, lng: data.lng }],
             _radius_km: 0.05,
-            _direct: direct,
-            _related: related,
+            _direct: JSON.parse(JSON.stringify(direct)),
+            _related: JSON.parse(JSON.stringify(related)),
             _limit: 20,
-            _cursor: cursor ?? null,
+            _cursor: JSON.parse(JSON.stringify(cursor ?? null)),
           });
           if (response.error) throw new Error("OSM_PLACE_UNVERIFIED");
           const page = osmCatalogueResponseSchema.parse(response.data);

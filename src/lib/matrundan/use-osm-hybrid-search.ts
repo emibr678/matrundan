@@ -1,7 +1,11 @@
 /** One OSM cursor over the union of selected areas and catalogue criteria. */
 import * as React from "react";
 import { searchOsmCatalogue } from "./geoapify.functions";
-import { isOsmCatalogueFilter, osmCatalogueSuggestion, type OsmCatalogueCursor } from "./osm-search-v2";
+import {
+  isOsmCatalogueFilter,
+  osmCatalogueSuggestion,
+  type OsmCatalogueCursor,
+} from "./osm-search-v2";
 import { mergeOsmPreviewPages } from "./osm-staging-preview";
 import type { PlaceSuggestion } from "./places-provider";
 import type { SearchArea, SearchRadiusKm } from "./types";

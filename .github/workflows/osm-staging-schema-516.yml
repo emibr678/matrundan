@@ -6,14 +6,14 @@ on:
     paths:
       - scripts/diagnostics/osm-staging-schema-516.sql
       - scripts/diagnostics/osm-staging-smoke-516.sql
-      - scripts/diagnostics/osm-search-v2-512.sql
+      - supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
       - scripts/diagnostics/osm-search-v2-smoke-512.sql
       - .github/workflows/osm-staging-schema-516.yml
   pull_request:
     paths:
       - scripts/diagnostics/osm-staging-schema-516.sql
       - scripts/diagnostics/osm-staging-smoke-516.sql
-      - scripts/diagnostics/osm-search-v2-512.sql
+      - supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
       - scripts/diagnostics/osm-search-v2-smoke-512.sql
       - .github/workflows/osm-staging-schema-516.yml
 
@@ -85,12 +85,18 @@ jobs:
       - name: Exercise H3 mixed geography and catalogue contract
         run: |
           set -euo pipefail
-          psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-512.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-smoke-512.sql
-      - name: Generate forward migration filename with pinned Supabase CLI
+      - name: Check generated public RPC signature in disposable database
         run: |
           set -euo pipefail
-          cd "$(mktemp -d)"
-          npx --yes supabase@2.115.0 init
-          npx --yes supabase@2.115.0 migration new issue_512_osm_search_v2
-          find supabase/migrations -maxdepth 1 -type f -name '*_issue_512_osm_search_v2.sql' -printf '%f\n'
+          npx --yes supabase@2.115.0 gen types --help
+          npx --yes supabase@2.115.0 gen types typescript --db-url postgresql://poc:poc@localhost:5432/osm_poc --schema public > /tmp/osm-v2-types.ts
+          grep -A 13 'osm_staging_search_v2:' /tmp/osm-v2-types.ts
+      - name: Report exact formatting differences (read-only iteration)
+        run: |
+          set -euo pipefail
+          for path in src/components/matrundan/PlaceDiscovery.tsx src/lib/matrundan/osm-search-catalogue.test.ts src/lib/matrundan/osm-search-v2.test.ts src/lib/matrundan/osm-staging-preview.ts src/lib/matrundan/use-osm-hybrid-search.ts src/lib/matrundan/osm-staging.functions.ts src/lib/matrundan/geoapify.functions.ts; do
+            npx --yes prettier@3.9.6 "$path" > /tmp/expected-prettier
+            diff -u "$path" /tmp/expected-prettier || true
+          done

@@ -60,7 +60,9 @@ describe("OSM H3 response and union presentation", () => {
     expect(() =>
       osmCatalogueSuggestion({ ...row, nearestAreaId: "unknown" }, "specialty:pasta", areas),
     ).toThrow();
-    expect(() => osmCatalogueSuggestion({ ...row, distanceM: 10 }, "specialty:pasta", areas)).toThrow();
+    expect(() =>
+      osmCatalogueSuggestion({ ...row, distanceM: 10 }, "specialty:pasta", areas),
+    ).toThrow();
   });
 
   test("incomplete page must not be interpreted as a complete search", () => {
