@@ -13,7 +13,8 @@ import { PlaceMap } from "@/components/matrundan/PlaceMap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { appPageTitle } from "@/lib/app-environment";
+import { appPageTitle, IS_STAGING } from "@/lib/app-environment";
+import { HybridQualityProbe } from "@/components/matrundan/HybridQualityProbe";
 
 import {
   Sheet,
@@ -40,6 +41,7 @@ import {
 
 const placesSearchSchema = z.object({
   add: z.enum(["place"]).optional(),
+  probe: z.literal("h3").optional(),
 });
 
 export const Route = createFileRoute("/matstallen")({
@@ -65,7 +67,9 @@ function PlacesLayout() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const { probe } = Route.useSearch();
   if (pathname !== "/matstallen") return <Outlet />;
+  if (IS_STAGING && probe === "h3") return <HybridQualityProbe />;
   return <PlacesIndex />;
 }
 
