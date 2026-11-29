@@ -5,10 +5,7 @@
 import * as React from "react";
 import { IS_STAGING } from "@/lib/app-environment";
 import { useSession } from "@/lib/matrundan/session";
-import {
-  searchOsmCatalogue,
-  searchPlaceDiscovery,
-} from "@/lib/matrundan/geoapify.functions";
+import { searchOsmCatalogue, searchPlaceDiscovery } from "@/lib/matrundan/geoapify.functions";
 import { osmCatalogueSuggestion } from "@/lib/matrundan/osm-search-v2";
 import { mergeHybridPreviewResults } from "@/lib/matrundan/osm-staging-preview";
 import { rankNewPlaceSearchPage } from "@/lib/matrundan/place-search-pagination";
@@ -104,9 +101,7 @@ async function runJob(job: (typeof jobs)[number], groupId: string) {
   const geoRows =
     geo.status === "fulfilled"
       ? rankNewPlaceSearchPage(
-          geo.value.data.results.filter(
-            (row) => row.kind === "provider" && row.provider === "geoapify",
-          ),
+          geo.value.data.results.filter((row) => row.kind === "provider" && row.provider === "geoapify"),
           "",
         )
       : [];
