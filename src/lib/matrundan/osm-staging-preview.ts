@@ -1,5 +1,5 @@
 /** Staging-only search comparison. OSM evidence is never saved as place metadata. */
-import { relatedSearchConcepts, searchConceptById } from "./search-catalogue";
+import { normalizeOsmCuisineToken, osmSearchCriteria } from "./osm-search-catalogue";
 import { rankNewPlaceSearchPage } from "./place-search-pagination";
 import type { PlaceSuggestion } from "./places-provider";
 import type { PlaceCategory } from "./types";
@@ -32,9 +32,8 @@ export function isOsmPreviewFilter(id: string | null | undefined): id is OsmPrev
  * A separate three-filter pilot gate controls which mappings are exposed.
  */
 export function osmConceptCuisineTokens(id: string, phase: OsmPreviewPhase): string[] {
-  const concepts = phase === "direct" ? [searchConceptById(id)] : relatedSearchConcepts(id);
-  return [...new Set(concepts.flatMap((concept) => concept?.tokens ?? []))].filter((token) =>
-    /^[a-z0-9_:-]{1,64}$/.test(token),
+  return [...new Set(osmSearchCriteria(id, phase).flatMap((item) => item.cuisineTokens))].filter(
+    (token) => /^[a-z0-9_:-]{1,64}$/.test(token),
   );
 }
 
@@ -61,6 +60,13 @@ export function osmPreviewSuggestion(
   areaId: string,
   areaLabel: string,
 ): PlaceSuggestion {
+  const rowTokens = (row.cuisine ?? "").split(";").map(normalizeOsmCuisineToken);
+  const relatedId =
+    phase === "related"
+      ? osmSearchCriteria(filter, phase).find((item) =>
+          item.cuisineTokens.some((token) => rowTokens.includes(token)),
+        )?.conceptId
+      : undefined;
   return {
     kind: "provider",
     provider: "openstreetmap",
@@ -81,11 +87,12 @@ export function osmPreviewSuggestion(
     distanceKm: row.distanceM / 1000,
     nearestAreaId: areaId,
     nearestAreaLabel: areaLabel,
-    searchEvidence: {
-      intentId: filter,
-      kind: phase === "direct" ? "metadata" : "association",
-      ...(phase === "related" ? { relatedId: "cuisine:italian" } : {}),
-    },
+    searchEvidence:
+      phase === "direct"
+        ? { intentId: filter, kind: "metadata" }
+        : relatedId
+          ? { intentId: filter, kind: "association", relatedId }
+          : undefined,
   };
 }
 

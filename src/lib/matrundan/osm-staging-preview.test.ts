@@ -51,6 +51,15 @@ describe("staging: OSM som skrivskyddad sökkälla (#512)", () => {
     expect(direct.distanceKm).toBeCloseTo(0.622);
     expect(direct.searchEvidence?.kind).toBe("metadata");
     expect(related.searchEvidence?.kind).toBe("association");
+    expect(related.searchEvidence?.relatedId).toBe("cuisine:italian");
+    const unmatched = osmPreviewSuggestion(
+      { ...row, cuisine: "pasta" },
+      "specialty:pasta",
+      "related",
+      "a",
+      "Stockholm",
+    );
+    expect(unmatched.searchEvidence).toBeUndefined();
     expect(related.canonical).toBeUndefined();
     expect(related.identity).toBeUndefined();
     expect(direct.searchIdentityKey).toBe("osm:way:123");
