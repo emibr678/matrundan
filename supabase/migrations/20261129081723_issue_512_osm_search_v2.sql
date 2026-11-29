@@ -191,7 +191,7 @@ REVOKE ALL ON FUNCTION osm_search_api.search_v2(jsonb,double precision,jsonb,jso
 GRANT EXECUTE ON FUNCTION osm_search_api.search_v2(jsonb,double precision,jsonb,jsonb,integer,jsonb)
   TO authenticated;
 
-CREATE FUNCTION public.osm_staging_search_v2(
+CREATE OR REPLACE FUNCTION public.osm_staging_search_v2(
   _areas jsonb, _radius_km double precision, _direct jsonb, _related jsonb DEFAULT '[]',
   _limit integer DEFAULT 20, _cursor jsonb DEFAULT NULL
 ) RETURNS jsonb
