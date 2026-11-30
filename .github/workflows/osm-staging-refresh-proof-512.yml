@@ -1,71 +1,127 @@
-name: Approved one-time OSM staging refresh and rollback proof
+name: Approved staging OSM refresh with reusable public snapshot
 on:
   push:
     branches: [diagnostics/osm-staging-refresh-512]
     paths: [.github/workflows/osm-staging-refresh-proof-512.yml]
 permissions:
   contents: read
+concurrency:
+  group: osm-index-staging-maintenance-512
+  cancel-in-progress: false
 jobs:
-  refresh:
-    if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
-    environment: staging
+  prepare:
+    if: github.repository == 'emibr678/matrundan'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
-      OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-      OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
-      OSM_PBF: /tmp/osm-maintenance-512/sweden.osm.pbf
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: d5411d3653e1651c6d80e64c8e52ec0d3e20994e
           persist-credentials: false
-      - name: Verify exact candidate and read-only staging access before download
+      - name: Obtain and prepare public OSM only (no database credentials)
+        shell: bash
         run: |
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "d5411d3653e1651c6d80e64c8e52ec0d3e20994e" ]]
-          if [[ -z "${OSM_STAGING_IMPORT_ACCESS_TOKEN:-}" ]]; then
-            echo "Missing dedicated OSM import token; no download or writes attempted." >&2
-            exit 1
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y osmium-tool
+          mkdir -p /tmp/osm-snapshot-512 "$RUNNER_TEMP/osm-bundle"
+          pbf=/tmp/osm-snapshot-512/sweden.osm.pbf
+          ok=0
+          for attempt in 1 2; do
+            if curl --fail --location --silent --show-error --retry 0 \
+              --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
+              --continue-at - "https://download.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$pbf"; then
+              ok=1
+              break
+            fi
+            sleep 10
+          done
+          test "$ok" -eq 1
+          printf '%s  %s\n' '7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b' "$pbf" | sha256sum -c -
           python3 - <<'PY'
-          import importlib.util
+          import csv, hashlib, importlib.util, json, os
           from pathlib import Path
           spec=importlib.util.spec_from_file_location("maintenance",Path("scripts/osm-index-maintenance-512.py"))
           m=importlib.util.module_from_spec(spec)
           spec.loader.exec_module(m)
-          db=m.staging_database("refresh")
-          row=db.single("""SELECT (SELECT generation_id FROM osm_staging.current_generation WHERE singleton) AS active,
-            (SELECT count(*) FROM osm_staging.generations) AS generations,
-            (SELECT count(*) FROM osm_staging.places WHERE generation_id=1) AS places;""")
-          assert row=={"active":1,"generations":1,"places":21936},row
-          print("Verified staging generation 1, preserved baseline.",flush=True)
+          rows,digest,timestamp=m.prepare(Path("/tmp/osm-snapshot-512/sweden.osm.pbf"))
+          assert digest=="7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b"
+          assert timestamp=="2026-11-29T21:21:19Z" and len(rows)==21957
+          folder=Path(os.environ["RUNNER_TEMP"])/"osm-bundle"
+          data=folder/"places.csv"
+          with data.open("w",encoding="utf-8",newline="") as stream:
+              out=csv.writer(stream)
+              for row in rows:
+                  out.writerow([row[k] for k in ("osm_type","osm_id","name","amenity","shop","cuisine_raw")]+[
+                      json.dumps(row[k],ensure_ascii=False,separators=(",",":")) for k in ("source_tags","geometry_json")])
+          assert m.importer.parse_csv(data)==rows
+          manifest={"candidate":"d5411d3653e1651c6d80e64c8e52ec0d3e20994e","source_sha256":digest,"source_timestamp":timestamp,
+                    "csv_sha256":hashlib.sha256(data.read_bytes()).hexdigest(),"count":len(rows),
+                    "source":"https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
+                    "license":"ODbL 1.0","attribution":"© OpenStreetMap contributors https://www.openstreetmap.org/copyright"}
+          (folder/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+          (folder/"LICENSE.txt").write_text("© OpenStreetMap contributors. ODbL 1.0. https://www.openstreetmap.org/copyright\nSource extract: Geofabrik. Public OSM-derived food POIs only.\n",encoding="utf-8")
+          print(manifest,flush=True)
           PY
-      - name: Verify dedicated OSM credential using reviewed preflight
-        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --preflight
-      - name: Obtain public OSM snapshot
+      - name: Preserve filtered and checked public snapshot
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: osm-public-snapshot-512
+          path: ${{ runner.temp }}/osm-bundle
+          if-no-files-found: error
+          retention-days: 5
+  import:
+    needs: prepare
+    if: github.repository == 'emibr678/matrundan'
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d5411d3653e1651c6d80e64c8e52ec0d3e20994e
+          persist-credentials: false
+      - name: Retrieve only this run's prepared artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: osm-public-snapshot-512
+          path: ${{ runner.temp }}/osm-bundle
+      - name: Validate artifact and run approved refresh
+        env:
+          STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+          OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
+        shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -qq -y osmium-tool
-          mkdir -p "$(dirname "$OSM_PBF")"
-          # Alternative official Geofabrik download server. Accept only the
-          # exact byte-for-byte national snapshot already tested in run 46364191187.
-          curl --fail --location --silent --show-error --head \
-            --connect-timeout 15 --max-time 30 \
-            "https://download-ext2.geofabrik.de/europe/sweden-latest.osm.pbf" >/dev/null
-          curl --fail --location --silent --show-error --retry 0 \
-            --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
-            "https://download-ext2.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"
-          printf '%s  %s\n' '7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b' "$OSM_PBF" | sha256sum -c -
-          [[ "$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF")" == "2026-11-29T21:21:19Z" ]]
-          test -s "$OSM_PBF"
-      - name: Apply approved refresh using reviewed candidate script
-        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf "$OSM_PBF" --apply
+          [[ "$(git rev-parse HEAD)" == "d5411d3653e1651c6d80e64c8e52ec0d3e20994e" ]]
+          python3 - <<'PY'
+          import hashlib,importlib.util,json,os,time
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("maintenance",Path("scripts/osm-index-maintenance-512.py"))
+          m=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          folder=Path(os.environ["RUNNER_TEMP"])/"osm-bundle"
+          manifest=json.loads((folder/"manifest.json").read_text(encoding="utf-8"))
+          data=folder/"places.csv"
+          assert data.is_file() and 0<data.stat().st_size<20_000_000
+          assert manifest["candidate"]=="d5411d3653e1651c6d80e64c8e52ec0d3e20994e"
+          assert manifest["source_sha256"]=="7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b"
+          assert manifest["source_timestamp"]=="2026-11-29T21:21:19Z"
+          assert hashlib.sha256(data.read_bytes()).hexdigest()==manifest["csv_sha256"]
+          rows=m.importer.parse_csv(data)
+          assert len(rows)==manifest["count"]==21957
+          db=m.staging_database("refresh")
+          m.preflight(db,1)
+          started=time.monotonic()
+          m.refresh(db.query,1,rows,manifest["source_sha256"],manifest["source_timestamp"],progress=True)
+          print("Refresh seconds",round(time.monotonic()-started,2),"SQL calls",db.calls,flush=True)
+          m.report(db)
+          PY
   verify-and-restore:
-    needs: refresh
-    if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
+    needs: import
+    if: github.repository == 'emibr678/matrundan'
     runs-on: ubuntu-24.04
     environment: staging
     timeout-minutes: 10
