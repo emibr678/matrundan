@@ -107,7 +107,10 @@ def select_artifact(plan, runs, list_artifacts, repo, branch, current_run, now=N
             match=pattern.fullmatch(item.get("name",""))
             if not match or item.get("expired") or match[3]!=parser:
                 continue
-            stamp=dt.datetime.strptime(match[1],"%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+            try:
+                stamp=dt.datetime.strptime(match[1],"%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc)
+            except ValueError:
+                continue
             if not -dt.timedelta(hours=1)<=now-stamp<=dt.timedelta(days=14):
                 continue
             if stamp.strftime("%Y-%m-%dT%H:%M:%SZ")<=plan["source_time"] or match[2]==plan["active_hash"]:

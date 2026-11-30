@@ -408,7 +408,26 @@ SQL-preflight körs före nedladdning. En skrivkörning kräver separat uttryckl
 staginggodkännande, motsvarande bekräftelse
 (`REFRESH_OSM_STAGING_512`, `ROLLBACK_OSM_STAGING_512`,
 `PRUNE_OSM_STAGING_512` eller `DISCARD_OSM_STAGING_512`) och observerad
-aktiv generation. Workflowen har ingen schedule eller automatisk skrivtrigger.
+aktiv generation. Workflowen har även en daglig behovskontroll kl. 03:37 UTC,
+men schedule-jobbet är vilande tills separat godkänd stagingaktivering sätter
+repo-variabeln `OSM_STAGING_REFRESH_ENABLED=true` på main. Ingen sådan
+aktivering ingår i denna PR. Vid lyckad aktivering avvaktar nästa refresh
+normalt sju dagar; vid ofärdigt bygge eller gammal snapshot görs ny kontroll
+nästa dag. Manuella refreshkörningar kan uttryckligen begära ett tidigare prov.
+
+Hämtning (utan DB-token) och import är separata jobb. Geofabrik har högst tre
+försök med backoff/jitter. Range-resume kräver oförändrad stark ETag och längd;
+annars hämtas filen om från början. En kontrollerad OSM-only CSV och manifest
+med källhash, källtid, antal, parserfingerprint, CSV-hash och ODbL-attribution
+sparas som Actions-artifact i högst 14 dagar. En senare körning får återanvända
+en matchande artifact från samma workflow/repo/ref; inget privat dataunderlag.
+Ett ofärdigt bygge kräver exakt källhash, och saknad/utgången artifact stoppar
+jobbet. Importen validerar filen igen innan SQL-anrop. Redan aktiv exakt källa
+är no-op. SQL-klienten har högst fem försök för tillfälliga HTTP-/nätfel,
+respekterar Retry-After inom retrybudgeten och avbryter vid 401/403. Förlorade
+finish-/rollback-svar hanteras under databaslåset genom kontroll av den redan
+aktiva kompletta generationen. En verklig sök-RPC kontrolleras i samma
+transaktion som pekarbytet; fel gör att bytet rullas tillbaka.
 Under PR-iteration kan ett separat godkänt engångsjobb köra exakt granskad
 skriptversion med samma miljö och preflight; en sådan trigger är inte produktkod.
 Använd kortlivad importtoken och återkalla den när den inte längre behövs.
@@ -433,10 +452,13 @@ pekarbyte. `discard --expected-active <id> --target <building-id>` avlägsnar
 en ofärdig import efter separat godkännande. Ingen automatisk rensning.
 En äldre cursor vars generation har rensats behöver starta om sökningen.
 
-Kör `OSM index maintenance contract (Issue 512)` i isolerad PostgreSQL/ PostGIS
-för regressionsbevis. Frekvens och eventuell schedule beslutas först efter
-verklig stagingrefresh, resursmätning och återställningsprov. Ingen skrivning
-till produktion eller kanoniska plats-/grupptabeller ingår.
+Kör `OSM index maintenance contract (Issue 512)` för offline-felinjektion
+samt isolerade PostgreSQL/PostGIS-kontrakt. Schemat kan inte uppdatera i all
+evighet utan en separat godkänd rensningspolicy: max tre generationer stoppar
+nästa bygge tills äldsta pensionerade generation får rensas uttryckligen.
+Status och färskhet rapporteras i Actions (varning från 14 dagar, kritisk från
+21 dagar); faktisk extern notifiering beror på konfigurerade GitHub-notiser.
+Ingen skrivning till produktion eller kanoniska plats-/grupptabeller ingår.
 
 ## Cloudflare Workers-miljöer
 

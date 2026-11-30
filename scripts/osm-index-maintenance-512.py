@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bounded, operator-triggered OSM refresh, rollback and retention (#512).
 
-Default: offline preparation only. No database connection without --apply.
+Default: offline preparation only. No database connection except explicit --apply or read-only planning/preflight.
 No public/canonical/group writes. Scheduled writes require explicit staging activation. A new snapshot is
 derived from the supplied Geofabrik PBF using the existing OSM-only parser.
 """
@@ -182,7 +182,8 @@ def due_plan(state, now=None):
 def apply_bundle(db, expected_active, rows, manifest):
     state=generation_state(db)
     if state["active_hash"]==manifest["source_sha256"]:
-        if state["source_time"]!=manifest["source_timestamp"] or int(state["places"])!=len(rows):
+        if (state["source_time"]!=manifest["source_timestamp"] or int(state["places"])!=len(rows)
+            or int(state["expected_count"])!=len(rows)):
             raise RuntimeError("Active source metadata mismatch")
         if state["building_hash"]:
             raise RuntimeError("Unfinished building generation requires review")
@@ -194,7 +195,9 @@ def apply_bundle(db, expected_active, rows, manifest):
         raise RuntimeError("Resume requires the exact building source hash")
     refresh(db.query,expected_active,rows,manifest["source_sha256"],manifest["source_timestamp"],progress=True)
     final=generation_state(db)
-    if final["active_hash"]!=manifest["source_sha256"] or int(final["places"])!=len(rows):
+    if (final["active_hash"]!=manifest["source_sha256"]
+        or final["source_time"]!=manifest["source_timestamp"] or int(final["places"])!=len(rows)
+        or int(final["expected_count"])!=len(rows)):
         raise RuntimeError("Final generation verification failed")
 
 

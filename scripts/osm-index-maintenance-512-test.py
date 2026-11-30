@@ -90,7 +90,7 @@ assert run("SELECT count(*) FROM osm_staging.places WHERE generation_id=(SELECT 
 assert active()=="1"
 run(m.build_sql("finish",1,**scope),"Incomplete import")
 started=time.monotonic()
-m.refresh(run,1,rows,"c"*64,stamp(2))
+m.refresh(run,1,rows,scope["source_hash"],scope["source_time"])
 print(f"Synthetic 18000-row resume: {time.monotonic()-started:.2f}s; "
       f"database bytes: {run('SELECT pg_database_size(current_database());')}")
 second=int(active())
@@ -99,7 +99,7 @@ run(m.build_sql("finish",1,**scope)) # lost response after successful commit
 assert active()==str(second)
 run(m.build_sql("append",1,rows=rows[:175],**scope),"Active generation changed")
 assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
-run(m.build_sql("begin",second,expected_count=len(rows),source_hash="c"*64,source_time=stamp(2)),
+run(m.build_sql("begin",second,expected_count=len(rows),source_hash=scope["source_hash"],source_time=scope["source_time"]),
     "duplicate or non-newer")
 run(m.build_sql("rollback",second,1))
 run(m.build_sql("rollback",second,1)) # lost response after rollback

@@ -107,7 +107,6 @@ jobs:
       artifact: ${{ steps.validate.outputs.name }}
     env:
       OSM_PLAN: ${{ needs.plan.outputs.plan }}
-      BUNDLE: ${{ runner.temp }}/osm-bundle
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -124,22 +123,22 @@ jobs:
           name: ${{ steps.find.outputs.name }}
           run-id: ${{ steps.find.outputs.run }}
           github-token: ${{ github.token }}
-          path: ${{ env.BUNDLE }}
+          path: ${{ runner.temp }}/osm-bundle
       - name: Download and prepare public source
         if: steps.find.outputs.run == ''
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -qq -y osmium-tool
-          python3 scripts/osm-index-snapshot-512.py prepare --pbf "$RUNNER_TEMP/sweden.osm.pbf" --folder "$BUNDLE"
+          python3 scripts/osm-index-snapshot-512.py prepare --pbf "$RUNNER_TEMP/sweden.osm.pbf" --folder "$RUNNER_TEMP/osm-bundle"
       - name: Validate prepared snapshot
         id: validate
-        run: python3 scripts/osm-index-snapshot-512.py validate --folder "$BUNDLE"
+        run: python3 scripts/osm-index-snapshot-512.py validate --folder "$RUNNER_TEMP/osm-bundle"
       - name: Preserve OSM-only artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ${{ steps.validate.outputs.name }}
-          path: ${{ env.BUNDLE }}
+          path: ${{ runner.temp }}/osm-bundle
           if-no-files-found: error
           retention-days: 14
   import:
@@ -150,7 +149,6 @@ jobs:
     timeout-minutes: 35
     env:
       EXPECTED_ACTIVE: ${{ needs.plan.outputs.active }}
-      BUNDLE: ${{ runner.temp }}/osm-bundle
       STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
       OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
     steps:
@@ -160,11 +158,11 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ needs.prepare.outputs.artifact }}
-          path: ${{ env.BUNDLE }}
+          path: ${{ runner.temp }}/osm-bundle
       - name: Resume or activate validated public snapshot
         env:
           OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active "$EXPECTED_ACTIVE" --bundle "$BUNDLE" --apply
+        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active "$EXPECTED_ACTIVE" --bundle "$RUNNER_TEMP/osm-bundle" --apply
   operator:
     if: github.repository == 'emibr678/matrundan' && github.event_name == 'workflow_dispatch' && inputs.action != 'refresh'
     environment: staging

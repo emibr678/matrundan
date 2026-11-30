@@ -4,6 +4,9 @@ on:
     paths:
       - scripts/osm-index-maintenance-512.*
       - scripts/osm-index-maintenance-512-test.py
+      - scripts/osm-index-snapshot-512*.py
+      - scripts/diagnostics/osm-staging-upload-516.py
+      - .github/workflows/osm-index-staging-maintenance-512.yml
       - .github/workflows/osm-index-maintenance-512.yml
 permissions:
   contents: read
@@ -55,5 +58,7 @@ jobs:
           SQL
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261030205113_issue_516_isolated_osm_staging_index.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
+      - name: Test offline retries, manifests, due state and artifact isolation
+        run: python3 scripts/osm-index-snapshot-512-test.py
       - name: Exercise full maintenance transaction
         run: python3 scripts/osm-index-maintenance-512-test.py
