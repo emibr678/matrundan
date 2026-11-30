@@ -388,6 +388,50 @@ verktygsändringar utan användarsynlig kod eller migration. Push till `main`
 validerar fortsatt den materialiserade releasehistorikens interna konsistens men
 kräver inte PR-metadata på nytt.
 
+### Underhåll av det isolerade OSM-indexet (#512)
+
+`scripts/osm-index-maintenance-512.py` förbereder en färsk svensk Geofabrik-PBF
+med samma offlineparser som första importen. Utan `--apply` gör den endast en
+lokal förberedelse; inget databasanrop. Exempel:
+
+```bash
+python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf /tmp/sweden.osm.pbf
+```
+
+Den manuella workflowen **OSM staging index maintenance** använder samma
+skript, exakt angiven checkout-SHA och stagingmiljöns befintliga
+`STAGING_SUPABASE_ACCESS_TOKEN`. En skrivkörning kräver separat uttryckligt
+staginggodkännande, motsvarande bekräftelse
+(`REFRESH_OSM_STAGING_512`, `ROLLBACK_OSM_STAGING_512`,
+`PRUNE_OSM_STAGING_512` eller `DISCARD_OSM_STAGING_512`) och observerad
+aktiv generation. Workflowen har ingen schedule eller automatisk skrivtrigger.
+Under PR-iteration kan en separat godkänd engångskörning anropa den granskade
+workflowen med exakt SHA; en sådan trigger är inte produktkod.
+
+Importen bygger osynligt i en separat generation, i idempotenta batcher om
+högst 175 objekt. Samma källhash kan återupptas; en annan källhash får inte
+ersätta en ofärdig generation. Före det atomära pekarbytet jämförs antal,
+identitetsöverlapp, geografi, kategorier och taggtäckning med aktiv generation.
+Fasta referensrestauranger används inte som permanent driftkrav. Gränserna
+(18–40 tusen objekt, minst 75 % av föregående antal, max 150 %, minst 65 %
+identitetsöverlapp, 350/400 MB databasvakter) är konservativa driftvakter
+för dagens svenska index, inte påståenden om naturliga OSM-gränser. Avvikelser
+kräver granskning, inte automatisk sänkning av kvalitetskraven.
+
+Behåll aktiv och tidigare versioner; max tre generationer inklusive bygge.
+`rollback --expected-active <id> --target <retired-id>` återaktiverar en
+komplett tidigare version utan att kopiera eller radera data.
+`prune --expected-active <id> --target <oldest-retired-id>` får endast rensa
+den äldsta av två pensionerade versioner, tidigast sju dagar efter senaste
+pekarbyte. `discard --expected-active <id> --target <building-id>` avlägsnar
+en ofärdig import efter separat godkännande. Ingen automatisk rensning.
+En äldre cursor vars generation har rensats behöver starta om sökningen.
+
+Kör `OSM index maintenance contract (Issue 512)` i isolerad PostgreSQL/ PostGIS
+för regressionsbevis. Frekvens och eventuell schedule beslutas först efter
+verklig stagingrefresh, resursmätning och återställningsprov. Ingen skrivning
+till produktion eller kanoniska plats-/grupptabeller ingår.
+
 ## Cloudflare Workers-miljöer
 
 Den låsta miljömodellen är:

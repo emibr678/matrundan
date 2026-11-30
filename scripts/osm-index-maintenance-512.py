@@ -132,6 +132,8 @@ def main():
         if not args.pbf or args.target is not None:
             parser.error("refresh requires --pbf and no --target")
         rows, digest, timestamp = prepare(args.pbf)
+        build_sql("begin", args.expected_active, source_hash=digest,
+                  source_time=timestamp, expected_count=len(rows))
         print(json.dumps({"source_sha256": digest, "source_timestamp": timestamp,
                           "rows": len(rows), "apply": args.apply}))
         if db:

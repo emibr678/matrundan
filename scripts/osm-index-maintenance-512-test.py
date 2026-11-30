@@ -5,6 +5,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import time
 
 root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("maintenance",root/"scripts/osm-index-maintenance-512.py")
@@ -69,9 +70,14 @@ run(m.build_sql("append",1,rows=rows[:175],**scope))
 run(m.build_sql("append",1,rows=rows[:175],**scope))
 assert run("SELECT count(*) FROM osm_staging.places WHERE generation_id=(SELECT id FROM osm_staging.generations WHERE status='building');")=="175"
 assert active()=="1"
+run(m.build_sql("finish",1,**scope),"Incomplete import")
+started=time.monotonic()
 m.refresh(run,1,rows,"c"*64,stamp(2))
+print(f"Synthetic 18000-row resume: {time.monotonic()-started:.2f}s; "
+      f"database bytes: {run('SELECT pg_database_size(current_database());')}")
 second=int(active())
 assert second!=1
+run(m.build_sql("append",1,rows=rows[:175],**scope),"Active generation changed")
 assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
 run(m.build_sql("begin",second,expected_count=len(rows),source_hash="c"*64,source_time=stamp(2)),
     "duplicate or non-newer")

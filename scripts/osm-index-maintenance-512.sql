@@ -91,6 +91,9 @@ BEGIN
     IF (SELECT count(*) FROM osm_staging.places WHERE generation_id=next_id)>cfg.expected_count THEN
       RAISE EXCEPTION 'Building generation exceeds expected count';
     END IF;
+    IF pg_database_size(current_database())>=400000000 THEN
+      RAISE EXCEPTION 'Conservative database capacity guard failed';
+    END IF;
     RETURN;
     END IF;
 
@@ -125,6 +128,10 @@ BEGIN
           WHERE generation_id IN (cfg.expected_active,next_id) AND cardinality(cuisine_tokens)>0
           GROUP BY 1
         UNION ALL
+        SELECT generation_id,'token:'||token.value,count(*) FROM osm_staging.places
+          CROSS JOIN LATERAL unnest(cuisine_tokens) AS token(value)
+          WHERE generation_id IN (cfg.expected_active,next_id) GROUP BY 1,2
+        UNION ALL
         SELECT generation_id,'vegan-only',count(*) FROM osm_staging.places
           WHERE generation_id IN (cfg.expected_active,next_id)
             AND source_tags->>'diet:vegan'='only' GROUP BY 1
@@ -134,7 +141,9 @@ BEGIN
             AND source_tags->>'diet:vegetarian'='only' GROUP BY 1
       )
       SELECT 1 FROM cohorts a LEFT JOIN cohorts b ON b.key=a.key AND b.generation_id=next_id
-      WHERE a.generation_id=cfg.expected_active AND a.n>=100
+      WHERE a.generation_id=cfg.expected_active
+        AND (a.n>=100 OR (a.key LIKE 'token:%' AND a.n>=20)
+          OR (a.key IN ('vegan-only','vegetarian-only') AND a.n>=10))
         AND coalesce(b.n,0)<a.n*0.75
     ) THEN RAISE EXCEPTION 'Category, geography or tag coverage loss'; END IF;
     IF pg_database_size(current_database())>=400000000 THEN

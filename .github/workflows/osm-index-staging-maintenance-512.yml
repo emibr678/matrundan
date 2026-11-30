@@ -1,0 +1,113 @@
+name: OSM staging index maintenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Maintenance operation
+        type: choice
+        options: [refresh, rollback, prune, discard]
+        required: true
+      expected_sha:
+        description: Exact reviewed 40-character candidate SHA
+        type: string
+        required: true
+      expected_active:
+        description: Observed active generation ID
+        type: string
+        required: true
+      target:
+        description: Explicit rollback/prune/discard generation ID
+        type: string
+        default: ''
+      confirmation:
+        description: Empty for offline preparation; exact approved staging operation otherwise
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      action:
+        type: string
+        required: true
+      expected_sha:
+        type: string
+        required: true
+      expected_active:
+        type: string
+        required: true
+      target:
+        type: string
+        default: ''
+      confirmation:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: osm-index-staging-maintenance-512
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    if: github.repository == 'emibr678/matrundan'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ACTION: ${{ inputs.action }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+      TARGET: ${{ inputs.target }}
+      OSM_INDEX_CONFIRMATION: ${{ inputs.confirmation }}
+      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+      OSM_PBF: /tmp/osm-maintenance-512/sweden.osm.pbf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.expected_sha }}
+          persist-credentials: false
+      - name: Verify exact reviewed operation
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ ]]
+          case "$ACTION" in
+            refresh) [[ -z "$TARGET" ]] ;;
+            rollback|prune|discard) [[ "$TARGET" =~ ^[1-9][0-9]*$ ]] ;;
+            *) exit 1 ;;
+          esac
+          [[ -z "$OSM_INDEX_CONFIRMATION" || "$OSM_INDEX_CONFIRMATION" == "${ACTION^^}_OSM_STAGING_512" ]]
+      - name: Obtain public OSM snapshot
+        if: inputs.action == 'refresh'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y osmium-tool
+          mkdir -p "$(dirname "$OSM_PBF")"
+          curl --fail --location --silent --show-error --retry 1 --retry-connrefused \
+            --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
+            "https://download.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"
+          test -s "$OSM_PBF"
+      - name: Offline plan (no database credential)
+        if: inputs.confirmation == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=("$ACTION" --expected-active "$EXPECTED_ACTIVE")
+          if [[ "$ACTION" == refresh ]]; then args+=(--pbf "$OSM_PBF"); else args+=(--target "$TARGET"); fi
+          python3 scripts/osm-index-maintenance-512.py "${args[@]}"
+      - name: Apply only the explicitly confirmed staging data operation
+        if: inputs.confirmation != ''
+        env:
+          STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=("$ACTION" --expected-active "$EXPECTED_ACTIVE" --apply)
+          if [[ "$ACTION" == refresh ]]; then args+=(--pbf "$OSM_PBF"); else args+=(--target "$TARGET"); fi
+          python3 scripts/osm-index-maintenance-512.py "${args[@]}"
