@@ -8,12 +8,52 @@ permissions:
 jobs:
   refresh:
     if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
-    uses: ./.github/workflows/osm-index-staging-maintenance-512.yml
-    with:
-      action: refresh
-      expected_sha: 3fa473a011317ef14f981e93e367e3b778cd8ddd
-      expected_active: '1'
-      confirmation: REFRESH_OSM_STAGING_512
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+      STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+      OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
+      OSM_PBF: /tmp/osm-maintenance-512/sweden.osm.pbf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 3fa473a011317ef14f981e93e367e3b778cd8ddd
+          persist-credentials: false
+      - name: Verify exact candidate and read-only staging access before download
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "3fa473a011317ef14f981e93e367e3b778cd8ddd" ]]
+          if [[ -z "${STAGING_SUPABASE_ACCESS_TOKEN:-}" ]]; then
+            echo "Missing staging environment token; no download or writes attempted." >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import importlib.util
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("maintenance",Path("scripts/osm-index-maintenance-512.py"))
+          m=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          db=m.staging_database("refresh")
+          row=db.single("""SELECT (SELECT generation_id FROM osm_staging.current_generation WHERE singleton) AS active,
+            (SELECT count(*) FROM osm_staging.generations) AS generations,
+            (SELECT count(*) FROM osm_staging.places WHERE generation_id=1) AS places;""")
+          assert row=={"active":1,"generations":1,"places":21936},row
+          print("Verified staging generation 1, preserved baseline.",flush=True)
+          PY
+      - name: Obtain public OSM snapshot
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y osmium-tool
+          mkdir -p "$(dirname "$OSM_PBF")"
+          curl --fail --location --silent --show-error --retry 1 --retry-connrefused \
+            --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
+            "https://download.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"
+          test -s "$OSM_PBF"
+      - name: Apply approved refresh using reviewed candidate script
+        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf "$OSM_PBF" --apply
   verify-and-restore:
     needs: refresh
     if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
