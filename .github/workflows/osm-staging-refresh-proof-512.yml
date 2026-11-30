@@ -1,0 +1,85 @@
+name: Approved one-time OSM staging refresh and rollback proof
+on:
+  push:
+    branches: [diagnostics/osm-staging-refresh-512]
+    paths: [.github/workflows/osm-staging-refresh-proof-512.yml]
+permissions:
+  contents: read
+jobs:
+  refresh:
+    if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
+    uses: ./.github/workflows/osm-index-staging-maintenance-512.yml
+    with:
+      action: refresh
+      expected_sha: 3fa473a011317ef14f981e93e367e3b778cd8ddd
+      expected_active: '1'
+      confirmation: REFRESH_OSM_STAGING_512
+  verify-and-restore:
+    needs: refresh
+    if: github.repository == 'emibr678/matrundan' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 10
+    env:
+      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+      STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: 3fa473a011317ef14f981e93e367e3b778cd8ddd
+          persist-credentials: false
+      - name: Verify fresh snapshot, rollback and reactivate
+        run: |
+          python3 - <<'PY'
+          import importlib.util, os, time
+          from pathlib import Path
+          spec=importlib.util.spec_from_file_location("maintenance",Path("scripts/osm-index-maintenance-512.py"))
+          m=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          assert os.environ["GITHUB_REPOSITORY"]=="emibr678/matrundan"
+          assert os.environ["STAGING_SUPABASE_PROJECT_ID"]==m.PROJECT
+          os.environ["OSM_INDEX_CONFIRMATION"]="ROLLBACK_OSM_STAGING_512"
+          db=m.staging_database("rollback")
+          def state():
+              return db.single("""
+              SELECT c.generation_id AS active,
+                (SELECT count(*) FROM osm_staging.places WHERE generation_id=1) AS original,
+                (SELECT count(*) FROM osm_staging.places WHERE generation_id=c.generation_id) AS active_count,
+                (SELECT count(*) FROM osm_staging.generations) AS generations,
+                pg_database_size(current_database()) AS bytes
+              FROM osm_staging.current_generation c WHERE singleton;
+              """)
+          first=state()
+          new=int(first["active"])
+          assert new!=1 and int(first["original"])==21936 and int(first["generations"])==2
+          assert 18000<=int(first["active_count"])<=40000
+          print("Fresh",first,flush=True)
+          # Verify the real v2 search in an authenticated transaction, using only public OSM data.
+          def search(expected):
+              result=db.single("""WITH auth AS MATERIALIZED (
+                SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true)
+              ), probe AS MATERIALIZED (
+                SELECT public.osm_staging_search_v2(
+                  '[{"id":"a","mode":"point","lat":59.3293,"lng":18.0686}]',5,
+                  '[{"conceptId":"specialty:pasta","cuisineTokens":["pasta"],"amenities":[],"shops":[]}]',
+                  '[{"conceptId":"cuisine:italian","cuisineTokens":["italian"],"amenities":[],"shops":[]}]'
+                ) AS r FROM auth
+              ) SELECT r->>'generation' AS generation, jsonb_array_length(r->'results') AS hits,
+                 r->>'status' AS status FROM probe;""")
+              assert int(result["generation"])==expected and int(result["hits"])==20 and result["status"]=="ok", result
+              print("Search",result,flush=True)
+          search(new)
+          started=time.monotonic()
+          db.query(m.build_sql("rollback",new,1))
+          old=state()
+          assert int(old["active"])==1 and int(old["active_count"])==21936 and int(old["generations"])==2,old
+          print("Rollback",old,"seconds",round(time.monotonic()-started,2),flush=True)
+          search(1)
+          started=time.monotonic()
+          db.query(m.build_sql("rollback",1,new))
+          last=state()
+          assert int(last["active"])==new and int(last["active_count"])==int(first["active_count"]) and int(last["original"])==21936 and int(last["generations"])==2,last
+          print("Reactivation",last,"seconds",round(time.monotonic()-started,2),flush=True)
+          search(new)
+          m.report(db)
+          PY
