@@ -399,14 +399,20 @@ python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf /
 ```
 
 Den manuella workflowen **OSM staging index maintenance** använder samma
-skript, exakt angiven checkout-SHA och stagingmiljöns befintliga
-`STAGING_SUPABASE_ACCESS_TOKEN`. En skrivkörning kräver separat uttryckligt
+skript, exakt angiven checkout-SHA och stagingmiljöns dedikerade
+`OSM_STAGING_IMPORT_ACCESS_TOKEN` (projektbegränsad till Matrundan Staging,
+SQL-querybehörighet `database_read`/`database_write` enligt aktuell PAT-modell).
+Migrationstokenen `STAGING_SUPABASE_ACCESS_TOKEN` får inte återanvändas här:
+Management API query gav HTTP 403 i både oktober och november. En skrivskyddad
+SQL-preflight körs före nedladdning. En skrivkörning kräver separat uttryckligt
 staginggodkännande, motsvarande bekräftelse
 (`REFRESH_OSM_STAGING_512`, `ROLLBACK_OSM_STAGING_512`,
 `PRUNE_OSM_STAGING_512` eller `DISCARD_OSM_STAGING_512`) och observerad
 aktiv generation. Workflowen har ingen schedule eller automatisk skrivtrigger.
-Under PR-iteration kan en separat godkänd engångskörning anropa den granskade
-workflowen med exakt SHA; en sådan trigger är inte produktkod.
+Under PR-iteration kan ett separat godkänt engångsjobb köra exakt granskad
+skriptversion med samma miljö och preflight; en sådan trigger är inte produktkod.
+Använd kortlivad importtoken och återkalla den när den inte längre behövs.
+Förnya den i GitHub Environment `staging`, aldrig i kod eller chatt.
 
 Importen bygger osynligt i en separat generation, i idempotenta batcher om
 högst 175 objekt. Samma källhash kan återupptas; en annan källhash får inte

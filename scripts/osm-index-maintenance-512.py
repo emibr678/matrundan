@@ -95,7 +95,7 @@ def prepare(pbf):
 
 
 def staging_database(action):
-    # Reuse the existing scoped staging Management API token and fixed project.
+    # Use the dedicated project-scoped OSM import token; never the migration PAT.
     # Each request contains exactly one DO statement or one read-only SELECT.
     expected = {
         "GITHUB_REPOSITORY": "emibr678/matrundan",
@@ -105,7 +105,18 @@ def staging_database(action):
     for key, value in expected.items():
         if os.environ.get(key) != value:
             raise RuntimeError(f"Safety guard failed: {key}")
-    return importer.Database(os.environ.get("STAGING_SUPABASE_ACCESS_TOKEN", ""))
+    return importer.Database(os.environ.get("OSM_STAGING_IMPORT_ACCESS_TOKEN", ""))
+
+
+def preflight(db, expected_active):
+    row = db.single("""
+      SELECT c.generation_id AS active,
+        (SELECT count(*) FROM osm_staging.places WHERE generation_id=c.generation_id) AS places
+      FROM osm_staging.current_generation c WHERE singleton;
+    """)
+    if int(row["active"]) != expected_active or int(row["places"]) < 15000:
+        raise RuntimeError("Active index changed or incomplete; no writes")
+    print("Read-only OSM staging SQL preflight passed", flush=True)
 
 
 def report(db):
@@ -126,8 +137,16 @@ def main():
     parser.add_argument("--target", type=int)
     parser.add_argument("--pbf", type=Path)
     parser.add_argument("--apply", action="store_true", help="Explicitly approved staging only")
+    parser.add_argument("--preflight", action="store_true", help="Read-only staging SQL access check")
     args = parser.parse_args()
+    if args.preflight:
+        if args.apply or args.pbf:
+            parser.error("--preflight is read-only and does not accept --apply or --pbf")
+        preflight(staging_database(args.action), args.expected_active)
+        return
     db = staging_database(args.action) if args.apply else None
+    if db:
+        preflight(db, args.expected_active)
     if args.action == "refresh":
         if not args.pbf or args.target is not None:
             parser.error("refresh requires --pbf and no --target")

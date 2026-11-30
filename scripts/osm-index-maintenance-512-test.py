@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+from unittest.mock import patch
 
 root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("maintenance",root/"scripts/osm-index-maintenance-512.py")
@@ -13,6 +14,23 @@ assert spec and spec.loader
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 assert os.environ.get("PGHOST") == "localhost" and os.environ.get("PGDATABASE") == "osm_poc"
+
+# A migration credential alone must never be accepted for OSM data writes.
+env={"GITHUB_REPOSITORY":"emibr678/matrundan",
+     "STAGING_SUPABASE_PROJECT_ID":m.PROJECT,
+     "OSM_INDEX_CONFIRMATION":"REFRESH_OSM_STAGING_512",
+     "STAGING_SUPABASE_ACCESS_TOKEN":"synthetic-migration-only"}
+with patch.dict(os.environ,env,clear=True):
+    try:
+        m.staging_database("refresh")
+        raise AssertionError("Migration token was accepted")
+    except RuntimeError as exc:
+        assert "Missing dedicated" in str(exc)
+with patch.dict(os.environ,dict(env,OSM_STAGING_IMPORT_ACCESS_TOKEN="synthetic-osm"),clear=True):
+    db=m.staging_database("refresh")
+    assert db.token=="synthetic-osm"
+    assert m.PROJECT in db.url
+print("Dedicated OSM credential guard passed")
 
 def run(sql, error=None):
     p = subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1","-At"], input=sql,

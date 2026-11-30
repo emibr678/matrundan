@@ -24,23 +24,6 @@ on:
         description: Empty for offline preparation; exact approved staging operation otherwise
         type: string
         default: ''
-  workflow_call:
-    inputs:
-      action:
-        type: string
-        required: true
-      expected_sha:
-        type: string
-        required: true
-      expected_active:
-        type: string
-        required: true
-      target:
-        type: string
-        default: ''
-      confirmation:
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -81,6 +64,14 @@ jobs:
             *) exit 1 ;;
           esac
           [[ -z "$OSM_INDEX_CONFIRMATION" || "$OSM_INDEX_CONFIRMATION" == "${ACTION^^}_OSM_STAGING_512" ]]
+      - name: Check dedicated staging SQL access before downloading
+        if: inputs.confirmation != ''
+        env:
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/osm-index-maintenance-512.py "$ACTION" --expected-active "$EXPECTED_ACTIVE" --preflight
       - name: Obtain public OSM snapshot
         if: inputs.action == 'refresh'
         shell: bash
@@ -104,7 +95,7 @@ jobs:
       - name: Apply only the explicitly confirmed staging data operation
         if: inputs.confirmation != ''
         env:
-          STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
