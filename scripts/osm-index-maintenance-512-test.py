@@ -44,28 +44,42 @@ rows=[{"osm_type":"node","osm_id":i,"name":f"Fixture {i}","amenity":"restaurant"
        "shop":"","cuisine_raw":"pasta","source_tags":{"cuisine":"pasta"},
        "geometry_json":{"type":"Point","coordinates":[18.0+i*0.000001,59.3]}}
       for i in range(1,18001)]
-# Check failure leaves no new generation or partially imported rows.
+# Check failure never changes the active generation; staged rows remain invisible.
 bad=[dict(r, cuisine_raw="") for r in rows]
-run(m.build_sql("refresh",1,rows=bad,source_hash="b"*64,source_time=stamp(2)),
-    "coverage loss")
+# The source is staged but never activated; an explicit discard cleans only the building snapshot.
+try:
+    m.refresh(run,1,bad,"b"*64,stamp(2))
+    raise RuntimeError("Coverage guard unexpectedly accepted")
+except AssertionError as e:
+    assert "coverage loss" in str(e), e
 assert active()=="1"
+pending=int(run("SELECT id FROM osm_staging.generations WHERE status=\x27building\x27;"))
+assert run("SELECT count(*) FROM osm_staging.generations;")=="2"
+run(m.build_sql("discard",1,pending))
 assert run("SELECT count(*) FROM osm_staging.generations;")=="1"
 area='[{"id":"a","mode":"point","lat":59.3,"lng":18.0}]'
 direct='[{"conceptId":"pasta","cuisineTokens":["pasta"],"amenities":[],"shops":[]}]'
 query=f"public.osm_staging_search_v2('{area}',5,'{direct}','[]',20"
 claim="SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);"
 cursor=run(claim+f"SELECT ({query}))->'cursor';").splitlines()[-1]
-run(m.build_sql("refresh",1,rows=rows,source_hash="c"*64,source_time=stamp(2)))
+scope=dict(expected_count=len(rows),source_hash="c"*64,source_time=stamp(2))
+run(m.build_sql("begin",1,**scope))
+run(m.build_sql("begin",1,**scope))
+run(m.build_sql("append",1,rows=rows[:175],**scope))
+run(m.build_sql("append",1,rows=rows[:175],**scope))
+assert run("SELECT count(*) FROM osm_staging.places WHERE generation_id=(SELECT id FROM osm_staging.generations WHERE status='building');")=="175"
+assert active()=="1"
+m.refresh(run,1,rows,"c"*64,stamp(2))
 second=int(active())
 assert second!=1
 assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
-run(m.build_sql("refresh",second,rows=rows,source_hash="c"*64,source_time=stamp(2)),
+run(m.build_sql("begin",second,expected_count=len(rows),source_hash="c"*64,source_time=stamp(2)),
     "duplicate or non-newer")
 run(m.build_sql("rollback",second,1))
 assert active()=="1"
-run(m.build_sql("refresh",1,rows=rows,source_hash="d"*64,source_time=stamp(1)))
+m.refresh(run,1,rows,"d"*64,stamp(1))
 third=int(active())
-run(m.build_sql("refresh",third,rows=rows,source_hash="e"*64,source_time=stamp(0)),
+run(m.build_sql("begin",third,expected_count=len(rows),source_hash="e"*64,source_time=stamp(0)),
     "Retention cap")
 run(m.build_sql("prune",third,second),"Retention grace")
 run("UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE status='active';")

@@ -1,5 +1,6 @@
 -- Operator-only refresh/rollback/retention. Included by osm-index-maintenance-512.py.
--- Never installed as an app RPC. All changes are inside one transaction.
+-- Never installed as an app RPC. Each operation is one SQL statement/transaction.
+-- The build is invisible to search until the final validated pointer switch.
 DO $maintenance$
 DECLARE
   cfg record;
@@ -11,7 +12,12 @@ DECLARE
   oldest bigint;
   active_validated timestamptz;
 BEGIN
-  SELECT * INTO STRICT cfg FROM pg_temp.osm_maintenance_config;
+  PERFORM set_config('search_path','pg_catalog',true);
+  PERFORM set_config('lock_timeout','15s',true);
+  SELECT * INTO STRICT cfg FROM jsonb_to_record(
+    convert_from(decode('__CONFIG__','base64'),'UTF8')::jsonb
+  ) AS c(action text,expected_active bigint,target bigint,source_hash text,
+         source_time timestamptz,expected_count integer);
   PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
   IF (SELECT generation_id FROM osm_staging.current_generation WHERE singleton)
        IS DISTINCT FROM cfg.expected_active THEN
@@ -24,7 +30,12 @@ BEGIN
     WHERE generation_id=cfg.expected_active;
   IF old_count < 15000 THEN RAISE EXCEPTION 'Active index is incomplete'; END IF;
 
-  IF cfg.action='refresh' THEN
+  IF cfg.action IN ('begin','append','finish') THEN
+    SELECT id INTO next_id FROM osm_staging.generations
+      WHERE source_sha256=cfg.source_hash AND source_timestamp=cfg.source_time
+        AND expected_count=cfg.expected_count AND status='building';
+    IF cfg.action='begin' AND next_id IS NOT NULL THEN RETURN; END IF;
+    IF cfg.action='begin' THEN
     IF (SELECT count(*) FROM osm_staging.generations) >= 3 THEN
       RAISE EXCEPTION 'Retention cap reached; review retained generations';
     END IF;
@@ -45,11 +56,14 @@ BEGIN
       (source_timestamp,source_sha256,importer_version,status,expected_count)
     VALUES (cfg.source_time,cfg.source_hash,'refresh-512-v1','building',cfg.expected_count)
     RETURNING id INTO next_id;
+    RETURN;
+    END IF;
+    IF next_id IS NULL THEN RAISE EXCEPTION 'No matching building generation'; END IF;
+    IF cfg.action='append' THEN
 
     WITH source AS (
-      SELECT r.* FROM pg_temp.osm_maintenance_payload p
-      CROSS JOIN LATERAL jsonb_to_recordset(
-        convert_from(decode(p.encoded,'base64'),'UTF8')::jsonb
+      SELECT r.* FROM jsonb_to_recordset(
+        convert_from(decode('__PAYLOAD__','base64'),'UTF8')::jsonb
       ) AS r(osm_type text,osm_id bigint,name text,amenity text,shop text,
              cuisine_raw text,source_tags jsonb,geometry_json jsonb)
     ), shapes AS (
@@ -72,7 +86,13 @@ BEGIN
       point::extensions.geography
     FROM valid
     WHERE extensions.st_x(point) BETWEEN 10 AND 25
-      AND extensions.st_y(point) BETWEEN 55 AND 70;
+      AND extensions.st_y(point) BETWEEN 55 AND 70
+    ON CONFLICT (generation_id,osm_type,osm_id) DO NOTHING;
+    IF (SELECT count(*) FROM osm_staging.places WHERE generation_id=next_id)>cfg.expected_count THEN
+      RAISE EXCEPTION 'Building generation exceeds expected count';
+    END IF;
+    RETURN;
+    END IF;
 
     SELECT count(*) INTO new_count FROM osm_staging.places WHERE generation_id=next_id;
     IF new_count<>cfg.expected_count THEN
@@ -120,7 +140,17 @@ BEGIN
     IF pg_database_size(current_database())>=400000000 THEN
       RAISE EXCEPTION 'Conservative database capacity guard failed';
     END IF;
+  ELSIF cfg.action='discard' THEN
+    IF NOT EXISTS (SELECT 1 FROM osm_staging.generations
+      WHERE id=cfg.target AND status='building') THEN
+      RAISE EXCEPTION 'Only an unfinished building generation may be discarded';
+    END IF;
+    DELETE FROM osm_staging.generations WHERE id=cfg.target AND status='building';
+    RETURN;
   ELSIF cfg.action='rollback' THEN
+    IF EXISTS (SELECT 1 FROM osm_staging.generations WHERE status='building') THEN
+      RAISE EXCEPTION 'Review unfinished generation before rollback';
+    END IF;
     next_id:=cfg.target;
     SELECT status,expected_count INTO target_status,target_expected
       FROM osm_staging.generations WHERE id=next_id AND validated_at IS NOT NULL;
@@ -155,11 +185,3 @@ BEGIN
 END;
 $maintenance$;
 
-SELECT jsonb_build_object(
-  'active',(SELECT generation_id FROM osm_staging.current_generation WHERE singleton),
-  'generations',(SELECT jsonb_agg(jsonb_build_object('id',id,'status',status,
-    'source_timestamp',source_timestamp,'expected_count',expected_count) ORDER BY id)
-    FROM osm_staging.generations),
-  'places_bytes',pg_total_relation_size('osm_staging.places'),
-  'database_bytes',pg_database_size(current_database())
-);

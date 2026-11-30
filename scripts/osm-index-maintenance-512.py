@@ -29,40 +29,43 @@ importer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(importer)
 
 
-def build_sql(action, expected_active, target=None, rows=None, source_hash=None, source_time=None):
-    if action not in ("refresh", "rollback", "prune"):
+def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
+              source_time=None, expected_count=None):
+    if action not in ("begin", "append", "finish", "rollback", "prune", "discard"):
         raise ValueError("Unknown action")
     if type(expected_active) is not int or expected_active <= 0:
         raise ValueError("Invalid expected active generation")
-    if action == "refresh":
-        if target is not None or not rows or not re.fullmatch(r"[0-9a-f]{64}", source_hash or ""):
+    if action in ("begin", "append", "finish"):
+        if target is not None or not re.fullmatch(r"[0-9a-f]{64}", source_hash or ""):
             raise ValueError("Invalid refresh arguments")
         if not re.fullmatch(r"20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z", source_time or ""):
             raise ValueError("Invalid source timestamp")
         dt.datetime.fromisoformat(source_time.replace("Z", "+00:00"))
+        if type(expected_count) is not int or not 18000 <= expected_count <= 40000:
+            raise ValueError("Unexpected source count")
+        if action == "append" and not 1 <= len(rows or []) <= 175:
+            raise ValueError("Unexpected batch size")
+        if action != "append" and rows:
+            raise ValueError("Only append accepts payload")
     elif type(target) is not int or target <= 0 or target == expected_active:
         raise ValueError("Invalid retained generation")
-    hash_sql = f"'{source_hash}'" if action == "refresh" else "NULL"
-    time_sql = f"'{source_time}'::timestamptz" if action == "refresh" else "NULL"
-    count = len(rows) if action == "refresh" else "NULL"
-    parts = [
-        "BEGIN; SET LOCAL search_path=pg_catalog; SET LOCAL lock_timeout='15s'; "
-        "SET LOCAL statement_timeout='10min';",
-        "CREATE TEMP TABLE osm_maintenance_config(action text, expected_active bigint, "
-        "target bigint, source_hash text, source_time timestamptz, expected_count integer) "
-        "ON COMMIT DROP;",
-        f"INSERT INTO pg_temp.osm_maintenance_config VALUES ('{action}',{expected_active},"
-        f"{target if target is not None else 'NULL'},{hash_sql},{time_sql},{count});",
-        "CREATE TEMP TABLE osm_maintenance_payload(encoded text) ON COMMIT DROP;",
-    ]
-    if action == "refresh":
-        parts.append("COPY pg_temp.osm_maintenance_payload FROM STDIN;")
-        for start in range(0, len(rows), 175):
-            data = json.dumps(rows[start:start+175], ensure_ascii=False, separators=(",", ":"))
-            parts.append(base64.b64encode(data.encode("utf-8")).decode("ascii"))
-        parts.append(r"\.")
-    parts.extend([SQL.read_text(encoding="utf-8"), "COMMIT;"])
-    return "\n".join(parts) + "\n"
+    def encode(value):
+        return base64.b64encode(json.dumps(value, ensure_ascii=False,
+            separators=(",", ":")).encode("utf-8")).decode("ascii")
+    cfg = dict(action=action, expected_active=expected_active, target=target,
+               source_hash=source_hash, source_time=source_time, expected_count=expected_count)
+    return SQL.read_text(encoding="utf-8").replace("__CONFIG__", encode(cfg)).replace(
+        "__PAYLOAD__", encode(rows or []))
+
+
+def refresh(query, expected_active, rows, digest, timestamp, progress=False):
+    scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows))
+    query(build_sql("begin", expected_active, **scope))
+    for start in range(0, len(rows), 175):
+        query(build_sql("append", expected_active, rows=rows[start:start+175], **scope))
+        if progress and (start+175 >= len(rows) or (start+175) % 1750 == 0):
+            print(f"Processed {min(start+175,len(rows))}/{len(rows)} source rows", flush=True)
+    query(build_sql("finish", expected_active, **scope))
 
 
 def prepare(pbf):
@@ -91,10 +94,9 @@ def prepare(pbf):
         return importer.parse_csv(csv), sha.hexdigest(), timestamp
 
 
-def execute_staging(sql, action):
-    # The direct staging connection must be configured separately and verified.
-    # No connection string, host override, service file or production credential
-    # is accepted. TLS verifies the exact staging hostname.
+def staging_database(action):
+    # Reuse the existing scoped staging Management API token and fixed project.
+    # Each request contains exactly one DO statement or one read-only SELECT.
     expected = {
         "GITHUB_REPOSITORY": "emibr678/matrundan",
         "STAGING_SUPABASE_PROJECT_ID": PROJECT,
@@ -103,38 +105,45 @@ def execute_staging(sql, action):
     for key, value in expected.items():
         if os.environ.get(key) != value:
             raise RuntimeError(f"Safety guard failed: {key}")
-    if not os.environ.get("PGPASSWORD") or not os.environ.get("PGSSLROOTCERT"):
-        raise RuntimeError("Dedicated staging connection/TLS root not configured")
-    env = {k: os.environ[k] for k in ("PATH", "PGPASSWORD", "PGSSLROOTCERT") if k in os.environ}
-    env["PGCONNECT_TIMEOUT"] = "10"
-    conn = f"host=db.{PROJECT}.supabase.co port=5432 dbname=postgres user=postgres sslmode=verify-full"
-    subprocess.run(["psql", "-X", "-w", "-v", "ON_ERROR_STOP=1", "-d", conn],
-        input=sql, text=True, env=env, check=True, timeout=900)
+    return importer.Database(os.environ.get("STAGING_SUPABASE_ACCESS_TOKEN", ""))
+
+
+def report(db):
+    print(json.dumps(db.single("""
+      SELECT (SELECT generation_id FROM osm_staging.current_generation WHERE singleton) AS active,
+        (SELECT jsonb_agg(jsonb_build_object('id',id,'status',status,
+          'source_timestamp',source_timestamp,'expected_count',expected_count) ORDER BY id)
+          FROM osm_staging.generations) AS generations,
+        pg_total_relation_size('osm_staging.places') AS places_bytes,
+        pg_database_size(current_database()) AS database_bytes;
+    """), ensure_ascii=False))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("refresh", "rollback", "prune"))
+    parser.add_argument("action", choices=("refresh", "rollback", "prune", "discard"))
     parser.add_argument("--expected-active", type=int, required=True)
     parser.add_argument("--target", type=int)
     parser.add_argument("--pbf", type=Path)
     parser.add_argument("--apply", action="store_true", help="Explicitly approved staging only")
     args = parser.parse_args()
+    db = staging_database(args.action) if args.apply else None
     if args.action == "refresh":
         if not args.pbf or args.target is not None:
             parser.error("refresh requires --pbf and no --target")
         rows, digest, timestamp = prepare(args.pbf)
-        sql = build_sql(args.action, args.expected_active, rows=rows,
-                        source_hash=digest, source_time=timestamp)
         print(json.dumps({"source_sha256": digest, "source_timestamp": timestamp,
-                          "rows": len(rows), "sql_bytes": len(sql.encode("utf-8")),
-                          "apply": args.apply}))
+                          "rows": len(rows), "apply": args.apply}))
+        if db:
+            refresh(db.query, args.expected_active, rows, digest, timestamp, progress=True)
     else:
         if args.pbf:
             parser.error("rollback/prune do not accept a PBF")
         sql = build_sql(args.action, args.expected_active, args.target)
-    if args.apply:
-        execute_staging(sql, args.action)
+        if db:
+            db.query(sql)
+    if db:
+        report(db)
     else:
         print("Offline plan only; no database connection or write.")
 
