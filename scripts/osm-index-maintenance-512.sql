@@ -1,0 +1,165 @@
+-- Operator-only refresh/rollback/retention. Included by osm-index-maintenance-512.py.
+-- Never installed as an app RPC. All changes are inside one transaction.
+DO $maintenance$
+DECLARE
+  cfg record;
+  old_count bigint;
+  new_count bigint;
+  next_id bigint;
+  target_status text;
+  target_expected integer;
+  oldest bigint;
+  active_validated timestamptz;
+BEGIN
+  SELECT * INTO STRICT cfg FROM pg_temp.osm_maintenance_config;
+  PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
+  IF (SELECT generation_id FROM osm_staging.current_generation WHERE singleton)
+       IS DISTINCT FROM cfg.expected_active THEN
+    RAISE EXCEPTION 'Active generation changed; inspect before retry';
+  END IF;
+  SELECT validated_at INTO active_validated FROM osm_staging.generations
+    WHERE id=cfg.expected_active AND status='active';
+  IF active_validated IS NULL THEN RAISE EXCEPTION 'Invalid active generation'; END IF;
+  SELECT count(*) INTO old_count FROM osm_staging.places
+    WHERE generation_id=cfg.expected_active;
+  IF old_count < 15000 THEN RAISE EXCEPTION 'Active index is incomplete'; END IF;
+
+  IF cfg.action='refresh' THEN
+    IF (SELECT count(*) FROM osm_staging.generations) >= 3 THEN
+      RAISE EXCEPTION 'Retention cap reached; review retained generations';
+    END IF;
+    IF EXISTS (SELECT 1 FROM osm_staging.generations
+      WHERE status IN ('building','validated') OR source_sha256=cfg.source_hash
+        OR source_timestamp>=cfg.source_time) THEN
+      RAISE EXCEPTION 'Unfinished, duplicate or non-newer snapshot';
+    END IF;
+    IF cfg.source_time > now()+interval '1 hour'
+      OR cfg.source_time < now()-interval '14 days'
+      OR cfg.expected_count NOT BETWEEN 18000 AND 40000
+      OR cfg.expected_count < old_count*0.75
+      OR cfg.expected_count > old_count*1.5
+      OR pg_database_size(current_database()) >= 350000000 THEN
+      RAISE EXCEPTION 'Source freshness, count or capacity guard failed';
+    END IF;
+    INSERT INTO osm_staging.generations
+      (source_timestamp,source_sha256,importer_version,status,expected_count)
+    VALUES (cfg.source_time,cfg.source_hash,'refresh-512-v1','building',cfg.expected_count)
+    RETURNING id INTO next_id;
+
+    WITH source AS (
+      SELECT r.* FROM pg_temp.osm_maintenance_payload p
+      CROSS JOIN LATERAL jsonb_to_recordset(
+        convert_from(decode(p.encoded,'base64'),'UTF8')::jsonb
+      ) AS r(osm_type text,osm_id bigint,name text,amenity text,shop text,
+             cuisine_raw text,source_tags jsonb,geometry_json jsonb)
+    ), shapes AS (
+      SELECT *,extensions.st_geomfromgeojson(geometry_json::text) AS geom FROM source
+    ), valid AS (
+      SELECT *,extensions.st_pointonsurface(geom) AS point FROM shapes
+      WHERE geom IS NOT NULL AND NOT extensions.st_isempty(geom)
+        AND extensions.st_isvalid(geom) AND extensions.st_srid(geom)=4326
+        AND (amenity IN ('restaurant','fast_food','cafe','pub','bar','food_court',
+                         'biergarten','ice_cream') OR shop='bakery')
+    )
+    INSERT INTO osm_staging.places
+      (generation_id,osm_type,osm_id,name,amenity,shop,cuisine_raw,cuisine_tokens,
+       source_tags,geometry_approximate,location)
+    SELECT next_id,osm_type,osm_id,name,amenity,shop,cuisine_raw,
+      ARRAY(SELECT DISTINCT replace(trim(lower(token)),' ','_')
+        FROM unnest(string_to_array(coalesce(cuisine_raw,''),';')) AS token
+        WHERE trim(token)<>''),
+      source_tags,(geometry_json->>'type') NOT IN ('Point','Polygon','MultiPolygon'),
+      point::extensions.geography
+    FROM valid
+    WHERE extensions.st_x(point) BETWEEN 10 AND 25
+      AND extensions.st_y(point) BETWEEN 55 AND 70;
+
+    SELECT count(*) INTO new_count FROM osm_staging.places WHERE generation_id=next_id;
+    IF new_count<>cfg.expected_count THEN
+      RAISE EXCEPTION 'Incomplete import: % of %',new_count,cfg.expected_count;
+    END IF;
+    IF (SELECT count(*) FROM osm_staging.places a
+        JOIN osm_staging.places b USING(osm_type,osm_id)
+        WHERE a.generation_id=cfg.expected_active AND b.generation_id=next_id)
+       < old_count*0.65 THEN
+      RAISE EXCEPTION 'Unexpected national identity loss';
+    END IF;
+    -- Evolving quality gates, not fixed restaurant IDs. Compare large category
+    -- and geographic cohorts; tolerate legitimate small/local changes.
+    IF EXISTS (
+      WITH cohorts AS (
+        SELECT generation_id,'category:'||coalesce(nullif(amenity,''),'shop:'||shop) AS key,
+          count(*) AS n FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id) GROUP BY 1,2
+        UNION ALL
+        SELECT generation_id,'cell:'||floor(extensions.st_x(location::extensions.geometry)/2)
+          ||':'||floor(extensions.st_y(location::extensions.geometry)/2),
+          count(*) FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id) GROUP BY 1,2
+        UNION ALL
+        SELECT generation_id,'named',count(*) FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id) AND btrim(name)<>''
+          GROUP BY 1
+        UNION ALL
+        SELECT generation_id,'cuisine',count(*) FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id) AND cardinality(cuisine_tokens)>0
+          GROUP BY 1
+        UNION ALL
+        SELECT generation_id,'vegan-only',count(*) FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id)
+            AND source_tags->>'diet:vegan'='only' GROUP BY 1
+        UNION ALL
+        SELECT generation_id,'vegetarian-only',count(*) FROM osm_staging.places
+          WHERE generation_id IN (cfg.expected_active,next_id)
+            AND source_tags->>'diet:vegetarian'='only' GROUP BY 1
+      )
+      SELECT 1 FROM cohorts a LEFT JOIN cohorts b ON b.key=a.key AND b.generation_id=next_id
+      WHERE a.generation_id=cfg.expected_active AND a.n>=100
+        AND coalesce(b.n,0)<a.n*0.75
+    ) THEN RAISE EXCEPTION 'Category, geography or tag coverage loss'; END IF;
+    IF pg_database_size(current_database())>=400000000 THEN
+      RAISE EXCEPTION 'Conservative database capacity guard failed';
+    END IF;
+  ELSIF cfg.action='rollback' THEN
+    next_id:=cfg.target;
+    SELECT status,expected_count INTO target_status,target_expected
+      FROM osm_staging.generations WHERE id=next_id AND validated_at IS NOT NULL;
+    SELECT count(*) INTO new_count FROM osm_staging.places WHERE generation_id=next_id;
+    IF target_status IS DISTINCT FROM 'retired' OR new_count<15000
+      OR (target_expected IS NOT NULL AND new_count<>target_expected) THEN
+      RAISE EXCEPTION 'Rollback target is not a complete retained generation';
+    END IF;
+  ELSIF cfg.action='prune' THEN
+    -- Separate explicit operator action. Keep active + most recent retained
+    -- generation, and allow at least seven days since the last switch.
+    IF active_validated>now()-interval '7 days'
+      OR (SELECT count(*) FROM osm_staging.generations WHERE status='retired')<>2 THEN
+      RAISE EXCEPTION 'Retention grace or retained generation count prevents pruning';
+    END IF;
+    SELECT id INTO oldest FROM osm_staging.generations WHERE status='retired'
+      ORDER BY validated_at,id LIMIT 1;
+    IF oldest IS DISTINCT FROM cfg.target THEN
+      RAISE EXCEPTION 'Only the oldest retired generation may be pruned';
+    END IF;
+    DELETE FROM osm_staging.generations WHERE id=oldest AND status='retired';
+    RETURN;
+  ELSE
+    RAISE EXCEPTION 'Unknown index maintenance operation';
+  END IF;
+
+  -- Validation and pointer switch are atomic. Existing cursors can keep using
+  -- the retired snapshot. Update validated_at to record the most recent switch.
+  UPDATE osm_staging.generations SET status='retired' WHERE id=cfg.expected_active;
+  UPDATE osm_staging.generations SET status='active',validated_at=now() WHERE id=next_id;
+  UPDATE osm_staging.current_generation SET generation_id=next_id WHERE singleton;
+END;
+$maintenance$;
+
+SELECT jsonb_build_object(
+  'active',(SELECT generation_id FROM osm_staging.current_generation WHERE singleton),
+  'generations',(SELECT jsonb_agg(jsonb_build_object('id',id,'status',status,
+    'source_timestamp',source_timestamp,'expected_count',expected_count) ORDER BY id)
+    FROM osm_staging.generations),
+  'places_bytes',pg_total_relation_size('osm_staging.places'),
+  'database_bytes',pg_database_size(current_database())
+);

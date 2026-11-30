@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Disposable PostgreSQL integration contract. Never use real credentials."""
+import datetime as dt
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+
+root = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("maintenance",root/"scripts/osm-index-maintenance-512.py")
+assert spec and spec.loader
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+assert os.environ.get("PGHOST") == "localhost" and os.environ.get("PGDATABASE") == "osm_poc"
+
+def run(sql, error=None):
+    p = subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1","-At"], input=sql,
+                       text=True,capture_output=True)
+    if error is not None:
+        assert p.returncode and error in p.stderr, p.stderr
+    else:
+        assert not p.returncode, p.stderr
+    return p.stdout.strip()
+
+def active():
+    return run("SELECT generation_id FROM osm_staging.current_generation;")
+
+def stamp(days):
+    return (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+# Existing v1/v2 schemas, synthetic national baseline with no fixed reference IDs.
+run("""
+INSERT INTO osm_staging.generations(source_timestamp,source_sha256,importer_version,
+ status,expected_count,validated_at) VALUES(now()-interval '3 days',repeat('a',64),'fixture',
+ 'active',18000,now()-interval '3 days');
+INSERT INTO osm_staging.current_generation VALUES(true,1);
+INSERT INTO osm_staging.places(generation_id,osm_type,osm_id,name,amenity,cuisine_raw,
+ cuisine_tokens,location,source_tags)
+SELECT 1,'node',i,'Fixture '||i,'restaurant','pasta',ARRAY['pasta'],
+ extensions.st_setsrid(extensions.st_makepoint(18.0+i*0.000001,59.3),4326)::extensions.geography,
+ '{"cuisine":"pasta"}'::jsonb FROM generate_series(1,18000) i;
+""")
+rows=[{"osm_type":"node","osm_id":i,"name":f"Fixture {i}","amenity":"restaurant",
+       "shop":"","cuisine_raw":"pasta","source_tags":{"cuisine":"pasta"},
+       "geometry_json":{"type":"Point","coordinates":[18.0+i*0.000001,59.3]}}
+      for i in range(1,18001)]
+# Check failure leaves no new generation or partially imported rows.
+bad=[dict(r, cuisine_raw="") for r in rows]
+run(m.build_sql("refresh",1,rows=bad,source_hash="b"*64,source_time=stamp(2)),
+    "coverage loss")
+assert active()=="1"
+assert run("SELECT count(*) FROM osm_staging.generations;")=="1"
+area='[{"id":"a","mode":"point","lat":59.3,"lng":18.0}]'
+direct='[{"conceptId":"pasta","cuisineTokens":["pasta"],"amenities":[],"shops":[]}]'
+query=f"public.osm_staging_search_v2('{area}',5,'{direct}','[]',20"
+claim="SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);"
+cursor=run(claim+f"SELECT ({query}))->'cursor';").splitlines()[-1]
+run(m.build_sql("refresh",1,rows=rows,source_hash="c"*64,source_time=stamp(2)))
+second=int(active())
+assert second!=1
+assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
+run(m.build_sql("refresh",second,rows=rows,source_hash="c"*64,source_time=stamp(2)),
+    "duplicate or non-newer")
+run(m.build_sql("rollback",second,1))
+assert active()=="1"
+run(m.build_sql("refresh",1,rows=rows,source_hash="d"*64,source_time=stamp(1)))
+third=int(active())
+run(m.build_sql("refresh",third,rows=rows,source_hash="e"*64,source_time=stamp(0)),
+    "Retention cap")
+run(m.build_sql("prune",third,second),"Retention grace")
+run("UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE status='active';")
+run(m.build_sql("prune",third,second))
+assert active()==str(third)
+assert run("SELECT count(*) FROM osm_staging.generations;")=="2"
+assert run("SELECT count(*) FROM osm_staging.places WHERE generation_id=1;")=="18000"
+print("Refresh, failed validation, retained cursor, rollback, retention cap and grace passed")
