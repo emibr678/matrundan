@@ -50,24 +50,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -qq -y osmium-tool
           mkdir -p "$(dirname "$OSM_PBF")"
-          # Retry only the public source, with bounded same-run continuation.
-          # Require the observed fresh snapshot header after the transfer.
-          ok=0
-          for attempt in 1 2 3; do
-            echo "Geofabrik attempt $attempt; offset $(stat -c %s "$OSM_PBF" 2>/dev/null || echo 0)"
-            if curl --fail --location --silent --show-error --retry 0 \
-              --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
-              --continue-at - \
-              "https://download.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"; then
-              ok=1
-              break
-            fi
-            if [[ "$attempt" != 3 ]]; then sleep 15; fi
-          done
-          test "$ok" -eq 1
-          timestamp="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF")"
-          [[ "$timestamp" == "2026-11-29T21:21:19Z" ]]
-          osmium fileinfo -e "$OSM_PBF" >/dev/null
+          # Alternative official Geofabrik download server. Accept only the
+          # exact byte-for-byte national snapshot already tested in run 46364191187.
+          curl --fail --location --silent --show-error --head \
+            --connect-timeout 15 --max-time 30 \
+            "https://download-ext2.geofabrik.de/europe/sweden-latest.osm.pbf" >/dev/null
+          curl --fail --location --silent --show-error --retry 0 \
+            --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
+            "https://download-ext2.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"
+          printf '%s  %s\n' '7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b' "$OSM_PBF" | sha256sum -c -
+          [[ "$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$OSM_PBF")" == "2026-11-29T21:21:19Z" ]]
           test -s "$OSM_PBF"
       - name: Apply approved refresh using reviewed candidate script
         run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf "$OSM_PBF" --apply
