@@ -2,13 +2,14 @@
 """Bounded, operator-triggered OSM refresh, rollback and retention (#512).
 
 Default: offline preparation only. No database connection without --apply.
-No public/canonical/group writes. No scheduled live writes. A new snapshot is
+No public/canonical/group writes. Scheduled writes require explicit staging activation. A new snapshot is
 derived from the supplied Geofabrik PBF using the existing OSM-only parser.
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import datetime as dt
 import hashlib
 import importlib.util
@@ -94,6 +95,109 @@ def prepare(pbf):
         return importer.parse_csv(csv), sha.hexdigest(), timestamp
 
 
+def parser_fingerprint():
+    digest = hashlib.sha256()
+    for path in (IMPORTER, ROOT/"scripts/diagnostics/osm-staging-prepare-516.py"):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def write_bundle(pbf, folder):
+    rows, digest, timestamp = prepare(pbf)
+    build_sql("begin", 1, source_hash=digest, source_time=timestamp, expected_count=len(rows))
+    folder.mkdir(parents=True, exist_ok=True)
+    data = folder/"places.csv"
+    with data.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        for row in rows:
+            writer.writerow([row[k] for k in ("osm_type","osm_id","name","amenity","shop","cuisine_raw")]
+                + [json.dumps(row[k],ensure_ascii=False,separators=(",",":"))
+                   for k in ("source_tags","geometry_json")])
+    manifest = dict(source_sha256=digest, source_timestamp=timestamp,
+        csv_sha256=hashlib.sha256(data.read_bytes()).hexdigest(), count=len(rows),
+        parser=parser_fingerprint(), source="https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
+        license="ODbL 1.0", attribution="© OpenStreetMap contributors https://www.openstreetmap.org/copyright")
+    (folder/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    (folder/"LICENSE.txt").write_text(
+        "© OpenStreetMap contributors. ODbL 1.0. https://www.openstreetmap.org/copyright\n"
+        "Source extract: Geofabrik. Public OSM-derived food POIs only.\n",encoding="utf-8")
+    assert importer.parse_csv(data)==rows
+    return manifest
+
+
+def read_bundle(folder, now=None):
+    data = folder/"places.csv"
+    manifest_path = folder/"manifest.json"
+    if not data.is_file() or not 0<data.stat().st_size<=20_000_000:
+        raise RuntimeError("Unexpected prepared CSV size")
+    if not manifest_path.is_file() or not 0<manifest_path.stat().st_size<=8192:
+        raise RuntimeError("Unexpected manifest size")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("parser")!=parser_fingerprint() or manifest.get("license")!="ODbL 1.0":
+        raise RuntimeError("Bundle parser or license mismatch")
+    if manifest.get("source")!="https://download.geofabrik.de/europe/sweden-latest.osm.pbf":
+        raise RuntimeError("Unexpected source")
+    if manifest.get("csv_sha256")!=hashlib.sha256(data.read_bytes()).hexdigest():
+        raise RuntimeError("Prepared CSV checksum mismatch")
+    rows=importer.parse_csv(data)
+    if manifest.get("count")!=len(rows):
+        raise RuntimeError("Prepared CSV count mismatch")
+    build_sql("begin",1,source_hash=manifest.get("source_sha256"),
+        source_time=manifest.get("source_timestamp"),expected_count=len(rows))
+    stamp=dt.datetime.fromisoformat(manifest["source_timestamp"].replace("Z","+00:00"))
+    age=(now or dt.datetime.now(dt.timezone.utc))-stamp
+    if age>dt.timedelta(days=14) or age<-dt.timedelta(hours=1):
+        raise RuntimeError("Prepared snapshot freshness guard failed")
+    return rows,manifest
+
+
+def generation_state(db):
+    return db.single("""
+      SELECT c.generation_id AS active, g.source_sha256 AS active_hash,
+        to_char(g.source_timestamp AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"') AS source_time,
+        g.validated_at AS activated_at, g.expected_count AS expected_count,
+        (SELECT count(*) FROM osm_staging.places WHERE generation_id=c.generation_id) AS places,
+        (SELECT count(*) FROM osm_staging.generations) AS generations,
+        (SELECT source_sha256 FROM osm_staging.generations WHERE status='building' LIMIT 1) AS building_hash
+      FROM osm_staging.current_generation c JOIN osm_staging.generations g ON g.id=c.generation_id
+      WHERE c.singleton AND g.status='active';
+    """)
+
+
+def due_plan(state, now=None):
+    now=now or dt.datetime.now(dt.timezone.utc)
+    age=now-dt.datetime.fromisoformat(state["source_time"].replace("Z","+00:00"))
+    since=now-dt.datetime.fromisoformat(state["activated_at"].replace("Z","+00:00"))
+    if int(state["places"])<15000 or int(state["places"])!=int(state["expected_count"]):
+        raise RuntimeError("Active OSM index incomplete")
+    due=bool(state["building_hash"]) or since>=dt.timedelta(days=7) or age>=dt.timedelta(days=14)
+    if due and int(state["generations"])>=3 and not state["building_hash"]:
+        raise RuntimeError("Retention cap reached; approved oldest-retired pruning required")
+    return {"due":due,"active":state["active"],"active_hash":state["active_hash"],
+        "source_time":state["source_time"],"building_hash":state["building_hash"] or "",
+        "age_days":age.days,"freshness":"critical" if age>=dt.timedelta(days=21)
+        else "warning" if age>=dt.timedelta(days=14) else "ok"}
+
+
+def apply_bundle(db, expected_active, rows, manifest):
+    state=generation_state(db)
+    if state["active_hash"]==manifest["source_sha256"]:
+        if state["source_time"]!=manifest["source_timestamp"] or int(state["places"])!=len(rows):
+            raise RuntimeError("Active source metadata mismatch")
+        if state["building_hash"]:
+            raise RuntimeError("Unfinished building generation requires review")
+        print("Snapshot already active; no writes.",flush=True)
+        return
+    if int(state["active"])!=expected_active or manifest["source_timestamp"]<=state["source_time"]:
+        raise RuntimeError("Active generation changed or snapshot is not newer")
+    if state["building_hash"] and state["building_hash"]!=manifest["source_sha256"]:
+        raise RuntimeError("Resume requires the exact building source hash")
+    refresh(db.query,expected_active,rows,manifest["source_sha256"],manifest["source_timestamp"],progress=True)
+    final=generation_state(db)
+    if final["active_hash"]!=manifest["source_sha256"] or int(final["places"])!=len(rows):
+        raise RuntimeError("Final generation verification failed")
+
+
 def staging_database(action):
     # Use the dedicated project-scoped OSM import token; never the migration PAT.
     # Each request contains exactly one DO statement or one read-only SELECT.
@@ -133,33 +237,53 @@ def report(db):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("refresh", "rollback", "prune", "discard"))
-    parser.add_argument("--expected-active", type=int, required=True)
+    parser.add_argument("--expected-active", type=int)
     parser.add_argument("--target", type=int)
     parser.add_argument("--pbf", type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--prepare-bundle", type=Path)
+    parser.add_argument("--due-plan", action="store_true")
     parser.add_argument("--apply", action="store_true", help="Explicitly approved staging only")
     parser.add_argument("--preflight", action="store_true", help="Read-only staging SQL access check")
     args = parser.parse_args()
+    if args.due_plan:
+        if args.action!="refresh" or args.apply or args.pbf or args.bundle or args.prepare_bundle or args.target:
+            parser.error("--due-plan only reads staging state")
+        print(json.dumps(due_plan(generation_state(staging_database("refresh")))))
+        return
+    if args.prepare_bundle:
+        if args.action!="refresh" or args.apply or not args.pbf or args.bundle or args.preflight or args.target:
+            parser.error("--prepare-bundle only accepts a public PBF")
+        print(json.dumps(write_bundle(args.pbf,args.prepare_bundle)))
+        return
+    if args.expected_active is None or args.expected_active<=0:
+        parser.error("--expected-active is required for operations")
     if args.preflight:
-        if args.apply or args.pbf:
+        if args.apply or args.pbf or args.bundle:
             parser.error("--preflight is read-only and does not accept --apply or --pbf")
         preflight(staging_database(args.action), args.expected_active)
         return
     db = staging_database(args.action) if args.apply else None
-    if db:
+    if db and not args.bundle:
         preflight(db, args.expected_active)
     if args.action == "refresh":
-        if not args.pbf or args.target is not None:
-            parser.error("refresh requires --pbf and no --target")
-        rows, digest, timestamp = prepare(args.pbf)
+        if bool(args.pbf)==bool(args.bundle) or args.target is not None:
+            parser.error("refresh requires exactly one of --pbf or --bundle and no --target")
+        if args.bundle:
+            rows,manifest=read_bundle(args.bundle)
+            digest,timestamp=manifest["source_sha256"],manifest["source_timestamp"]
+        else:
+            rows,digest,timestamp=prepare(args.pbf)
+            manifest={"source_sha256":digest,"source_timestamp":timestamp}
         build_sql("begin", args.expected_active, source_hash=digest,
                   source_time=timestamp, expected_count=len(rows))
         print(json.dumps({"source_sha256": digest, "source_timestamp": timestamp,
                           "rows": len(rows), "apply": args.apply}))
         if db:
-            refresh(db.query, args.expected_active, rows, digest, timestamp, progress=True)
+            apply_bundle(db,args.expected_active,rows,manifest)
     else:
-        if args.pbf:
-            parser.error("rollback/prune do not accept a PBF")
+        if args.pbf or args.bundle:
+            parser.error("rollback/prune/discard do not accept source data")
         sql = build_sql(args.action, args.expected_active, args.target)
         if db:
             db.query(sql)

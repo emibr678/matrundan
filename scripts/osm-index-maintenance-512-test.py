@@ -95,11 +95,14 @@ print(f"Synthetic 18000-row resume: {time.monotonic()-started:.2f}s; "
       f"database bytes: {run('SELECT pg_database_size(current_database());')}")
 second=int(active())
 assert second!=1
+run(m.build_sql("finish",1,**scope)) # lost response after successful commit
+assert active()==str(second)
 run(m.build_sql("append",1,rows=rows[:175],**scope),"Active generation changed")
 assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
 run(m.build_sql("begin",second,expected_count=len(rows),source_hash="c"*64,source_time=stamp(2)),
     "duplicate or non-newer")
 run(m.build_sql("rollback",second,1))
+run(m.build_sql("rollback",second,1)) # lost response after rollback
 assert active()=="1"
 m.refresh(run,1,rows,"d"*64,stamp(1))
 third=int(active())

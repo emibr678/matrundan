@@ -12,10 +12,13 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import datetime as dt
+import email.utils
 import hashlib
 import json
 import os
 import re
+import random
 import sys
 import time
 import urllib.error
@@ -39,6 +42,24 @@ def records(payload):
     if isinstance(payload, dict) and isinstance(payload.get("result"), list):
         return payload["result"]
     raise RuntimeError("Unexpected Supabase SQL API response shape (fail closed)")
+
+
+def retry_delay(attempt, retry_after=None):
+    wait=min(35,3*(2**attempt))+random.uniform(0,1)
+    if retry_after:
+        try:
+            requested=float(retry_after)
+        except ValueError:
+            try:
+                requested=(email.utils.parsedate_to_datetime(retry_after)-
+                           dt.datetime.now(dt.timezone.utc)).total_seconds()
+            except (TypeError,ValueError,OverflowError):
+                requested=0
+        # A long server wait must stop the run, not retry too early.
+        if requested>120:
+            raise RuntimeError("SQL API Retry-After exceeds this run's retry budget")
+        wait=max(wait,requested)
+    return wait
 
 
 class Database:
@@ -72,12 +93,12 @@ class Database:
             except urllib.error.HTTPError as error:
                 if error.code in (429, 502, 503, 504) and attempt < 4:
                     # Avoid tight request bursts against Supabase Management API.
-                    time.sleep(min(35, 3 * (2 ** attempt)))
+                    time.sleep(retry_delay(attempt,error.headers.get('Retry-After') if error.headers else None))
                     continue
                 raise RuntimeError(f"Supabase SQL API refused query: HTTP {error.code}") from None
             except (TimeoutError, urllib.error.URLError) as error:
                 if attempt < 4:
-                    time.sleep(min(35, 3 * (2 ** attempt)))
+                    time.sleep(retry_delay(attempt))
                     continue
                 raise RuntimeError(f"Supabase SQL API unavailable: {type(error).__name__}") from None
         raise RuntimeError("Supabase SQL API retries exhausted")

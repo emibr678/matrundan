@@ -11,6 +11,7 @@ DECLARE
   target_expected integer;
   oldest bigint;
   active_validated timestamptz;
+  probe jsonb;
 BEGIN
   PERFORM set_config('search_path','pg_catalog',true);
   PERFORM set_config('lock_timeout','15s',true);
@@ -19,6 +20,25 @@ BEGIN
   ) AS c(action text,expected_active bigint,target bigint,source_hash text,
          source_time timestamptz,expected_count integer);
   PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
+  -- A lost HTTP response may arrive after COMMIT. Reconcile under the same
+  -- lock before checking the old pointer. A replay must never switch it twice.
+  IF cfg.action='finish' AND EXISTS (
+    SELECT 1 FROM osm_staging.current_generation c
+    JOIN osm_staging.generations g ON g.id=c.generation_id
+    WHERE c.singleton AND g.status='active'
+      AND g.source_sha256=cfg.source_hash AND g.source_timestamp=cfg.source_time
+      AND g.expected_count=cfg.expected_count
+      AND (SELECT count(*) FROM osm_staging.places WHERE generation_id=g.id)=cfg.expected_count
+      AND (g.id=cfg.expected_active OR EXISTS (
+        SELECT 1 FROM osm_staging.generations WHERE id=cfg.expected_active AND status='retired'))
+  ) THEN RETURN; END IF;
+  IF cfg.action='rollback' AND EXISTS (
+    SELECT 1 FROM osm_staging.current_generation c JOIN osm_staging.generations g
+      ON g.id=c.generation_id WHERE c.singleton AND g.id=cfg.target AND g.status='active'
+      AND g.validated_at IS NOT NULL AND g.expected_count>=15000
+      AND (SELECT count(*) FROM osm_staging.places WHERE generation_id=g.id)=g.expected_count
+      AND EXISTS (SELECT 1 FROM osm_staging.generations WHERE id=cfg.expected_active AND status='retired')
+  ) THEN RETURN; END IF;
   IF (SELECT generation_id FROM osm_staging.current_generation WHERE singleton)
        IS DISTINCT FROM cfg.expected_active THEN
     RAISE EXCEPTION 'Active generation changed; inspect before retry';
@@ -34,6 +54,8 @@ BEGIN
     SELECT id INTO next_id FROM osm_staging.generations
       WHERE source_sha256=cfg.source_hash AND source_timestamp=cfg.source_time
         AND expected_count=cfg.expected_count AND status='building';
+    IF cfg.source_time > now()+interval '1 hour' OR cfg.source_time < now()-interval '14 days'
+      THEN RAISE EXCEPTION 'Source freshness guard failed'; END IF;
     IF cfg.action='begin' AND next_id IS NOT NULL THEN RETURN; END IF;
     IF cfg.action='begin' THEN
     IF (SELECT count(*) FROM osm_staging.generations) >= 3 THEN
@@ -191,6 +213,18 @@ BEGIN
   UPDATE osm_staging.generations SET status='retired' WHERE id=cfg.expected_active;
   UPDATE osm_staging.generations SET status='active',validated_at=now() WHERE id=next_id;
   UPDATE osm_staging.current_generation SET generation_id=next_id WHERE singleton;
+  -- Verify the actual read contract before committing the new pointer.
+  -- No real user identity, group or private data is involved.
+  PERFORM set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+  probe := public.osm_staging_search_v2(
+    '[{"id":"stockholm-smoke","mode":"point","lat":59.3,"lng":18.0}]'::jsonb,10,
+    '[{"conceptId":"category:restaurang","cuisineTokens":[],"amenities":["restaurant"],"shops":[]}]'::jsonb,
+    '[]'::jsonb,20,NULL);
+  IF probe->>'status' IS DISTINCT FROM 'ok'
+    OR (probe->>'generation')::bigint IS DISTINCT FROM next_id
+    OR coalesce(jsonb_array_length(probe->'results'),0)=0 THEN
+    RAISE EXCEPTION 'Search smoke failed; pointer switch rolled back';
+  END IF;
 END;
 $maintenance$;
 
