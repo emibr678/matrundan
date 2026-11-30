@@ -13,20 +13,20 @@ jobs:
     timeout-minutes: 45
     env:
       STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
-      STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+      OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
       OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
       OSM_PBF: /tmp/osm-maintenance-512/sweden.osm.pbf
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: 3fa473a011317ef14f981e93e367e3b778cd8ddd
+          ref: d5411d3653e1651c6d80e64c8e52ec0d3e20994e
           persist-credentials: false
       - name: Verify exact candidate and read-only staging access before download
         run: |
           set -euo pipefail
-          [[ "$(git rev-parse HEAD)" == "3fa473a011317ef14f981e93e367e3b778cd8ddd" ]]
-          if [[ -z "${STAGING_SUPABASE_ACCESS_TOKEN:-}" ]]; then
-            echo "Missing staging environment token; no download or writes attempted." >&2
+          [[ "$(git rev-parse HEAD)" == "d5411d3653e1651c6d80e64c8e52ec0d3e20994e" ]]
+          if [[ -z "${OSM_STAGING_IMPORT_ACCESS_TOKEN:-}" ]]; then
+            echo "Missing dedicated OSM import token; no download or writes attempted." >&2
             exit 1
           fi
           python3 - <<'PY'
@@ -42,6 +42,8 @@ jobs:
           assert row=={"active":1,"generations":1,"places":21936},row
           print("Verified staging generation 1, preserved baseline.",flush=True)
           PY
+      - name: Verify dedicated OSM credential using reviewed preflight
+        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --preflight
       - name: Obtain public OSM snapshot
         run: |
           set -euo pipefail
@@ -62,11 +64,11 @@ jobs:
     timeout-minutes: 10
     env:
       STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
-      STAGING_SUPABASE_ACCESS_TOKEN: ${{ secrets.STAGING_SUPABASE_ACCESS_TOKEN }}
+      OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: 3fa473a011317ef14f981e93e367e3b778cd8ddd
+          ref: d5411d3653e1651c6d80e64c8e52ec0d3e20994e
           persist-credentials: false
       - name: Verify fresh snapshot, rollback and reactivate
         run: |
