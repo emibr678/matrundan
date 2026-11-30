@@ -1,6 +1,8 @@
 name: OSM staging index maintenance
 
 on:
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
     inputs:
       action:
@@ -9,7 +11,7 @@ on:
         options: [refresh, rollback, prune, discard]
         required: true
       expected_sha:
-        description: Exact reviewed 40-character candidate SHA
+        description: Exact reviewed checkout SHA
         type: string
         required: true
       expected_active:
@@ -33,11 +35,141 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  maintenance:
-    if: github.repository == 'emibr678/matrundan'
+  plan:
+    if: github.repository == 'emibr678/matrundan' && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.OSM_STAGING_REFRESH_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && inputs.action == 'refresh'))
     environment: staging
     runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      due: ${{ steps.plan.outputs.due }}
+      apply: ${{ steps.plan.outputs.apply }}
+      active: ${{ steps.plan.outputs.active }}
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'schedule' && github.sha || inputs.expected_sha }}
+      EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Validate activation and exact checkout
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ ]]
+            [[ -z "$CONFIRMATION" || "$CONFIRMATION" == REFRESH_OSM_STAGING_512 ]]
+          fi
+      - name: Read current generation and decide if due
+        id: plan
+        env:
+          OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$CONFIRMATION" == REFRESH_OSM_STAGING_512 ]]; then
+            plan="$(python3 scripts/osm-index-maintenance-512.py refresh --due-plan)"
+            apply=true
+          else
+            plan="{\"due\":true,\"active\":$EXPECTED_ACTIVE,\"source_time\":\"\",\"active_hash\":\"\",\"building_hash\":\"\",\"freshness\":\"offline\"}"
+            apply=false
+          fi
+          PLAN="$plan" APPLY="$apply" python3 - <<'PY'
+          import json,os
+          p=json.loads(os.environ["PLAN"])
+          manual=os.environ["GITHUB_EVENT_NAME"]!="schedule"
+          if manual and int(p["active"])!=int(os.environ["EXPECTED_ACTIVE"]):
+              raise RuntimeError("Active generation changed")
+          due=manual or p["due"]
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              for k,v in {"plan":json.dumps(p,separators=(",",":")),"due":str(due).lower(),
+                          "apply":os.environ["APPLY"],"active":p["active"]}.items():
+                  print(f"{k}={v}",file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out:
+              print(f"OSM generation {p['active']}; due={due}; freshness={p['freshness']}; "
+                    f"source age={p.get('age_days','n/a')} days",file=out)
+          if p["freshness"] in ("warning","critical"):
+              print(f"::warning::OSM source freshness {p['freshness']}: {p['age_days']} days")
+          PY
+  prepare:
+    needs: plan
+    if: needs.plan.outputs.due == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.validate.outputs.name }}
+    env:
+      OSM_PLAN: ${{ needs.plan.outputs.plan }}
+      BUNDLE: ${{ runner.temp }}/osm-bundle
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Locate matching prepared snapshot in trusted prior run
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/osm-index-snapshot-512.py find
+      - name: Reuse prepared artifact
+        if: steps.find.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ steps.find.outputs.name }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ env.BUNDLE }}
+      - name: Download and prepare public source
+        if: steps.find.outputs.run == ''
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y osmium-tool
+          python3 scripts/osm-index-snapshot-512.py prepare --pbf "$RUNNER_TEMP/sweden.osm.pbf" --folder "$BUNDLE"
+      - name: Validate prepared snapshot
+        id: validate
+        run: python3 scripts/osm-index-snapshot-512.py validate --folder "$BUNDLE"
+      - name: Preserve OSM-only artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ steps.validate.outputs.name }}
+          path: ${{ env.BUNDLE }}
+          if-no-files-found: error
+          retention-days: 14
+  import:
+    needs: [plan, prepare]
+    if: needs.plan.outputs.apply == 'true' && needs.plan.outputs.due == 'true'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EXPECTED_ACTIVE: ${{ needs.plan.outputs.active }}
+      BUNDLE: ${{ runner.temp }}/osm-bundle
+      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
+      OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.prepare.outputs.artifact }}
+          path: ${{ env.BUNDLE }}
+      - name: Resume or activate validated public snapshot
+        env:
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
+        run: python3 scripts/osm-index-maintenance-512.py refresh --expected-active "$EXPECTED_ACTIVE" --bundle "$BUNDLE" --apply
+  operator:
+    if: github.repository == 'emibr678/matrundan' && github.event_name == 'workflow_dispatch' && inputs.action != 'refresh'
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       ACTION: ${{ inputs.action }}
       EXPECTED_SHA: ${{ inputs.expected_sha }}
@@ -45,60 +177,23 @@ jobs:
       TARGET: ${{ inputs.target }}
       OSM_INDEX_CONFIRMATION: ${{ inputs.confirmation }}
       STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
-      OSM_PBF: /tmp/osm-maintenance-512/sweden.osm.pbf
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.expected_sha }}
           persist-credentials: false
-      - name: Verify exact reviewed operation
-        shell: bash
+      - name: Run explicit operator action only
+        env:
+          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
-          [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ ]]
-          case "$ACTION" in
-            refresh) [[ -z "$TARGET" ]] ;;
-            rollback|prune|discard) [[ "$TARGET" =~ ^[1-9][0-9]*$ ]] ;;
-            *) exit 1 ;;
-          esac
-          [[ -z "$OSM_INDEX_CONFIRMATION" || "$OSM_INDEX_CONFIRMATION" == "${ACTION^^}_OSM_STAGING_512" ]]
-      - name: Check dedicated staging SQL access before downloading
-        if: inputs.confirmation != ''
-        env:
-          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 scripts/osm-index-maintenance-512.py "$ACTION" --expected-active "$EXPECTED_ACTIVE" --preflight
-      - name: Obtain public OSM snapshot
-        if: inputs.action == 'refresh'
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -qq -y osmium-tool
-          mkdir -p "$(dirname "$OSM_PBF")"
-          curl --fail --location --silent --show-error --retry 1 --retry-connrefused \
-            --connect-timeout 30 --max-time 900 --max-filesize 1300000000 \
-            "https://download.geofabrik.de/europe/sweden-latest.osm.pbf" --output "$OSM_PBF"
-          test -s "$OSM_PBF"
-      - name: Offline plan (no database credential)
-        if: inputs.confirmation == ''
-        shell: bash
-        run: |
-          set -euo pipefail
-          args=("$ACTION" --expected-active "$EXPECTED_ACTIVE")
-          if [[ "$ACTION" == refresh ]]; then args+=(--pbf "$OSM_PBF"); else args+=(--target "$TARGET"); fi
-          python3 scripts/osm-index-maintenance-512.py "${args[@]}"
-      - name: Apply only the explicitly confirmed staging data operation
-        if: inputs.confirmation != ''
-        env:
-          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          args=("$ACTION" --expected-active "$EXPECTED_ACTIVE" --apply)
-          if [[ "$ACTION" == refresh ]]; then args+=(--pbf "$OSM_PBF"); else args+=(--target "$TARGET"); fi
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ && "$TARGET" =~ ^[1-9][0-9]*$ ]]
+          case "$ACTION" in rollback|prune|discard) ;; *) exit 1 ;; esac
+          args=("$ACTION" --expected-active "$EXPECTED_ACTIVE" --target "$TARGET")
+          if [[ -n "$OSM_INDEX_CONFIRMATION" ]]; then
+            [[ "$OSM_INDEX_CONFIRMATION" == "${ACTION^^}_OSM_STAGING_512" ]]
+            args+=(--apply)
+          fi
           python3 scripts/osm-index-maintenance-512.py "${args[@]}"
