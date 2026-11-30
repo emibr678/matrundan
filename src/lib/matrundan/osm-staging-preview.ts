@@ -130,6 +130,9 @@ export function mergeHybridPreviewResults(
     const key = result.searchIdentityKey ?? "openstreetmap:" + result.externalId;
     const existing = merged.get(key);
     if (!existing) {
+      // Unnamed OSM objects cannot be useful standalone discovery candidates.
+      // Keep the raw cursor and exact overlap evidence for a named Geoapify row.
+      if (!result.name.trim() || result.name === "Matställe utan namn") continue;
       merged.set(key, result);
       continue;
     }

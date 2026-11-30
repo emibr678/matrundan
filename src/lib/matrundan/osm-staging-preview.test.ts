@@ -97,6 +97,21 @@ describe("staging: OSM som skrivskyddad sökkälla (#512)", () => {
     expect(mergeHybridPreviewResults([geoapify], [other], "")).toHaveLength(2);
   });
 
+  test("namnlösa OSM-objekt visas inte utan en namngiven providerträff", () => {
+    const osm = osmPreviewSuggestion(
+      { ...row, name: "" },
+      "specialty:pasta",
+      "direct",
+      "a",
+      "Stockholm",
+    );
+    expect(mergeHybridPreviewResults([], [osm], "")).toEqual([]);
+    expect(mergeHybridPreviewResults([], [{ ...osm, name: "  " }], "")).toEqual([]);
+    const geo = { ...osm, name: "Verifierat namn", provider: "geoapify", externalId: "geo-id" };
+    expect(mergeHybridPreviewResults([geo], [osm], "")).toHaveLength(1);
+    expect(mergeHybridPreviewResults([geo], [osm], "")[0].name).toBe("Verifierat namn");
+  });
+
   test("Visa fler bevarar visade raders ordning även när nya kandidater rankas högre", () => {
     const first = osmPreviewSuggestion(
       { ...row, osmId: 1, name: "Först", distanceM: 2000 },

@@ -87,7 +87,7 @@ export function osmCatalogueSuggestion(
     externalId: osmPreviewKey(row),
     resultKey: "provider:openstreetmap:" + osmPreviewKey(row),
     searchIdentityKey: "osm:" + osmPreviewKey(row),
-    name: row.name || "Matställe utan namn",
+    name: row.name.trim(),
     category: osmCategory(row),
     address: "",
     city: "",
