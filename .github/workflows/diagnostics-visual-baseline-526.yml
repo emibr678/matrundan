@@ -1,0 +1,50 @@
+name: Compare previously failing visual flows on exact main and PR 526
+on:
+  push:
+    branches: [diagnostics/visual-baseline-526]
+    paths: [.github/workflows/diagnostics-visual-baseline-526.yml]
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'emibr678/matrundan'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: main
+            ref: ead5a34a717004a22c60c4ab9dd57a81d201d34f
+          - variant: candidate
+            ref: e705e5dcf49c02c12940a7b06981c8390cec2b0d
+    env:
+      EXPECTED_SHA: ${{ matrix.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22.12.0
+      - uses: ./.github/actions/setup-bun
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Same previously failing visual specs on both exact refs
+        run: |
+          bun run build
+          bunx playwright test --config=playwright.visual.config.ts \
+            tests/visual-review/group-settings.spec.ts \
+            tests/visual-review/issue-179-share-own-photo.spec.ts \
+            tests/visual-review/issue-214-participation.spec.ts \
+            tests/visual-review/issue-307-derived-review.spec.ts
+      - name: Preserve local mocked visual evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: visual-baseline-526-${{ matrix.variant }}
+          path: visual-review
+          if-no-files-found: warn
+          retention-days: 5
