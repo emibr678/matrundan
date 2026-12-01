@@ -31,7 +31,9 @@ spec.loader.exec_module(importer)
 
 
 def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
-              source_time=None, expected_count=None):
+              source_time=None, expected_count=None, rotate_retired=False):
+    if type(rotate_retired) is not bool or (rotate_retired and action!="begin"):
+        raise ValueError("Rotation only allowed when reserving a new build")
     if action not in ("begin", "append", "finish", "rollback", "prune", "discard"):
         raise ValueError("Unknown action")
     if type(expected_active) is not int or expected_active <= 0:
@@ -54,14 +56,15 @@ def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
         return base64.b64encode(json.dumps(value, ensure_ascii=False,
             separators=(",", ":")).encode("utf-8")).decode("ascii")
     cfg = dict(action=action, expected_active=expected_active, target=target,
-               source_hash=source_hash, source_time=source_time, expected_count=expected_count)
+               source_hash=source_hash, source_time=source_time, expected_count=expected_count,
+               rotate_retired=rotate_retired)
     return SQL.read_text(encoding="utf-8").replace("__CONFIG__", encode(cfg)).replace(
         "__PAYLOAD__", encode(rows or []))
 
 
-def refresh(query, expected_active, rows, digest, timestamp, progress=False):
+def refresh(query, expected_active, rows, digest, timestamp, progress=False, rotate_retired=False):
     scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows))
-    query(build_sql("begin", expected_active, **scope))
+    query(build_sql("begin", expected_active, rotate_retired=rotate_retired, **scope))
     for start in range(0, len(rows), 175):
         query(build_sql("append", expected_active, rows=rows[start:start+175], **scope))
         if progress and (start+175 >= len(rows) or (start+175) % 1750 == 0):
@@ -158,6 +161,8 @@ def generation_state(db):
         g.validated_at AS activated_at, g.expected_count AS expected_count,
         (SELECT count(*) FROM osm_staging.places WHERE generation_id=c.generation_id) AS places,
         (SELECT count(*) FROM osm_staging.generations) AS generations,
+        (SELECT count(*) FROM osm_staging.generations WHERE status='retired') AS retired_count,
+        (SELECT count(*) FROM osm_staging.generations WHERE status='building') AS building_count,
         (SELECT source_sha256 FROM osm_staging.generations WHERE status='building' LIMIT 1) AS building_hash
       FROM osm_staging.current_generation c JOIN osm_staging.generations g ON g.id=c.generation_id
       WHERE c.singleton AND g.status='active';
@@ -171,11 +176,19 @@ def due_plan(state, now=None):
     if int(state["places"])<15000 or int(state["places"])!=int(state["expected_count"]):
         raise RuntimeError("Active OSM index incomplete")
     due=bool(state["building_hash"]) or since>=dt.timedelta(days=7) or age>=dt.timedelta(days=14)
-    if due and int(state["generations"])>=3 and not state["building_hash"]:
-        raise RuntimeError("Retention cap reached; approved oldest-retired pruning required")
+    generations=int(state["generations"])
+    retired=int(state["retired_count"])
+    building=int(state["building_count"])
+    if (generations>3 or building>1 or generations!=1+retired+building
+        or bool(building)!=bool(state["building_hash"])):
+        raise RuntimeError("Unexpected generation state; no automated rotation")
+    rotation_due=due and generations==3 and not building
+    if rotation_due and since<dt.timedelta(days=7):
+        due=False
+    retention="grace" if rotation_due and not due else "rotate" if rotation_due else "keep"
     return {"due":due,"active":state["active"],"active_hash":state["active_hash"],
         "source_time":state["source_time"],"building_hash":state["building_hash"] or "",
-        "age_days":age.days,"freshness":"critical" if age>=dt.timedelta(days=21)
+        "retention":retention,"age_days":age.days,"freshness":"critical" if age>=dt.timedelta(days=21)
         else "warning" if age>=dt.timedelta(days=14) else "ok"}
 
 
@@ -193,7 +206,10 @@ def apply_bundle(db, expected_active, rows, manifest):
         raise RuntimeError("Active generation changed or snapshot is not newer")
     if state["building_hash"] and state["building_hash"]!=manifest["source_sha256"]:
         raise RuntimeError("Resume requires the exact building source hash")
-    refresh(db.query,expected_active,rows,manifest["source_sha256"],manifest["source_timestamp"],progress=True)
+    # Caller has verified the bundle (or parsed a complete local PBF) before
+    # any writes. SQL rechecks freshness, count, pointer and retained backups.
+    refresh(db.query,expected_active,rows,manifest["source_sha256"],manifest["source_timestamp"],
+        progress=True,rotate_retired=True)
     final=generation_state(db)
     if (final["active_hash"]!=manifest["source_sha256"]
         or final["source_time"]!=manifest["source_timestamp"] or int(final["places"])!=len(rows)

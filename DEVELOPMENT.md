@@ -449,13 +449,21 @@ komplett tidigare version utan att kopiera eller radera data.
 `prune --expected-active <id> --target <oldest-retired-id>` får endast rensa
 den äldsta av två pensionerade versioner, tidigast sju dagar efter senaste
 pekarbyte. `discard --expected-active <id> --target <building-id>` avlägsnar
-en ofärdig import efter separat godkännande. Ingen automatisk rensning.
+en ofärdig import efter separat godkännande. Godkänd automatisk rotation
+sker endast efter att nästa färska bundle/PBF är förberedd och validerad.
+Om tre generationer finns, varav exakt två pensionerade, och minst sju dagar
+har gått sedan senaste pekarbyte, får importen reservera en byggplats genom
+att rensa enbart den äldsta pensionerade. SQL kontrollerar källans nyhet,
+antal, kapacitet och båda pensionerade versionernas fullständighet först.
+Rensning och skapande av bygggeneration sker atomärt under samma lås.
+Aktiv och senaste pensionerade bevaras även om den nya importen misslyckas.
+En ofärdig generation rensas aldrig automatiskt. Ingen rensning utan ny källa.
 En äldre cursor vars generation har rensats behöver starta om sökningen.
 
 Kör `OSM index maintenance contract (Issue 512)` för offline-felinjektion
-samt isolerade PostgreSQL/PostGIS-kontrakt. Schemat kan inte uppdatera i all
-evighet utan en separat godkänd rensningspolicy: max tre generationer stoppar
-nästa bygge tills äldsta pensionerade generation får rensas uttryckligen.
+samt isolerade PostgreSQL/PostGIS-kontrakt inklusive automatisk rotation.
+Om retention- eller datakvalitetsvakterna inte håller avbryts uppdateringen;
+aktivt index och återställningsversion fortsätter fungera.
 Status och färskhet rapporteras i Actions (varning från 14 dagar, kritisk från
 21 dagar); faktisk extern notifiering beror på konfigurerade GitHub-notiser.
 Ingen skrivning till produktion eller kanoniska plats-/grupptabeller ingår.

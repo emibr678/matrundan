@@ -109,9 +109,44 @@ third=int(active())
 run(m.build_sql("begin",third,expected_count=len(rows),source_hash="e"*64,source_time=stamp(0)),
     "Retention cap")
 run(m.build_sql("prune",third,second),"Retention grace")
-run("UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE status='active';")
-run(m.build_sql("prune",third,second))
+run("UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE status IN ('active','retired');")
+# Model two retired snapshots with explicit activation order. Only the oldest
+# may be removed; keep the latest retired and the active pointer.
+run(f"UPDATE osm_staging.generations SET validated_at=now()-interval '10 days' WHERE id={second};")
+run("UPDATE osm_staging.generations SET validated_at=now()-interval '9 days' WHERE id=1;")
+scope4=dict(expected_count=len(rows),source_hash="e"*64,source_time=stamp(0))
+run(m.build_sql("prune",third,1),"Only the oldest")
+run(m.build_sql("begin",third,rotate_retired=True,**dict(scope4,source_time=stamp(2))),
+    "duplicate or non-newer")
+run(m.build_sql("begin",third,rotate_retired=True,**dict(scope4,expected_count=40000)),
+    "capacity guard")
+run(f"UPDATE osm_staging.generations SET expected_count=18001 WHERE id=1;")
+run(m.build_sql("begin",third,rotate_retired=True,**scope4),"complete validated backup")
+run("UPDATE osm_staging.generations SET expected_count=18000 WHERE id=1;")
+run(f"UPDATE osm_staging.generations SET validated_at=now() WHERE id={third};")
+run(m.build_sql("begin",third,rotate_retired=True,**scope4),"Retention grace")
+assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
+run(f"UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE id={third};")
+run(m.build_sql("begin",third,rotate_retired=True,**scope4))
+run(m.build_sql("begin",third,rotate_retired=True,**scope4)) # replay after commit
 assert active()==str(third)
-assert run("SELECT count(*) FROM osm_staging.generations;")=="2"
+assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
+assert run(f"SELECT count(*) FROM osm_staging.places WHERE generation_id={second};")=="0"
 assert run("SELECT count(*) FROM osm_staging.places WHERE generation_id=1;")=="18000"
+assert run(f"SELECT count(*) FROM osm_staging.places WHERE generation_id={third};")=="18000"
+# Interrupted rotated import leaves both useful generations intact.
+run(m.build_sql("append",third,rows=rows[:175],**scope4))
+run(m.build_sql("finish",third,**scope4),"Incomplete import")
+assert active()==str(third)
+assert run(claim+f"SELECT ({query},'{cursor}'))->>'generation';").splitlines()[-1]=="1"
+m.refresh(run,third,rows,scope4["source_hash"],scope4["source_time"],rotate_retired=True)
+fourth=int(active())
+assert fourth!=third
+assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
+assert run(f"SELECT status FROM osm_staging.generations WHERE id={third};")=="retired"
+run(m.build_sql("rollback",fourth,third))
+assert active()==str(third)
+run(m.build_sql("rollback",third,fourth))
+assert active()==str(fourth)
+print("Automatic rotation: grace, invalid source/backup, replay, incomplete import, retained cursor and rollback passed")
 print("Refresh, failed validation, retained cursor, rollback, retention cap and grace passed")

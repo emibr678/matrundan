@@ -22,7 +22,7 @@ NOW=dt.datetime(2026,11,30,12,tzinfo=dt.timezone.utc)
 def state(**overrides):
     data=dict(active=2,active_hash="a"*64,source_time="2026-11-29T21:21:19Z",
         activated_at="2026-11-30T11:43:38+00:00",expected_count=21957,places=21957,
-        generations=2,building_hash=None)
+        generations=2,retired_count=1,building_count=0,building_hash=None)
     data.update(overrides)
     return data
 
@@ -31,9 +31,15 @@ class Contracts(unittest.TestCase):
     def test_due_and_retention(self):
         self.assertFalse(m.due_plan(state(),NOW)["due"])
         self.assertTrue(m.due_plan(state(),NOW+dt.timedelta(days=7))["due"])
-        self.assertTrue(m.due_plan(state(building_hash="b"*64,generations=3),NOW)["due"])
-        with self.assertRaisesRegex(RuntimeError,"Retention cap"):
-            m.due_plan(state(generations=3),NOW+dt.timedelta(days=7))
+        self.assertTrue(m.due_plan(state(building_hash="b"*64,generations=3,building_count=1),NOW)["due"])
+        full=state(generations=3,retired_count=2)
+        self.assertTrue(m.due_plan(full,NOW+dt.timedelta(days=7))["due"])
+        self.assertEqual(m.due_plan(full,NOW+dt.timedelta(days=7))["retention"],"rotate")
+        grace=state(generations=3,retired_count=2,source_time="2026-11-10T12:00:00Z")
+        self.assertFalse(m.due_plan(grace,NOW)["due"])
+        self.assertEqual(m.due_plan(grace,NOW)["retention"],"grace")
+        with self.assertRaisesRegex(RuntimeError,"Unexpected generation state"):
+            m.due_plan(state(generations=4,retired_count=3),NOW)
         self.assertEqual(m.due_plan(state(),NOW+dt.timedelta(days=22))["freshness"],"critical")
         with self.assertRaisesRegex(RuntimeError,"incomplete"):
             m.due_plan(state(places=10),NOW)

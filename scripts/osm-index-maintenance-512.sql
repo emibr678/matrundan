@@ -10,6 +10,8 @@ DECLARE
   target_status text;
   target_expected integer;
   oldest bigint;
+  retained bigint;
+  generation_count integer;
   active_validated timestamptz;
   probe jsonb;
 BEGIN
@@ -18,7 +20,7 @@ BEGIN
   SELECT * INTO STRICT cfg FROM jsonb_to_record(
     convert_from(decode('__CONFIG__','base64'),'UTF8')::jsonb
   ) AS c(action text,expected_active bigint,target bigint,source_hash text,
-         source_time timestamptz,expected_count integer);
+         source_time timestamptz,expected_count integer,rotate_retired boolean);
   PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
   -- A lost HTTP response may arrive after COMMIT. Reconcile under the same
   -- lock before checking the old pointer. A replay must never switch it twice.
@@ -48,7 +50,9 @@ BEGIN
   IF active_validated IS NULL THEN RAISE EXCEPTION 'Invalid active generation'; END IF;
   SELECT count(*) INTO old_count FROM osm_staging.places
     WHERE generation_id=cfg.expected_active;
-  IF old_count < 15000 THEN RAISE EXCEPTION 'Active index is incomplete'; END IF;
+  IF old_count < 15000 OR NOT EXISTS (SELECT 1 FROM osm_staging.generations
+    WHERE id=cfg.expected_active AND expected_count=old_count) THEN
+    RAISE EXCEPTION 'Active index is incomplete'; END IF;
 
   IF cfg.action IN ('begin','append','finish') THEN
     SELECT id INTO next_id FROM osm_staging.generations
@@ -58,9 +62,6 @@ BEGIN
       THEN RAISE EXCEPTION 'Source freshness guard failed'; END IF;
     IF cfg.action='begin' AND next_id IS NOT NULL THEN RETURN; END IF;
     IF cfg.action='begin' THEN
-    IF (SELECT count(*) FROM osm_staging.generations) >= 3 THEN
-      RAISE EXCEPTION 'Retention cap reached; review retained generations';
-    END IF;
     IF EXISTS (SELECT 1 FROM osm_staging.generations
       WHERE status IN ('building','validated') OR source_sha256=cfg.source_hash
         OR source_timestamp>=cfg.source_time) THEN
@@ -73,6 +74,31 @@ BEGIN
       OR cfg.expected_count > old_count*1.5
       OR pg_database_size(current_database()) >= 350000000 THEN
       RAISE EXCEPTION 'Source freshness, count or capacity guard failed';
+    END IF;
+    -- Only a validated incoming bundle may request rotation. All source
+    -- guards above run before deletion. Reserve the building slot in the
+    -- same transaction under the same advisory lock as the active pointer.
+    SELECT count(*) INTO generation_count FROM osm_staging.generations;
+    IF generation_count>=3 THEN
+      IF cfg.rotate_retired IS DISTINCT FROM true OR generation_count<>3 THEN
+        RAISE EXCEPTION 'Retention cap reached; review retained generations';
+      END IF;
+      IF active_validated>now()-interval '7 days'
+        OR (SELECT count(*) FROM osm_staging.generations WHERE status='retired')<>2 THEN
+        RAISE EXCEPTION 'Retention grace or retained generation count prevents rotation';
+      END IF;
+      SELECT id INTO oldest FROM osm_staging.generations WHERE status='retired'
+        ORDER BY validated_at NULLS LAST,id LIMIT 1;
+      SELECT id INTO retained FROM osm_staging.generations WHERE status='retired' AND id<>oldest;
+      IF oldest IS NULL OR retained IS NULL OR oldest=cfg.expected_active
+        OR retained=cfg.expected_active OR EXISTS (
+          SELECT 1 FROM osm_staging.generations g WHERE g.id IN (oldest,retained)
+          AND (g.validated_at IS NULL OR g.validated_at>active_validated
+            OR g.expected_count IS NULL OR g.expected_count<15000
+            OR g.expected_count<>(SELECT count(*) FROM osm_staging.places p WHERE p.generation_id=g.id))
+        ) THEN RAISE EXCEPTION 'Retained generation is not a complete validated backup'; END IF;
+      DELETE FROM osm_staging.generations WHERE id=oldest AND status='retired';
+      IF NOT FOUND THEN RAISE EXCEPTION 'Retired generation changed during rotation'; END IF;
     END IF;
     INSERT INTO osm_staging.generations
       (source_timestamp,source_sha256,importer_version,status,expected_count)
