@@ -127,8 +127,12 @@ run(f"UPDATE osm_staging.generations SET validated_at=now() WHERE id={third};")
 run(m.build_sql("begin",third,rotate_retired=True,**scope4),"Retention grace")
 assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
 run(f"UPDATE osm_staging.generations SET validated_at=now()-interval '8 days' WHERE id={third};")
+run(m.build_sql("begin",1,rotate_retired=True,**scope4),"Active generation changed")
+assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
 run(m.build_sql("begin",third,rotate_retired=True,**scope4))
 run(m.build_sql("begin",third,rotate_retired=True,**scope4)) # replay after commit
+run(m.build_sql("begin",third,rotate_retired=True,**dict(scope4,source_hash="f"*64)),
+    "Unfinished, duplicate or non-newer")
 assert active()==str(third)
 assert run("SELECT count(*) FROM osm_staging.generations;")=="3"
 assert run(f"SELECT count(*) FROM osm_staging.places WHERE generation_id={second};")=="0"

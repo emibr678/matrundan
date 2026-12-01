@@ -51,7 +51,7 @@ class Contracts(unittest.TestCase):
         manifest=dict(source_sha256="a"*64,source_timestamp="2026-11-29T21:21:19Z")
         m.apply_bundle(db,1,rows,manifest)
         db.query.assert_not_called()
-        db.single.return_value=state(building_hash="b"*64)
+        db.single.return_value=state(building_hash="b"*64,generations=3,building_count=1)
         with self.assertRaisesRegex(RuntimeError,"exact building"):
             m.apply_bundle(db,2,rows,dict(source_sha256="c"*64,source_timestamp="2026-11-30T11:00:00Z"))
         db.query.assert_not_called()
@@ -92,7 +92,7 @@ class Contracts(unittest.TestCase):
 
     def test_artifact_selection_isolated_and_exact(self):
         repo="emibr678/matrundan"
-        plan=m.due_plan(state(building_hash="b"*64),NOW)
+        plan=m.due_plan(state(building_hash="b"*64,generations=3,building_count=1),NOW)
         manifest=dict(source_timestamp="2026-11-30T11:00:00Z",source_sha256="b"*64,parser=m.parser_fingerprint())
         valid=s.artifact_name(manifest)
         wrong=s.artifact_name(dict(manifest,source_sha256="c"*64))
