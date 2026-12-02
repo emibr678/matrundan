@@ -35,7 +35,7 @@ jobs:
       - name: Navigate exact stable preview and interact with demo search
         run: |
           mkdir -p visual-review
-          bun --input-type=module <<'JS'
+          node --input-type=module <<'JS'
           import {chromium} from "@playwright/test";
           const browser=await chromium.launch();
           try {
@@ -59,11 +59,13 @@ jobs:
             }
           } finally {await browser.close()}
           JS
+          test -s visual-review/staging-360.png
+          test -s visual-review/staging-1280.png
       - name: Preserve deployed screenshot proof
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: deployed-search-proof-526
           path: visual-review
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 5
