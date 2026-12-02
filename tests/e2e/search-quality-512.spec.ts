@@ -40,10 +40,21 @@ for (const width of [360, 1280]) {
     await expect(
       dialog.getByRole("button", { name: "Visa information om Pizzagläntan", exact: true }),
     ).toBeVisible();
-    await page.screenshot({
-      path: `visual-review/relevance-pasta-512-${width}.png`,
-      fullPage: true,
+    // A visible result is not sufficient: the desktop split list/map needs
+    // enough actual space for a readable restaurant name.
+    const name = dialog.getByText("Päronträdets Trattoria", { exact: true });
+    await expect
+      .poll(async () => (await name.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(140);
+    if (width === 1280) {
+      await expect
+        .poll(async () => (await dialog.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(850);
+    }
+    await dialog.evaluate((el) => {
+      el.scrollTop = 0;
     });
+    await page.screenshot({ path: `visual-review/relevance-pasta-512-${width}.png` });
     await dialog.getByRole("button", { name: "Ta bort filtret Pasta", exact: true }).click();
     for (const [word, target] of [
       ["Kyckling", "Kyckling"],
