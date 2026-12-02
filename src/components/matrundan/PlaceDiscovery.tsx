@@ -1888,11 +1888,6 @@ export function PlaceDiscovery({
                     <div className="hidden lg:block">{resultSections}</div>
                   </>
                 )}
-                {osmPreviewEnabled && osmSearch.rows.length > 0 ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Träffar från OSM verifieras innan de kan läggas till.
-                  </p>
-                ) : null}
                 {unmappedCount > 0 ? (
                   <p className="text-[11px] text-muted-foreground">
                     {unmappedCount} {unmappedCount === 1 ? "träff saknar" : "träffar saknar"}{" "}
