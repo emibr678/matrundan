@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: f9ba499ad595321ebdf1112fa3d5a91a806ce866
+          ref: 7f4fa1c13db813590776e0c93f55ce2aeaa8ed15
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -23,11 +23,16 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - name: Verify corrected dialog width and readable names at 360 and desktop
         run: bunx playwright test tests/e2e/search-quality-512.spec.ts --project=mobile-chromium --project=desktop-chromium
+      - name: Verify live-mode mock attribution and map selection
+        if: always()
+        run: bunx playwright test tests/e2e/issue-389-canonical-place-discovery.spec.ts --project=mobile-chromium --project=desktop-chromium -g "kartpunkt väljer bottenkort"
       - name: Preserve targeted screenshots
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: search-proof-526
-          path: visual-review
+          path: |
+            visual-review
+            test-results/**/test-failed-*.png
           if-no-files-found: warn
           retention-days: 5
