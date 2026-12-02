@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { useNavigate } from "@tanstack/react-router";
 import type { PlaceResolution } from "@/lib/matrundan/place-discovery";
 import {
@@ -1889,16 +1890,7 @@ export function PlaceDiscovery({
                 )}
                 {osmPreviewEnabled && osmSearch.rows.length > 0 ? (
                   <p className="text-[11px] text-muted-foreground">
-                    OSM-träffar verifieras mot karttjänsten innan de kan läggas till. ©
-                    OpenStreetMap-bidragsgivare ·{" "}
-                    <a
-                      href="https://www.openstreetmap.org/copyright"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline"
-                    >
-                      ODbL
-                    </a>
+                    Träffar från OSM verifieras innan de kan läggas till.
                   </p>
                 ) : null}
                 {unmappedCount > 0 ? (
@@ -1964,9 +1956,13 @@ export function PlaceDiscovery({
         ) : null}
 
         <p className="text-[11px] text-muted-foreground">
-          {isLive
-            ? "Platsdata från Geoapify och © OpenStreetMap-bidragsgivare."
-            : "Fiktiv demodata för utveckling."}
+          {isLive ? (
+            <>
+              Platsdata: <PlaceDataAttribution />
+            </>
+          ) : (
+            "Fiktiv demodata för utveckling."
+          )}
         </p>
         <div className="flex justify-end">
           <Button className="min-h-11" disabled={bulkBusy} onClick={onClose}>

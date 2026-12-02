@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import type { ExpressionSpecification, MapLayerMouseEvent, StyleSpecification } from "maplibre-gl";
 import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -641,9 +642,7 @@ export function MultiAreaPlaceMap({
         </div>
       ) : null}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-background/85 px-2 py-1 text-center text-[10px] text-muted-foreground backdrop-blur-sm">
-        {mapsKey
-          ? "Kartbilder © Geoapify · Kartdata © OpenStreetMap-bidragsgivare"
-          : "Kartpositioner visas utan extern kartbakgrund"}
+        {mapsKey ? <PlaceDataAttribution map /> : "Kartpositioner visas utan extern kartbakgrund"}
       </div>
     </div>
   );

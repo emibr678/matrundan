@@ -1,5 +1,6 @@
 import { needsPlaceComparison, unambiguousPlaceCandidate } from "@/lib/matrundan/place-discovery";
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import {
   PlaceResolutionError,
   type IdentityCandidate,
@@ -752,6 +753,11 @@ export function AddPlaceResultDialogs({
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
+              ) : null}
+              {isLive && pending.kind !== "canonical" && pending.provider === "geoapify" ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Platsdata: <PlaceDataAttribution />
+                </p>
               ) : null}
               {pending.kind !== "canonical" && !review && !simpleCandidate ? (
                 <>
