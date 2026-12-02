@@ -1,4 +1,4 @@
-name: Exact revised search layout verification 526
+name: Exact deployed staging preview smoke 526
 on:
   push:
     branches: [diagnostics/final-proof-526]
@@ -6,33 +6,64 @@ on:
 permissions:
   contents: read
 jobs:
-  search:
+  preview:
     if: github.repository == 'emibr678/matrundan'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 8
+    env:
+      ROOT_URL: https://feature-osm-integrated-search-512-staging.matrundan.workers.dev
+      EXPECTED_SHA: 7f4fa1c13db813590776e0c93f55ce2aeaa8ed15
     steps:
+      - name: Check stable health and root independently
+        run: |
+          node --input-type=module <<'JS'
+          const root=process.env.ROOT_URL;
+          const home=await fetch(root,{signal:AbortSignal.timeout(20000)});
+          console.log("App root",home.status);
+          const health=await fetch(root+"/api/health",{signal:AbortSignal.timeout(20000)});
+          const json=await health.json();
+          console.log("Stable health",health.status,JSON.stringify(json));
+          if(!home.ok || !health.ok || json.release!==process.env.EXPECTED_SHA) throw Error("Preview not on reviewed head");
+          JS
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: 7f4fa1c13db813590776e0c93f55ce2aeaa8ed15
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version: 22.12.0
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - name: Verify corrected dialog width and readable names at 360 and desktop
-        run: bunx playwright test tests/e2e/search-quality-512.spec.ts --project=mobile-chromium --project=desktop-chromium
-      - name: Verify live-mode mock attribution and map selection
-        if: always()
-        run: bunx playwright test tests/e2e/issue-389-canonical-place-discovery.spec.ts --project=mobile-chromium --project=desktop-chromium -g "kartpunkt väljer bottenkort"
-      - name: Preserve targeted screenshots
+      - name: Navigate exact stable preview and interact with demo search
+        run: |
+          mkdir -p visual-review
+          bun --input-type=module <<'JS'
+          import {chromium} from "@playwright/test";
+          const browser=await chromium.launch();
+          try {
+            for(const width of [360,1280]){
+              const page=await browser.newPage({viewport:{width,height:800}});
+              await page.goto(process.env.ROOT_URL,{waitUntil:"domcontentloaded"});
+              await page.goto(process.env.ROOT_URL+"/matstallen?demo=1",{waitUntil:"domcontentloaded"});
+              await page.getByRole("button",{name:"Lägg till ställe",exact:true}).click();
+              const dialog=page.getByRole("dialog",{name:"Lägg till matställe"});
+              await dialog.getByRole("combobox",{name:"Sök matställen",exact:true}).fill("Pasta");
+              await dialog.getByRole("option").filter({hasText:"Pasta"}).click();
+              const name=dialog.getByRole("button",{name:"Visa information om Päronträdets Trattoria",exact:true}).getByText("Päronträdets Trattoria",{exact:true});
+              await name.waitFor();
+              const bounds=await name.boundingBox();
+              const box=await dialog.boundingBox();
+              if(!bounds||bounds.width<=140||!box||(width===1280&&box.width<=850)) throw Error("Unreadable result "+width);
+              await dialog.evaluate(el=>el.scrollTop=0);
+              await page.screenshot({path:"visual-review/staging-"+width+".png"});
+              console.log("Rendered stable preview",width,"dialog",box.width,"name",bounds.width);
+              await page.close();
+            }
+          } finally {await browser.close()}
+          JS
+      - name: Preserve deployed screenshot proof
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: search-proof-526
-          path: |
-            visual-review
-            test-results/**/test-failed-*.png
+          name: deployed-search-proof-526
+          path: visual-review
           if-no-files-found: warn
           retention-days: 5
