@@ -1,4 +1,4 @@
-name: Final read-only search and maintenance proof 526
+name: Exact revised search layout verification 526
 on:
   push:
     branches: [diagnostics/final-proof-526]
@@ -6,73 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  maintenance:
-    if: github.repository == 'emibr678/matrundan'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    environment: staging
-    permissions:
-      contents: read
-      actions: read
-    env:
-      STAGING_SUPABASE_PROJECT_ID: wpihfmwbubvdiaavtpia
-      OSM_INDEX_CONFIRMATION: REFRESH_OSM_STAGING_512
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: e705e5dcf49c02c12940a7b06981c8390cec2b0d
-          persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "e705e5dcf49c02c12940a7b06981c8390cec2b0d"
-      - name: Real staging due-plan, read-only
-        env:
-          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-        run: |
-          python3 scripts/osm-index-maintenance-512.py refresh --due-plan
-      - name: Cross-run download of the already verified public snapshot
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: osm-public-snapshot-512
-          run-id: 46410296987
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/osm-proof
-      - name: Check legacy evidence, exercise current bundle reader and no-op without any SQL writes
-        env:
-          OSM_STAGING_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_STAGING_IMPORT_ACCESS_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import hashlib,importlib.util,json,os
-          from pathlib import Path
-          spec=importlib.util.spec_from_file_location("maintenance",Path("scripts/osm-index-maintenance-512.py"))
-          m=importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(m)
-          folder=Path(os.environ["RUNNER_TEMP"])/"osm-proof"
-          manifest=json.loads((folder/"manifest.json").read_text())
-          data=folder/"places.csv"
-          assert manifest["candidate"]=="d5411d3653e1651c6d80e64c8e52ec0d3e20994e"
-          assert manifest["source_sha256"]=="7fb5c7073b9f631ddef5a11db1e41d7bb4795e1bd6650dd655249a6761fba86b"
-          assert manifest["source_timestamp"]=="2026-11-29T21:21:19Z"
-          assert hashlib.sha256(data.read_bytes()).hexdigest()==manifest["csv_sha256"]
-          assert len(m.importer.parse_csv(data))==manifest["count"]==21957
-          # TEST ONLY: adapt the independently verified older manifest to
-          # the current reader format in this temporary directory. Never
-          # upload it as a new candidate or use it for an actual import.
-          manifest["parser"]=m.parser_fingerprint()
-          (folder/"manifest.json").write_text(json.dumps(manifest))
-          rows,manifest=m.read_bundle(folder)
-          real=m.staging_database("refresh")
-          class ReadOnly:
-              def single(self,sql):
-                  assert sql.lstrip().startswith("SELECT")
-                  return real.single(sql)
-              def query(self,sql):
-                  raise AssertionError("Unexpected write attempt")
-          db=ReadOnly()
-          state=m.generation_state(db)
-          assert int(state["active"])==2 and int(state["places"])==21957
-          assert state["active_hash"]==manifest["source_sha256"]
-          m.apply_bundle(db,2,rows,manifest)
-          print("Actual cross-run download, checksum, current reader, real due state and no-op passed; zero SQL writes.")
-          PY
   search:
     if: github.repository == 'emibr678/matrundan'
     runs-on: ubuntu-24.04
@@ -80,25 +13,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e705e5dcf49c02c12940a7b06981c8390cec2b0d
+          ref: f9ba499ad595321ebdf1112fa3d5a91a806ce866
           persist-credentials: false
-      - name: Verify stable and immutable preview health
-        run: |
-          node --input-type=module <<'JS'
-          for (const root of ["https://32c14a7c-staging.matrundan.workers.dev","https://feature-osm-integrated-search-512-staging.matrundan.workers.dev"]) {
-            const response=await fetch(root+"/api/health",{signal:AbortSignal.timeout(20000)});
-            const body=await response.text();
-            if (!response.ok || !body.includes("e705e5dcf49c02c12940a7b06981c8390cec2b0d")) throw Error("Unexpected health "+root+" "+response.status+" "+body);
-            console.log("Verified health",root,body);
-          }
-          JS
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 22.12.0
       - uses: ./.github/actions/setup-bun
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - name: Target actual changed search flows in demo and example at 360 and desktop
+      - name: Verify corrected dialog width and readable names at 360 and desktop
         run: bunx playwright test tests/e2e/search-quality-512.spec.ts --project=mobile-chromium --project=desktop-chromium
       - name: Preserve targeted screenshots
         if: always()
