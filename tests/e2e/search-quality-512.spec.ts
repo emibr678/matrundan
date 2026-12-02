@@ -43,13 +43,9 @@ for (const width of [360, 1280]) {
     // A visible result is not sufficient: the desktop split list/map needs
     // enough actual space for a readable restaurant name.
     const name = dialog.getByText("Päronträdets Trattoria", { exact: true });
-    await expect
-      .poll(async () => (await name.boundingBox())?.width ?? 0)
-      .toBeGreaterThan(140);
+    await expect.poll(async () => (await name.boundingBox())?.width ?? 0).toBeGreaterThan(140);
     if (width === 1280) {
-      await expect
-        .poll(async () => (await dialog.boundingBox())?.width ?? 0)
-        .toBeGreaterThan(850);
+      await expect.poll(async () => (await dialog.boundingBox())?.width ?? 0).toBeGreaterThan(850);
     }
     await dialog.evaluate((el) => {
       el.scrollTop = 0;

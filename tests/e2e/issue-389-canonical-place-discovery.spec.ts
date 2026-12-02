@@ -853,6 +853,14 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
   const search = page.getByRole("dialog", { name: "Lägg till matställe" });
   await search.getByRole("combobox", { name: "Sök matställen", exact: true }).fill("Astrom");
   await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
+  await expect(search.getByRole("link", { name: "Geoapify", exact: true })).toHaveAttribute(
+    "href",
+    "https://www.geoapify.com/",
+  );
+  await expect(search.getByRole("link", { name: "OpenStreetMap-bidragsgivare" })).toHaveAttribute(
+    "href",
+    "https://www.openstreetmap.org/copyright",
+  );
   const toggle = search.getByRole("button", { name: "Karta", exact: true });
   if ((page.viewportSize()?.width ?? 360) < 1024) await toggle.click();
   const map = search.getByRole("region", {
@@ -873,9 +881,11 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
   await noOverflow(page);
   await page.screenshot({ path: `visual-review/issue-389-map-selected-${info.project.name}.png` });
   await action.click();
-  await expect(
-    page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true }),
-  ).toBeVisible();
+  const detail = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("link", { name: "Geoapify", exact: true })).toBeVisible();
+  await expect(detail.getByRole("link", { name: "OpenStreetMap-bidragsgivare" })).toBeVisible();
+  await noOverflow(page);
 });
 
 test("demo använder samma lugna söksemantik utan externa skrivningar", async ({ page }, info) => {
