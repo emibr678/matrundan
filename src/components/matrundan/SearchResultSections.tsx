@@ -17,6 +17,7 @@ import { placeSignalKey, type PlaceDataSignal } from "@/lib/matrundan/place-data
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import type { PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { formatSearchDistanceKm } from "@/lib/matrundan/search-distance";
+import { osmSearchEvidenceLabel } from "@/lib/matrundan/osm-staging-preview";
 import { useOwnOpenPlaceSuggestionReportKeys } from "@/lib/matrundan/use-own-place-suggestion-reports";
 import { usePlaceDataSignalsForSuggestions } from "@/lib/matrundan/use-place-data-signals";
 import { CATEGORY_LABEL, type Place } from "@/lib/matrundan/types";
@@ -44,6 +45,7 @@ export function SearchResultSections({
   showNearestAreaLabel,
   pagination,
   disabled,
+  readOnly = false,
 }: {
   available: PlaceSuggestion[];
   sourceMatches: SourceMatchResult[];
@@ -61,12 +63,15 @@ export function SearchResultSections({
   showNearestAreaLabel: boolean;
   pagination?: React.ReactNode;
   disabled: boolean;
+  readOnly?: boolean;
 }) {
   const signalSuggestions = React.useMemo(() => {
+    if (readOnly) return [];
     const seen = new Set<string>();
     return [...sourceMatches.map((match) => match.result), ...available, ...existing].filter(
       (suggestion) => {
-        if (suggestion.kind === "canonical") return false;
+        if (suggestion.kind === "canonical" || suggestion.provider === "openstreetmap")
+          return false;
         const key = placeSignalKey({
           provider: suggestion.provider,
           providerPlaceId: suggestion.externalId,
@@ -76,7 +81,7 @@ export function SearchResultSections({
         return true;
       },
     );
-  }, [available, existing, sourceMatches]);
+  }, [available, existing, sourceMatches, readOnly]);
   const signals = usePlaceDataSignalsForSuggestions(signalSuggestions);
   const ownOpenReportKeys = useOwnOpenPlaceSuggestionReportKeys();
   const signalFor = React.useCallback(
@@ -101,6 +106,12 @@ export function SearchResultSections({
   );
   const statusFooterFor = React.useCallback(
     (suggestion: PlaceSuggestion, signal?: PlaceDataSignal): React.ReactNode | undefined => {
+      if (readOnly || suggestion.provider === "openstreetmap")
+        return (
+          <span className="text-[11px] text-muted-foreground">
+            {osmSearchEvidenceLabel(suggestion)}
+          </span>
+        );
       const ownReportOpen = hasOwnOpenReport(suggestion);
       const supporting =
         suggestion.searchMatchType === "tolerant"
@@ -122,7 +133,7 @@ export function SearchResultSections({
         </div>
       );
     },
-    [hasOwnOpenReport],
+    [hasOwnOpenReport, readOnly],
   );
 
   const orderedAvailable = [
@@ -182,6 +193,9 @@ export function SearchResultSections({
         {available.length > 0 ? (
           orderedAvailable.flatMap((result, index) => {
             const bulkSelected = selectedResultIds.has(result.externalId);
+            const rowReadOnly = readOnly;
+            const bulkEligible =
+              result.provider !== "openstreetmap" && canBulkAddSuggestion(result);
             const signal = signalFor(result);
             const previous = orderedAvailable.slice(0, index);
             const firstNearby =
@@ -211,7 +225,7 @@ export function SearchResultSections({
                 signal={signal}
                 selected={!bulkMode && selectedId === result.externalId}
                 bulkSelected={bulkSelected}
-                bulkMode={bulkMode && canBulkAddSuggestion(result)}
+                bulkMode={!rowReadOnly && bulkMode && bulkEligible}
                 showNearestAreaLabel={showNearestAreaLabel}
                 interactionLabel={
                   bulkMode
@@ -220,12 +234,17 @@ export function SearchResultSections({
                 }
                 onSelect={() => {
                   onSelect(result.externalId);
-                  if (bulkMode && canBulkAddSuggestion(result)) onToggleSelected(result);
+                  if (rowReadOnly) return;
+                  if (bulkMode && bulkEligible) onToggleSelected(result);
                   else onAdd(result);
                 }}
                 footer={statusFooterFor(result, signal)}
                 action={
-                  bulkMode && canBulkAddSuggestion(result) ? (
+                  rowReadOnly ? (
+                    <span className="text-[11px] text-muted-foreground">
+                      Ej tilläggsbart i testet
+                    </span>
+                  ) : bulkMode && bulkEligible ? (
                     <label className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full hover:bg-muted/70">
                       <Checkbox
                         checked={bulkSelected}

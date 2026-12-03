@@ -37,6 +37,38 @@ describe("mergePlaceSearchPages", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].identity).toEqual(refreshed);
   });
+  test("blandar inte identitetsversioner från olika Places-ID med samma OSM-objekt", () => {
+    const identity = {
+      providerPlaceId: "a",
+      providerVersion: "a".repeat(32),
+      knownPlace: null,
+      candidates: [],
+      reviewRequired: false,
+      identityConflict: false,
+    };
+    const first = suggestion({
+      externalId: "a",
+      searchIdentityKey: "osm:way:123",
+      distanceKm: 1,
+      identity,
+      searchEvidence: { intentId: "specialty:pasta", kind: "association" },
+    });
+    const second = suggestion({
+      externalId: "b",
+      searchIdentityKey: "osm:way:123",
+      distanceKm: 1,
+      identity: { ...identity, providerPlaceId: "b", providerVersion: "b".repeat(32) },
+      searchEvidence: { intentId: "specialty:pasta", kind: "metadata" },
+    });
+    const [sameDistance] = mergePlaceSearchPages([first], [second]);
+    expect(sameDistance.externalId).toBe("a");
+    expect(sameDistance.identity).toEqual(identity);
+    expect(sameDistance.searchEvidence).toEqual(second.searchEvidence);
+    const [closer] = mergePlaceSearchPages([first], [{ ...second, distanceKm: 0.5 }]);
+    expect(closer.externalId).toBe("b");
+    expect(closer.identity).toEqual(second.identity);
+  });
+
   test("bevarar ordningen på redan visade träffar exakt", () => {
     const merged = mergePlaceSearchPages(
       [

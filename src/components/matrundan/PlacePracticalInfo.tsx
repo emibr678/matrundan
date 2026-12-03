@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { ChevronDown, Clock3, Globe2, Loader2, MapPin, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,6 +28,7 @@ import {
 } from "@/lib/matrundan/opening-hours";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
 import { googleMapsUrl } from "@/lib/matrundan/store";
+import { useSession } from "@/lib/matrundan/session";
 import { cn } from "@/lib/utils";
 
 export { PlacePracticalInfoProvider };
@@ -303,6 +305,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
 
 export function PlacePracticalInfoPanel() {
   const { effectivePlace, hasExternalSource } = usePlacePracticalInfo();
+  const { mode } = useSession();
   const unverifiedLocation =
     effectivePlace.origin === "manual" &&
     (!Number.isFinite(effectivePlace.lat) || !Number.isFinite(effectivePlace.lng));
@@ -359,6 +362,11 @@ export function PlacePracticalInfoPanel() {
         </div>
         <PlaceOpeningHoursInfo compact />
       </div>
+      {mode === "live" && hasExternalSource ? (
+        <p className="border-t border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+          Platsdata: <PlaceDataAttribution />
+        </p>
+      ) : null}
     </div>
   );
 }

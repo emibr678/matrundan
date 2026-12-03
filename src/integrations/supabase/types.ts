@@ -3126,6 +3126,28 @@ export type Database = {
         Args: { _type: string; _user_id: string }
         Returns: boolean
       }
+      osm_staging_search_v1: {
+        Args: {
+          _cursor?: Json
+          _lat: number
+          _limit?: number
+          _lng: number
+          _radius_km?: number
+          _tokens?: string[]
+        }
+        Returns: Json
+      }
+      osm_staging_search_v2: {
+        Args: {
+          _areas: Json
+          _cursor?: Json
+          _direct: Json
+          _limit?: number
+          _radius_km: number
+          _related?: Json
+        }
+        Returns: Json
+      }
       personal_journey_can_view_global_stats_v1: {
         Args: { _subject_id: string; _viewer_id: string }
         Returns: boolean

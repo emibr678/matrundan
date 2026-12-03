@@ -1,4 +1,5 @@
 import type { PlaceSuggestion } from "./places-provider";
+import { searchRelevanceRank } from "./place-search-intent";
 
 /**
  * Ren sammanslagning av två sidor sökträffar från platsleverantören.
@@ -17,7 +18,9 @@ export function mergePlaceSearchPages(
   const order: string[] = [];
 
   function keyOf(suggestion: PlaceSuggestion) {
-    return `${suggestion.provider ?? "unknown"}:${suggestion.externalId}`;
+    return (
+      suggestion.searchIdentityKey ?? `${suggestion.provider ?? "unknown"}:${suggestion.externalId}`
+    );
   }
 
   for (const suggestion of [...current, ...incoming]) {
@@ -41,6 +44,8 @@ export function mergePlaceSearchPages(
     const nextDistance = suggestion.distanceKm ?? Number.POSITIVE_INFINITY;
     const useIncoming = nextDistance < existingDistance;
     const base = useIncoming ? suggestion : existing;
+    const sameRepresentative =
+      base.provider === suggestion.provider && base.externalId === suggestion.externalId;
     const labels = [
       ...new Set([
         ...(existing.matchingAreaLabels ?? []),
@@ -53,8 +58,14 @@ export function mergePlaceSearchPages(
 
     merged.set(key, {
       ...base,
-      ...(suggestion.identity ? { identity: suggestion.identity } : {}),
-      ...(suggestion.canonical ? { canonical: suggestion.canonical } : {}),
+      searchEvidence:
+        searchRelevanceRank(suggestion) < searchRelevanceRank(existing)
+          ? suggestion.searchEvidence
+          : (existing.searchEvidence ?? suggestion.searchEvidence),
+      // Exact OSM equality can deduplicate different Places IDs, but a review
+      // (including its version) belongs only to its own provider representative.
+      ...(sameRepresentative && suggestion.identity ? { identity: suggestion.identity } : {}),
+      ...(sameRepresentative && suggestion.canonical ? { canonical: suggestion.canonical } : {}),
       nearestAreaLabel: base.nearestAreaLabel ?? existing.nearestAreaLabel,
       nearestAreaId: base.nearestAreaId ?? existing.nearestAreaId,
       ...(labels.length > 0 ? { matchingAreaLabels: labels } : {}),
@@ -98,6 +109,8 @@ export function rankNewPlaceSearchPage(
   return [...suggestions].sort((a, b) => {
     const area = areaRank(a) - areaRank(b);
     if (area !== 0) return area;
+    const relevance = searchRelevanceRank(a) - searchRelevanceRank(b);
+    if (relevance !== 0) return relevance;
     const match = matchQuality(a) - matchQuality(b);
     if (match !== 0) return match;
     // Compare measured point distances, but not invented boundary distances.

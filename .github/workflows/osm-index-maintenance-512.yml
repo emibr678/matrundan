@@ -1,0 +1,64 @@
+name: OSM index maintenance contract (Issue 512)
+on:
+  pull_request:
+    paths:
+      - scripts/osm-index-maintenance-512.*
+      - scripts/osm-index-maintenance-512-test.py
+      - scripts/osm-index-snapshot-512*.py
+      - scripts/diagnostics/osm-staging-upload-516.py
+      - .github/workflows/osm-index-staging-maintenance-512.yml
+      - .github/workflows/osm-index-maintenance-512.yml
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgis/postgis:17-3.6
+        env:
+          POSTGRES_DB: osm_poc
+          POSTGRES_USER: poc
+          POSTGRES_PASSWORD: poc
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U poc -d osm_poc"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: poc
+      PGPASSWORD: poc
+      PGDATABASE: osm_poc
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up disposable schema
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y postgresql-client
+          psql -v ON_ERROR_STOP=1 -c "DROP EXTENSION IF EXISTS postgis_topology CASCADE; DROP EXTENSION IF EXISTS postgis CASCADE;"
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE SCHEMA auth;
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE SET search_path='' AS $$
+            SELECT nullif(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid;
+          $$;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          SQL
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261030205113_issue_516_isolated_osm_staging_index.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
+      - name: Test offline retries, manifests, due state and artifact isolation
+        run: python3 scripts/osm-index-snapshot-512-test.py
+      - name: Exercise full maintenance transaction
+        run: python3 scripts/osm-index-maintenance-512-test.py

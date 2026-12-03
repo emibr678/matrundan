@@ -388,6 +388,86 @@ verktygsändringar utan användarsynlig kod eller migration. Push till `main`
 validerar fortsatt den materialiserade releasehistorikens interna konsistens men
 kräver inte PR-metadata på nytt.
 
+### Underhåll av det isolerade OSM-indexet (#512)
+
+`scripts/osm-index-maintenance-512.py` förbereder en färsk svensk Geofabrik-PBF
+med samma offlineparser som första importen. Utan `--apply` gör den endast en
+lokal förberedelse; inget databasanrop. Exempel:
+
+```bash
+python3 scripts/osm-index-maintenance-512.py refresh --expected-active 1 --pbf /tmp/sweden.osm.pbf
+```
+
+Den manuella workflowen **OSM staging index maintenance** använder samma
+skript, exakt angiven checkout-SHA och stagingmiljöns dedikerade
+`OSM_STAGING_IMPORT_ACCESS_TOKEN` (projektbegränsad till Matrundan Staging,
+SQL-querybehörighet `database_read`/`database_write` enligt aktuell PAT-modell).
+Migrationstokenen `STAGING_SUPABASE_ACCESS_TOKEN` får inte återanvändas här:
+Management API query gav HTTP 403 i både oktober och november. En skrivskyddad
+SQL-preflight körs före nedladdning. En skrivkörning kräver separat uttryckligt
+staginggodkännande, motsvarande bekräftelse
+(`REFRESH_OSM_STAGING_512`, `ROLLBACK_OSM_STAGING_512`,
+`PRUNE_OSM_STAGING_512` eller `DISCARD_OSM_STAGING_512`) och observerad
+aktiv generation. Workflowen har även en daglig behovskontroll kl. 03:37 UTC,
+men schedule-jobbet är vilande tills separat godkänd stagingaktivering sätter
+repo-variabeln `OSM_STAGING_REFRESH_ENABLED=true` på main. Ingen sådan
+aktivering ingår i denna PR. Vid lyckad aktivering avvaktar nästa refresh
+normalt sju dagar; vid ofärdigt bygge eller gammal snapshot görs ny kontroll
+nästa dag. Manuella refreshkörningar kan uttryckligen begära ett tidigare prov.
+
+Hämtning (utan DB-token) och import är separata jobb. Geofabrik har högst tre
+försök med backoff/jitter. Range-resume kräver oförändrad stark ETag och längd;
+annars hämtas filen om från början. En kontrollerad OSM-only CSV och manifest
+med källhash, källtid, antal, parserfingerprint, CSV-hash och ODbL-attribution
+sparas som Actions-artifact i högst 14 dagar. En senare körning får återanvända
+en matchande artifact från samma workflow/repo/ref; inget privat dataunderlag.
+Ett ofärdigt bygge kräver exakt källhash, och saknad/utgången artifact stoppar
+jobbet. Importen validerar filen igen innan SQL-anrop. Redan aktiv exakt källa
+är no-op. SQL-klienten har högst fem försök för tillfälliga HTTP-/nätfel,
+respekterar Retry-After inom retrybudgeten och avbryter vid 401/403. Förlorade
+finish-/rollback-svar hanteras under databaslåset genom kontroll av den redan
+aktiva kompletta generationen. En verklig sök-RPC kontrolleras i samma
+transaktion som pekarbytet; fel gör att bytet rullas tillbaka.
+Under PR-iteration kan ett separat godkänt engångsjobb köra exakt granskad
+skriptversion med samma miljö och preflight; en sådan trigger är inte produktkod.
+Använd kortlivad importtoken och återkalla den när den inte längre behövs.
+Förnya den i GitHub Environment `staging`, aldrig i kod eller chatt.
+
+Importen bygger osynligt i en separat generation, i idempotenta batcher om
+högst 175 objekt. Samma källhash kan återupptas; en annan källhash får inte
+ersätta en ofärdig generation. Före det atomära pekarbytet jämförs antal,
+identitetsöverlapp, geografi, kategorier och taggtäckning med aktiv generation.
+Fasta referensrestauranger används inte som permanent driftkrav. Gränserna
+(18–40 tusen objekt, minst 75 % av föregående antal, max 150 %, minst 65 %
+identitetsöverlapp, 350/400 MB databasvakter) är konservativa driftvakter
+för dagens svenska index, inte påståenden om naturliga OSM-gränser. Avvikelser
+kräver granskning, inte automatisk sänkning av kvalitetskraven.
+
+Behåll aktiv och tidigare versioner; max tre generationer inklusive bygge.
+`rollback --expected-active <id> --target <retired-id>` återaktiverar en
+komplett tidigare version utan att kopiera eller radera data.
+`prune --expected-active <id> --target <oldest-retired-id>` får endast rensa
+den äldsta av två pensionerade versioner, tidigast sju dagar efter senaste
+pekarbyte. `discard --expected-active <id> --target <building-id>` avlägsnar
+en ofärdig import efter separat godkännande. Godkänd automatisk rotation
+sker endast efter att nästa färska bundle/PBF är förberedd och validerad.
+Om tre generationer finns, varav exakt två pensionerade, och minst sju dagar
+har gått sedan senaste pekarbyte, får importen reservera en byggplats genom
+att rensa enbart den äldsta pensionerade. SQL kontrollerar källans nyhet,
+antal, kapacitet och båda pensionerade versionernas fullständighet först.
+Rensning och skapande av bygggeneration sker atomärt under samma lås.
+Aktiv och senaste pensionerade bevaras även om den nya importen misslyckas.
+En ofärdig generation rensas aldrig automatiskt. Ingen rensning utan ny källa.
+En äldre cursor vars generation har rensats behöver starta om sökningen.
+
+Kör `OSM index maintenance contract (Issue 512)` för offline-felinjektion
+samt isolerade PostgreSQL/PostGIS-kontrakt inklusive automatisk rotation.
+Om retention- eller datakvalitetsvakterna inte håller avbryts uppdateringen;
+aktivt index och återställningsversion fortsätter fungera.
+Status och färskhet rapporteras i Actions (varning från 14 dagar, kritisk från
+21 dagar); faktisk extern notifiering beror på konfigurerade GitHub-notiser.
+Ingen skrivning till produktion eller kanoniska plats-/grupptabeller ingår.
+
 ## Cloudflare Workers-miljöer
 
 Den låsta miljömodellen är:
