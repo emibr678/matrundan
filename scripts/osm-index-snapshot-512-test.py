@@ -24,6 +24,7 @@ def state(**overrides):
         activated_at="2026-11-30T11:43:38+00:00",expected_count=21957,places=21957,
         generations=2,retired_count=1,building_count=0,building_hash=None)
     data.update(overrides)
+    data["building_id"]=3 if data["building_hash"] else None
     return data
 
 
@@ -103,6 +104,18 @@ class Contracts(unittest.TestCase):
             return [{"name":valid,"expired":True},{"name":wrong,"expired":False},{"name":valid,"expired":False}]
         self.assertEqual(s.select_artifact(plan,results,artifacts,repo,"main",99,NOW),(42,valid))
         self.assertIsNone(s.select_artifact(plan,results,lambda _:[{"name":wrong,"expired":False}],repo,"main",99,NOW))
+
+    def test_missing_building_artifact_reports_explicit_recovery(self):
+        plan=m.due_plan(state(building_hash="b"*64,generations=3,building_count=1),NOW)
+        with tempfile.TemporaryDirectory() as work:
+            summary=Path(work)/"summary"
+            with patch.dict("os.environ",{"GITHUB_STEP_SUMMARY":str(summary)}):
+                message=s.missing_building_artifact(plan)
+            self.assertIn("generation 3 cannot resume",message)
+            self.assertIn("Active generation 2 is unchanged",message)
+            self.assertIn("expected_active=2, target=3",message)
+            self.assertIn("DISCARD_OSM_STAGING_512",message)
+            self.assertEqual(summary.read_text().strip(),message)
 
     def test_tampered_bundle_rejected_before_parse(self):
         with tempfile.TemporaryDirectory() as work:

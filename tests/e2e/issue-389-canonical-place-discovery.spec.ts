@@ -66,6 +66,7 @@ async function setup(
     mapPagingExtra?: boolean;
     mapFailOnce?: boolean;
     morePartialOnce?: boolean;
+    holdFirstMore?: boolean;
   } = {},
 ) {
   const now = new Date().toISOString(),
@@ -105,6 +106,11 @@ async function setup(
   let hintSearches = 0;
   const mapSearchCalls: Array<{ filter: string; offset: number }> = [];
   let mapRefillFailures = 0;
+  let heldFirstMore = false;
+  let releaseFirstMore: () => void = () => {};
+  const firstMoreGate = new Promise<void>((resolve) => {
+    releaseFirstMore = resolve;
+  });
   const moreBudgets: Array<{ requests: number; credits: number }> = [];
   const ambiguousCandidates = [
     { ...provider.identity.candidates[0], canConfirmSource: false },
@@ -322,6 +328,10 @@ async function setup(
             requests: request.data.providerRequestLimit,
             credits: request.data.providerCreditLimit,
           });
+        if (options.holdFirstMore && filter.includes("pizza") && offset > 0 && !heldFirstMore) {
+          heldFirstMore = true;
+          await firstMoreGate;
+        }
         if (options.mapFailOnce && offset > 0 && mapRefillFailures === 0) {
           mapRefillFailures += 1;
           await route.abort("failed");
@@ -514,6 +524,7 @@ async function setup(
     getHintSearchCount: () => hintSearches,
     getMapSearchCalls: () => [...mapSearchCalls],
     getMoreBudgets: () => [...moreBudgets],
+    releaseFirstMore,
   };
 }
 
@@ -1306,5 +1317,41 @@ test("breddad namnsökning bevaras efter öppning och stängning av stället (#4
   await expect(returned.getByRole("listbox").getByText("Ox Lan i Stuttgart")).toBeVisible();
   await expect(returned.getByRole("button", { name: "Visa närmare förslag" })).toBeVisible();
   expect(mocked.getHintSearchCount()).toBe(before);
+  await noOverflow(page);
+});
+
+test("byte av sökfilter under pågående Visa fler återställer paginering (#512)", async ({
+  page,
+}) => {
+  const mocked = await setup(page, { mapPaging: true, holdFirstMore: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Lägg till matställe" });
+  const query = search.getByRole("combobox", { name: "Sök matställen" });
+  await query.fill("Pizza");
+  await search.getByRole("listbox").getByRole("option").filter({ hasText: "Pizza" }).click();
+  const more = search.getByRole("button", { name: "Visa fler", exact: true });
+  try {
+    await more.click();
+    await expect
+      .poll(() =>
+        mocked.getMapSearchCalls().some((call) => call.filter.includes("pizza") && call.offset > 0),
+      )
+      .toBe(true);
+    await search.getByRole("button", { name: "Ta bort filtret Pizza" }).click();
+    await query.fill("Sushi");
+    await search.getByRole("listbox").getByRole("option").filter({ hasText: "Sushi" }).click();
+    await expect(more).toBeEnabled();
+    await more.click();
+    await expect
+      .poll(() =>
+        mocked.getMapSearchCalls().some((call) => call.filter.includes("sushi") && call.offset > 0),
+      )
+      .toBe(true);
+    await expect(search.getByText("Visar 40 träffar hittills")).toBeVisible();
+  } finally {
+    mocked.releaseFirstMore();
+  }
   await noOverflow(page);
 });

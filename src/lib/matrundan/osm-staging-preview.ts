@@ -1,51 +1,14 @@
-/** Staging-only search comparison. OSM evidence is never saved as place metadata. */
-import { normalizeOsmCuisineToken, osmSearchCriteria } from "./osm-search-catalogue";
+/** Staging-only hybrid search. OSM evidence is never saved as place metadata. */
+import { searchConceptById } from "./search-catalogue";
 import { rankNewPlaceSearchPage } from "./place-search-pagination";
 import type { PlaceSuggestion } from "./places-provider";
 import type { PlaceCategory } from "./types";
 
-export const OSM_PREVIEW_FILTER_IDS = [
-  "specialty:pasta",
-  "specialty:ramen",
-  "search:asiatiskt",
-] as const;
-export type OsmPreviewFilterId = (typeof OSM_PREVIEW_FILTER_IDS)[number];
-export type OsmPreviewPhase = "direct" | "related";
-
-export interface OsmPreviewRow {
-  osmType: "node" | "way" | "relation";
-  osmId: number;
-  name: string;
-  amenity?: string | null;
-  shop?: string | null;
-  cuisine?: string | null;
-  lat: number;
-  lng: number;
-  distanceM: number;
-}
-
-export function isOsmPreviewFilter(id: string | null | undefined): id is OsmPreviewFilterId {
-  return OSM_PREVIEW_FILTER_IDS.some((known) => known === id);
-}
-
-/** OSM cuisine mappings reuse the canonical search catalogue.
- * A separate three-filter pilot gate controls which mappings are exposed.
- */
-export function osmConceptCuisineTokens(id: string, phase: OsmPreviewPhase): string[] {
-  return [...new Set(osmSearchCriteria(id, phase).flatMap((item) => item.cuisineTokens))].filter(
-    (token) => /^[a-z0-9_:-]{1,64}$/.test(token),
-  );
-}
-
-export function osmPreviewTokens(id: OsmPreviewFilterId, phase: OsmPreviewPhase): string[] {
-  return osmConceptCuisineTokens(id, phase);
-}
-
-export function osmPreviewKey(row: Pick<OsmPreviewRow, "osmType" | "osmId">): string {
+export function osmPreviewKey(row: { osmType: "node" | "way" | "relation"; osmId: number }): string {
   return row.osmType + ":" + row.osmId;
 }
 
-export function osmCategory(row: Pick<OsmPreviewRow, "amenity" | "shop">): PlaceCategory {
+export function osmCategory(row: { amenity?: string | null; shop?: string | null }): PlaceCategory {
   if (row.shop === "bakery") return "bageri";
   if (row.amenity === "cafe") return "café";
   if (row.amenity === "fast_food") return "snabbmat";
@@ -53,47 +16,48 @@ export function osmCategory(row: Pick<OsmPreviewRow, "amenity" | "shop">): Place
   return "restaurang";
 }
 
-export function osmPreviewSuggestion(
-  row: OsmPreviewRow,
-  filter: OsmPreviewFilterId,
-  phase: OsmPreviewPhase,
-  areaId: string,
-  areaLabel: string,
-): PlaceSuggestion {
-  const rowTokens = (row.cuisine ?? "").split(";").map(normalizeOsmCuisineToken);
-  const relatedId =
-    phase === "related"
-      ? osmSearchCriteria(filter, phase).find((item) =>
-          item.cuisineTokens.some((token) => rowTokens.includes(token)),
-        )?.conceptId
-      : undefined;
+/** A selection epoch cannot become current again when the search key repeats. */
+export function createOsmSelectionGuard() {
+  let epoch = 0;
   return {
-    kind: "provider",
-    provider: "openstreetmap",
-    externalId: osmPreviewKey(row),
-    resultKey: "provider:openstreetmap:" + osmPreviewKey(row),
-    searchIdentityKey: "osm:" + osmPreviewKey(row),
-    name: row.name || "Matställe utan namn",
-    category: osmCategory(row),
-    address: "",
-    city: "",
-    // Raw OSM cuisine tags are shown as evidence, not persisted as Matrundan classifications.
-    cuisines: row.cuisine
-      ?.split(";")
-      .map((value) => value.trim())
-      .filter(Boolean),
-    lat: row.lat,
-    lng: row.lng,
-    distanceKm: row.distanceM / 1000,
-    nearestAreaId: areaId,
-    nearestAreaLabel: areaLabel,
-    searchEvidence:
-      phase === "direct"
-        ? { intentId: filter, kind: "metadata" }
-        : relatedId
-          ? { intentId: filter, kind: "association", relatedId }
-          : undefined,
+    begin: () => ++epoch,
+    invalidate: () => {
+      epoch++;
+    },
+    isCurrent: (attempt: number) => epoch === attempt,
   };
+}
+
+/** The verified provider ID, not the unverified OSM row, owns group visibility. */
+export async function resolveOsmSelectionIfCurrent(
+  resolve: () => Promise<PlaceSuggestion>,
+  checkHidden: (confirmed: PlaceSuggestion) => Promise<boolean>,
+  isCurrent: () => boolean,
+): Promise<{ confirmed: PlaceSuggestion; hidden: boolean } | null> {
+  const confirmed = await resolve();
+  if (!isCurrent()) return null;
+  const hidden = await checkHidden(confirmed);
+  if (!isCurrent()) return null;
+  return { confirmed, hidden };
+}
+
+export function isHiddenOsmAlias(
+  result: Pick<PlaceSuggestion, "searchIdentityKey">,
+  aliases: Readonly<Record<string, string>>,
+  hiddenKeys: ReadonlySet<string>,
+): boolean {
+  const key = result.searchIdentityKey;
+  return Boolean(key && hiddenKeys.has(aliases[key]));
+}
+
+export function osmSearchEvidenceLabel(suggestion: PlaceSuggestion): string {
+  if (suggestion.searchEvidence?.kind === "association") {
+    const related = searchConceptById(suggestion.searchEvidence.relatedId ?? "");
+    return related
+      ? `Möjlig koppling: ${related.label} (inte verifierad meny)`
+      : "Möjlig koppling (inte verifierad meny)";
+  }
+  return "Direkt taggat i OSM (inte verifierad meny)";
 }
 
 /** Stable OSM type+ID only; never fuzzy-name or coordinate matching. */

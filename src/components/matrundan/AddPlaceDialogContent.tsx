@@ -622,6 +622,7 @@ export function AddPlaceDialogContent({
 
           {view === "search" ? (
             <PlaceDiscovery
+              searchOpen={searchDialogOpen}
               initialQuery={initialQuery}
               resolutions={resolutions}
               addedResultIds={addedResultIds}

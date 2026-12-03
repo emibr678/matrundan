@@ -44,6 +44,8 @@ export function mergePlaceSearchPages(
     const nextDistance = suggestion.distanceKm ?? Number.POSITIVE_INFINITY;
     const useIncoming = nextDistance < existingDistance;
     const base = useIncoming ? suggestion : existing;
+    const sameRepresentative =
+      base.provider === suggestion.provider && base.externalId === suggestion.externalId;
     const labels = [
       ...new Set([
         ...(existing.matchingAreaLabels ?? []),
@@ -60,8 +62,10 @@ export function mergePlaceSearchPages(
         searchRelevanceRank(suggestion) < searchRelevanceRank(existing)
           ? suggestion.searchEvidence
           : (existing.searchEvidence ?? suggestion.searchEvidence),
-      ...(suggestion.identity ? { identity: suggestion.identity } : {}),
-      ...(suggestion.canonical ? { canonical: suggestion.canonical } : {}),
+      // Exact OSM equality can deduplicate different Places IDs, but a review
+      // (including its version) belongs only to its own provider representative.
+      ...(sameRepresentative && suggestion.identity ? { identity: suggestion.identity } : {}),
+      ...(sameRepresentative && suggestion.canonical ? { canonical: suggestion.canonical } : {}),
       nearestAreaLabel: base.nearestAreaLabel ?? existing.nearestAreaLabel,
       nearestAreaId: base.nearestAreaId ?? existing.nearestAreaId,
       ...(labels.length > 0 ? { matchingAreaLabels: labels } : {}),

@@ -73,7 +73,10 @@ import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
 import { isOsmCatalogueFilter } from "@/lib/matrundan/osm-search-v2";
 import {
+  createOsmSelectionGuard,
+  isHiddenOsmAlias,
   mergeHybridPreviewResults,
+  resolveOsmSelectionIfCurrent,
   retainHybridPreviewOrder,
 } from "@/lib/matrundan/osm-staging-preview";
 import { formatPlaceAddressWithCity } from "@/lib/matrundan/place-location";
@@ -139,6 +142,7 @@ export interface PlaceDiscoverySnapshot {
 export type PlaceDiscoveryMobileMode = "browse" | "search" | "areas";
 
 export function PlaceDiscovery({
+  searchOpen,
   initialQuery = "",
   resolutions = {},
   addedResultIds,
@@ -158,6 +162,7 @@ export function PlaceDiscovery({
   onMissingPlace,
   onClose,
 }: {
+  searchOpen: boolean;
   initialQuery?: string;
   resolutions?: Record<string, PlaceResolution>;
   addedResultIds: Set<string>;
@@ -268,7 +273,12 @@ export function PlaceDiscovery({
   );
   const [loadingMore, setLoadingMore] = React.useState(false);
   const [osmResolvingId, setOsmResolvingId] = React.useState<string | null>(null);
-  const osmSelectionScopeRef = React.useRef("");
+  const osmSelectionGuard = React.useRef(createOsmSelectionGuard());
+  const hiddenRequestRef = React.useRef(0);
+  const [verifiedOsmAliases, setVerifiedOsmAliases] = React.useState<{
+    groupId: string;
+    keys: Record<string, string>;
+  } | null>(null);
   const [queuedMore, setQueuedMore] = React.useState(false);
   const [mapFilling, setMapFilling] = React.useState(false);
   const completedMapFillKeyRef = React.useRef<string | null>(null);
@@ -362,48 +372,98 @@ export function PlaceDiscovery({
   });
   const { hasMore: osmHasMore, loadMore: loadOsmMore, loadingMore: osmLoadingMore } = osmSearch;
 
-  // Do not open a provider result after the user changes group or search.
-  osmSelectionScopeRef.current = JSON.stringify([groupId, currentSearchKey]);
-  React.useEffect(() => {
+  // Invalidate even when a search returns to an earlier key (A → B → A).
+  React.useLayoutEffect(() => {
+    const guard = osmSelectionGuard.current;
+    guard.invalidate();
     setOsmResolvingId(null);
+    return () => guard.invalidate();
+  }, [groupId, currentSearchKey, searchOpen, osmPreviewEnabled]);
+
+  React.useLayoutEffect(() => {
+    requestRef.current++;
+    setLoadingMore(false);
+    setMapFilling(false);
+    setQueuedMore(false);
+    completedMapFillKeyRef.current = null;
+    attemptedMapFillKeyRef.current = null;
   }, [groupId, currentSearchKey]);
+
+  const isHiddenSuggestion = React.useCallback(
+    (result: PlaceSuggestion) =>
+      hiddenKeys.has(hiddenPlaceSuggestionKey(result)) ||
+      (verifiedOsmAliases !== null &&
+        verifiedOsmAliases.groupId === groupId &&
+        isHiddenOsmAlias(result, verifiedOsmAliases.keys, hiddenKeys)),
+    [groupId, hiddenKeys, verifiedOsmAliases],
+  );
 
   async function beginAddSuggestion(result: PlaceSuggestion): Promise<void> {
     if (result.provider !== "openstreetmap") {
       onBeginAdd(result);
       return;
     }
-    if (!canCompareOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
+    if (!searchOpen || !canCompareOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
     const parsed = /^(node|way|relation):([1-9][0-9]{0,18})$/.exec(result.externalId);
     if (!parsed || result.lat == null || result.lng == null || !selectedFilter) {
       toast.error("Kartträffens identitet eller position gick inte att läsa.");
       return;
     }
-    const scope = osmSelectionScopeRef.current;
+    const guard = osmSelectionGuard.current;
+    const attempt = guard.begin();
+    const isCurrent = () => guard.isCurrent(attempt);
     setOsmResolvingId(result.externalId);
     try {
-      const confirmed = await resolveOsmStagingSelection({
-        data: {
-          groupId,
-          osmType: parsed[1] as "node" | "way" | "relation",
-          osmId: parsed[2],
-          lat: result.lat!,
-          lng: result.lng!,
-          filterId: selectedFilter.id,
-          phase: result.searchEvidence?.kind === "association" ? "related" : "direct",
+      const resolved = await resolveOsmSelectionIfCurrent(
+        () =>
+          resolveOsmStagingSelection({
+            data: {
+              groupId,
+              osmType: parsed[1] as "node" | "way" | "relation",
+              osmId: parsed[2],
+              lat: result.lat!,
+              lng: result.lng!,
+              filterId: selectedFilter.id,
+              phase: result.searchEvidence?.kind === "association" ? "related" : "direct",
+            },
+          }),
+        async (confirmed) => {
+          // The verified Geoapify row may be absent from the original page.
+          const version = hiddenRequestRef.current;
+          const rows = await listGroupHiddenPlaceSuggestions(groupId);
+          const keys = new Set(rows.map(hiddenPlaceRecordKey));
+          if (version !== hiddenRequestRef.current) {
+            throw new Error("Gruppens dolda träffar ändrades. Försök igen.");
+          }
+          if (isCurrent()) setHiddenKeys(keys);
+          return keys.has(hiddenPlaceSuggestionKey(confirmed));
         },
-      });
-      if (scope !== osmSelectionScopeRef.current) return;
+        isCurrent,
+      );
+      if (!resolved || !isCurrent()) return;
+      const { confirmed, hidden } = resolved;
+      const identity = result.searchIdentityKey ?? "osm:" + result.externalId;
+      setVerifiedOsmAliases((previous) => ({
+        groupId,
+        keys: {
+          ...(previous?.groupId === groupId ? previous.keys : {}),
+          [identity]: hiddenPlaceSuggestionKey(confirmed),
+        },
+      }));
+      if (hidden) {
+        toast.error("Stället är dolt för gruppen och kan inte väljas här.");
+        return;
+      }
       onBeginAdd(confirmed);
     } catch (error) {
-      if (scope !== osmSelectionScopeRef.current) return;
+      if (!isCurrent()) return;
       toast.error(
         error instanceof Error
           ? error.message
           : "Matstället kunde inte verifieras. Prova att lägga till manuellt.",
       );
     } finally {
-      if (scope === osmSelectionScopeRef.current) setOsmResolvingId(null);
+      if (isCurrent()) setOsmResolvingId(null);
     }
   }
 
@@ -591,6 +651,7 @@ export function PlaceDiscovery({
   }, [groupId, isLive, localStorageKind]);
 
   const loadHiddenSuggestions = React.useCallback(async () => {
+    const request = ++hiddenRequestRef.current;
     if (!groupId) {
       setHiddenKeys(new Set());
       setHiddenLoading(false);
@@ -601,12 +662,15 @@ export function PlaceDiscovery({
       const rows = isLive
         ? await listGroupHiddenPlaceSuggestions(groupId)
         : listDemoHiddenPlaceSuggestions(groupId);
-      setHiddenKeys(new Set(rows.map(hiddenPlaceRecordKey)));
+      if (request === hiddenRequestRef.current) {
+        setHiddenKeys(new Set(rows.map(hiddenPlaceRecordKey)));
+      }
     } catch (caught) {
+      if (request !== hiddenRequestRef.current) return;
       console.warn("[Matrundan] kunde inte läsa dolda sökträffar:", caught);
       setHiddenKeys(new Set());
     } finally {
-      setHiddenLoading(false);
+      if (request === hiddenRequestRef.current) setHiddenLoading(false);
     }
   }, [groupId, isLive]);
 
@@ -614,13 +678,15 @@ export function PlaceDiscovery({
     void loadHiddenSuggestions();
     const handleChanged = () => void loadHiddenSuggestions();
     window.addEventListener("matrundan:hidden-place-suggestions-changed", handleChanged);
-    return () =>
+    return () => {
+      hiddenRequestRef.current++;
       window.removeEventListener("matrundan:hidden-place-suggestions-changed", handleChanged);
+    };
   }, [loadHiddenSuggestions]);
 
   const isActionableSuggestion = React.useCallback(
     (suggestion: PlaceSuggestion) => {
-      if (hiddenKeys.has(hiddenPlaceSuggestionKey(suggestion))) return false;
+      if (isHiddenSuggestion(suggestion)) return false;
       if (addedResultIds.has(suggestion.externalId)) return false;
       if (state.places.some((place) => hasActiveProviderSource(place, suggestion))) return false;
       if (hasLocalManualSourceLink(localSourceLinks, suggestion)) return false;
@@ -635,7 +701,7 @@ export function PlaceDiscovery({
       const match = matchingPlace(state.places, suggestion);
       return !(match && match.collectionStatus !== "archived");
     },
-    [addedResultIds, hiddenKeys, isLive, localSourceLinks, state.places],
+    [addedResultIds, isHiddenSuggestion, isLive, localSourceLinks, state.places],
   );
   const isActionableRef = React.useRef(isActionableSuggestion);
   React.useEffect(() => {
@@ -761,6 +827,9 @@ export function PlaceDiscovery({
   );
 
   React.useEffect(() => {
+    setLoadingMore(false);
+    setMapFilling(false);
+    setQueuedMore(false);
     // Vänta in gömda förslag: fyllnaden till 20 handlingsbara träffar räknar mot
     // hiddenKeys, så en sökning som startar under laddningen kan bli underfylld.
     if (hiddenLoading) return;
@@ -993,10 +1062,10 @@ export function PlaceDiscovery({
                 }
               : result;
           })
-          .filter((result) => !hiddenKeys.has(hiddenPlaceSuggestionKey(result))),
+          .filter((result) => !isHiddenSuggestion(result)),
       ),
     [
-      hiddenKeys,
+      isHiddenSuggestion,
       hybridPresentation,
       hybridPresentationKey,
       osmPreviewEnabled,
@@ -1198,7 +1267,9 @@ export function PlaceDiscovery({
           console.warn("[Matrundan] Kartans komplettering kunde inte slutföras:", error);
         }
       })
-      .finally(() => setMapFilling(false));
+      .finally(() => {
+        if (requestRef.current === requestId) setMapFilling(false);
+      });
   }, [
     activeAreas,
     areaProgress,

@@ -139,6 +139,20 @@ def output(key,value):
         file.write(f"{key}={value}\n")
 
 
+def missing_building_artifact(plan):
+    message=(f"OSM generation {plan.get('building_id')} cannot resume: no retained, fresh artifact "
+             f"matches its source hash {plan['building_hash']}. Active generation {plan['active']} "
+             "is unchanged. After operator review and explicit approval, dispatch this workflow "
+             "with action=discard, expected_sha=reviewed workflow commit, "
+             f"expected_active={plan['active']}, target={plan.get('building_id')}, "
+             "confirmation=DISCARD_OSM_STAGING_512; then run refresh again. No automatic discard.")
+    summary=os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary,"a",encoding="utf-8") as file:
+            print(message,file=file)
+    return message
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation",choices=("find","prepare","validate"))
@@ -152,7 +166,7 @@ def main():
             output("run",selected[0])
             output("name",selected[1])
         elif plan["building_hash"]:
-            raise RuntimeError("No matching retained artifact for incomplete import; do not download another source")
+            raise RuntimeError(missing_building_artifact(plan))
         else:
             output("run","")
             output("name","")

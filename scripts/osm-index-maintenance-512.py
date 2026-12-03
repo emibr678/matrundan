@@ -163,7 +163,8 @@ def generation_state(db):
         (SELECT count(*) FROM osm_staging.generations) AS generations,
         (SELECT count(*) FROM osm_staging.generations WHERE status='retired') AS retired_count,
         (SELECT count(*) FROM osm_staging.generations WHERE status='building') AS building_count,
-        (SELECT source_sha256 FROM osm_staging.generations WHERE status='building' LIMIT 1) AS building_hash
+        (SELECT source_sha256 FROM osm_staging.generations WHERE status='building' LIMIT 1) AS building_hash,
+        (SELECT id FROM osm_staging.generations WHERE status='building' LIMIT 1) AS building_id
       FROM osm_staging.current_generation c JOIN osm_staging.generations g ON g.id=c.generation_id
       WHERE c.singleton AND g.status='active';
     """)
@@ -188,6 +189,7 @@ def due_plan(state, now=None):
     retention="grace" if rotation_due and not due else "rotate" if rotation_due else "keep"
     return {"due":due,"active":state["active"],"active_hash":state["active_hash"],
         "source_time":state["source_time"],"building_hash":state["building_hash"] or "",
+        "building_id":state.get("building_id"),
         "retention":retention,"age_days":age.days,"freshness":"critical" if age>=dt.timedelta(days=21)
         else "warning" if age>=dt.timedelta(days=14) else "ok"}
 

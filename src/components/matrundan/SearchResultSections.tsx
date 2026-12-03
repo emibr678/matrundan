@@ -17,6 +17,7 @@ import { placeSignalKey, type PlaceDataSignal } from "@/lib/matrundan/place-data
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import type { PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { formatSearchDistanceKm } from "@/lib/matrundan/search-distance";
+import { osmSearchEvidenceLabel } from "@/lib/matrundan/osm-staging-preview";
 import { useOwnOpenPlaceSuggestionReportKeys } from "@/lib/matrundan/use-own-place-suggestion-reports";
 import { usePlaceDataSignalsForSuggestions } from "@/lib/matrundan/use-place-data-signals";
 import { CATEGORY_LABEL, type Place } from "@/lib/matrundan/types";
@@ -108,9 +109,7 @@ export function SearchResultSections({
       if (readOnly || suggestion.provider === "openstreetmap")
         return (
           <span className="text-[11px] text-muted-foreground">
-            {suggestion.searchEvidence?.kind === "association"
-              ? "Möjlig kökskoppling: italienskt (inte verifierad meny)"
-              : "Direkt taggat i OSM (inte verifierad meny)"}
+            {osmSearchEvidenceLabel(suggestion)}
           </span>
         );
       const ownReportOpen = hasOwnOpenReport(suggestion);
