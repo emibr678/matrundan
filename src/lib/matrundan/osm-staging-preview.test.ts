@@ -9,7 +9,11 @@ import {
   retainHybridPreviewOrder,
   osmPreviewKey,
 } from "./osm-staging-preview";
-import { isOsmCatalogueFilter, osmCatalogueSuggestion, type OsmCatalogueRow } from "./osm-search-v2";
+import {
+  isOsmCatalogueFilter,
+  osmCatalogueSuggestion,
+  type OsmCatalogueRow,
+} from "./osm-search-v2";
 import { MAIN_SEARCH_CONCEPTS } from "./search-catalogue";
 
 const row: OsmCatalogueRow = {

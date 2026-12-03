@@ -4,7 +4,10 @@ import { rankNewPlaceSearchPage } from "./place-search-pagination";
 import type { PlaceSuggestion } from "./places-provider";
 import type { PlaceCategory } from "./types";
 
-export function osmPreviewKey(row: { osmType: "node" | "way" | "relation"; osmId: number }): string {
+export function osmPreviewKey(row: {
+  osmType: "node" | "way" | "relation";
+  osmId: number;
+}): string {
   return row.osmType + ":" + row.osmId;
 }
 
