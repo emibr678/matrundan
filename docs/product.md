@@ -202,8 +202,10 @@ flera mål kan väljas; **Dela min kommentar** och **Dela min bild** är gemensa
 val för handlingen och förvalda när eget innehåll finns. Tidigare besök som
 erbjuds när ett ställe läggs till börjar däremot ovalda.
 
-Vid nyregistrering med fler grupper valda visas en bekräftelse med aktuella
-gruppnamn och valt eget innehåll innan någon skrivning. **Ändra grupper** återgår
+Vid nyregistrering sparas besöket som standard endast i aktuell grupp. Andra
+behöriga grupper visas som möjliga mål men börjar ovalda, även där stället redan
+finns. Om användaren aktivt väljer fler grupper visas en bekräftelse med aktuella
+gruppnamn och valt eget innehåll innan någon skrivning. **Tillbaka** återgår
 till det bevarade utkastet. Utan extra grupper sparas besöket direkt.
 
 En befintlig besökslänk kan kompletteras med deltagarens eget innehåll. Den
