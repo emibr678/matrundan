@@ -20,7 +20,7 @@ export interface SearchStreamCursor {
 type Payload = { features?: unknown[] };
 type Feature = Parameters<typeof normalizePlaceFeature>[0];
 import type { CataloguePolicy } from "./adaptive-search-probe";
-import { recordProbeTiming } from "./place-search-budget.server";
+import { currentSearchProbeTrial, recordProbeTiming } from "./place-search-budget.server";
 
 const MAX_OFFSET = 10_000;
 
@@ -33,7 +33,7 @@ export async function searchGeoapifyCatalogue(input: {
   /** Use the spare budget slot only when there is one active search area. */
   parallelStreams?: boolean;
   policy?: CataloguePolicy;
-  fetch: (url: URL, stream: "direct" | "related" | "metadata") => Promise<Payload>;
+  fetch: (url: URL, stream: string) => Promise<Payload>;
 }) {
   const recipe = geoapifySearchRecipe(input.intent);
   const base = new URL(input.url);
@@ -88,8 +88,11 @@ export async function searchGeoapifyCatalogue(input: {
         : stream === "related"
           ? recipe.related
           : recipe.supplement[cursor.metadataType];
+    const trial = currentSearchProbeTrial();
     const limit =
-      stream === "metadata" ? 50 : stream === "related" ? Math.min(input.limit, 20) : input.limit;
+      stream === "metadata" ? 50 : stream === "related" || trial === "B-small"
+        ? Math.min(input.limit, trial === "B-small" && stream === "direct" ? 10 : 20)
+        : input.limit;
     const url = new URL(input.url);
     url.searchParams.set("categories", categories.join(","));
     url.searchParams.set("limit", String(limit));
@@ -98,7 +101,18 @@ export async function searchGeoapifyCatalogue(input: {
     if (stream === "direct" && recipe.conditions.length)
       url.searchParams.set("conditions", recipe.conditions.join(","));
     try {
-      const payload = await input.fetch(url, stream);
+      // Diagnostic only. Per-category continuation would require independent cursors.
+      const payload = stream === "direct" && trial === "B-split" && firstPage
+        ? {
+            features: (await Promise.all(
+              categories.map((category, index) => {
+                const exactUrl = new URL(url);
+                exactUrl.searchParams.set("categories", category);
+                return input.fetch(exactUrl, `direct-${index + 1}`);
+              }),
+            )).flatMap((page) => page.features ?? []),
+          }
+        : await input.fetch(url, stream);
       const normalizeStarted = performance.now();
       if (!Array.isArray(payload.features))
         throw new Error("GEOAPIFY_MALFORMED: Platslistan saknas.");

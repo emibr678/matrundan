@@ -1,5 +1,5 @@
 // Temporary, staging-only experiment for Issue #528. Remove with the diagnostic branch.
-export const probeTrials = ["A1", "B1", "A2", "B2", "A3", "B3"] as const;
+export const probeTrials = ["A1", "B1", "A2", "B2", "A3", "B3", "B-or", "B-split", "B-small"] as const;
 export type SearchProbeTrial = (typeof probeTrials)[number];
 export type CataloguePolicy = "full" | "defer-initial-metadata";
 
