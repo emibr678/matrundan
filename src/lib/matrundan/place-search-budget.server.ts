@@ -1,5 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import type { SearchProbeTrial } from "./adaptive-search-probe";
+
+interface ProbeTiming {
+  stream: string;
+  phase: string;
+  ms: number;
+  count?: number;
+}
+
 interface SearchBudgetState {
   requestLimit: number;
   creditLimit: number;
@@ -10,6 +19,7 @@ interface SearchBudgetState {
   limited: boolean;
   active: number;
   waiters: Array<() => void>;
+  probe?: { trial: SearchProbeTrial; timings: ProbeTiming[] };
 }
 
 const currentBudget = new AsyncLocalStorage<SearchBudgetState>();
@@ -29,9 +39,11 @@ export function estimatedGeoapifyCredits(url: URL): number {
 export async function withPlaceSearchBudget<T extends object>(
   limits: { requests: number; credits: number; timeoutMs?: number },
   run: () => Promise<T>,
+  trial?: SearchProbeTrial,
 ): Promise<
   T & {
     budgetUsage: { requests: number; cacheHits: number; reservedCredits: number; limited: boolean };
+    probeTimings?: ProbeTiming[];
   }
 > {
   const state: SearchBudgetState = {
@@ -44,10 +56,12 @@ export async function withPlaceSearchBudget<T extends object>(
     limited: false,
     active: 0,
     waiters: [],
+    ...(trial ? { probe: { trial, timings: [] } } : {}),
   };
   const result = await currentBudget.run(state, run);
   return {
     ...result,
+    ...(state.probe ? { probeTimings: state.probe.timings } : {}),
     budgetUsage: {
       requests: state.requests,
       cacheHits: state.cacheHits,
@@ -58,9 +72,14 @@ export async function withPlaceSearchBudget<T extends object>(
 }
 
 /** Reserve atomically before each cache-miss fetch. Failed/aborted calls still count. */
-export async function budgetProviderRequest<T>(estimatedCredits: number, run: () => Promise<T>) {
+export async function budgetProviderRequest<T>(
+  estimatedCredits: number,
+  run: () => Promise<T>,
+  stream = "other",
+) {
   const state = currentBudget.getStore();
   if (!state) return run();
+  const queued = performance.now();
   while (state.active >= 2) {
     await new Promise<void>((resolve) => state.waiters.push(resolve));
   }
@@ -75,6 +94,7 @@ export async function budgetProviderRequest<T>(estimatedCredits: number, run: ()
     throw new Error("GEOAPIFY_SEARCH_BUDGET: Sökningens anropsbudget har nåtts.");
   }
 
+  recordProbeTiming(stream, "queue", queued);
   state.active += 1;
   state.requests += 1;
   state.reservedCredits += estimatedCredits;
@@ -90,6 +110,19 @@ export async function budgetProviderRequest<T>(estimatedCredits: number, run: ()
 export function remainingPlaceSearchTimeMs(): number {
   const state = currentBudget.getStore();
   return state ? Math.max(1, state.deadline - Date.now()) : 10_000;
+}
+
+export function currentSearchProbeTrial() {
+  return currentBudget.getStore()?.probe?.trial;
+}
+
+export function recordProbeTiming(stream: string, phase: string, started: number, count?: number) {
+  currentBudget.getStore()?.probe?.timings.push({
+    stream,
+    phase,
+    ms: Math.round(performance.now() - started),
+    ...(count === undefined ? {} : { count }),
+  });
 }
 
 export function recordPlaceSearchCacheHit() {

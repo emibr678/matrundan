@@ -583,3 +583,75 @@ test("punkt och boundary behåller separata cursors, medlemskap och avstånd", a
       .some((u) => u.searchParams.get("filter") === "place:verified-boundary"),
   ).toBe(true);
 });
+
+test("probe defers metadata without consuming the cursor, even when direct is exhausted", async () => {
+  const calls: string[] = [];
+  const input = {
+    url,
+    intent: intent("Ramen"),
+    policy: "defer-initial-metadata" as const,
+    limit: 20,
+    parallelStreams: true,
+    fetch: async (_url: URL, stream: string) => {
+      calls.push(stream);
+      return { features: [] };
+    },
+  };
+  const page = await searchGeoapifyCatalogue(input);
+  expect(calls).toEqual(["direct"]);
+  expect(page.hasMore).toBe(true);
+  expect(page.cursor).toMatchObject({
+    directDone: true,
+    metadata: 0,
+    metadataDone: false,
+    nextStream: "metadata",
+  });
+  const more = await searchGeoapifyCatalogue({ ...input, cursor: page.cursor });
+  expect(calls).toEqual(["direct", "metadata"]);
+  expect(more.cursor.metadataType).toBe(1);
+  const control = await searchGeoapifyCatalogue({ ...input, policy: "full", cursor: page.cursor });
+  expect(control.cursor.scope).not.toBe(page.cursor.scope);
+  expect(calls.slice(2)).toEqual(["direct", "metadata"]);
+});
+
+test("probe retains working metadata and the direct retry cursor on provider failure", async () => {
+  const page = await searchGeoapifyCatalogue({
+    url,
+    intent: intent("Ramen"),
+    policy: "defer-initial-metadata",
+    limit: 20,
+    fetch: async (_url, stream) => {
+      if (stream === "direct") throw new Error("fixture");
+      return { features: [feature("metadata-only", "ramen")] };
+    },
+  });
+  expect(page.incomplete).toBe(true);
+  expect(page.results.map((result) => result.externalId)).toEqual(["metadata-only"]);
+  expect(page.cursor.direct).toBe(0);
+});
+
+test("staging probe keeps full search for unknown generations, other filters and ordinary staging", async () => {
+  const ramen: SearchInput = {
+    ...input,
+    text: "Ramen",
+    selectedFilter: { kind: "food-tag", id: "specialty:ramen" },
+    radiusKm: 5,
+    centers: [{ ...area, lat: 59.3293, lng: 18.0686 }],
+    probe: { trial: "B1" },
+  };
+  const fake = () => ({ features: [] });
+  const preview = adapter(fake, context, undefined, true);
+  expect((await preview.discovery(ramen)).budgetUsage.requests).toBe(2);
+
+  const staging = adapter(fake, context, undefined, true, "staging.matrundan.workers.dev");
+  expect(
+    (await staging.discovery({ ...ramen, probe: { trial: "B1", generation: 2 } })).budgetUsage
+      .requests,
+  ).toBe(2);
+
+  const other = adapter(fake, context, undefined, true);
+  expect(
+    (await other.discovery({ ...input, probe: { trial: "B1", generation: 2 } })).budgetUsage
+      .requests,
+  ).toBe(2);
+});

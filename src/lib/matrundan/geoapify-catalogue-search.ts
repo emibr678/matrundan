@@ -19,6 +19,9 @@ export interface SearchStreamCursor {
 }
 type Payload = { features?: unknown[] };
 type Feature = Parameters<typeof normalizePlaceFeature>[0];
+import type { CataloguePolicy } from "./adaptive-search-probe";
+import { recordProbeTiming } from "./place-search-budget.server";
+
 const MAX_OFFSET = 10_000;
 
 /** One page per strategy and area. A failed stream retains its cursor for explicit retry. */
@@ -29,7 +32,8 @@ export async function searchGeoapifyCatalogue(input: {
   cursor?: SearchStreamCursor;
   /** Use the spare budget slot only when there is one active search area. */
   parallelStreams?: boolean;
-  fetch: (url: URL) => Promise<Payload>;
+  policy?: CataloguePolicy;
+  fetch: (url: URL, stream: "direct" | "related" | "metadata") => Promise<Payload>;
 }) {
   const recipe = geoapifySearchRecipe(input.intent);
   const base = new URL(input.url);
@@ -45,6 +49,7 @@ export async function searchGeoapifyCatalogue(input: {
     recipe.related,
     recipe.supplement,
     recipe.conditions,
+    ...(input.policy === "defer-initial-metadata" ? [input.policy] : []),
   ]);
   const firstPage = input.cursor?.scope !== scope;
   const cursor: SearchStreamCursor = !firstPage
@@ -93,7 +98,8 @@ export async function searchGeoapifyCatalogue(input: {
     if (stream === "direct" && recipe.conditions.length)
       url.searchParams.set("conditions", recipe.conditions.join(","));
     try {
-      const payload = await input.fetch(url);
+      const payload = await input.fetch(url, stream);
+      const normalizeStarted = performance.now();
       if (!Array.isArray(payload.features))
         throw new Error("GEOAPIFY_MALFORMED: Platslistan saknas.");
       successful++;
@@ -120,6 +126,7 @@ export async function searchGeoapifyCatalogue(input: {
         )
           results.set(key, place);
       }
+      recordProbeTiming(stream, "normalize", normalizeStarted, results.size);
       const next = (cursor[stream] ?? 0) + limit;
       cursor[stream] = next;
       const endOfStream = payload.features.length < limit || next >= MAX_OFFSET;
@@ -146,7 +153,11 @@ export async function searchGeoapifyCatalogue(input: {
     if (input.parallelStreams) await Promise.all(scheduled.map(runStream));
     else for (const stream of scheduled) await runStream(stream);
   };
-  if (firstPage && recipe.related.length && recipe.direct.length) {
+  const deferMetadata = firstPage && input.policy === "defer-initial-metadata";
+  if (deferMetadata) {
+    await run(["direct", "related"]);
+    if (errors.direct || errors.related) await runStream("metadata");
+  } else if (firstPage && recipe.related.length && recipe.direct.length) {
     // Protect exact retrieval. Related categories share one bounded OR request,
     // rather than competing for the exact page's twenty provider slots.
     await run(["direct", "related"]);
@@ -162,6 +173,7 @@ export async function searchGeoapifyCatalogue(input: {
   for (const stream of scheduledStreams)
     if (completed.has(stream))
       cursor.nextStream = streams[(streams.indexOf(stream) + 1) % streams.length];
+  if (deferMetadata && !cursor.metadataDone) cursor.nextStream = "metadata";
   // Arrival order must never choose a different identity or source representative.
   const results = new Map<string, NormalizedPlaceSuggestion>();
   for (const stream of streams)

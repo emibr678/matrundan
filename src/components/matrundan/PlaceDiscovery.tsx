@@ -1,3 +1,4 @@
+import { probeHost, probeScope, probeTrials } from "@/lib/matrundan/adaptive-search-probe";
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { useNavigate } from "@tanstack/react-router";
@@ -192,6 +193,12 @@ export function PlaceDiscovery({
     liveMode: isLive,
   });
   const groupId = isLive ? activeGroupId : state.group.id;
+  const probeTrial =
+    canCompareOsm && typeof window !== "undefined" && probeHost(window.location.hostname)
+      ? probeTrials.find(
+          (trial) => trial === new URLSearchParams(window.location.search).get("searchProbe"),
+        )
+      : undefined;
   const currentRole = state.members.find((member) => member.id === state.currentUserId)?.role;
   const canLinkSources = currentRole === "ägare" || currentRole === "admin";
   const localStorageKind = exampleMode ? "session" : "local";
@@ -371,6 +378,13 @@ export function PlaceDiscovery({
     searchKey: currentSearchKey,
   });
   const { hasMore: osmHasMore, loadMore: loadOsmMore, loadingMore: osmLoadingMore } = osmSearch;
+  const activeProbe =
+    osmPreviewEnabled && probeScope(selectedFilter?.id, activeAreas, radiusKm)
+      ? probeTrial
+      : undefined;
+  const probeWaiting = Boolean(activeProbe && !osmSearch.settled);
+  const probeGeneration =
+    activeProbe && !osmSearch.error && osmSearch.rows.length ? osmSearch.generation : undefined;
 
   // Invalidate even when a search returns to an earlier key (A → B → A).
   React.useLayoutEffect(() => {
@@ -561,6 +575,7 @@ export function PlaceDiscovery({
     includeDistantNameHints,
     isLive,
     nameHintsActive,
+    probeWaiting,
     query,
     radiusKm,
     retry,
@@ -769,9 +784,24 @@ export function PlaceDiscovery({
               exhaustedAreaIds: isRecoveryPass ? startProgress.exhaustedIds : progress.exhaustedIds,
               providerRequestLimit: remaining.requests,
               providerCreditLimit: remaining.credits,
+              ...(activeProbe
+                ? { probe: { trial: activeProbe, generation: probeGeneration } }
+                : {}),
             },
           });
         if (isStale()) return null;
+        if (activeProbe && response.probeTimings) {
+          console.info(
+            "[528]",
+            JSON.stringify({
+              trial: activeProbe,
+              continuation: Object.keys(startProgress.streamCursors ?? {}).length > 0,
+              policy: response.probePolicy,
+              budget: response.budgetUsage,
+              timings: response.probeTimings,
+            }),
+          );
+        }
         pages += 1;
         remaining = {
           requests: Math.max(0, remaining.requests - response.budgetUsage.requests),
@@ -823,7 +853,16 @@ export function PlaceDiscovery({
         budgetRemaining: remaining,
       };
     },
-    [activeAreas, effectiveQuery, filterSelection, groupId, radiusKm, selectedFilter],
+    [
+      activeAreas,
+      activeProbe,
+      effectiveQuery,
+      filterSelection,
+      groupId,
+      probeGeneration,
+      radiusKm,
+      selectedFilter,
+    ],
   );
 
   React.useEffect(() => {
@@ -832,7 +871,7 @@ export function PlaceDiscovery({
     setQueuedMore(false);
     // Vänta in gömda förslag: fyllnaden till 20 handlingsbara träffar räknar mot
     // hiddenKeys, så en sökning som startar under laddningen kan bli underfylld.
-    if (hiddenLoading) return;
+    if (hiddenLoading || probeWaiting) return;
     if (nameHintsActive) {
       // Never launch multi-page Places name recovery while the user types.
       setResults([]);
@@ -1782,6 +1821,15 @@ export function PlaceDiscovery({
 
       <div
         data-testid="place-discovery-results"
+        data-probe-identities={
+          activeProbe && !searchInFlight
+            ? JSON.stringify(
+                visibleResults
+                  .slice(0, 20)
+                  .map((row) => row.searchIdentityKey ?? `${row.provider}:${row.externalId}`),
+              )
+            : undefined
+        }
         className={
           mobileMode !== "browse"
             ? "hidden lg:block"

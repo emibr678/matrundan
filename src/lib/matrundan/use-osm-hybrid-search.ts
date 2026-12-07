@@ -17,6 +17,7 @@ interface State {
   rows: PlaceSuggestion[];
   cursor: OsmCatalogueCursor | null;
   settled: boolean;
+  generation?: number;
   error: string | null;
 }
 
@@ -82,6 +83,7 @@ export function useOsmHybridSearch({
       return {
         rows: page.results.map((row) => osmCatalogueSuggestion(row, filter, areas)),
         cursor: page.cursor ?? null,
+        generation: page.generation,
         error: failedAreaIds.length ? "Alla valda områden kunde inte sökas." : null,
       };
     },
@@ -146,6 +148,7 @@ export function useOsmHybridSearch({
     loadingMore: ready && state.loadingMore,
     hasMore,
     settled: ready && state.settled,
+    generation: ready ? state.generation : undefined,
     error: ready ? state.error : null,
     loadMore,
     retry: () => setAttempt((value) => value + 1),

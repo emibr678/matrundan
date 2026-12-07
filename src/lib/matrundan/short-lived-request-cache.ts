@@ -35,18 +35,27 @@ export function createShortLivedRequestCache<T>({
     }
   }
 
-  async function get(key: string, load: () => Promise<T>): Promise<T> {
+  async function get(
+    key: string,
+    load: () => Promise<T>,
+    observe?: (outcome: "hit" | "in-flight" | "miss") => void,
+  ): Promise<T> {
     const currentTime = now();
     const cached = settled.get(key);
     if (cached && cached.expiresAt > currentTime) {
       settled.delete(key);
       settled.set(key, cached);
+      observe?.("hit");
       return cached.value;
     }
     if (cached) settled.delete(key);
 
     const existing = inFlight.get(key);
-    if (existing) return existing;
+    if (existing) {
+      observe?.("in-flight");
+      return existing;
+    }
+    observe?.("miss");
 
     const request = load()
       .then((value) => {

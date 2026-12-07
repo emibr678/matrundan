@@ -11,6 +11,7 @@ const stockholm = { id: "stockholm", label: "Stockholm", lat: 59.3251172, lng: 1
 export type FixtureResponse = { features: unknown[]; status?: number };
 export type SearchInput = {
   text: string;
+  probe?: { trial: "A1" | "B1"; generation?: number };
   intentMode?: "auto" | "literal";
   selectedFilter?: { kind: "food-tag" | "category"; id: string };
   centers: Array<typeof stockholm & { searchMode?: "point" | "boundary"; placeId?: string }>;
@@ -41,6 +42,7 @@ export function adapter(
   context?: FixtureContext,
   directory = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
   isStaging = false,
+  probeHostname = "feature-adaptive-search-probe-528-staging.matrundan.workers.dev",
 ) {
   const calls: URL[] = [];
   const modules = new Map<string, { exports: Record<string, unknown> }>();
@@ -79,6 +81,8 @@ export function adapter(
           if (specifier === "@/lib/app-environment") return { IS_STAGING: isStaging };
           if (specifier === "@/integrations/supabase/auth-middleware")
             return { requireSupabaseAuth: {} };
+          if (specifier === "@tanstack/react-start/server")
+            return { getRequest: () => ({ url: `https://${probeHostname}/matstallen` }) };
           if (specifier === "@tanstack/react-start")
             return {
               createServerFn: () => {

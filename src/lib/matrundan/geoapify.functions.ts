@@ -3,6 +3,7 @@
  * GEOAPIFY_API_KEY läses endast på servern och skickas aldrig till klienten.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -42,7 +43,16 @@ import { expandedNameRadiusKm } from "./place-search-expansion";
 import { matchesTypoPlaceName, typoProviderSearchSeed } from "./place-search-typo";
 import { createShortLivedRequestCache } from "./short-lived-request-cache";
 import {
+  probeGenerationIsFresh,
+  probeHost,
+  probeScope,
+  probeTrials,
+  type CataloguePolicy,
+} from "./adaptive-search-probe";
+import {
   budgetProviderRequest,
+  currentSearchProbeTrial,
+  recordProbeTiming,
   estimatedGeoapifyCredits,
   withPlaceSearchBudget,
   remainingPlaceSearchTimeMs,
@@ -168,7 +178,8 @@ function cacheKeyForGeoapify(url: URL): string {
   return safe.toString();
 }
 
-async function fetchGeoapify(url: URL): Promise<GeoapifyPayload> {
+async function fetchGeoapify(url: URL, stream: string): Promise<GeoapifyPayload> {
+  const started = performance.now();
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
@@ -179,6 +190,7 @@ async function fetchGeoapify(url: URL): Promise<GeoapifyPayload> {
       headers: { accept: "application/json" },
       signal: controller.signal,
     });
+    recordProbeTiming(stream, "headers", started, response.status);
     if (response.status === 429) {
       throw new Error(
         "GEOAPIFY_RATE_LIMIT: Platssökningen används mycket just nu. Försök igen om en stund.",
@@ -190,7 +202,9 @@ async function fetchGeoapify(url: URL): Promise<GeoapifyPayload> {
     if (!response.ok) {
       throw new Error(`GEOAPIFY_UNAVAILABLE: Geoapify svarade med status ${response.status}.`);
     }
+    const bodyStarted = performance.now();
     const json = (await response.json()) as unknown;
+    recordProbeTiming(stream, "body-json", bodyStarted);
     if (
       !json ||
       typeof json !== "object" ||
@@ -202,6 +216,7 @@ async function fetchGeoapify(url: URL): Promise<GeoapifyPayload> {
     return json as GeoapifyPayload;
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
+      recordProbeTiming(stream, "timeout", started);
       throw new Error("GEOAPIFY_TIMEOUT: Platssökningen tog för lång tid. Försök igen.");
     }
     throw error;
@@ -210,14 +225,23 @@ async function fetchGeoapify(url: URL): Promise<GeoapifyPayload> {
   }
 }
 
-async function callGeoapify(url: URL): Promise<GeoapifyPayload> {
-  let cacheMiss = false;
-  const payload = await geoapifyResponseCache.get(cacheKeyForGeoapify(url), () => {
-    cacheMiss = true;
-    return budgetProviderRequest(estimatedGeoapifyCredits(url), () => fetchGeoapify(url));
-  });
-  if (!cacheMiss) recordPlaceSearchCacheHit();
-  return payload;
+async function callGeoapify(url: URL, stream = "other"): Promise<GeoapifyPayload> {
+  const trial = currentSearchProbeTrial();
+  const key = cacheKeyForGeoapify(url);
+  const started = performance.now();
+  return geoapifyResponseCache.get(
+    trial ? `528:${trial}:${key}` : key,
+    () =>
+      budgetProviderRequest(
+        estimatedGeoapifyCredits(url),
+        () => fetchGeoapify(url, stream),
+        stream,
+      ),
+    (outcome) => {
+      if (outcome !== "miss") recordPlaceSearchCacheHit();
+      recordProbeTiming(stream, outcome, started);
+    },
+  );
 }
 
 function boundaryGeometry(feature: unknown): SearchAreaBoundaryGeometry | null {
@@ -274,6 +298,7 @@ async function searchPlacesAtArea(
     offset?: number;
     cursor?: SearchStreamCursor;
     parallelCatalogueStreams?: boolean;
+    cataloguePolicy?: CataloguePolicy;
     /** The original #464 name recovery is used only for the primary search. */
     allowNameAnchorRecovery?: boolean;
     /** Verified Geocoding bias; the original spatial filter is unchanged. */
@@ -328,6 +353,7 @@ async function searchPlacesAtArea(
       limit: requestedLimit,
       cursor: input.cursor,
       parallelStreams: input.parallelCatalogueStreams,
+      policy: input.cataloguePolicy,
       fetch: callGeoapify,
     });
   }
@@ -427,8 +453,8 @@ export const geoapifyResolveSearchAreaBoundary = createServerFn({ method: "POST"
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<SearchAreaBoundaryResponse> =>
-    resolveSearchAreaBoundary(data),
+  .handler(
+    async ({ data }): Promise<SearchAreaBoundaryResponse> => resolveSearchAreaBoundary(data),
   );
 
 export const geoapifyLoadSearchAreaBoundaries = createServerFn({ method: "POST" })
@@ -521,6 +547,9 @@ const multiAreaInputSchema = z.object({
   providerRequestLimit: z.number().int().min(0).max(25).optional(),
   providerCreditLimit: z.number().int().min(0).max(40).optional(),
   searchPhase: z.enum(["primary", "recovery", "complete", "hints"]).optional(),
+  probe: z
+    .object({ trial: z.enum(probeTrials), generation: z.number().int().positive().optional() })
+    .optional(),
 });
 
 /** H3: one bounded read of the isolated OSM index across all selected areas.
@@ -582,6 +611,7 @@ export const searchOsmCatalogue = createServerFn({ method: "POST" })
 
 async function searchProviderAreas(
   data: z.infer<typeof multiAreaInputSchema>,
+  cataloguePolicy?: CataloguePolicy,
 ): Promise<MultiAreaSearchResponse> {
   const nameIntent = resolveDiscoverySearchIntent(data.text, data.intentMode, data.selectedFilter);
   const expandedRadius =
@@ -617,6 +647,7 @@ async function searchProviderAreas(
         offset: offsets[center.id] ?? data.offset ?? 0,
         cursor: streamCursors[center.id],
         parallelCatalogueStreams: centers.length === 1,
+        cataloguePolicy,
         allowNameAnchorRecovery: data.searchPhase !== "primary",
       }),
     })),
@@ -778,8 +809,19 @@ export const geoapifySearchPlacesMulti = createServerFn({ method: "POST" })
 export const searchPlaceDiscovery = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input) => multiAreaInputSchema.extend({ groupId: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }) =>
-    withPlaceSearchBudget(
+  .handler(async ({ data, context }) => {
+    const probe =
+      IS_STAGING &&
+      data.probe &&
+      probeHost(new URL(getRequest().url).hostname) &&
+      probeScope(data.selectedFilter?.id, data.centers, data.radiusKm)
+        ? data.probe
+        : undefined;
+    const cataloguePolicy =
+      probe?.trial.startsWith("B") && probeGenerationIsFresh(probe.generation)
+        ? "defer-initial-metadata"
+        : "full";
+    return withPlaceSearchBudget(
       {
         requests: data.providerRequestLimit ?? 25,
         credits: data.providerCreditLimit ?? 40,
@@ -993,7 +1035,7 @@ export const searchPlaceDiscovery = createServerFn({ method: "POST" })
                   exhaustedAreaIds: [] as string[],
                 },
               })
-            : searchProviderAreas(data)
+            : searchProviderAreas(data, cataloguePolicy)
                 .then((value) => ({ ok: true as const, value }))
                 .catch(() => ({ ok: false as const })),
           internalPromise,
@@ -1290,10 +1332,12 @@ export const searchPlaceDiscovery = createServerFn({ method: "POST" })
           canonicalIncomplete: internal.incomplete,
           pendingRecovery: primaryOnly && recoveryEligible,
           canConfirm: (access.data as { canConfirm: boolean }).canConfirm,
+          ...(probe ? { probePolicy: cataloguePolicy } : {}),
         };
       },
-    ),
-  );
+      probe?.trial,
+    );
+  });
 
 /** Geoapify's geocoding place_id is NOT a verified Places identity. */
 export interface PlaceNameHint {
