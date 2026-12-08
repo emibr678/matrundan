@@ -67,6 +67,7 @@ async function setup(
     mapFailOnce?: boolean;
     morePartialOnce?: boolean;
     holdFirstMore?: boolean;
+    holdInitialFilter?: string;
   } = {},
 ) {
   const now = new Date().toISOString(),
@@ -328,6 +329,7 @@ async function setup(
             requests: request.data.providerRequestLimit,
             credits: request.data.providerCreditLimit,
           });
+        if (offset === 0 && filter === options.holdInitialFilter) await firstMoreGate;
         if (options.holdFirstMore && filter.includes("pizza") && offset > 0 && !heldFirstMore) {
           heldFirstMore = true;
           await firstMoreGate;
@@ -1078,18 +1080,52 @@ test("Visa fler använder 5/20 och visar samt rensar partiellt områdesfel (#515
   await search.getByRole("listbox").getByRole("option").filter({ hasText: "Sushi" }).click();
   const more = search.getByRole("button", { name: "Visa fler", exact: true });
   await more.click();
-  const warning = search.getByText("Kunde inte söka i Teststad. Övriga resultat visas.");
+  const warning = search.getByText("Kunde inte söka klart i alla valda områden.");
+  await expect(
+    search.getByRole("button", { name: "Visa information om Matställe 0", exact: true }),
+  ).toBeVisible();
   await expect(warning).toBeVisible();
   expect(mocked.getMoreBudgets().at(-1)).toEqual({ requests: 5, credits: 20 });
   await noOverflow(page);
   await warning.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "visual-review/search-more-partial-515.png", fullPage: true });
-  await more.click();
+  await search.getByRole("button", { name: "Försök hämta fler igen", exact: true }).click();
   await expect(warning).toHaveCount(0);
   await expect(
     search.getByRole("button", { name: "Visa information om Matställe 59", exact: true }),
   ).toBeVisible();
   expect(mocked.getMoreBudgets()).toHaveLength(2);
+});
+
+test("väntestatus byter text på samma plats och rensas för ett nytt filter (#528)", async ({
+  page,
+}) => {
+  const mocked = await setup(page, { mapPaging: true, holdInitialFilter: "specialty:ramen" });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Lägg till matställe" });
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  const results = search.getByTestId("place-discovery-results");
+  await input.fill("Ramen");
+  await search.getByRole("option", { name: /Ramen.*Visa matställen/ }).click();
+  const status = results.getByRole("status").filter({ hasText: "Söker…" });
+  await expect(status).toBeVisible();
+  const before = await status.boundingBox();
+  const slow = results.getByRole("status").filter({ hasText: "Sökningen tar lite längre tid" });
+  await expect(slow).toBeVisible();
+  expect(await slow.boundingBox()).toEqual(before);
+  await noOverflow(page);
+
+  await input.fill("Sushi");
+  await search.getByRole("option", { name: /Sushi.*Visa matställen/ }).click();
+  await expect(slow).toHaveCount(0);
+  await expect(
+    results.getByRole("button", { name: "Visa information om Matställe 0", exact: true }),
+  ).toBeVisible();
+  mocked.releaseFirstMore();
+  await expect(search.getByRole("button", { name: "Ta bort filtret Sushi" })).toBeVisible();
+  await expect(slow).toHaveCount(0);
 });
 
 test("misslyckad kartpåfyllning försöker inte igen i loop men kan göras om (#465)", async ({

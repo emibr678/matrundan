@@ -99,6 +99,8 @@ type ResultView = "lista" | "karta";
 type ResultStatus = "available" | "linkable" | "existing";
 
 const RESULT_PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+const SLOW_SEARCH_MS = 3_000;
 /** Defensivt tak på provideranrop per användarhandling. */
 const MAX_PROVIDER_PAGES_PER_ACTION = 5;
 type AreaProgress = {
@@ -229,6 +231,7 @@ export function PlaceDiscovery({
     snapshot?.radiusKm ?? state.group.defaultSearchRadiusKm ?? 1,
   );
   const currentSearchKey = JSON.stringify([
+    groupId,
     query.trim(),
     selectedFilter?.id ?? null,
     radiusKm,
@@ -260,6 +263,8 @@ export function PlaceDiscovery({
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(snapshot?.error ?? null);
   const [retry, setRetry] = React.useState(0);
+  const [continuationFailed, setContinuationFailed] = React.useState(false);
+  const explicitFilterRef = React.useRef<string | null>(null);
   const [displayLimit, setDisplayLimit] = React.useState(
     snapshot?.displayLimit ?? RESULT_PAGE_SIZE,
   );
@@ -363,7 +368,7 @@ export function PlaceDiscovery({
     activeAreas.length > 0 &&
     isOsmCatalogueFilter(selectedFilter?.id);
   const osmSearch = useOsmHybridSearch({
-    enabled: osmPreviewEnabled,
+    enabled: osmPreviewEnabled && searchOpen,
     groupId,
     areas: activeAreas,
     radiusKm,
@@ -387,7 +392,7 @@ export function PlaceDiscovery({
     setQueuedMore(false);
     completedMapFillKeyRef.current = null;
     attemptedMapFillKeyRef.current = null;
-  }, [groupId, currentSearchKey]);
+  }, [groupId, currentSearchKey, searchOpen]);
 
   const isHiddenSuggestion = React.useCallback(
     (result: PlaceSuggestion) =>
@@ -830,6 +835,8 @@ export function PlaceDiscovery({
     setLoadingMore(false);
     setMapFilling(false);
     setQueuedMore(false);
+    setContinuationFailed(false);
+    if (!searchOpen) return;
     // Vänta in gömda förslag: fyllnaden till 20 handlingsbara träffar räknar mot
     // hiddenKeys, så en sökning som startar under laddningen kan bli underfylld.
     if (hiddenLoading) return;
@@ -883,104 +890,111 @@ export function PlaceDiscovery({
     }
     setCompletedSearchKey(null);
     const requestId = ++requestRef.current;
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      setFailedAreas([]);
-      try {
-        let nextResults: PlaceSuggestion[];
-        let nextFailedAreas: string[] = [];
-        let moreAvailable = false;
-        let followingOffset = 0;
-        let followingProgress: AreaProgress = { offsets: {}, exhaustedIds: [] };
-        let followingBudget = AUTO_SEARCH_BUDGET;
-        if (isLive) {
-          const filled = await fillProviderPages({
-            seed: [],
-            startOffset: 0,
-            startProgress: followingProgress,
-            startBudget: AUTO_SEARCH_BUDGET,
-            targetActionable: RESULT_PAGE_SIZE,
-            isStale: () => requestId !== requestRef.current,
-            onProgress: (currentResults) => {
-              if (requestId !== requestRef.current) return;
-              setResults(currentResults);
-              setResultsForSearchKey(currentSearchKey);
-            },
-          });
-          if (!filled) return;
-          nextResults = filled.results;
-          nextFailedAreas = filled.failedAreaLabels;
-          moreAvailable = filled.hasMore;
-          followingOffset = filled.nextOffset;
-          followingProgress = filled.areaProgress;
-          followingBudget = filled.budgetRemaining;
-        } else {
-          const settled = await Promise.allSettled(
-            activeAreas.map(async (area) => ({
-              area,
-              results: await getPlacesProvider().search({
-                query: effectiveQuery || undefined,
-                intentMode: selectedFilter ? "auto" : "literal",
-                selectedFilter: filterSelection,
-                center: { lat: area.lat, lng: area.lng },
-                areaLabel: shortSearchAreaLabel(area.label),
-                radiusKm,
-                searchMode: searchAreaMode(area),
-                boundary: area.boundary,
-              }),
-            })),
-          );
-          const successful = settled.flatMap((outcome) =>
-            outcome.status === "fulfilled"
-              ? [
-                  {
-                    areaId: outcome.value.area.id,
-                    areaLabel: shortSearchAreaLabel(outcome.value.area.label),
-                    results: outcome.value.results,
-                  },
-                ]
-              : [],
-          );
-          nextFailedAreas = settled.flatMap((outcome, index) =>
-            outcome.status === "rejected" ? [shortSearchAreaLabel(activeAreas[index].label)] : [],
-          );
-          if (successful.length === 0 && nextFailedAreas.length > 0) {
-            throw new Error("Kunde inte söka i de valda områdena.");
+    const explicitFilter = explicitFilterRef.current === selectedFilter?.id;
+    explicitFilterRef.current = null;
+    const timer = window.setTimeout(
+      async () => {
+        setLoading(true);
+        setError(null);
+        setFailedAreas([]);
+        let verifiedResults: PlaceSuggestion[] = [];
+        try {
+          let nextResults: PlaceSuggestion[];
+          let nextFailedAreas: string[] = [];
+          let moreAvailable = false;
+          let followingOffset = 0;
+          let followingProgress: AreaProgress = { offsets: {}, exhaustedIds: [] };
+          let followingBudget = AUTO_SEARCH_BUDGET;
+          if (isLive) {
+            const filled = await fillProviderPages({
+              seed: [],
+              startOffset: 0,
+              startProgress: followingProgress,
+              startBudget: AUTO_SEARCH_BUDGET,
+              targetActionable: RESULT_PAGE_SIZE,
+              isStale: () => requestId !== requestRef.current,
+              onProgress: (currentResults) => {
+                if (requestId !== requestRef.current) return;
+                verifiedResults = currentResults;
+                setResults(currentResults);
+                setResultsForSearchKey(currentSearchKey);
+              },
+            });
+            if (!filled) return;
+            nextResults = filled.results;
+            nextFailedAreas = filled.failedAreaLabels;
+            moreAvailable = filled.hasMore;
+            followingOffset = filled.nextOffset;
+            followingProgress = filled.areaProgress;
+            followingBudget = filled.budgetRemaining;
+          } else {
+            const settled = await Promise.allSettled(
+              activeAreas.map(async (area) => ({
+                area,
+                results: await getPlacesProvider().search({
+                  query: effectiveQuery || undefined,
+                  intentMode: selectedFilter ? "auto" : "literal",
+                  selectedFilter: filterSelection,
+                  center: { lat: area.lat, lng: area.lng },
+                  areaLabel: shortSearchAreaLabel(area.label),
+                  radiusKm,
+                  searchMode: searchAreaMode(area),
+                  boundary: area.boundary,
+                }),
+              })),
+            );
+            const successful = settled.flatMap((outcome) =>
+              outcome.status === "fulfilled"
+                ? [
+                    {
+                      areaId: outcome.value.area.id,
+                      areaLabel: shortSearchAreaLabel(outcome.value.area.label),
+                      results: outcome.value.results,
+                    },
+                  ]
+                : [],
+            );
+            nextFailedAreas = settled.flatMap((outcome, index) =>
+              outcome.status === "rejected" ? [shortSearchAreaLabel(activeAreas[index].label)] : [],
+            );
+            if (successful.length === 0 && nextFailedAreas.length > 0) {
+              throw new Error("Kunde inte söka i de valda områdena.");
+            }
+            nextResults = rankNewPlaceSearchPage(
+              mergeAreaSearchResults(successful, 50),
+              selectedFilter ? "" : effectiveQuery,
+            );
           }
-          nextResults = rankNewPlaceSearchPage(
-            mergeAreaSearchResults(successful, 50),
-            selectedFilter ? "" : effectiveQuery,
+          if (requestId !== requestRef.current) return;
+          setResults(nextResults);
+          setResultsForSearchKey(currentSearchKey);
+          setFailedAreas(nextFailedAreas);
+          setDisplayLimit(RESULT_PAGE_SIZE);
+          setHasMore(moreAvailable);
+          setNextOffset(followingOffset);
+          setAreaProgress(followingProgress);
+          setBudgetRemaining(followingBudget);
+          setCompletedSearchKey(currentSearchKey);
+          // Keep an explicit point/autocomplete choice if the refreshed result still exists.
+          setSelectedId((current) =>
+            nextResults.some((result) => result.externalId === current) ? current : null,
           );
+        } catch (caught) {
+          if (requestId !== requestRef.current) return;
+          setResults(verifiedResults);
+          setResultsForSearchKey(currentSearchKey);
+          setHasMore(false);
+          setNextOffset(0);
+          setAreaProgress({ offsets: {}, exhaustedIds: [] });
+          setBudgetRemaining(AUTO_SEARCH_BUDGET);
+          setError(providerMessage(caught));
+          setCompletedSearchKey(currentSearchKey);
+        } finally {
+          if (requestId === requestRef.current) setLoading(false);
         }
-        if (requestId !== requestRef.current) return;
-        setResults(nextResults);
-        setResultsForSearchKey(currentSearchKey);
-        setFailedAreas(nextFailedAreas);
-        setDisplayLimit(RESULT_PAGE_SIZE);
-        setHasMore(moreAvailable);
-        setNextOffset(followingOffset);
-        setAreaProgress(followingProgress);
-        setBudgetRemaining(followingBudget);
-        setCompletedSearchKey(currentSearchKey);
-        // Keep an explicit point/autocomplete choice if the refreshed result still exists.
-        setSelectedId((current) =>
-          nextResults.some((result) => result.externalId === current) ? current : null,
-        );
-      } catch (caught) {
-        if (requestId !== requestRef.current) return;
-        setResults([]);
-        setResultsForSearchKey(currentSearchKey);
-        setHasMore(false);
-        setNextOffset(0);
-        setAreaProgress({ offsets: {}, exhaustedIds: [] });
-        setBudgetRemaining(AUTO_SEARCH_BUDGET);
-        setError(providerMessage(caught));
-        setCompletedSearchKey(currentSearchKey);
-      } finally {
-        if (requestId === requestRef.current) setLoading(false);
-      }
-    }, 300);
+      },
+      explicitFilter ? 0 : SEARCH_DEBOUNCE_MS,
+    );
     return () => {
       window.clearTimeout(timer);
       requestRef.current++;
@@ -998,6 +1012,7 @@ export function PlaceDiscovery({
     selectedFilter,
     radiusKm,
     retry,
+    searchOpen,
   ]);
 
   // Wait for the first result page from both sources, then freeze displayed
@@ -1094,92 +1109,124 @@ export function PlaceDiscovery({
     hiddenLoading ||
     !resultMatchesSearch ||
     (osmPreviewEnabled && (!osmSearch.settled || hybridPresentation.key !== hybridPresentationKey));
-  const isReloadingResults = searchInFlight && visibleResults.length > 0;
   const isInitialSearchLoading = searchInFlight && visibleResults.length === 0;
+  const showSearchWait = searchOpen && !nameHintsActive && activeAreas.length > 0 && searchInFlight;
+  const [longSearch, setLongSearch] = React.useState(false);
+  React.useEffect(() => {
+    setLongSearch(false);
+    if (!showSearchWait) return;
+    const timer = window.setTimeout(() => setLongSearch(true), SLOW_SEARCH_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentSearchKey, retry, showSearchWait]);
 
   const nextHybridMore = React.useRef({ key: hybridPresentationKey, source: "osm" });
-  const showMoreResults = React.useCallback(async () => {
-    const targetActionable = shownActionableCount + RESULT_PAGE_SIZE;
-    if (bufferedRemaining > 0) {
-      setDisplayLimit(targetActionable);
-      if (bufferedActionableCount >= targetActionable) return;
-    }
-    if (mapFilling) {
-      // Preserve the user's explicit "Visa fler" action while map refill settles.
-      setQueuedMore(true);
-      return;
-    }
-    if (loadingMore || osmLoadingMore) return;
-    if (nextHybridMore.current.key !== hybridPresentationKey)
-      nextHybridMore.current = { key: hybridPresentationKey, source: "osm" };
-    if (osmHasMore && (!hasMore || nextHybridMore.current.source === "osm")) {
-      nextHybridMore.current.source = "geoapify";
-      const requestId = requestRef.current;
-      await loadOsmMore();
-      if (requestId === requestRef.current) setDisplayLimit(targetActionable);
-      return;
-    }
-    nextHybridMore.current.source = "osm";
-    if (!hasMore || !isLive || loadingMore || osmLoadingMore) return;
-    const requestId = requestRef.current;
-    setLoadingMore(true);
-    try {
-      const filled = await fillProviderPages({
-        seed: results,
-        startOffset: nextOffset,
-        startProgress: areaProgress,
-        startBudget: EXPLICIT_MORE_BUDGET,
-        targetActionable: osmPreviewEnabled
-          ? countActionableSuggestions(results, isActionableRef.current) + RESULT_PAGE_SIZE
-          : targetActionable,
-        isStale: () => requestId !== requestRef.current,
-      });
-      if (!filled) return;
-      setResults(filled.results);
-      setHasMore(filled.hasMore);
-      setNextOffset(filled.nextOffset);
-      setAreaProgress(filled.areaProgress);
-      setFailedAreas(filled.failedAreaLabels);
-      setDisplayLimit(targetActionable);
-      if (
-        !filled.failedAreaLabels.length &&
-        !osmHasMore &&
-        !osmPreviewEnabled &&
-        countActionableSuggestions(filled.results, isActionableRef.current) <= shownActionableCount
-      ) {
-        toast.info("Inga nya träffar i den här omgången.", {
-          description: filled.hasMore
-            ? "Sökningen är inte färdig. Du kan söka vidare."
-            : "Nu har vi sökt klart i de valda områdena.",
-        });
+  const showMoreResults = React.useCallback(
+    async (retryContinuation = false) => {
+      if (searchInFlight || loadingMore || osmLoadingMore) return;
+      const targetActionable = shownActionableCount + RESULT_PAGE_SIZE;
+      if (!retryContinuation && bufferedRemaining > 0) {
+        setDisplayLimit(targetActionable);
+        if (bufferedActionableCount >= targetActionable) return;
       }
-    } catch (caught) {
-      if (requestId !== requestRef.current) return;
-      console.warn("[Matrundan] kunde inte hämta fler sökträffar:", caught);
-      toast.error(providerMessage(caught), {
-        description: "Träffarna du redan ser ligger kvar. Försök gärna igen.",
-      });
-    } finally {
-      if (requestId === requestRef.current) setLoadingMore(false);
+      if (mapFilling) {
+        // Preserve the user's explicit "Visa fler" action while map refill settles.
+        setQueuedMore(true);
+        return;
+      }
+      if (nextHybridMore.current.key !== hybridPresentationKey)
+        nextHybridMore.current = { key: hybridPresentationKey, source: "osm" };
+      if (
+        !retryContinuation &&
+        osmHasMore &&
+        (!hasMore || nextHybridMore.current.source === "osm")
+      ) {
+        nextHybridMore.current.source = "geoapify";
+        const requestId = requestRef.current;
+        await loadOsmMore();
+        if (requestId === requestRef.current) setDisplayLimit(targetActionable);
+        return;
+      }
+      nextHybridMore.current.source = "osm";
+      if ((!hasMore && !retryContinuation) || !isLive) return;
+      const requestId = requestRef.current;
+      setLoadingMore(true);
+      try {
+        const filled = await fillProviderPages({
+          seed: results,
+          startOffset: nextOffset,
+          startProgress: areaProgress,
+          startBudget: EXPLICIT_MORE_BUDGET,
+          targetActionable: osmPreviewEnabled
+            ? countActionableSuggestions(results, isActionableRef.current) + RESULT_PAGE_SIZE
+            : targetActionable,
+          isStale: () => requestId !== requestRef.current,
+        });
+        if (!filled) return;
+        setResults(filled.results);
+        setHasMore(filled.hasMore);
+        setNextOffset(filled.nextOffset);
+        setAreaProgress(filled.areaProgress);
+        setFailedAreas(filled.failedAreaLabels);
+        setContinuationFailed(filled.hasMore && filled.failedAreaLabels.length > 0);
+        setError(null);
+        setDisplayLimit(targetActionable);
+        if (
+          !filled.failedAreaLabels.length &&
+          !osmHasMore &&
+          !osmPreviewEnabled &&
+          countActionableSuggestions(filled.results, isActionableRef.current) <=
+            shownActionableCount
+        ) {
+          toast.info("Inga nya träffar i den här omgången.", {
+            description: filled.hasMore
+              ? "Sökningen är inte färdig. Du kan söka vidare."
+              : "Nu har vi sökt klart i de valda områdena.",
+          });
+        }
+      } catch (caught) {
+        if (requestId !== requestRef.current) return;
+        console.warn("[Matrundan] kunde inte hämta fler sökträffar:", caught);
+        setContinuationFailed(true);
+        setError(providerMessage(caught));
+      } finally {
+        if (requestId === requestRef.current) setLoadingMore(false);
+      }
+    },
+    [
+      areaProgress,
+      bufferedActionableCount,
+      bufferedRemaining,
+      fillProviderPages,
+      hybridPresentationKey,
+      hasMore,
+      isLive,
+      loadingMore,
+      mapFilling,
+      nextOffset,
+      osmHasMore,
+      loadOsmMore,
+      osmLoadingMore,
+      osmPreviewEnabled,
+      results,
+      searchInFlight,
+      shownActionableCount,
+    ],
+  );
+
+  const osmFailed = osmPreviewEnabled && Boolean(osmSearch.error);
+  const providerFailed = Boolean(error || failedAreas.length);
+  const searchFailed = providerFailed || osmFailed;
+  const canRetry =
+    !searchInFlight && !loadingMore && !osmLoadingMore && !mapFilling && !interactionsDisabled;
+
+  function retrySearchResults() {
+    if (!canRetry) return;
+    if (osmFailed) osmSearch.retry();
+    if (providerFailed) {
+      if (continuationFailed && !osmFailed) void showMoreResults(true);
+      else setRetry((value) => value + 1);
     }
-  }, [
-    areaProgress,
-    bufferedActionableCount,
-    bufferedRemaining,
-    fillProviderPages,
-    hybridPresentationKey,
-    hasMore,
-    isLive,
-    loadingMore,
-    mapFilling,
-    nextOffset,
-    osmHasMore,
-    loadOsmMore,
-    osmLoadingMore,
-    osmPreviewEnabled,
-    results,
-    shownActionableCount,
-  ]);
+  }
 
   React.useEffect(() => {
     if (!mapFilling && queuedMore) {
@@ -1435,10 +1482,10 @@ export function PlaceDiscovery({
       variant="secondary"
       size="sm"
       className="min-h-11 w-full"
-      disabled={loadingMore || interactionsDisabled}
+      disabled={searchInFlight || loadingMore || osmLoadingMore || interactionsDisabled}
       onClick={() => void showMoreResults()}
     >
-      {loadingMore ? (
+      {loadingMore || osmLoadingMore ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Laddar fler…
         </>
@@ -1675,6 +1722,7 @@ export function PlaceDiscovery({
             setIncludeDistantNameHints(false);
           }}
           onSelectFilter={(selection) => {
+            explicitFilterRef.current = selection.id;
             setCompletedSearchKey(null);
             setSelectedFilter(selection);
             setQuery("");
@@ -1788,71 +1836,55 @@ export function PlaceDiscovery({
             : "max-lg:min-h-[min(40dvh,16rem)] lg:overflow-visible"
         }
       >
+        <div role="status" aria-atomic="true">
+          {showSearchWait ? (
+            <div
+              className={
+                isInitialSearchLoading
+                  ? "flex min-h-28 items-center justify-center gap-2 text-sm text-muted-foreground"
+                  : "flex min-h-9 items-center gap-2 text-xs text-muted-foreground"
+              }
+            >
+              <Loader2
+                className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              {longSearch ? "Sökningen tar lite längre tid" : "Söker…"}
+            </div>
+          ) : null}
+        </div>
         {activeAreas.length === 0 ? (
           <Empty text="Sök och välj minst ett sökområde." />
-        ) : isInitialSearchLoading ? (
-          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Söker…
-          </div>
-        ) : error && !osmPreviewEnabled ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
-            <p className="min-w-0 flex-1 text-destructive">{error}</p>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="min-h-11"
-              onClick={() => setRetry((value) => value + 1)}
-            >
-              Försök igen
-            </Button>
-          </div>
-        ) : (
+        ) : isInitialSearchLoading ? null : (
           <>
-            {isReloadingResults ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="flex min-h-6 items-center gap-2 text-xs text-muted-foreground"
-              >
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Söker…
-              </div>
-            ) : null}
             {osmResolvingId ? (
               <p className="text-xs text-muted-foreground" role="status">
                 Verifierar matstället mot karttjänsten…
               </p>
             ) : null}
-            {osmPreviewEnabled && error ? (
-              <div
-                className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs"
-                role="status"
-              >
-                Karttjänsten kunde inte nås. Övriga resultat visas.{" "}
+            {searchFailed ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                <p className="min-w-0 flex-1 break-words" role="status">
+                  {failedAreas.length > 0
+                    ? `Kunde inte söka klart i alla valda områden. ${visibleResults.length > 0 ? "Träffarna du fick visas nedan." : ""}`
+                    : visibleResults.length > 0
+                      ? "Alla sökresultat kunde inte hämtas. Träffarna du fick visas nedan."
+                      : "Sökresultaten kunde inte hämtas."}
+                </p>
                 <Button
                   type="button"
-                  variant="link"
+                  variant="outline"
                   size="sm"
-                  onClick={() => setRetry((value) => value + 1)}
+                  className="min-h-11"
+                  disabled={!canRetry}
+                  onClick={retrySearchResults}
                 >
-                  Försök igen
+                  {continuationFailed && !osmFailed
+                    ? "Försök hämta fler igen"
+                    : osmFailed && !providerFailed
+                      ? "Försök igen"
+                      : "Sök igen"}
                 </Button>
-              </div>
-            ) : null}
-            {osmPreviewEnabled && osmSearch.error ? (
-              <div
-                className="rounded-xl border border-border/70 bg-muted/30 p-3 text-xs"
-                role="status"
-              >
-                En kompletterande sökkälla kunde inte nås. Övriga resultat visas.{" "}
-                <Button type="button" variant="link" size="sm" onClick={osmSearch.retry}>
-                  Försök igen
-                </Button>
-              </div>
-            ) : null}
-            {failedAreas.length > 0 ? (
-              <div className="rounded-xl border border-amber-300/60 bg-amber-50/60 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
-                Kunde inte söka i {failedAreas.join(", ")}. Övriga resultat visas.
               </div>
             ) : null}
             {failedBoundaryGeometryLabels.length > 0 ? (
@@ -1865,18 +1897,20 @@ export function PlaceDiscovery({
               <div className="space-y-3 rounded-xl border border-dashed border-border/70 bg-card/60 p-5 text-center">
                 <div>
                   <p className="text-sm font-medium">
-                    {failedAreas.length > 0 || (osmPreviewEnabled && (error || osmSearch.error))
-                      ? "Sökningen kunde inte slutföras"
+                    {searchFailed
+                      ? "Inga träffar kunde visas"
                       : canShowMore
                         ? "Inga träffar i det hämtade urvalet"
                         : "Inga matställen hittades"}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    {canShowMore
-                      ? "Sökningen är inte uttömd. Sök vidare för att hämta fler ställen i samma område."
-                      : hasPointAreas
-                        ? "Prova större avstånd runt punktvalen eller andra sökområden. Om stället saknas kan du lägga till det."
-                        : "Prova andra sökområden. Om stället saknas kan du lägga till det."}
+                    {searchFailed
+                      ? "Försök igen med samma sökval."
+                      : canShowMore
+                        ? "Sökningen är inte uttömd. Sök vidare för att hämta fler ställen i samma område."
+                        : hasPointAreas
+                          ? "Prova större avstånd runt punktvalen eller andra sökområden. Om stället saknas kan du lägga till det."
+                          : "Prova andra sökområden. Om stället saknas kan du lägga till det."}
                   </p>
                 </div>
                 {canShowMore ? (
@@ -1884,7 +1918,13 @@ export function PlaceDiscovery({
                     type="button"
                     variant="secondary"
                     className="min-h-11"
-                    disabled={loadingMore || osmLoadingMore || mapFilling}
+                    disabled={
+                      searchInFlight ||
+                      loadingMore ||
+                      osmLoadingMore ||
+                      mapFilling ||
+                      interactionsDisabled
+                    }
                     onClick={() => void showMoreResults()}
                   >
                     {loadingMore || osmLoadingMore ? "Söker…" : "Sök vidare i området"}
