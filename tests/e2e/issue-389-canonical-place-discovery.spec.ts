@@ -713,7 +713,7 @@ for (const scenario of ["competing", "hidden", "stale"] as const) {
     await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
     await search
       .getByRole("button", {
-        name: scenario === "stale" ? `Visa information om ${provider.name}` : "Granska matchning",
+        name: scenario === "stale" ? `Visa information om ${canonical.name}` : "Granska matchning",
         exact: true,
       })
       .filter({ visible: true })
@@ -905,6 +905,7 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
       search.getByRole("button", { name: `Visa information om ${provider.name}` }),
     ).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
+    await expect(map).toHaveAttribute("data-map-ready", "true");
     await expect(action).toBeVisible();
   }
   await noOverflow(page);
