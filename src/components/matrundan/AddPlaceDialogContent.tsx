@@ -78,6 +78,7 @@ export function AddPlaceDialogContent({
   const navigate = useNavigate();
   const { mode, activeGroupId, exampleMode } = useSession();
   const [manualSnapshot, setManualSnapshot] = React.useState<ManualAddPlaceSnapshot | null>(null);
+  const [manualInitialName, setManualInitialName] = React.useState("");
   const [view, setView] = React.useState<AddPlaceView>("search");
   const [mobileMode, setMobileMode] = React.useState<PlaceDiscoveryMobileMode>("browse");
   const [pending, setPending] = React.useState<PlaceSuggestion | null>(null);
@@ -104,6 +105,8 @@ export function AddPlaceDialogContent({
   const searchScrollTopRef = React.useRef(0);
   const browseScrollTopRef = React.useRef(0);
   const returningToSearchRef = React.useRef(false);
+  const manualTransitionRef = React.useRef<AddPlaceView | null>(null);
+  const manualBackRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
     const removeHiddenSelections = () => {
@@ -152,7 +155,10 @@ export function AddPlaceDialogContent({
     setDiscoverySnapshot(null);
     setResolutions({});
     setManualSnapshot(null);
+    setManualInitialName("");
+    setView("search");
     setMobileMode("browse");
+    manualTransitionRef.current = null;
   }, [activeGroupId, mode]);
 
   function handleOpenChange(nextOpen: boolean, closeDetails = false) {
@@ -176,6 +182,7 @@ export function AddPlaceDialogContent({
       searchScrollTopRef.current = 0;
       browseScrollTopRef.current = 0;
       returningToSearchRef.current = false;
+      manualTransitionRef.current = null;
     }
     onOpenChange(nextOpen);
   }
@@ -183,6 +190,15 @@ export function AddPlaceDialogContent({
   function rememberSearchPosition() {
     searchScrollTopRef.current = searchDialogRef.current?.scrollTop ?? 0;
     returningToSearchRef.current = true;
+  }
+
+  function openManualAdd(name: string) {
+    if (mobileMode === "browse") {
+      browseScrollTopRef.current = searchDialogRef.current?.scrollTop ?? 0;
+    }
+    setManualInitialName(name);
+    manualTransitionRef.current = "fallback";
+    setView("fallback");
   }
 
   function cancelNameHint() {
@@ -250,7 +266,7 @@ export function AddPlaceDialogContent({
   }
 
   function beginAdd(suggestion: PlaceSuggestion) {
-    setMobileMode("browse");
+    if (view === "search") setMobileMode("browse");
     rememberSearchPosition();
     setPending(suggestion);
   }
@@ -457,6 +473,20 @@ export function AddPlaceDialogContent({
   const searchDialogOpen =
     open && pending == null && pendingNameHint == null && pendingSourceMatch == null;
 
+  React.useLayoutEffect(() => {
+    if (!searchDialogOpen || manualTransitionRef.current !== view) return;
+    manualTransitionRef.current = null;
+    const dialog = searchDialogRef.current;
+    if (view === "fallback") {
+      if (dialog) dialog.scrollTop = 0;
+      manualBackRef.current?.focus({ preventScroll: true });
+    } else if (mobileMode === "search") {
+      dialog?.querySelector<HTMLInputElement>("#place-query")?.focus({ preventScroll: true });
+    } else {
+      dialog?.focus({ preventScroll: true });
+    }
+  }, [mobileMode, searchDialogOpen, view]);
+
   // Keep the active mobile editor inside the visual viewport, including with Android IME.
   React.useLayoutEffect(() => {
     if (!searchDialogOpen || view !== "search") return;
@@ -610,13 +640,13 @@ export function AddPlaceDialogContent({
                   "Lägg till matställe"
                 )
               ) : (
-                "Stället saknas i sökningen"
+                "Lägg till manuellt"
               )}
             </DialogTitle>
             <DialogDescription className={view === "search" ? "sr-only" : undefined}>
               {view === "search"
                 ? "Sök efter ett matställe. Om du inte hittar rätt ställe kan du lägga till det som saknas."
-                : "Lägg till ett verkligt matställe som du inte kunde identifiera bland sökträffarna."}
+                : "Fyll i namn och plats så att gruppen hittar rätt."}
             </DialogDescription>
           </DialogHeader>
 
@@ -645,19 +675,20 @@ export function AddPlaceDialogContent({
               onBeginAdd={beginAdd}
               onBeginNameHint={(hint, hiddenKeys) => void beginNameHint(hint, hiddenKeys)}
               onLinkSource={beginSourceMatch}
-              onMissingPlace={() => {
-                setMobileMode("browse");
-                setView("fallback");
-              }}
+              onMissingPlace={openManualAdd}
               onClose={() => handleOpenChange(false)}
             />
           ) : (
             <>
               <Button
+                ref={manualBackRef}
                 type="button"
                 variant="ghost"
                 className="min-h-11 w-fit px-2"
-                onClick={() => setView("search")}
+                onClick={() => {
+                  manualTransitionRef.current = "search";
+                  setView("search");
+                }}
               >
                 <ArrowLeft className="h-4 w-4" />
                 Tillbaka till sök
@@ -665,6 +696,7 @@ export function AddPlaceDialogContent({
               <ManualAddPlaceForm
                 onClose={() => handleOpenChange(false)}
                 onProviderFound={beginAdd}
+                initialName={manualInitialName}
                 snapshot={manualSnapshot}
                 onSnapshotChange={setManualSnapshot}
               />

@@ -53,18 +53,20 @@ export interface ManualAddPlaceSnapshot {
 export function ManualAddPlaceForm({
   onClose,
   onProviderFound,
+  initialName,
   snapshot,
   onSnapshotChange,
 }: {
   onClose: () => void;
   onProviderFound: (place: PlaceSuggestion) => void;
+  initialName: string;
   snapshot: ManualAddPlaceSnapshot | null;
   onSnapshotChange: (snapshot: ManualAddPlaceSnapshot) => void;
 }) {
   const { state, addPlace, submitting } = useStore();
   const { mode, activeGroupId, exampleMode } = useSession();
   const [draft, setDraft] = React.useState<ManualPlaceDraft>(
-    () => snapshot?.draft ?? emptyManualPlace(""),
+    () => snapshot?.draft ?? { ...emptyManualPlace(""), name: initialName },
   );
   const [website, setWebsite] = React.useState(snapshot?.website ?? "");
   const [verifiedLocation, setVerifiedLocation] = React.useState<VerifiedLocationSelection | null>(
@@ -400,14 +402,6 @@ export function ManualAddPlaceForm({
   return (
     <>
       <div className="min-w-0 space-y-4">
-        <div className="space-y-1">
-          <h3 className="text-base font-semibold">Lägg till ett ställe som saknas</h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Hittade du inte rätt ställe i sökningen? Lägg till det här så kan gruppen fortsätta
-            direkt.
-          </p>
-        </div>
-
         <div className="space-y-1.5">
           <Label htmlFor="manual-name">Namn</Label>
           <Input

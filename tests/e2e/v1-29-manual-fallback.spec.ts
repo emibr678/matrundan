@@ -70,7 +70,7 @@ test("spökklick utan pekning öppnar inte fallbacken men en riktig aktivering g
   await expect(page.getByRole("heading", { name: "Lägg till matställe" })).toBeVisible();
 
   await fallbackButton(page).tap();
-  await expect(page.getByRole("heading", { name: "Stället saknas i sökningen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lägg till manuellt" })).toBeVisible();
   await expect(manualForm(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Tillbaka till sök" })).toBeVisible();
 });
@@ -130,7 +130,7 @@ test("fri platstext kräver ett uttryckligt val och märks som ej verifierad", a
   await expect(
     confirmation.getByText(/syns inte på kartan eller när andra grupper söker/i),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Stället saknas i sökningen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lägg till manuellt" })).toBeVisible();
   await expect(
     page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -151,7 +151,7 @@ test("fri platstext kräver ett uttryckligt val och märks som ej verifierad", a
     .click();
 
   await expect(page.getByText(`${placeName} tillagd i gruppen`)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Stället saknas i sökningen" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Lägg till manuellt" })).toHaveCount(0);
   const placeLink = page.getByRole("link", { name: placeName, exact: true });
   await expect(placeLink).toBeVisible();
   await expect(page.getByText("Plats ej verifierad", { exact: true }).first()).toBeVisible();

@@ -78,7 +78,7 @@ test("typer av besök väljs likvärdigt och förklaras konsekvent på mobil", a
   await addDialog
     .getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true })
     .click();
-  const manualDialog = page.getByRole("dialog", { name: "Stället saknas i sökningen" });
+  const manualDialog = page.getByRole("dialog", { name: "Lägg till manuellt" });
   await expect(manualDialog).toBeVisible();
   await manualDialog.getByLabel("Namn").fill("Testköket");
   await manualDialog.getByPlaceholder("Sök adress eller plats").fill("Testgatan 1");

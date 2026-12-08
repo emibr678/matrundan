@@ -584,6 +584,80 @@ test("mobil sökträff väljs med touch utan oavsiktlig Google Maps-navigering",
   await expect(page).toHaveURL(/\/matstallen/);
 });
 
+test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const search = await openPlaceSearch(page);
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  const area = search.getByRole("button", { name: "Ändra sökområden" });
+  const areaText = await area.textContent();
+  await search.getByRole("button", { name: "Karta", exact: true }).click();
+  await input.focus();
+  await page.setViewportSize({ width: 360, height: 420 });
+  const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
+  await expect(search.getByRole("listbox").getByText(PLACE_NAME, { exact: true })).toBeVisible();
+  await expect(shortcut).toHaveCount(1);
+  await expectInsideViewport(page, shortcut, "Manuell genväg med sökförslag");
+  await expectInsideViewport(
+    page,
+    search.getByRole("button", { name: /Visa sökresultat/ }),
+    "Sökresultat med sökförslag",
+  );
+  await expectNoHorizontalOverflow(page, "Sökförslag och manuell genväg");
+  await page.screenshot({ path: "visual-review/issue-510-focused-mobile.png" });
+  await shortcut.tap();
+
+  const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
+  const back = manual.getByRole("button", { name: "Tillbaka till sök" });
+  await expect(back).toBeFocused();
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue(PLACE_NAME);
+  await manual.getByLabel("Namn", { exact: true }).fill("Ett eget utkast");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.screenshot({ path: "visual-review/issue-510-manual-mobile.png" });
+  await back.click();
+  await expect(input).toHaveValue(PLACE_NAME);
+  await expect(input).toBeFocused();
+  await expect(area).toHaveText(areaText ?? "");
+  await expect(shortcut).toHaveCount(1);
+  await search.getByRole("button", { name: /Visa sökresultat/ }).click();
+  await expect(search.getByRole("button", { name: "Karta", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await shortcut.click();
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue("Ett eget utkast");
+});
+
+test("manuell genväg visar snabbförslagens tomläge och fungerar med tangentbord på desktop (#510)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const search = await openPlaceSearch(page);
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  const list = search.getByRole("listbox", { name: "Förslag på kök, typer och matställen" });
+  const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
+
+  await input.fill("Q");
+  await expect(list).toHaveCount(0);
+  await input.fill("Qx");
+  await expect(list).toBeVisible();
+  await expect(shortcut).toHaveCount(1);
+  await input.fill("Qxqqxyz");
+  await expect(list.getByText("Inga förslag medan du skriver")).toBeVisible();
+  await expect(shortcut).toHaveCount(1);
+  await page.screenshot({ path: "visual-review/issue-510-focused-desktop.png" });
+  await input.press("Tab"); // Rensa sökning.
+  await page.keyboard.press("Tab");
+  await expect(shortcut).toBeFocused();
+  await page.keyboard.press("Enter");
+  const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue("Qxqqxyz");
+  await expectNoHorizontalOverflow(page, "Manuell registrering på desktop");
+  await page.screenshot({ path: "visual-review/issue-510-manual-desktop.png" });
+  await manual.getByRole("button", { name: "Tillbaka till sök" }).press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Qxqqxyz");
+});
+
 test("mobil inriktningsval leder till full resultatlista med synligt filter", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 690 });
   await page.goto("/matstallen?demo=1");

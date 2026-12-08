@@ -713,7 +713,7 @@ for (const scenario of ["competing", "hidden", "stale"] as const) {
     await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
     await search
       .getByRole("button", {
-        name: scenario === "stale" ? "Lägg till" : "Granska matchning",
+        name: scenario === "stale" ? `Visa information om ${provider.name}` : "Granska matchning",
         exact: true,
       })
       .filter({ visible: true })
@@ -806,7 +806,12 @@ for (const kind of ["provider", "internal"] as const) {
     if (kind === "internal")
       await expect(search.getByRole("group", { name: "Matställen", exact: true })).toBeVisible();
     await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
-    await expect(search.getByRole("button", { name: "Lägg till", exact: true })).toHaveCount(1);
+    await expect(
+      search.getByRole("button", {
+        name: `Visa information om ${kind === "provider" ? provider.name : canonical.name}`,
+        exact: true,
+      }),
+    ).toHaveCount(1);
     await expect(search).not.toContainText(/SECRET|besök i andra|antal grupper|skapad av/);
     await noOverflow(page);
     await page.screenshot({
@@ -829,7 +834,7 @@ for (const outcome of ["hit", "none", "error", "internal"] as const) {
     await page
       .getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true })
       .click();
-    const manual = page.getByRole("dialog", { name: "Stället saknas i sökningen", exact: true });
+    const manual = page.getByRole("dialog", { name: "Lägg till manuellt", exact: true });
     await page.locator("#manual-name").fill("Espresso House");
     await page.locator("#manual-location").fill("Stationsgatan 2");
     await page
@@ -891,6 +896,17 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
   );
   const action = map.getByRole("button", { name: "Lägg till", exact: true });
   await expect(action).toBeVisible();
+  await expect(map.getByText(provider.name, { exact: true })).toBeVisible();
+  await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 - 12 } });
+  await expect(search).toBeVisible();
+  if ((page.viewportSize()?.width ?? 360) < 1024) {
+    await search.getByRole("button", { name: "Lista", exact: true }).click();
+    await expect(
+      search.getByRole("button", { name: `Visa information om ${provider.name}` }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(action).toBeVisible();
+  }
   await noOverflow(page);
   await page.screenshot({ path: `visual-review/issue-389-map-selected-${info.project.name}.png` });
   await action.click();
@@ -917,12 +933,8 @@ test("demo använder samma lugna söksemantik utan externa skrivningar", async (
   await expect(search.getByRole("heading", { name: "Finns i Matrundan", exact: true })).toHaveCount(
     0,
   );
-  await expect(
-    search.getByRole("button", { name: "Visa information om Månbackens Matrum", exact: true }),
-  ).toHaveCount(1);
   await search
-    .getByRole("button", { name: "Lägg till", exact: true })
-    .filter({ visible: true })
+    .getByRole("button", { name: "Visa information om Månbackens Matrum", exact: true })
     .click();
   const add = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
   await expect(add.getByText("Månbacken 106 · Göteborg", { exact: true })).toBeVisible();
@@ -1161,6 +1173,10 @@ test("fokuserade namnförslag kan faktiskt hämtas om efter providerfel (#465)",
   await expect(
     search.getByRole("listbox").getByText("Alla sökförslag kunde inte hämtas."),
   ).toBeVisible();
+  await expect(
+    search.getByRole("button", { name: "Lägg till ett ställe som saknas" }),
+  ).toBeEnabled();
+  await expect(search.getByRole("button", { name: /Visa sökresultat/ })).toBeVisible();
   await search.getByRole("listbox").getByRole("button", { name: "Försök igen" }).click();
   await expect(search.getByRole("listbox").getByText("Ox Lan i närheten")).toBeVisible();
   expect(mocked.getHintSearchCount()).toBe(2);
