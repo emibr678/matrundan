@@ -1,0 +1,62 @@
+name: Read-only staging map smoke for Issue 510
+
+on:
+  push:
+    branches:
+      - diagnostics/verify-510-map
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TARGET_SHA: 8f85972b36a86507a3f9886975be03dd3d25a188
+    steps:
+      - name: Check out the exact PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 8f85972b36a86507a3f9886975be03dd3d25a188
+          persist-credentials: false
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+      - name: Install browser test dependencies
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+      - name: Resolve verified commit preview and render the external map
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PREVIEW_URL="$(node --input-type=module <<'NODE'
+          const repository = process.env.GITHUB_REPOSITORY;
+          const sha = process.env.TARGET_SHA;
+          const url = `https://api.github.com/repos/${repository}/commits/${sha}/check-runs?per_page=50`;
+          for (let attempt = 0; attempt < 18; attempt++) {
+            const response = await fetch(url, {
+              headers: { authorization: `Bearer ${process.env.GH_TOKEN}` },
+            });
+            if (!response.ok) throw new Error(`GitHub check runs: HTTP ${response.status}`);
+            const { check_runs } = await response.json();
+            const check = check_runs.find((run) =>
+              run.app.slug === 'cloudflare-workers-and-pages' &&
+              run.name === 'Workers Builds: staging' &&
+              run.head_sha === sha &&
+              run.conclusion === 'success',
+            );
+            const candidate = check?.output?.summary?.match(
+              /^Preview URL: (https:\/\/[0-9a-f]{8}-staging\.matrundan\.workers\.dev)$/m,
+            )?.[1];
+            if (candidate) {
+              console.log(candidate);
+              process.exit(0);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10_000));
+          }
+          throw new Error('Cloudflare did not report an exact staging commit preview.');
+          NODE
+          )"
+          bun scripts/live-preview-map-smoke.mjs "$PREVIEW_URL" "$TARGET_SHA"
