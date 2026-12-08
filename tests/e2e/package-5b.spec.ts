@@ -20,10 +20,6 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
   ).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
-function suggestionRow(dialog: Locator, name: string) {
-  return dialog.locator("[data-bulk-selected]:visible").filter({ hasText: name }).first();
-}
-
 function existingSection(dialog: Locator, count: number) {
   return dialog.getByRole("button", {
     name: `Redan i gruppen (${count})`,
@@ -64,7 +60,9 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
   await page.getByRole("option", { name: "10 km" }).click();
   await expect(radius).toContainText("10 km");
   await dialog.getByRole("button", { name: "Dölj sökområden" }).click();
-  const firstRow = suggestionRow(dialog, "Päronträdets Trattoria");
+  const firstRow = dialog
+    .locator("[data-bulk-selected]:visible")
+    .filter({ has: page.getByText("Päronträdets Trattoria", { exact: true }) });
   await expect(firstRow).toBeVisible();
   const firstPlaceAction = firstRow.getByRole("button", {
     name: "Visa information om Päronträdets Trattoria",
