@@ -2452,7 +2452,10 @@ function PlaceSearchCombobox({
         }, 150);
       }}
     >
-      <Label htmlFor="place-query" className="group-data-[compact-search=true]/search-dialog:sr-only">
+      <Label
+        htmlFor="place-query"
+        className="group-data-[compact-search=true]/search-dialog:sr-only"
+      >
         Sök matställen
       </Label>
       <div className="relative min-w-0 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col">
