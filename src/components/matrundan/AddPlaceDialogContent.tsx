@@ -491,13 +491,15 @@ export function AddPlaceDialogContent({
   React.useLayoutEffect(() => {
     if (!searchDialogOpen || view !== "search") return;
     const viewport = window.visualViewport;
+    const dialog = searchDialogRef.current;
+    if (!dialog) return;
     const update = () => {
-      const dialog = searchDialogRef.current;
-      if (!dialog) return;
-      dialog.style.setProperty(
-        "--search-viewport-height",
-        `${Math.max(200, viewport?.height ?? window.innerHeight)}px`,
+      const height = Math.max(200, viewport?.height ?? window.innerHeight);
+      // The visual viewport, not a device or keyboard guess, determines the compact layout.
+      dialog.dataset.compactSearch = String(
+        mobileMode === "search" && window.innerWidth < 1024 && height <= 480,
       );
+      dialog.style.setProperty("--search-viewport-height", `${height}px`);
       dialog.style.setProperty("--search-viewport-top", `${viewport?.offsetTop ?? 0}px`);
       if (mobileMode === "search") {
         dialog.scrollTop = 0;
@@ -516,6 +518,7 @@ export function AddPlaceDialogContent({
       viewport?.removeEventListener("resize", update);
       viewport?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      delete dialog.dataset.compactSearch;
     };
   }, [mobileMode, searchDialogOpen, view]);
 
@@ -601,14 +604,14 @@ export function AddPlaceDialogContent({
           className={[
             "max-h-[94dvh] w-[calc(100vw-1rem)] overflow-y-auto max-w-5xl rounded-2xl focus:outline-none sm:rounded-lg",
             view === "search"
-              ? "max-lg:top-[calc(var(--search-viewport-top,0px)_+_0.5rem)] max-lg:max-h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] max-lg:translate-y-0 max-lg:gap-3 max-lg:duration-0"
+              ? "group/search-dialog max-lg:top-[calc(var(--search-viewport-top,0px)_+_0.5rem)] max-lg:max-h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] max-lg:translate-y-0 max-lg:gap-3 max-lg:duration-0 data-[compact-search=true]:flex data-[compact-search=true]:h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] data-[compact-search=true]:flex-col data-[compact-search=true]:gap-1.5 data-[compact-search=true]:p-3"
               : "",
           ].join(" ")}
         >
           <DialogHeader
             className={
               view === "search"
-                ? `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`
+                ? `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center group-data-[compact-search=true]/search-dialog:shrink-0 ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`
                 : undefined
             }
           >
@@ -627,7 +630,7 @@ export function AddPlaceDialogContent({
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             ) : null}
-            <DialogTitle className="font-display text-2xl">
+            <DialogTitle className="font-display text-2xl group-data-[compact-search=true]/search-dialog:text-xl">
               {view === "search" ? (
                 mobileMode === "search" ? (
                   <>

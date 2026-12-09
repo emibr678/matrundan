@@ -400,7 +400,7 @@ function SuggestionRow({
 }) {
   return (
     <div
-      className={`relative flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:items-center ${
+      className={`relative flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-3 py-2 sm:flex-row sm:items-center sm:p-3 ${
         selected || bulkSelected ? "border-primary/60 bg-primary/5" : "border-border/70"
       }`}
       data-bulk-selected={bulkSelected}
@@ -408,31 +408,31 @@ function SuggestionRow({
     >
       <button
         type="button"
-        className={`flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${bulkMode ? "pr-12" : ""}`}
+        className={`flex min-h-11 min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${bulkMode ? "pr-12" : ""}`}
         onClick={onSelect}
         disabled={disabled}
         aria-label={interactionLabel}
         aria-pressed={bulkMode ? bulkSelected : selected}
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-xl">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-secondary text-xl sm:h-10 sm:w-10">
           {resolvePlaceSymbol({ category: result.category, cuisines: result.cuisines })}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block break-words font-medium">{result.name}</span>
-          <span className="block break-words text-xs text-muted-foreground">
+          <span className="block break-words font-medium leading-snug">{result.name}</span>
+          <span className="block break-words text-xs leading-snug text-muted-foreground">
             {CATEGORY_LABEL[result.category]}
             {result.cuisines?.length ? ` · ${result.cuisines.join(", ")}` : ""}
           </span>
           {result.kind === "canonical" ? (
             <span className="block text-[11px] text-muted-foreground">Förslag från Matrundan</span>
           ) : null}
-          <span className="block break-words text-[11px] text-muted-foreground">
+          <span className="block break-words text-xs leading-snug text-muted-foreground">
             {result.area ? `${result.area} · ` : ""}
             {result.city}
             {resultLocationContextFor(result, showNearestAreaLabel)}
           </span>
           {result.address ? (
-            <span className="block break-words text-[11px] text-muted-foreground">
+            <span className="block break-words text-xs leading-snug text-muted-foreground">
               {result.address}
             </span>
           ) : null}

@@ -417,6 +417,17 @@ test("fokuserade mobila förslag är korta med väg till hela resultatlistan", a
   await page.setViewportSize({ width: 360, height: 420 });
   await expectInsideViewport(page, input, "Sökfält vid litet synligt viewport");
   await expectInsideViewport(page, listbox, "Förslagslista vid litet synligt viewport");
+  await expect(dialog).toHaveAttribute("data-compact-search", "true");
+  await expect(listbox.getByRole("option").nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(
+    dialog.getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true }),
+  ).toHaveCount(0);
+  await expectInsideViewport(
+    page,
+    dialog.getByRole("button", { name: /Visa sökresultat/ }),
+    "Sökresultat vid kategorisökning",
+  );
+  await page.screenshot({ path: "visual-review/issue-510-category-compact.png" });
   await dialog.getByRole("button", { name: /Visa sökresultat/ }).click();
   await expect(dialog).toHaveAttribute("data-search-shell", "browse");
   await expect(input).toHaveValue("restaurang");
@@ -595,6 +606,9 @@ test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)
   await page.setViewportSize({ width: 360, height: 420 });
   const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
   await expect(search.getByRole("listbox").getByText(PLACE_NAME, { exact: true })).toBeVisible();
+  await expect(
+    search.getByRole("listbox").getByRole("option").filter({ hasText: PLACE_NAME }),
+  ).toBeInViewport({ ratio: 1 });
   await expect(shortcut).toHaveCount(1);
   await expectInsideViewport(page, shortcut, "Manuell genväg med sökförslag");
   await expectInsideViewport(
