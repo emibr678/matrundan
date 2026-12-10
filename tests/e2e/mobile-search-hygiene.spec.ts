@@ -610,7 +610,7 @@ test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)
     search
       .getByRole("listbox")
       .getByRole("option")
-      .filter({ has: search.getByText(PLACE_NAME, { exact: true }) }),
+      .filter({ has: page.getByText(PLACE_NAME, { exact: true }) }),
   ).toBeInViewport({ ratio: 1 });
   await expect(shortcut).toHaveCount(1);
   await expectInsideViewport(page, shortcut, "Manuell genväg med sökförslag");
