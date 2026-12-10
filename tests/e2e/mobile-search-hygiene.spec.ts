@@ -871,10 +871,15 @@ test("utan valda områden kan man välja nytt men inte visa tomma resultat (#491
 test("oförändrad sökning bevarar scroll medan ny radie återgår till start (#491)", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 690 });
+  // The compact result cards may fit at 690px. Exercise real scrollable content
+  // on a short viewport instead of assuming that a short result list overflows.
+  await page.setViewportSize({ width: 360, height: 420 });
   const dialog = await openPlaceSearch(page);
   const area = dialog.getByRole("button", { name: "Ändra sökområden" });
   const show = dialog.getByRole("button", { name: "Visa resultat", exact: true });
+  await expect
+    .poll(() => dialog.evaluate((element) => element.scrollHeight - element.clientHeight))
+    .toBeGreaterThan(0);
   await dialog.evaluate((element) => {
     element.scrollTop = 200;
   });
@@ -885,7 +890,9 @@ test("oförändrad sökning bevarar scroll medan ny radie återgår till start (
   await area.evaluate((element: HTMLButtonElement) => element.click());
   await expect(show).toBeVisible();
   await show.evaluate((element: HTMLButtonElement) => element.click());
-  await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(() => dialog.evaluate((element) => Math.abs(element.scrollTop - topBefore)))
+    .toBeLessThan(2);
 
   await dialog.evaluate((element) => {
     element.scrollTop = 200;
