@@ -59,6 +59,7 @@ async function setup(
     finalProvider?: "hit" | "none" | "error";
     internalManual?: boolean;
     hintFixtures?: boolean;
+    longOutsideHint?: boolean;
     hintSearchFailsOnce?: boolean;
     hintPartialOnce?: boolean;
     hintResolution?: "slow" | "fail-once";
@@ -404,7 +405,9 @@ async function setup(
         },
         {
           placeId: "autocomplete-far",
-          name: "Ox Lan längre bort",
+          name: options.longOutsideHint
+            ? "Ox Lan Restaurang och vietnamesiskt kök vid stora torget"
+            : "Ox Lan längre bort",
           address: "Bortagatan 9",
           city: "Knivsta",
           lat: 59.7,
@@ -983,6 +986,64 @@ test("namnförslag grupperas utan duplicerad provider-copy vid 360 px (#465)", a
     path: `visual-review/issue-465-area-groups-${info.project.name}.png`,
     fullPage: false,
   });
+});
+
+test("kompakta namnförslag bevarar ort och radie utan extra normalradhöjd (#510)", async ({
+  page,
+}) => {
+  await setup(page, { hintFixtures: true });
+  await page.setViewportSize({ width: 360, height: 420 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await dialog.getByRole("combobox", { name: "Sök matställen" }).fill("Ox Lan");
+  await expect(dialog).toHaveAttribute("data-compact-search", "true");
+  const list = dialog.getByRole("listbox");
+  const near = list.getByRole("group", { name: "Matställen" }).getByRole("option");
+  const far = list.getByRole("group", { name: "Utanför sökradien" }).getByRole("option");
+  const name = far.getByText("Ox Lan längre bort", { exact: true });
+  const label = far.getByText("Utanför radien", { exact: true });
+  await expect(name).toBeVisible();
+  await expect(label).toBeVisible();
+  await expect(far.getByText("Bortagatan 9 · Knivsta", { exact: true })).toBeVisible();
+  const [nearBox, farBox, nameBox, labelBox] = await Promise.all([
+    near.boundingBox(),
+    far.boundingBox(),
+    name.boundingBox(),
+    label.boundingBox(),
+  ]);
+  expect(Math.abs(nearBox!.height - farBox!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(nameBox!.y - labelBox!.y)).toBeLessThan(8);
+  await noOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-510-outside-compact.png" });
+
+  await page.setViewportSize({ width: 360, height: 690 });
+  await expect(dialog).toHaveAttribute("data-compact-search", "false");
+  await expect(label).toBeHidden();
+  await expect(list.getByText("Utanför sökradien", { exact: true })).toBeVisible();
+});
+
+test("långt namn utanför radien får växa utan att dölja platsinformation (#510)", async ({
+  page,
+}) => {
+  await setup(page, { hintFixtures: true, longOutsideHint: true });
+  await page.setViewportSize({ width: 360, height: 420 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await dialog.getByRole("combobox", { name: "Sök matställen" }).fill("Ox Lan");
+  const far = dialog.getByRole("group", { name: "Utanför sökradien" }).getByRole("option");
+  await expect(far.getByText("Utanför radien", { exact: true })).toBeVisible();
+  await expect(
+    far.getByText("Ox Lan Restaurang och vietnamesiskt kök vid stora torget", { exact: true }),
+  ).toBeVisible();
+  await expect(far.getByText("Bortagatan 9 · Knivsta", { exact: true })).toBeVisible();
+  await far.scrollIntoViewIfNeeded();
+  expect(
+    await far.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await noOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-510-outside-long-name.png" });
 });
 
 test("Sök längre bort kräver eget val och går att återställa vid 360 px (#465)", async ({

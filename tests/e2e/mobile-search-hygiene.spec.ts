@@ -607,7 +607,10 @@ test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)
   const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
   await expect(search.getByRole("listbox").getByText(PLACE_NAME, { exact: true })).toBeVisible();
   await expect(
-    search.getByRole("listbox").getByRole("option").filter({ hasText: PLACE_NAME }),
+    search
+      .getByRole("listbox")
+      .getByRole("option")
+      .filter({ has: search.getByText(PLACE_NAME, { exact: true }) }),
   ).toBeInViewport({ ratio: 1 });
   await expect(shortcut).toHaveCount(1);
   await expectInsideViewport(page, shortcut, "Manuell genväg med sökförslag");

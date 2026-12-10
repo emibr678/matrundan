@@ -2402,17 +2402,19 @@ function PlaceSearchCombobox({
                 onClick={() => select(option)}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block min-w-0 break-words font-medium text-foreground">
-                    {option.label}
+                  <span className="block group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:flex-wrap group-data-[compact-search=true]/search-dialog:items-baseline group-data-[compact-search=true]/search-dialog:justify-between group-data-[compact-search=true]/search-dialog:gap-x-2">
+                    <span className="block min-w-0 max-w-full break-words font-medium text-foreground">
+                      {option.label}
+                    </span>
+                    {outside(option) ? (
+                      <span className="hidden max-w-full text-[11px] leading-snug text-muted-foreground group-data-[compact-search=true]/search-dialog:block">
+                        {outsideHeading === "Utanför sökradien" ? "Utanför radien" : outsideHeading}
+                      </span>
+                    ) : null}
                   </span>
                   {option.meta ? (
                     <span className="mt-0.5 block min-w-0 break-words text-xs leading-snug text-muted-foreground">
                       {option.meta}
-                    </span>
-                  ) : null}
-                  {outside(option) ? (
-                    <span className="hidden text-[11px] leading-snug text-muted-foreground group-data-[compact-search=true]/search-dialog:block">
-                      {outsideHeading}
                     </span>
                   ) : null}
                 </span>
