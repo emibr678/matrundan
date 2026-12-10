@@ -149,7 +149,8 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
   const area = dialog.getByRole("button", { name: "Ändra sökområden" });
   const input = dialog.getByRole("combobox", { name: "Sök matställen", exact: true });
   const results = dialog.getByTestId("place-discovery-results");
-  await expect(dialog.getByText("Sök matställen", { exact: true })).toBeVisible();
+  await expect(input).toBeVisible();
+  await expect(input).toHaveAccessibleName("Sök matställen");
 
   const positions = async () => {
     const [shell, searchArea, searchInput] = await Promise.all([
@@ -177,6 +178,14 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
       Math.abs(current.searchInput.y - initial.searchInput.y),
       `${state}: sökfältet`,
     ).toBeLessThan(2);
+    for (const key of ["searchArea", "searchInput"] as const) {
+      for (const dimension of ["x", "width", "height"] as const) {
+        expect(
+          Math.abs(current[key][dimension] - initial[key][dimension]),
+          `${state}: ${key} ${dimension}`,
+        ).toBeLessThan(2);
+      }
+    }
   };
 
   await input.focus();
@@ -197,10 +206,35 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
   await expectStable("färdiga resultat");
   await expectNoHorizontalOverflow(page, "Sökdialog vid 360 px");
 
-  await page.setViewportSize({ width: 360, height: 420 });
   await input.focus();
-  await expectInsideViewport(page, input, "Sökfält med simulerad tangentbordshöjd");
-  await expectInsideViewport(page, dialog, "Dialog med simulerad tangentbordshöjd");
+  await input.fill("Ra");
+  await expect(dialog).toHaveAttribute("data-search-shell", "focused");
+  await expect(dialog.getByRole("listbox").getByText("Ramen", { exact: true })).toBeVisible();
+  await expectStable("före tangentbord");
+  const title = dialog.getByText("Sök matställe", { exact: true });
+  const titleBefore = (await title.boundingBox())!;
+  const titleFont = await title.evaluate((element) => getComputedStyle(element).fontSize);
+
+  for (const height of [420, 690, 420]) {
+    await page.setViewportSize({ width: 360, height });
+    await expect(dialog).toHaveAttribute("data-compact-search", String(height <= 480));
+    await expectStable(`tangentbordshöjd ${height}`);
+    const currentTitle = (await title.boundingBox())!;
+    for (const dimension of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(currentTitle[dimension] - titleBefore[dimension])).toBeLessThan(2);
+    }
+    await expect(title).toHaveCSS("font-size", titleFont);
+    await expect(input).toHaveValue("Ra");
+    await expectInsideViewport(page, input, "Sökfält vid ändrad tangentbordshöjd");
+    await expectInsideViewport(page, dialog, "Dialog vid ändrad tangentbordshöjd");
+    await expectInsideViewport(
+      page,
+      dialog.getByRole("button", { name: /Visa sökresultat/ }),
+      "Sökknapp vid ändrad tangentbordshöjd",
+    );
+    await expectNoHorizontalOverflow(page, "Stabil sökdialog");
+  }
+
   await dialog.getByRole("button", { name: "Tillbaka till resultaten" }).click();
   await expect(dialog).toHaveAttribute("data-search-shell", "browse");
   await expect(input).not.toBeFocused();

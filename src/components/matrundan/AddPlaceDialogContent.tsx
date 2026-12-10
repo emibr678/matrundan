@@ -604,14 +604,14 @@ export function AddPlaceDialogContent({
           className={[
             "max-h-[94dvh] w-[calc(100vw-1rem)] overflow-y-auto max-w-5xl rounded-2xl focus:outline-none sm:rounded-lg",
             view === "search"
-              ? "group/search-dialog max-lg:top-[calc(var(--search-viewport-top,0px)_+_0.5rem)] max-lg:max-h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] max-lg:translate-y-0 max-lg:gap-3 max-lg:duration-0 data-[compact-search=true]:flex data-[compact-search=true]:h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] data-[compact-search=true]:flex-col data-[compact-search=true]:gap-1.5 data-[compact-search=true]:p-3"
+              ? "group/search-dialog max-lg:top-[calc(var(--search-viewport-top,0px)_+_0.5rem)] max-lg:max-h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] max-lg:translate-y-0 max-lg:gap-1.5 max-lg:p-3 max-lg:duration-0 data-[compact-search=true]:flex data-[compact-search=true]:h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] data-[compact-search=true]:flex-col"
               : "",
           ].join(" ")}
         >
           <DialogHeader
             className={
               view === "search"
-                ? `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center group-data-[compact-search=true]/search-dialog:shrink-0 ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`
+                ? `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center max-lg:shrink-0 ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`
                 : undefined
             }
           >
@@ -630,7 +630,11 @@ export function AddPlaceDialogContent({
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             ) : null}
-            <DialogTitle className="font-display text-2xl group-data-[compact-search=true]/search-dialog:text-xl">
+            <DialogTitle
+              className={
+                view === "search" ? "font-display text-2xl max-lg:text-xl" : "font-display text-2xl"
+              }
+            >
               {view === "search" ? (
                 mobileMode === "search" ? (
                   <>

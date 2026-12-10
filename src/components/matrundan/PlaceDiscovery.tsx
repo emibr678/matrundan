@@ -1633,7 +1633,7 @@ export function PlaceDiscovery({
 
   return (
     <div
-      className="space-y-3 lg:space-y-4 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col group-data-[compact-search=true]/search-dialog:space-y-0 group-data-[compact-search=true]/search-dialog:gap-2"
+      className="lg:space-y-4 max-lg:flex max-lg:flex-col max-lg:gap-2 group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1"
       data-mobile-place-mode={mobileMode}
       data-search-area-editing={editingMobileAreas ? "true" : "false"}
     >
@@ -2454,10 +2454,7 @@ function PlaceSearchCombobox({
         }, 150);
       }}
     >
-      <Label
-        htmlFor="place-query"
-        className="group-data-[compact-search=true]/search-dialog:sr-only"
-      >
+      <Label htmlFor="place-query" className="max-lg:sr-only">
         Sök matställen
       </Label>
       <div className="relative min-w-0 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col">

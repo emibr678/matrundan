@@ -999,7 +999,10 @@ test("kompakta namnförslag bevarar ort och radie utan extra normalradhöjd (#51
   await dialog.getByRole("combobox", { name: "Sök matställen" }).fill("Ox Lan");
   await expect(dialog).toHaveAttribute("data-compact-search", "true");
   const list = dialog.getByRole("listbox");
-  const near = list.getByRole("group", { name: "Matställen" }).getByRole("option");
+  const near = list
+    .getByRole("group", { name: "Matställen", exact: true })
+    .getByRole("option")
+    .filter({ has: page.getByText("Ox Lan i närheten", { exact: true }) });
   const far = list.getByRole("group", { name: "Utanför sökradien" }).getByRole("option");
   const name = far.getByText("Ox Lan längre bort", { exact: true });
   const label = far.getByText("Utanför radien", { exact: true });
