@@ -161,6 +161,42 @@ källgranskning. Sökdeduplicering får använda exakt verifierad OSM-typ + OSM-
 namn/avstånd ger ingen automatisk sammanslagning. Råmetadata stannar på servern;
 klienten får minimalt temporärt sökbevis som aldrig sparas som ny klassificering.
 
+## OSM-indexets käll- och licensgräns
+
+Det isolerade OSM-indexet innehåller OSM-typ/id, namn, verksamhetstyp,
+kökstaggar, diet-/källtaggar och härledd geometri. Sökningen använder dessa
+uppgifter som temporärt sökbevis, inte som en alternativ platsmaster.
+En fristående OSM-träff måste återfinnas via Geoapify Places med exakt samma
+OSM-typ och id; Place Details verifierar samma identitet före kanoniskt tillägg.
+
+Fältvis proveniens i den verifierade skrivvägen:
+
+- `places`: namn, kategori, kök, adress, område, stad och koordinater kommer
+  från serververifierad Geoapify Place Details för providerplatser; manuella
+  platser kommer från den validerade manuella vägen. Indexets kökstaggar
+  skrivs inte direkt till platsen. Normaliseringen av Geoapify-data kan i sin
+  tur använda `datasource.raw.cuisine` och andra OSM-härledda källfält.
+- `place_sources`: verifierad Geoapify-identitet och OSM-typ/id är verkliga
+  källkopplingar. De är inte ett bevis för licensmässigt oberoende data.
+- `place_external_info_snapshots`: praktisk information som webbplats,
+  öppettider och tidszon hämtas och verifieras via Place Details; geografisk
+  uppdatering går genom sin särskilda verifierade server-/RPC-väg.
+- `group_places`, medlemskap, besök, deltagare, kommentarer, omdömen och
+  bilder är privata produktrelationer. Ingen sådan data eller intern identitet
+  får ingå i en OSM-distribution.
+
+ODbL 1.0 gäller det direkta OSM-derivatet även när appen kräver inloggning.
+Vid produktionsaktivering måste den exakt använda generationens OSM-only
+CSV, manifest och licensnotis erbjudas genom en beständig och verifierbar
+versionsreferens. En flyktig CI-artifact eller föränderlig senaste-PBF räcker
+inte. Manifestet ska binda källtid, källhash, parserfingerprint, CSV-hash,
+antal och licensnotis. Kontrollera också eventuell share-alike för sammanförd
+offentlig platsdata och Geoapifys aktuella redistributionsvillkor; tabellgränsen
+ensam avgör inte licensfrågan. Aldrig en osanerad dump av kanoniska tabeller
+eller gruppdata. Se [ODbL §4.6](https://opendatacommons.org/licenses/odbl/1-0/),
+[OSMF:s collective database-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline)
+och [Geoapifys villkor](https://www.geoapify.com/terms-and-conditions/).
+
 ## Blandade områden och deduplicering
 
 En och samma sökning får innehålla exempelvis:

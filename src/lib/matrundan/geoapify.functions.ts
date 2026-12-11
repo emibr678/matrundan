@@ -6,7 +6,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { IS_STAGING } from "@/lib/app-environment";
+import { APP_ENVIRONMENT } from "@/lib/app-environment";
+import { getRequest } from "@tanstack/react-start/server";
+import { osmRequestEnvironment } from "./osm-runtime-policy";
 import { osmSearchCriteria } from "./osm-search-catalogue";
 import {
   osmCatalogueCursorSchema,
@@ -541,7 +543,15 @@ export const searchOsmCatalogue = createServerFn({ method: "POST" })
   )
   .handler(({ data, context }) =>
     withPlaceSearchBudget({ requests: 10, credits: 20, timeoutMs: 9_000 }, async () => {
-      if (!IS_STAGING) throw new Error("OSM-sökningen finns endast i staging.");
+      if (
+        osmRequestEnvironment({
+          environment: APP_ENVIRONMENT,
+          requestUrl: getRequest()?.url,
+          issuer: context.claims.iss,
+        }) !== "staging"
+      ) {
+        throw new Error("Den kompletterande sökkällan är inte tillgänglig.");
+      }
       const access = await context.supabase.rpc("get_place_discovery_context_v1", {
         _group_id: data.groupId,
       });

@@ -69,7 +69,7 @@ import {
 } from "@/lib/matrundan/place-search-pagination";
 import { getPlacesProvider, type PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { APP_ENVIRONMENT } from "@/lib/app-environment";
-import { canUseStagingTestTools } from "@/lib/matrundan/staging-test-tools";
+import { canUseOsmHybridSearch } from "@/lib/matrundan/osm-runtime-policy";
 import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
 import { isOsmCatalogueFilter } from "@/lib/matrundan/osm-search-v2";
@@ -189,7 +189,7 @@ export function PlaceDiscovery({
   const { state, submitting } = useStore();
   const { mode, activeGroupId, exampleMode, user } = useSession();
   const isLive = mode === "live";
-  const canCompareOsm = canUseStagingTestTools({
+  const canUseOsm = canUseOsmHybridSearch({
     environment: APP_ENVIRONMENT,
     signedIn: Boolean(user),
     liveMode: isLive,
@@ -364,7 +364,7 @@ export function PlaceDiscovery({
 
   // All main catalogue filters use the isolated index in authenticated staging.
   const osmPreviewEnabled =
-    canCompareOsm &&
+    canUseOsm &&
     Boolean(groupId) &&
     activeAreas.length > 0 &&
     isOsmCatalogueFilter(selectedFilter?.id);
@@ -409,7 +409,7 @@ export function PlaceDiscovery({
       onBeginAdd(result);
       return;
     }
-    if (!searchOpen || !canCompareOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
+    if (!searchOpen || !canUseOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
     const parsed = /^(node|way|relation):([1-9][0-9]{0,18})$/.exec(result.externalId);
     if (!parsed || result.lat == null || result.lng == null || !selectedFilter) {
       toast.error("Kartträffens identitet eller position gick inte att läsa.");

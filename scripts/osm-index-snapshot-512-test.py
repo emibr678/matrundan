@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline fault injection; no network, real credentials or database writes."""
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -125,6 +126,30 @@ class Contracts(unittest.TestCase):
                 license="ODbL 1.0",source=s.URL,csv_sha256="a"*64)),encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError,"checksum"):
                 m.read_bundle(folder,NOW)
+
+    def test_license_notice_is_bound_to_distribution_manifest(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            notice=folder/"LICENSE.txt"
+            manifest=dict(attribution=m.ATTRIBUTION,license="ODbL 1.0")
+            with self.assertRaisesRegex(RuntimeError,"license notice"):
+                m.verify_bundle_license(folder,manifest)
+            notice.write_bytes(m.LEGACY_LICENSE.encode("utf-8"))
+            m.verify_bundle_license(folder,manifest)
+            with self.assertRaisesRegex(RuntimeError,"license notice"):
+                m.verify_bundle_license(folder,manifest,require_distribution=True)
+            content=m.DISTRIBUTION_LICENSE.encode("utf-8")
+            notice.write_bytes(content)
+            with self.assertRaisesRegex(RuntimeError,"license checksum"):
+                m.verify_bundle_license(folder,manifest,require_distribution=True)
+            manifest["license_sha256"]=hashlib.sha256(content).hexdigest()
+            m.verify_bundle_license(folder,manifest,require_distribution=True)
+            notice.write_bytes(content+b"tampered")
+            with self.assertRaisesRegex(RuntimeError,"license notice"):
+                m.verify_bundle_license(folder,manifest,require_distribution=True)
+            notice.write_bytes(content)
+            with self.assertRaisesRegex(RuntimeError,"attribution"):
+                m.verify_bundle_license(folder,dict(manifest,attribution="Other"))
 
     def test_retry_after_and_forbidden(self):
         self.assertGreaterEqual(m.importer.retry_delay(0,"45"),45)
