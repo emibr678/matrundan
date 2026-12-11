@@ -37,12 +37,15 @@ spec.loader.exec_module(importer)
 
 
 def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
-              source_time=None, expected_count=None, rotate_retired=False):
+              source_time=None, expected_count=None, rotate_retired=False, bootstrap=False):
     if type(rotate_retired) is not bool or (rotate_retired and action!="begin"):
         raise ValueError("Rotation only allowed when reserving a new build")
     if action not in ("begin", "append", "finish", "rollback", "prune", "discard"):
         raise ValueError("Unknown action")
-    if type(expected_active) is not int or expected_active <= 0:
+    if type(bootstrap) is not bool or (bootstrap and
+        (action not in ("begin","append","finish") or rotate_retired)):
+        raise ValueError("Invalid bootstrap operation")
+    if type(expected_active) is not int or (expected_active != 0 if bootstrap else expected_active <= 0):
         raise ValueError("Invalid expected active generation")
     if action in ("begin", "append", "finish"):
         if target is not None or not re.fullmatch(r"[0-9a-f]{64}", source_hash or ""):
@@ -63,13 +66,15 @@ def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
             separators=(",", ":")).encode("utf-8")).decode("ascii")
     cfg = dict(action=action, expected_active=expected_active, target=target,
                source_hash=source_hash, source_time=source_time, expected_count=expected_count,
-               rotate_retired=rotate_retired)
+               rotate_retired=rotate_retired,bootstrap=bootstrap)
     return SQL.read_text(encoding="utf-8").replace("__CONFIG__", encode(cfg)).replace(
         "__PAYLOAD__", encode(rows or []))
 
 
-def refresh(query, expected_active, rows, digest, timestamp, progress=False, rotate_retired=False):
-    scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows))
+def refresh(query, expected_active, rows, digest, timestamp, progress=False, rotate_retired=False,
+            bootstrap=False):
+    scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows),
+                 bootstrap=bootstrap)
     query(build_sql("begin", expected_active, rotate_retired=rotate_retired, **scope))
     for start in range(0, len(rows), 175):
         query(build_sql("append", expected_active, rows=rows[start:start+175], **scope))

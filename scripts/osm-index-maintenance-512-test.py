@@ -47,22 +47,33 @@ def active():
 def stamp(days):
     return (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-# Existing v1/v2 schemas, synthetic national baseline with no fixed reference IDs.
-run("""
-INSERT INTO osm_staging.generations(source_timestamp,source_sha256,importer_version,
- status,expected_count,validated_at) VALUES(now()-interval '3 days',repeat('a',64),'fixture',
- 'active',18000,now()-interval '3 days');
-INSERT INTO osm_staging.current_generation VALUES(true,1);
-INSERT INTO osm_staging.places(generation_id,osm_type,osm_id,name,amenity,cuisine_raw,
- cuisine_tokens,location,source_tags)
-SELECT 1,'node',i,'Fixture '||i,'restaurant','pasta',ARRAY['pasta'],
- extensions.st_setsrid(extensions.st_makepoint(18.0+i*0.000001,59.3),4326)::extensions.geography,
- '{"cuisine":"pasta"}'::jsonb FROM generate_series(1,18000) i;
-""")
+# The initial index uses the same bounded transaction as later refreshes.
+# Existing v1/v2 schemas, synthetic baseline with no fixed reference IDs.
 rows=[{"osm_type":"node","osm_id":i,"name":f"Fixture {i}","amenity":"restaurant",
        "shop":"","cuisine_raw":"pasta","source_tags":{"cuisine":"pasta"},
        "geometry_json":{"type":"Point","coordinates":[18.0+i*0.000001,59.3]}}
       for i in range(1,18001)]
+initial=dict(expected_count=len(rows),source_hash="a"*64,source_time=stamp(3))
+try:
+    m.build_sql("begin",0,**initial)
+    raise AssertionError("Implicit bootstrap accepted")
+except ValueError:
+    pass
+run(m.build_sql("begin",0,bootstrap=True,**initial))
+run(m.build_sql("begin",0,bootstrap=True,**initial))
+run(m.build_sql("append",0,rows=rows[:175],bootstrap=True,**initial))
+run(m.build_sql("append",0,rows=rows[:175],bootstrap=True,**initial))
+assert active()==""
+run(m.build_sql("finish",0,bootstrap=True,**initial),"Incomplete import")
+run(m.build_sql("begin",0,bootstrap=True,**dict(initial,source_hash="f"*64)),
+    "Bootstrap requires")
+m.refresh(run,0,rows,initial["source_hash"],initial["source_time"],bootstrap=True)
+assert active()=="1"
+run(m.build_sql("finish",0,bootstrap=True,**initial)) # lost response after switch
+run(m.build_sql("begin",0,bootstrap=True,**dict(initial,source_hash="f"*64)),
+    "Bootstrap requires")
+assert active()=="1"
+print("First import, resume and non-replacement guards passed")
 # Check failure never changes the active generation; staged rows remain invisible.
 bad=[dict(r, cuisine_raw="") for r in rows]
 # The source is staged but never activated; an explicit discard cleans only the building snapshot.

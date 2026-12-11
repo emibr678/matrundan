@@ -5,6 +5,7 @@ on:
       - scripts/osm-index-maintenance-512.*
       - scripts/osm-index-maintenance-512-test.py
       - scripts/osm-index-snapshot-512*.py
+      - scripts/osm-index-distribution-529.py
       - scripts/diagnostics/osm-staging-upload-516.py
       - .github/workflows/osm-index-staging-maintenance-512.yml
       - .github/workflows/osm-index-maintenance-512.yml
