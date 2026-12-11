@@ -891,7 +891,7 @@ test("oförändrad sökning bevarar scroll medan ny radie återgår till start (
   await expect(show).toBeVisible();
   await show.evaluate((element: HTMLButtonElement) => element.click());
   await expect
-    .poll(() => dialog.evaluate((element) => Math.abs(element.scrollTop - topBefore)))
+    .poll(async () => Math.abs((await dialog.evaluate((element) => element.scrollTop)) - topBefore))
     .toBeLessThan(2);
 
   await dialog.evaluate((element) => {
