@@ -59,6 +59,7 @@ async function setup(
     finalProvider?: "hit" | "none" | "error";
     internalManual?: boolean;
     hintFixtures?: boolean;
+    longOutsideHint?: boolean;
     hintSearchFailsOnce?: boolean;
     hintPartialOnce?: boolean;
     hintResolution?: "slow" | "fail-once";
@@ -404,7 +405,9 @@ async function setup(
         },
         {
           placeId: "autocomplete-far",
-          name: "Ox Lan längre bort",
+          name: options.longOutsideHint
+            ? "Ox Lan Restaurang och vietnamesiskt kök vid stora torget"
+            : "Ox Lan längre bort",
           address: "Bortagatan 9",
           city: "Knivsta",
           lat: 59.7,
@@ -713,7 +716,7 @@ for (const scenario of ["competing", "hidden", "stale"] as const) {
     await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
     await search
       .getByRole("button", {
-        name: scenario === "stale" ? "Lägg till" : "Granska matchning",
+        name: scenario === "stale" ? `Visa information om ${canonical.name}` : "Granska matchning",
         exact: true,
       })
       .filter({ visible: true })
@@ -806,7 +809,12 @@ for (const kind of ["provider", "internal"] as const) {
     if (kind === "internal")
       await expect(search.getByRole("group", { name: "Matställen", exact: true })).toBeVisible();
     await search.getByRole("combobox", { name: "Sök matställen", exact: true }).press("Escape");
-    await expect(search.getByRole("button", { name: "Lägg till", exact: true })).toHaveCount(1);
+    await expect(
+      search.getByRole("button", {
+        name: `Visa information om ${kind === "provider" ? provider.name : canonical.name}`,
+        exact: true,
+      }),
+    ).toHaveCount(1);
     await expect(search).not.toContainText(/SECRET|besök i andra|antal grupper|skapad av/);
     await noOverflow(page);
     await page.screenshot({
@@ -829,7 +837,7 @@ for (const outcome of ["hit", "none", "error", "internal"] as const) {
     await page
       .getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true })
       .click();
-    const manual = page.getByRole("dialog", { name: "Stället saknas i sökningen", exact: true });
+    const manual = page.getByRole("dialog", { name: "Lägg till manuellt", exact: true });
     await page.locator("#manual-name").fill("Espresso House");
     await page.locator("#manual-location").fill("Stationsgatan 2");
     await page
@@ -891,6 +899,18 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
   );
   const action = map.getByRole("button", { name: "Lägg till", exact: true });
   await expect(action).toBeVisible();
+  await expect(map.getByText(provider.name, { exact: true })).toBeVisible();
+  await canvas.click({ position: { x: bounds.width / 2, y: bounds.height / 2 - 12 } });
+  await expect(search).toBeVisible();
+  if ((page.viewportSize()?.width ?? 360) < 1024) {
+    await search.getByRole("button", { name: "Lista", exact: true }).click();
+    await expect(
+      search.getByRole("button", { name: `Visa information om ${provider.name}` }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await toggle.click();
+    await expect(map).toHaveAttribute("data-map-ready", "true");
+    await expect(action).toBeVisible();
+  }
   await noOverflow(page);
   await page.screenshot({ path: `visual-review/issue-389-map-selected-${info.project.name}.png` });
   await action.click();
@@ -917,12 +937,8 @@ test("demo använder samma lugna söksemantik utan externa skrivningar", async (
   await expect(search.getByRole("heading", { name: "Finns i Matrundan", exact: true })).toHaveCount(
     0,
   );
-  await expect(
-    search.getByRole("button", { name: "Visa information om Månbackens Matrum", exact: true }),
-  ).toHaveCount(1);
   await search
-    .getByRole("button", { name: "Lägg till", exact: true })
-    .filter({ visible: true })
+    .getByRole("button", { name: "Visa information om Månbackens Matrum", exact: true })
     .click();
   const add = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
   await expect(add.getByText("Månbacken 106 · Göteborg", { exact: true })).toBeVisible();
@@ -970,6 +986,67 @@ test("namnförslag grupperas utan duplicerad provider-copy vid 360 px (#465)", a
     path: `visual-review/issue-465-area-groups-${info.project.name}.png`,
     fullPage: false,
   });
+});
+
+test("kompakta namnförslag bevarar ort och radie utan extra normalradhöjd (#510)", async ({
+  page,
+}) => {
+  await setup(page, { hintFixtures: true });
+  await page.setViewportSize({ width: 360, height: 420 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await dialog.getByRole("combobox", { name: "Sök matställen" }).fill("Ox Lan");
+  await expect(dialog).toHaveAttribute("data-compact-search", "true");
+  const list = dialog.getByRole("listbox");
+  const near = list
+    .getByRole("group", { name: "Matställen", exact: true })
+    .getByRole("option")
+    .filter({ has: page.getByText("Ox Lan i närheten", { exact: true }) });
+  const far = list.getByRole("group", { name: "Utanför sökradien" }).getByRole("option");
+  const name = far.getByText("Ox Lan längre bort", { exact: true });
+  const label = far.getByText("Utanför radien", { exact: true });
+  await expect(name).toBeVisible();
+  await expect(label).toBeVisible();
+  await expect(far.getByText("Bortagatan 9 · Knivsta", { exact: true })).toBeVisible();
+  const [nearBox, farBox, nameBox, labelBox] = await Promise.all([
+    near.boundingBox(),
+    far.boundingBox(),
+    name.boundingBox(),
+    label.boundingBox(),
+  ]);
+  expect(Math.abs(nearBox!.height - farBox!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(nameBox!.y - labelBox!.y)).toBeLessThan(8);
+  await noOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-510-outside-compact.png" });
+
+  await page.setViewportSize({ width: 360, height: 690 });
+  await expect(dialog).toHaveAttribute("data-compact-search", "false");
+  await expect(label).toBeHidden();
+  await expect(list.getByText("Utanför sökradien", { exact: true })).toBeVisible();
+});
+
+test("långt namn utanför radien får växa utan att dölja platsinformation (#510)", async ({
+  page,
+}) => {
+  await setup(page, { hintFixtures: true, longOutsideHint: true });
+  await page.setViewportSize({ width: 360, height: 420 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await dialog.getByRole("combobox", { name: "Sök matställen" }).fill("Ox Lan");
+  const far = dialog.getByRole("group", { name: "Utanför sökradien" }).getByRole("option");
+  await expect(far.getByText("Utanför radien", { exact: true })).toBeVisible();
+  await expect(
+    far.getByText("Ox Lan Restaurang och vietnamesiskt kök vid stora torget", { exact: true }),
+  ).toBeVisible();
+  await expect(far.getByText("Bortagatan 9 · Knivsta", { exact: true })).toBeVisible();
+  await far.scrollIntoViewIfNeeded();
+  expect(
+    await far.evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await noOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-510-outside-long-name.png" });
 });
 
 test("Sök längre bort kräver eget val och går att återställa vid 360 px (#465)", async ({
@@ -1161,6 +1238,10 @@ test("fokuserade namnförslag kan faktiskt hämtas om efter providerfel (#465)",
   await expect(
     search.getByRole("listbox").getByText("Alla sökförslag kunde inte hämtas."),
   ).toBeVisible();
+  await expect(
+    search.getByRole("button", { name: "Lägg till ett ställe som saknas" }),
+  ).toBeEnabled();
+  await expect(search.getByRole("button", { name: /Visa sökresultat/ })).toBeVisible();
   await search.getByRole("listbox").getByRole("button", { name: "Försök igen" }).click();
   await expect(search.getByRole("listbox").getByText("Ox Lan i närheten")).toBeVisible();
   expect(mocked.getHintSearchCount()).toBe(2);

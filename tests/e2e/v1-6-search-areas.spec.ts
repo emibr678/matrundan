@@ -115,6 +115,35 @@ test("flera sökområden använder kompakta chips utan horisontell overflow på 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("sökkartan erbjuder en återväg till samma träffar utan WebGL2 (#510)", async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...args: unknown[]
+    ) {
+      return type === "webgl2" ? null : Reflect.apply(getContext, this, [type, ...args]);
+    } as typeof getContext;
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await openDemo(page);
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Lägg till matställe" });
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  await input.fill("Månbackens Matrum");
+  await search.getByRole("button", { name: /Visa sökresultat/ }).click();
+  await search.getByRole("button", { name: "Karta", exact: true }).click();
+  const map = search.getByRole("region", { name: "Karta över sökresultat och valda sökområden" });
+  await expect(map).toHaveAttribute("data-map-error-code", "webgl");
+  await expect(map.getByText("Kartan fungerar inte i den här webbläsaren.")).toBeVisible();
+  await map.getByRole("button", { name: "Visa listan", exact: true }).click();
+  await expect(input).toHaveValue("Månbackens Matrum");
+  await expect(
+    search.getByRole("button", { name: "Visa information om Månbackens Matrum", exact: true }),
+  ).toBeVisible();
+});
+
 test("geografisk autocomplete behåller svensk hierarki utan overflow på desktopbredd", async ({
   page,
 }) => {

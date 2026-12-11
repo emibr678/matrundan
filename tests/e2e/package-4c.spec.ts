@@ -32,7 +32,7 @@ async function openManualAdd(page: Page) {
   await searchDialog
     .getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true })
     .click();
-  const manualDialog = page.getByRole("dialog", { name: "Stället saknas i sökningen" });
+  const manualDialog = page.getByRole("dialog", { name: "Lägg till manuellt" });
   await expect(manualDialog).toBeVisible();
   return manualDialog;
 }

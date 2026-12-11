@@ -57,6 +57,7 @@ import {
 } from "@/lib/matrundan/manual-place-source-links";
 import {
   genericPlaceSearchSuggestions,
+  resolvePlaceSearchIntent,
   type GenericPlaceSearchSuggestion,
 } from "@/lib/matrundan/place-search-intent";
 import {
@@ -181,7 +182,7 @@ export function PlaceDiscovery({
   onBeginAdd: (suggestion: PlaceSuggestion) => void;
   onBeginNameHint: (hint: PlaceNameHint, hiddenKeys: Set<string>) => void;
   onLinkSource: (match: SourceMatchResult) => void;
-  onMissingPlace: () => void;
+  onMissingPlace: (name: string) => void;
   onClose: () => void;
 }) {
   const navigate = useNavigate();
@@ -1566,6 +1567,7 @@ export function PlaceDiscovery({
           : undefined
       }
       actionsDisabled={interactionsDisabled}
+      onShowList={() => setResultView("lista")}
       className="h-[55vh] min-h-[340px] lg:h-[52vh] lg:min-h-[390px]"
     />
   );
@@ -1590,6 +1592,14 @@ export function PlaceDiscovery({
     activeAreas.length > 0 && activeAreas.every((area) => searchAreaMode(area) === "point");
   const editingMobileAreas = mobileMode === "areas";
   const showingMobileSuggestions = mobileMode === "search";
+  // Only the shortcut is intent-sensitive. Typed searches remain literal, and
+  // manual registration is still available from the full result view.
+  const canOfferMissingInSuggestions =
+    showingMobileSuggestions &&
+    activeAreas.length > 0 &&
+    query.trim().length >= 2 &&
+    resolvePlaceSearchIntent(query).kind === "text";
+  const openManualAdd = () => onMissingPlace(query.trim());
   // Navigation to the full list/map is never conditional on the suggestion count.
   const confirmedMore = bufferedRemaining > 0;
   const finishedCount = !searchInFlight && !hasMore && actionableResultCount > 0;
@@ -1623,7 +1633,7 @@ export function PlaceDiscovery({
 
   return (
     <div
-      className="space-y-3 lg:space-y-4"
+      className="lg:space-y-4 max-lg:flex max-lg:flex-col max-lg:gap-2 group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1"
       data-mobile-place-mode={mobileMode}
       data-search-area-editing={editingMobileAreas ? "true" : "false"}
     >
@@ -1632,7 +1642,7 @@ export function PlaceDiscovery({
         aria-label={editingMobileAreas ? "Dölj sökområden" : "Ändra sökområden"}
         aria-expanded={editingMobileAreas}
         aria-controls="mobile-search-area-editor"
-        className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 lg:hidden"
+        className="flex min-h-11 w-full min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 lg:hidden"
         onClick={() => {
           document.getElementById("place-query")?.blur();
           document.getElementById("search-area-query")?.blur();
@@ -1712,7 +1722,13 @@ export function PlaceDiscovery({
           </div>
         ) : null}
       </div>
-      <div className={editingMobileAreas ? "hidden min-w-0 lg:block" : "min-w-0"}>
+      <div
+        className={
+          editingMobileAreas
+            ? "hidden min-w-0 lg:block"
+            : "min-w-0 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col"
+        }
+      >
         <PlaceSearchCombobox
           query={query}
           onQueryChange={(value) => {
@@ -1763,7 +1779,8 @@ export function PlaceDiscovery({
           onFocusChange={(focused) => onMobileModeChange(focused ? "search" : "browse")}
           onSelectPlace={activateSearchSuggestion}
           onSelectHint={(hint) => onBeginNameHint(hint, hiddenKeys)}
-          onMissingPlace={onMissingPlace}
+          onMissingPlace={canOfferMissingInSuggestions ? openManualAdd : undefined}
+          interactionsDisabled={interactionsDisabled}
         />
       </div>
 
@@ -1816,7 +1833,7 @@ export function PlaceDiscovery({
       {showingMobileSuggestions ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
           className="min-h-11 w-full shrink-0 lg:hidden"
           onClick={() => {
             onMobileModeChange("browse");
@@ -1930,7 +1947,9 @@ export function PlaceDiscovery({
                     {loadingMore || osmLoadingMore ? "Söker…" : "Sök vidare i området"}
                   </Button>
                 ) : null}
-                <MissingPlaceButton disabled={interactionsDisabled} onActivate={onMissingPlace} />
+                {!canOfferMissingInSuggestions ? (
+                  <MissingPlaceButton disabled={interactionsDisabled} onActivate={openManualAdd} />
+                ) : null}
               </div>
             ) : (
               <>
@@ -1941,7 +1960,7 @@ export function PlaceDiscovery({
                     </h3>
                     <div className="lg:hidden">
                       <ResultToggle value={resultView} onChange={setResultView} />
-                      <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+                      <div className="mt-1 flex min-h-11 items-center justify-between gap-3">
                         <span className="text-xs text-muted-foreground">
                           {resultView === "karta"
                             ? `Visar ${mappableResultCount} ställen på kartan`
@@ -1960,7 +1979,7 @@ export function PlaceDiscovery({
                           </Button>
                         ) : null}
                       </div>
-                      <div className="mt-3">
+                      <div className="mt-1">
                         {resultView === "lista" ? (
                           resultSections
                         ) : (
@@ -2005,15 +2024,15 @@ export function PlaceDiscovery({
                     kartposition och visas bara i listan.
                   </p>
                 ) : null}
-                <div className="flex min-w-0 flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">Hittar du inte rätt ställe?</p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      Lägg till det som saknas först när sökningen inte räcker.
-                    </p>
+                {!canOfferMissingInSuggestions ? (
+                  <div className="mt-3 border-t border-border/60 pt-3">
+                    <MissingPlaceButton
+                      className="w-full sm:w-auto"
+                      disabled={interactionsDisabled}
+                      onActivate={openManualAdd}
+                    />
                   </div>
-                  <MissingPlaceButton disabled={interactionsDisabled} onActivate={onMissingPlace} />
-                </div>
+                ) : null}
               </>
             )}
           </>
@@ -2061,17 +2080,22 @@ export function PlaceDiscovery({
           </div>
         ) : null}
 
-        <p className="text-[11px] text-muted-foreground">
-          {isLive ? (
-            <>
-              Platsdata: <PlaceDataAttribution />
-            </>
-          ) : (
-            "Fiktiv demodata för utveckling."
-          )}
-        </p>
-        <div className="flex justify-end">
-          <Button className="min-h-11" disabled={bulkBusy} onClick={onClose}>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/60 pt-3">
+          <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-muted-foreground">
+            {isLive ? (
+              <>
+                Platsdata: <PlaceDataAttribution />
+              </>
+            ) : (
+              "Fiktiv demodata för utveckling."
+            )}
+          </p>
+          <Button
+            variant="secondary"
+            className="min-h-11 shrink-0"
+            disabled={bulkBusy}
+            onClick={onClose}
+          >
             Klar
           </Button>
         </div>
@@ -2163,6 +2187,7 @@ function PlaceSearchCombobox({
   onSelectPlace,
   onSelectHint,
   onMissingPlace,
+  interactionsDisabled,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -2184,7 +2209,8 @@ function PlaceSearchCombobox({
   onFocusChange: (focused: boolean) => void;
   onSelectPlace: (suggestion: PlaceSuggestion) => void;
   onSelectHint: (hint: PlaceNameHint) => void;
-  onMissingPlace: () => void;
+  onMissingPlace?: () => void;
+  interactionsDisabled: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [activeIx, setActiveIx] = React.useState(-1);
@@ -2245,7 +2271,6 @@ function PlaceSearchCombobox({
   const options = [...genericOptions, ...nearbyOptions, ...outsideOptions];
   const hasQuery = query.trim().length >= 2;
   const showList = !suppressSuggestions && (open || focused) && hasQuery;
-  const canOfferMissing = !loading && !error && !incomplete && !noAreas && query.trim().length >= 6;
 
   React.useLayoutEffect(() => {
     const listbox = listboxRef.current;
@@ -2307,9 +2332,8 @@ function PlaceSearchCombobox({
 
   function activateMissingPlace() {
     setOpen(false);
-    onFocusChange(false);
     setActiveIx(-1);
-    onMissingPlace();
+    onMissingPlace?.();
   }
 
   function move(direction: 1 | -1) {
@@ -2331,7 +2355,7 @@ function PlaceSearchCombobox({
       move(event.key === "ArrowDown" ? 1 : -1);
       return;
     }
-    if (event.key === "Enter" && showList && activeIx >= 0) {
+    if (event.key === "Enter" && showList && options[activeIx]) {
       event.preventDefault();
       select(options[activeIx]);
       return;
@@ -2351,9 +2375,9 @@ function PlaceSearchCombobox({
       <div
         role="group"
         aria-label={label}
-        className="border-t border-border/60 pt-1 first:border-t-0 first:pt-0"
+        className="border-t border-border/60 pt-1 first:border-t-0 first:pt-0 group-data-[compact-search=true]/search-dialog:pt-0"
       >
-        <p className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground group-data-[compact-search=true]/search-dialog:sr-only">
           {label}
         </p>
         {groupOptions.map((option, index) => {
@@ -2368,7 +2392,7 @@ function PlaceSearchCombobox({
               <button
                 type="button"
                 className={[
-                  "flex w-full min-w-0 items-center gap-2 rounded px-2 py-2 text-left hover:bg-accent",
+                  "flex min-h-11 w-full min-w-0 items-center gap-2 rounded px-2 py-2 text-left hover:bg-accent group-data-[compact-search=true]/search-dialog:py-1",
                   optionIndex === activeIx ? "bg-accent" : "",
                 ].join(" ")}
                 // Commit selection on click/tap release. Selecting on touch pointerdown
@@ -2378,8 +2402,15 @@ function PlaceSearchCombobox({
                 onClick={() => select(option)}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block min-w-0 break-words font-medium text-foreground">
-                    {option.label}
+                  <span className="block group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:flex-wrap group-data-[compact-search=true]/search-dialog:items-baseline group-data-[compact-search=true]/search-dialog:justify-between group-data-[compact-search=true]/search-dialog:gap-x-2">
+                    <span className="block min-w-0 max-w-full break-words font-medium text-foreground">
+                      {option.label}
+                    </span>
+                    {outside(option) ? (
+                      <span className="hidden max-w-full text-[11px] leading-snug text-muted-foreground group-data-[compact-search=true]/search-dialog:block">
+                        {outsideHeading === "Utanför sökradien" ? "Utanför radien" : outsideHeading}
+                      </span>
+                    ) : null}
                   </span>
                   {option.meta ? (
                     <span className="mt-0.5 block min-w-0 break-words text-xs leading-snug text-muted-foreground">
@@ -2402,10 +2433,32 @@ function PlaceSearchCombobox({
   }
 
   return (
-    <div className="min-w-0 space-y-1.5">
-      <Label htmlFor="place-query">Sök matställen</Label>
-      <div className="relative min-w-0">
-        <Search className="pointer-events-none absolute left-3 top-[22px] h-4 w-4 -translate-y-1/2 text-muted-foreground sm:top-1/2" />
+    <div
+      className="min-w-0 space-y-1.5 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col"
+      onFocusCapture={() => {
+        if (blurTimeoutRef.current != null) window.clearTimeout(blurTimeoutRef.current);
+        blurTimeoutRef.current = null;
+      }}
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        if (blurTimeoutRef.current != null) window.clearTimeout(blurTimeoutRef.current);
+        blurTimeoutRef.current = window.setTimeout(() => {
+          // On Android the keyboard may close without ending the search.
+          if (window.matchMedia("(min-width: 1024px)").matches) {
+            setOpen(false);
+            onFocusChange(false);
+          } else if (!focused) {
+            setOpen(false);
+          }
+          blurTimeoutRef.current = null;
+        }, 150);
+      }}
+    >
+      <Label htmlFor="place-query" className="max-lg:sr-only">
+        Sök matställen
+      </Label>
+      <div className="relative min-w-0 group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col">
+        <Search className="pointer-events-none absolute left-3 top-[22px] h-4 w-4 -translate-y-1/2 text-muted-foreground lg:top-1/2" />
         <Input
           ref={inputRef}
           id="place-query"
@@ -2417,32 +2470,18 @@ function PlaceSearchCombobox({
             setOpen(true);
           }}
           onFocus={() => {
-            if (blurTimeoutRef.current != null) window.clearTimeout(blurTimeoutRef.current);
-            blurTimeoutRef.current = null;
             setOpen(true);
             onFocusChange(true);
-          }}
-          onBlur={() => {
-            if (blurTimeoutRef.current != null) window.clearTimeout(blurTimeoutRef.current);
-            blurTimeoutRef.current = window.setTimeout(() => {
-              // On Android the keyboard may close without ending the search.
-              // Desktop blur genuinely exits the focused suggestion flow.
-              if (window.matchMedia("(min-width: 1024px)").matches) {
-                setOpen(false);
-                onFocusChange(false);
-              } else if (!focused) {
-                setOpen(false);
-              }
-              blurTimeoutRef.current = null;
-            }, 150);
           }}
           onKeyDown={onKeyDown}
           autoComplete="off"
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={showList}
-          aria-controls="place-search-listbox"
-          aria-activedescendant={activeIx >= 0 ? `place-search-opt-${activeIx}` : undefined}
+          aria-controls={showList ? "place-search-listbox" : undefined}
+          aria-activedescendant={
+            showList && options[activeIx] ? `place-search-opt-${activeIx}` : undefined
+          }
         />
         {query.length > 0 ? (
           <button
@@ -2462,90 +2501,90 @@ function PlaceSearchCombobox({
         ) : null}
         {showList ? (
           <>
-            <div
-              ref={listboxRef}
-              onScroll={() => {
-                const listbox = listboxRef.current;
-                if (listbox) {
-                  setCanScrollSuggestions(
-                    listbox.scrollTop + listbox.clientHeight < listbox.scrollHeight - 2,
-                  );
+            <div className="relative mt-2 min-w-0 rounded-md border bg-popover shadow-sm lg:absolute lg:inset-x-0 lg:top-full lg:z-30 lg:mt-1 lg:shadow-md group-data-[compact-search=true]/search-dialog:flex group-data-[compact-search=true]/search-dialog:min-h-0 group-data-[compact-search=true]/search-dialog:flex-1 group-data-[compact-search=true]/search-dialog:flex-col">
+              <div
+                ref={listboxRef}
+                onScroll={() => {
+                  const listbox = listboxRef.current;
+                  if (listbox) {
+                    setCanScrollSuggestions(
+                      listbox.scrollTop + listbox.clientHeight < listbox.scrollHeight - 2,
+                    );
+                  }
+                }}
+                id="place-search-listbox"
+                role="listbox"
+                aria-label="Förslag på kök, typer och matställen"
+                aria-busy={loading}
+                aria-describedby={
+                  focused && canScrollSuggestions ? "place-search-scroll-hint" : undefined
                 }
-              }}
-              id="place-search-listbox"
-              role="listbox"
-              aria-label="Förslag på kök, typer och matställen"
-              aria-busy={loading}
-              aria-describedby={
-                focused && canScrollSuggestions ? "place-search-scroll-hint" : undefined
-              }
-              className={[
-                "left-0 right-0 z-30 w-full min-w-0 overflow-auto overscroll-contain rounded-md border bg-popover p-1 text-sm shadow-md",
-                focused
-                  ? "relative mt-2 max-h-[min(18rem,calc(var(--search-viewport-height,100dvh)_-_14rem))] shadow-sm lg:absolute lg:top-full lg:mt-1 lg:max-h-72"
-                  : "absolute top-full mt-1 max-h-[min(42dvh,20rem)] sm:max-h-72",
-              ].join(" ")}
-            >
-              {error || incomplete ? (
-                <div className="space-y-2 rounded-lg bg-muted/50 px-2 py-2 text-xs" role="status">
-                  <p>{error ?? "Alla ställen kunde inte hämtas. Försök igen."}</p>
-                  <Button type="button" size="sm" variant="outline" onClick={onRetry}>
-                    Försök igen
-                  </Button>
-                </div>
-              ) : null}
-              {options.length === 0 ? (
-                <p className="px-2 py-2 text-muted-foreground">
-                  {noAreas
-                    ? "Välj ett sökområde först"
-                    : loading
-                      ? "Söker…"
-                      : query.trim().length < 6
-                        ? "Skriv lite mer för att hitta rätt ställe"
-                        : error || incomplete
-                          ? "Sökningen kunde inte slutföras"
-                          : "Inga förslag"}
-                </p>
-              ) : (
-                <>
-                  {renderGroup("Kök och typer", genericOptions, 0)}
-                  {renderGroup("Matställen", nearbyOptions, genericOptions.length)}
-                  {renderGroup(
-                    outsideHeading,
-                    outsideOptions,
-                    genericOptions.length + nearbyOptions.length,
-                  )}
-                  {loading ? (
-                    <p className="px-2 py-2 text-xs text-muted-foreground">
-                      Söker fler matställen…
-                    </p>
-                  ) : null}
-                </>
-              )}
-              {canChangeHintDistance ? (
-                <div className="mt-1 border-t border-border/60 px-1 pt-1">
-                  <button
-                    type="button"
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 text-left text-sm font-medium text-foreground hover:bg-accent"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onChangeHintDistance(!distantHintsActive)}
-                  >
-                    <span>{distantHintsActive ? "Visa närmare förslag" : "Sök längre bort"}</span>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </button>
-                </div>
-              ) : null}
-              {options.length === 0 && canOfferMissing && !focused ? (
-                <div role="presentation" className="mt-1 border-t border-border/60 pt-1">
-                  <p className="px-2 pt-1 text-xs text-muted-foreground">
-                    Hittar du inte rätt ställe?
+                className={[
+                  "min-w-0 overflow-auto overscroll-contain p-1 text-sm lg:max-h-72 group-data-[compact-search=true]/search-dialog:min-h-12 group-data-[compact-search=true]/search-dialog:max-h-none group-data-[compact-search=true]/search-dialog:flex-1",
+                  onMissingPlace
+                    ? "max-h-[clamp(3rem,calc(var(--search-viewport-height,100dvh)_-_21rem),18rem)]"
+                    : "max-h-[clamp(3rem,calc(var(--search-viewport-height,100dvh)_-_14rem),18rem)]",
+                ].join(" ")}
+              >
+                {error || incomplete ? (
+                  <div className="space-y-2 rounded-lg bg-muted/50 px-2 py-2 text-xs" role="status">
+                    <p>{error ?? "Alla ställen kunde inte hämtas. Försök igen."}</p>
+                    <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                      Försök igen
+                    </Button>
+                  </div>
+                ) : null}
+                {options.length === 0 ? (
+                  <p className="px-2 py-2 text-muted-foreground">
+                    {noAreas
+                      ? "Välj ett sökområde först"
+                      : loading
+                        ? "Söker…"
+                        : query.trim().length < 6
+                          ? "Skriv lite mer för att hitta rätt ställe"
+                          : error || incomplete
+                            ? "Sökningen kunde inte slutföras"
+                            : "Inga förslag medan du skriver"}
                   </p>
+                ) : (
+                  <>
+                    {renderGroup("Kök och typer", genericOptions, 0)}
+                    {renderGroup("Matställen", nearbyOptions, genericOptions.length)}
+                    {renderGroup(
+                      outsideHeading,
+                      outsideOptions,
+                      genericOptions.length + nearbyOptions.length,
+                    )}
+                    {loading ? (
+                      <p className="px-2 py-2 text-xs text-muted-foreground">
+                        Söker fler matställen…
+                      </p>
+                    ) : null}
+                  </>
+                )}
+                {canChangeHintDistance ? (
+                  <div className="mt-1 border-t border-border/60 px-1 pt-1">
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center justify-between gap-2 rounded px-2 text-left text-sm font-medium text-foreground hover:bg-accent"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => onChangeHintDistance(!distantHintsActive)}
+                    >
+                      <span>{distantHintsActive ? "Visa närmare förslag" : "Sök längre bort"}</span>
+                      <ChevronRight
+                        className="h-4 w-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+              {onMissingPlace ? (
+                <div className="shrink-0 border-t border-border/60 px-1">
                   <MissingPlaceButton
-                    className="mt-1 w-full justify-start"
-                    disabled={loading}
+                    variant="ghost"
+                    className="w-full justify-start px-2 text-muted-foreground"
+                    disabled={interactionsDisabled}
                     onActivate={activateMissingPlace}
                   />
                 </div>
@@ -2554,7 +2593,7 @@ function PlaceSearchCombobox({
             {focused && canScrollSuggestions ? (
               <p
                 id="place-search-scroll-hint"
-                className="mt-1 flex items-center justify-center gap-1 text-xs text-muted-foreground lg:hidden"
+                className="mt-1 flex items-center justify-center gap-1 text-xs text-muted-foreground lg:hidden group-data-[compact-search=true]/search-dialog:sr-only"
               >
                 Scrolla för fler förslag
                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2571,18 +2610,24 @@ function MissingPlaceButton({
   disabled,
   onActivate,
   className = "",
+  variant = "outline",
 }: {
   disabled?: boolean;
   onActivate: () => void;
   className?: string;
+  variant?: "outline" | "ghost";
 }) {
   const armedRef = React.useRef(false);
   return (
     <Button
       type="button"
-      variant="outline"
+      variant={variant}
       className={`min-h-11 ${className}`}
       disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onPointerCancel={() => {
+        armedRef.current = false;
+      }}
       onPointerDown={() => {
         armedRef.current = true;
       }}

@@ -149,7 +149,8 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
   const area = dialog.getByRole("button", { name: "Ändra sökområden" });
   const input = dialog.getByRole("combobox", { name: "Sök matställen", exact: true });
   const results = dialog.getByTestId("place-discovery-results");
-  await expect(dialog.getByText("Sök matställen", { exact: true })).toBeVisible();
+  await expect(input).toBeVisible();
+  await expect(input).toHaveAccessibleName("Sök matställen");
 
   const positions = async () => {
     const [shell, searchArea, searchInput] = await Promise.all([
@@ -177,6 +178,14 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
       Math.abs(current.searchInput.y - initial.searchInput.y),
       `${state}: sökfältet`,
     ).toBeLessThan(2);
+    for (const key of ["searchArea", "searchInput"] as const) {
+      for (const dimension of ["x", "width", "height"] as const) {
+        expect(
+          Math.abs(current[key][dimension] - initial[key][dimension]),
+          `${state}: ${key} ${dimension}`,
+        ).toBeLessThan(2);
+      }
+    }
   };
 
   await input.focus();
@@ -197,10 +206,35 @@ test("sökdialogens överkant och gemensamma fält står stilla mellan fokus och
   await expectStable("färdiga resultat");
   await expectNoHorizontalOverflow(page, "Sökdialog vid 360 px");
 
-  await page.setViewportSize({ width: 360, height: 420 });
   await input.focus();
-  await expectInsideViewport(page, input, "Sökfält med simulerad tangentbordshöjd");
-  await expectInsideViewport(page, dialog, "Dialog med simulerad tangentbordshöjd");
+  await input.fill("Ra");
+  await expect(dialog).toHaveAttribute("data-search-shell", "focused");
+  await expect(dialog.getByRole("listbox").getByText("Ramen", { exact: true })).toBeVisible();
+  await expectStable("före tangentbord");
+  const title = dialog.getByText("Sök matställe", { exact: true });
+  const titleBefore = (await title.boundingBox())!;
+  const titleFont = await title.evaluate((element) => getComputedStyle(element).fontSize);
+
+  for (const height of [420, 690, 420]) {
+    await page.setViewportSize({ width: 360, height });
+    await expect(dialog).toHaveAttribute("data-compact-search", String(height <= 480));
+    await expectStable(`tangentbordshöjd ${height}`);
+    const currentTitle = (await title.boundingBox())!;
+    for (const dimension of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(currentTitle[dimension] - titleBefore[dimension])).toBeLessThan(2);
+    }
+    await expect(title).toHaveCSS("font-size", titleFont);
+    await expect(input).toHaveValue("Ra");
+    await expectInsideViewport(page, input, "Sökfält vid ändrad tangentbordshöjd");
+    await expectInsideViewport(page, dialog, "Dialog vid ändrad tangentbordshöjd");
+    await expectInsideViewport(
+      page,
+      dialog.getByRole("button", { name: /Visa sökresultat/ }),
+      "Sökknapp vid ändrad tangentbordshöjd",
+    );
+    await expectNoHorizontalOverflow(page, "Stabil sökdialog");
+  }
+
   await dialog.getByRole("button", { name: "Tillbaka till resultaten" }).click();
   await expect(dialog).toHaveAttribute("data-search-shell", "browse");
   await expect(input).not.toBeFocused();
@@ -417,6 +451,17 @@ test("fokuserade mobila förslag är korta med väg till hela resultatlistan", a
   await page.setViewportSize({ width: 360, height: 420 });
   await expectInsideViewport(page, input, "Sökfält vid litet synligt viewport");
   await expectInsideViewport(page, listbox, "Förslagslista vid litet synligt viewport");
+  await expect(dialog).toHaveAttribute("data-compact-search", "true");
+  await expect(listbox.getByRole("option").nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(
+    dialog.getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true }),
+  ).toHaveCount(0);
+  await expectInsideViewport(
+    page,
+    dialog.getByRole("button", { name: /Visa sökresultat/ }),
+    "Sökresultat vid kategorisökning",
+  );
+  await page.screenshot({ path: "visual-review/issue-510-category-compact.png" });
   await dialog.getByRole("button", { name: /Visa sökresultat/ }).click();
   await expect(dialog).toHaveAttribute("data-search-shell", "browse");
   await expect(input).toHaveValue("restaurang");
@@ -584,6 +629,86 @@ test("mobil sökträff väljs med touch utan oavsiktlig Google Maps-navigering",
   await expect(page).toHaveURL(/\/matstallen/);
 });
 
+test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const search = await openPlaceSearch(page);
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  const area = search.getByRole("button", { name: "Ändra sökområden" });
+  const areaText = await area.textContent();
+  await search.getByRole("button", { name: "Karta", exact: true }).click();
+  await input.focus();
+  await page.setViewportSize({ width: 360, height: 420 });
+  const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
+  await expect(search.getByRole("listbox").getByText(PLACE_NAME, { exact: true })).toBeVisible();
+  await expect(
+    search
+      .getByRole("listbox")
+      .getByRole("option")
+      .filter({ has: page.getByText(PLACE_NAME, { exact: true }) }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(shortcut).toHaveCount(1);
+  await expectInsideViewport(page, shortcut, "Manuell genväg med sökförslag");
+  await expectInsideViewport(
+    page,
+    search.getByRole("button", { name: /Visa sökresultat/ }),
+    "Sökresultat med sökförslag",
+  );
+  await expectNoHorizontalOverflow(page, "Sökförslag och manuell genväg");
+  await page.screenshot({ path: "visual-review/issue-510-focused-mobile.png" });
+  await shortcut.tap();
+
+  const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
+  const back = manual.getByRole("button", { name: "Tillbaka till sök" });
+  await expect(back).toBeFocused();
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue(PLACE_NAME);
+  await manual.getByLabel("Namn", { exact: true }).fill("Ett eget utkast");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.screenshot({ path: "visual-review/issue-510-manual-mobile.png" });
+  await back.click();
+  await expect(input).toHaveValue(PLACE_NAME);
+  await expect(input).toBeFocused();
+  await expect(area).toHaveText(areaText ?? "");
+  await expect(shortcut).toHaveCount(1);
+  await search.getByRole("button", { name: /Visa sökresultat/ }).click();
+  await expect(search.getByRole("button", { name: "Karta", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await shortcut.click();
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue("Ett eget utkast");
+});
+
+test("manuell genväg visar snabbförslagens tomläge och fungerar med tangentbord på desktop (#510)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const search = await openPlaceSearch(page);
+  const input = search.getByRole("combobox", { name: "Sök matställen" });
+  const list = search.getByRole("listbox", { name: "Förslag på kök, typer och matställen" });
+  const shortcut = search.getByRole("button", { name: "Lägg till ett ställe som saknas" });
+
+  await input.fill("Q");
+  await expect(list).toHaveCount(0);
+  await input.fill("Qx");
+  await expect(list).toBeVisible();
+  await expect(shortcut).toHaveCount(1);
+  await input.fill("Qxqqxyz");
+  await expect(list.getByText("Inga förslag medan du skriver")).toBeVisible();
+  await expect(shortcut).toHaveCount(1);
+  await page.screenshot({ path: "visual-review/issue-510-focused-desktop.png" });
+  await input.press("Tab"); // Rensa sökning.
+  await page.keyboard.press("Tab");
+  await expect(shortcut).toBeFocused();
+  await page.keyboard.press("Enter");
+  const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
+  await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue("Qxqqxyz");
+  await expectNoHorizontalOverflow(page, "Manuell registrering på desktop");
+  await page.screenshot({ path: "visual-review/issue-510-manual-desktop.png" });
+  await manual.getByRole("button", { name: "Tillbaka till sök" }).press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("Qxqqxyz");
+});
+
 test("mobil inriktningsval leder till full resultatlista med synligt filter", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 690 });
   await page.goto("/matstallen?demo=1");
@@ -746,10 +871,15 @@ test("utan valda områden kan man välja nytt men inte visa tomma resultat (#491
 test("oförändrad sökning bevarar scroll medan ny radie återgår till start (#491)", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 690 });
+  // The compact result cards may fit at 690px. Exercise real scrollable content
+  // on a short viewport instead of assuming that a short result list overflows.
+  await page.setViewportSize({ width: 360, height: 420 });
   const dialog = await openPlaceSearch(page);
   const area = dialog.getByRole("button", { name: "Ändra sökområden" });
   const show = dialog.getByRole("button", { name: "Visa resultat", exact: true });
+  await expect
+    .poll(() => dialog.evaluate((element) => element.scrollHeight - element.clientHeight))
+    .toBeGreaterThan(0);
   await dialog.evaluate((element) => {
     element.scrollTop = 200;
   });
@@ -760,7 +890,9 @@ test("oförändrad sökning bevarar scroll medan ny radie återgår till start (
   await area.evaluate((element: HTMLButtonElement) => element.click());
   await expect(show).toBeVisible();
   await show.evaluate((element: HTMLButtonElement) => element.click());
-  await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(async () => Math.abs((await dialog.evaluate((element) => element.scrollTop)) - topBefore))
+    .toBeLessThan(2);
 
   await dialog.evaluate((element) => {
     element.scrollTop = 200;

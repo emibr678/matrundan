@@ -119,6 +119,16 @@ function fallbackStyle(background: string): StyleSpecification {
   };
 }
 
+function supportsWebGl2() {
+  try {
+    const context = document.createElement("canvas").getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    return context !== null;
+  } catch {
+    return false;
+  }
+}
+
 function categoryIconName(category: PlaceCategory) {
   return `${CATEGORY_IMAGE_PREFIX}${category}`;
 }
@@ -173,6 +183,7 @@ export function MultiAreaPlaceMap({
   onSelect,
   onAction,
   onToggleBulkSelection,
+  onShowList,
   actionsDisabled = false,
   className,
 }: {
@@ -185,6 +196,7 @@ export function MultiAreaPlaceMap({
   onSelect?: (id: string) => void;
   onAction?: (item: MultiAreaMapItem) => void;
   onToggleBulkSelection?: (item: MultiAreaMapItem) => void;
+  onShowList?: () => void;
   actionsDisabled?: boolean;
   className?: string;
 }) {
@@ -197,7 +209,7 @@ export function MultiAreaPlaceMap({
   const mapRef = React.useRef<MapLibreMap | null>(null);
   const lastFitContextRef = React.useRef<string | null>(null);
   const selectRef = React.useRef(onSelect);
-  const [status, setStatus] = React.useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = React.useState<"loading" | "ready" | "error" | "webgl">("loading");
   const [renderedItemCount, setRenderedItemCount] = React.useState(0);
   const [externalTilesReady, setExternalTilesReady] = React.useState(false);
   const [layersReady, setLayersReady] = React.useState(false);
@@ -217,6 +229,11 @@ export function MultiAreaPlaceMap({
     setStatus("loading");
     setExternalTilesReady(false);
     setRenderedItemCount(0);
+
+    if (!supportsWebGl2()) {
+      setStatus("webgl");
+      return;
+    }
 
     void waitForMapLibre()
       .then((mapLibre) => {
@@ -525,9 +542,10 @@ export function MultiAreaPlaceMap({
 
   const ready =
     status === "ready" && layersReady && (mappedItems.length === 0 || renderedItemCount > 0);
+  const unavailable = status === "error" || status === "webgl";
   const tileStatus = !mapsKey
     ? "missing"
-    : status === "error"
+    : unavailable
       ? "error"
       : externalTilesReady
         ? "ready"
@@ -547,7 +565,7 @@ export function MultiAreaPlaceMap({
       data-map-rendered-items={renderedItemCount}
       data-map-renderer="maplibre-vector"
       data-map-tile-status={tileStatus}
-      data-map-error-code={status === "error" ? "runtime" : ""}
+      data-map-error-code={status === "webgl" ? "webgl" : status === "error" ? "runtime" : ""}
       data-map-cluster-profile="discovery"
       data-map-cluster-radius="38"
       data-clustering-disabled-at="15"
@@ -564,36 +582,58 @@ export function MultiAreaPlaceMap({
       data-bulk-selected-count={bulkSelectedCount}
     >
       <div ref={containerRef} className="absolute inset-0" />
-      {!ready ? (
+      {unavailable ? (
+        <div className="absolute inset-x-3 top-3 z-20 space-y-2 rounded-xl border bg-background/95 p-3 text-sm shadow-sm">
+          <p>
+            {status === "webgl"
+              ? "Kartan fungerar inte i den här webbläsaren."
+              : "Kartan kunde inte laddas."}
+          </p>
+          <p className="text-muted-foreground">Du kan fortfarande välja ett ställe i listan.</p>
+          {onShowList ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="min-h-11 lg:hidden"
+              onClick={onShowList}
+            >
+              Visa listan
+            </Button>
+          ) : null}
+        </div>
+      ) : !ready ? (
         <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-xl border bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow-sm">
-          {status === "error" ? "Kartan kunde inte laddas." : "Laddar kartan…"}
+          Laddar kartan…
         </div>
       ) : null}
-      <div className="absolute right-3 top-3 z-20 flex flex-col gap-1 rounded-xl border bg-background/90 p-1 shadow-sm">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-9 w-9"
-          onClick={() => mapRef.current?.zoomIn({ duration: 200 })}
-          disabled={!ready}
-          aria-label="Zooma in kartan"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-9 w-9"
-          onClick={() => mapRef.current?.zoomOut({ duration: 200 })}
-          disabled={!ready}
-          aria-label="Zooma ut kartan"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-      </div>
-      {selected ? (
+      {!unavailable ? (
+        <div className="absolute right-3 top-3 z-20 flex flex-col gap-1 rounded-xl border bg-background/90 p-1 shadow-sm">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9"
+            onClick={() => mapRef.current?.zoomIn({ duration: 200 })}
+            disabled={!ready}
+            aria-label="Zooma in kartan"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9"
+            onClick={() => mapRef.current?.zoomOut({ duration: 200 })}
+            disabled={!ready}
+            aria-label="Zooma ut kartan"
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : null}
+      {selected && !unavailable ? (
         <div className="absolute inset-x-3 bottom-8 z-20 rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur">
           <div className="min-w-0">
             {selected.eyebrow ? (
