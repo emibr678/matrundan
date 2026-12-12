@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { canUseOsmHybridSearch, isOsmEnvironmentEnabled, osmRequestEnvironment } from "./osm-runtime-policy";
+import {
+  canUseOsmHybridSearch,
+  isOsmEnvironmentEnabled,
+  osmRequestEnvironment,
+} from "./osm-runtime-policy";
 
 const stagingIssuer = "https://wpihfmwbubvdiaavtpia.supabase.co/auth/v1";
 const prodIssuer = "https://wsikirbxqejjwtgxcvjl.supabase.co/auth/v1";
@@ -8,12 +12,18 @@ const prodUrl = "https://app.matrundan.workers.dev/";
 
 describe("OSM runtime isolation", () => {
   test("requires a matching build, request and verified project issuer", () => {
-    expect(
-      osmRequestEnvironment({ environment: "staging", requestUrl: stagingUrl, issuer: stagingIssuer }),
-    ).toBe("staging");
-    expect(
-      osmRequestEnvironment({ environment: "prod", requestUrl: prodUrl, issuer: prodIssuer }),
-    ).toBe("prod");
+    const staging = osmRequestEnvironment({
+      environment: "staging",
+      requestUrl: stagingUrl,
+      issuer: stagingIssuer,
+    });
+    expect(staging).toBe("staging");
+    const prod = osmRequestEnvironment({
+      environment: "prod",
+      requestUrl: prodUrl,
+      issuer: prodIssuer,
+    });
+    expect(prod).toBe("prod");
     expect(
       osmRequestEnvironment({
         environment: "staging",
@@ -31,9 +41,12 @@ describe("OSM runtime isolation", () => {
     ]) {
       expect(osmRequestEnvironment({ environment: "staging", requestUrl, issuer })).toBeNull();
     }
-    expect(
-      osmRequestEnvironment({ environment: "prod", requestUrl: stagingUrl, issuer: stagingIssuer }),
-    ).toBeNull();
+    const mismatch = osmRequestEnvironment({
+      environment: "prod",
+      requestUrl: stagingUrl,
+      issuer: stagingIssuer,
+    });
+    expect(mismatch).toBeNull();
   });
 
   test("production requires explicit opt-in after exact origin and issuer validation", () => {

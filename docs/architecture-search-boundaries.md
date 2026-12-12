@@ -199,8 +199,15 @@ parserfingerprint, CSV-hash, antal och licensnotis behålls för driftspårbarhe
 och säker återupptagning, inte som en publik distributionsgrind.
 
 Detta är en proportionerlig tolkning av riktlinjen, inte bindande juridisk
-rådgivning eller ett generellt undantag för blandad data. Bedöm den temporära
-hybridlistan och kanoniska providerfält separat före produktionsaktivering;
+rådgivning eller ett generellt undantag för blandad data. Den aktuella hybridlistan är ett temporärt söksvar, inte en beständig nationell
+blanddatabas. Exakt källidentitet deduplicerar kandidater utan att kopiera
+indexets sökklassificering till kanoniska platser. Kanoniska platser läggs till
+individuellt genom användarens val och den ordinarie verifierade Geoapify-vägen,
+inte genom systematisk import av sammanslagna kataloger. Ingen ny publik
+platskatalog införs. Denna avgränsning är inte ett bevis för att Geoapify-fält
+är oberoende av OSM eller för att alla framtida uttag är oväsentliga. Om en
+beständig blanddatabas, systematiska uttag, bulkimport eller publik katalog
+införs krävs en ny bedömning av den ändrade användningen;
 se [ODbL §4.6](https://opendatacommons.org/licenses/odbl/1-0/),
 [OSMF:s collective database-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline)
 och [Geoapifys villkor](https://www.geoapify.com/terms-and-conditions/).
