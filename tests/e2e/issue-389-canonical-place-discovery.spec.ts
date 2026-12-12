@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fromJSON } from "seroval";
-import { osmCatalogueSuggestion } from "../../src/lib/matrundan/osm-search-v2";
-import type { OsmCatalogueRow } from "../../src/lib/matrundan/osm-search-v2";
+import * as osmSearch from "../../src/lib/matrundan/osm-search-v2";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -318,7 +317,7 @@ async function setup(
       // Render actual normalized OSM candidates through the live-result fixture,
       // without enabling production OSM or pretending to test live verification.
       const areas = [{ id: "area-1", label: "Teststad", searchMode: "point" as const }];
-      const osmRow: OsmCatalogueRow = {
+      const osmRow: osmSearch.OsmCatalogueRow = {
         osmType: "node",
         osmId: 52901,
         name: "Nudelhuset",
@@ -333,8 +332,8 @@ async function setup(
         matchConceptId: "specialty:ramen",
         matchPhase: "direct",
       };
-      const direct = osmCatalogueSuggestion(osmRow, "specialty:ramen", areas);
-      const mixed = osmCatalogueSuggestion(
+      const direct = osmSearch.osmCatalogueSuggestion(osmRow, "specialty:ramen", areas);
+      const mixed = osmSearch.osmCatalogueSuggestion(
         {
           ...osmRow,
           osmId: 52902,
@@ -347,7 +346,7 @@ async function setup(
         areas,
       );
       const related = {
-        ...osmCatalogueSuggestion(
+        ...osmSearch.osmCatalogueSuggestion(
           {
             ...osmRow,
             osmId: 52903,
@@ -612,7 +611,8 @@ async function noOverflow(page: Page) {
 }
 
 for (const width of [360, 1280]) {
-  test(`blandade sökträffar har samma lugna presentation vid ${width}px (#529)`, async ({ page }) => {
+  const title = `blandade sökträffar vid ${width}px (#529)`;
+  test(title, async ({ page }) => {
     await setup(page, { mixedSearchPresentation: true });
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/matstallen");
@@ -620,8 +620,9 @@ for (const width of [360, 1280]) {
     const search = page.getByRole("dialog", { name: "Lägg till matställe" });
     await search.getByRole("combobox", { name: "Sök matställen" }).fill("Ramen");
     await search.getByRole("option", { name: /Ramen.*Visa matställen/ }).click();
-    const row = (name: string) =>
-      search.getByRole("button", { name: `Visa information om ${name}`, exact: true });
+    const row = (name: string) => {
+      return search.getByRole("button", { name: `Visa information om ${name}`, exact: true });
+    };
     const direct = row("Nudelhuset");
     const geo = row("Ramenhörnet");
     const mixed = row("Blandade Bowls");

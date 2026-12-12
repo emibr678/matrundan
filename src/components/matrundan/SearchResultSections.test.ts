@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import type { PlaceSuggestion } from "@/lib/matrundan/places-provider";
-import { resultLocationContextFor, searchResultAssociationHint } from "./SearchResultSections";
+import * as presentation from "./SearchResultSections";
+
+const { resultLocationContextFor, searchResultAssociationHint } = presentation;
 
 function suggestion(overrides: Partial<PlaceSuggestion> = {}): PlaceSuggestion {
   return {
@@ -74,26 +76,24 @@ describe("gemensam sökträffspresentation", () => {
     expect(resultLocationContextFor(district, false)).toBe("Södermalm");
   });
 
-  test("direkta träffar har ingen källspecifik rad; indirekt relevans förklaras lika", () => {
+  test("direkt och indirekt relevans presenteras lika oavsett källa", () => {
     for (const provider of ["openstreetmap", "geoapify"] as const) {
       const result = suggestion({ provider });
       expect(searchResultAssociationHint(result)).toBeUndefined();
-      expect(
-        searchResultAssociationHint({
-          ...result,
-          searchEvidence: { intentId: "specialty:ramen", kind: "metadata" },
-        }),
-      ).toBeUndefined();
-      expect(
-        searchResultAssociationHint({
-          ...result,
-          searchEvidence: {
-            intentId: "specialty:ramen",
-            kind: "association",
-            relatedId: "cuisine:japanese",
-          },
-        }),
-      ).toBe("Kan passa din sökning");
+      const direct: PlaceSuggestion = {
+        ...result,
+        searchEvidence: { intentId: "specialty:ramen", kind: "metadata" },
+      };
+      const related: PlaceSuggestion = {
+        ...result,
+        searchEvidence: {
+          intentId: "specialty:ramen",
+          kind: "association",
+          relatedId: "cuisine:japanese",
+        },
+      };
+      expect(searchResultAssociationHint(direct)).toBeUndefined();
+      expect(searchResultAssociationHint(related)).toBe("Kan passa din sökning");
     }
   });
 });
