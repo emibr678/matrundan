@@ -30,6 +30,6 @@ export function canUseOsmHybridSearch({
   signedIn: boolean;
   liveMode: boolean;
 }): boolean {
-  // Production remains disabled until its index and distribution contract is verified.
+  // Production remains disabled until its index and activation gates are verified.
   return environment === "staging" && signedIn && liveMode;
 }

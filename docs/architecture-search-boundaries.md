@@ -185,17 +185,29 @@ Fältvis proveniens i den verifierade skrivvägen:
   bilder är privata produktrelationer. Ingen sådan data eller intern identitet
   får ingå i en OSM-distribution.
 
-ODbL 1.0 gäller det direkta OSM-derivatet även när appen kräver inloggning.
-Vid produktionsaktivering måste den exakt använda generationens OSM-only
-CSV, manifest och licensnotis erbjudas genom en beständig och verifierbar
-versionsreferens. En flyktig CI-artifact eller föränderlig senaste-PBF räcker
-inte. Manifestet ska binda källtid, källhash, parserfingerprint, CSV-hash,
-antal och licensnotis. Kontrollera också eventuell share-alike för sammanförd
-offentlig platsdata och Geoapifys aktuella redistributionsvillkor; tabellgränsen
-ensam avgör inte licensfrågan. Aldrig en osanerad dump av kanoniska tabeller
-eller gruppdata. Se [ODbL §4.6](https://opendatacommons.org/licenses/odbl/1-0/),
+ODbL 1.0 gäller OSM-data. Det isolerade indexet filtrerar, formatkonverterar
+och indexerar Geofabriks OSM-extrakt med algoritmiska geometri- och
+tokenbearbetningar utan externa fakta eller användardata. Beslut 12 december
+2026: för denna rena källbearbetning följer vi OSMF:s
+[Trivial Transformations-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline),
+som [styrelsen antog 6 juni 2014](https://osmfoundation.org/wiki/Board_Meeting_Minutes_2014-08-05)
+(trots äldre förslagstext på wiki-sidan). Hänvisa till motsvarande
+[svenska OSM-källdata](https://download.geofabrik.de/europe/sweden.html) och
+licens/attribution i appen; ingen separat distributionsrepo, exporttjänst
+eller manuell utlämningsprocess för indexet. Manifestets källtid, källhash,
+parserfingerprint, CSV-hash, antal och licensnotis behålls för driftspårbarhet
+och säker återupptagning, inte som en publik distributionsgrind.
+
+Detta är en proportionerlig tolkning av riktlinjen, inte bindande juridisk
+rådgivning eller ett generellt undantag för blandad data. Bedöm den temporära
+hybridlistan och kanoniska providerfält separat före produktionsaktivering;
+se [ODbL §4.6](https://opendatacommons.org/licenses/odbl/1-0/),
 [OSMF:s collective database-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline)
 och [Geoapifys villkor](https://www.geoapify.com/terms-and-conditions/).
+Inga interna plats-ID:n, användarstyrda platsurval, grupprelationer eller
+användaruppgifter får exporteras. Om källbearbetningen ändras till att
+tillföra externa fakta eller materiell licensosäkerhet kvarstår ska frågan
+omprövas innan berörd aktivering.
 
 ## Blandade områden och deduplicering
 

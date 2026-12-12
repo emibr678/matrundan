@@ -2085,6 +2085,19 @@ export function PlaceDiscovery({
             {isLive ? (
               <>
                 Platsdata: <PlaceDataAttribution />
+                {canUseOsm ? (
+                  <>
+                    {" · "}
+                    <a
+                      href="https://download.geofabrik.de/europe/sweden.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      OSM-källdata
+                    </a>
+                  </>
+                ) : null}
               </>
             ) : (
               "Fiktiv demodata för utveckling."

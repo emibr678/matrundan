@@ -2,8 +2,6 @@
 """Offline fault injection; no network, real credentials or database writes."""
 import datetime as dt
 import hashlib
-import io
-import zipfile
 import importlib.util
 import json
 from pathlib import Path
@@ -12,7 +10,6 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch, Mock
 import urllib.error
-import urllib.parse
 
 root=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("snapshot",root/"scripts/osm-index-snapshot-512.py")
@@ -20,10 +17,6 @@ assert spec and spec.loader
 s=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 m=s.maintenance
-spec_dist=importlib.util.spec_from_file_location("distribution",root/"scripts/osm-index-distribution-529.py")
-assert spec_dist and spec_dist.loader
-d=importlib.util.module_from_spec(spec_dist)
-spec_dist.loader.exec_module(d)
 NOW=dt.datetime(2026,11,30,12,tzinfo=dt.timezone.utc)
 
 
@@ -134,7 +127,7 @@ class Contracts(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"checksum"):
                 m.read_bundle(folder,NOW)
 
-    def test_license_notice_is_bound_to_distribution_manifest(self):
+    def test_license_notice_is_bound_to_snapshot_manifest(self):
         with tempfile.TemporaryDirectory() as work:
             folder=Path(work)
             notice=folder/"LICENSE.txt"
@@ -143,67 +136,18 @@ class Contracts(unittest.TestCase):
                 m.verify_bundle_license(folder,manifest)
             notice.write_bytes(m.LEGACY_LICENSE.encode("utf-8"))
             m.verify_bundle_license(folder,manifest)
-            with self.assertRaisesRegex(RuntimeError,"license notice"):
-                m.verify_bundle_license(folder,manifest,require_distribution=True)
-            content=m.DISTRIBUTION_LICENSE.encode("utf-8")
+            content=m.CURRENT_LICENSE.encode("utf-8")
             notice.write_bytes(content)
             with self.assertRaisesRegex(RuntimeError,"license checksum"):
-                m.verify_bundle_license(folder,manifest,require_distribution=True)
+                m.verify_bundle_license(folder,manifest)
             manifest["license_sha256"]=hashlib.sha256(content).hexdigest()
-            m.verify_bundle_license(folder,manifest,require_distribution=True)
+            m.verify_bundle_license(folder,manifest)
             notice.write_bytes(content+b"tampered")
             with self.assertRaisesRegex(RuntimeError,"license notice"):
-                m.verify_bundle_license(folder,manifest,require_distribution=True)
+                m.verify_bundle_license(folder,manifest)
             notice.write_bytes(content)
             with self.assertRaisesRegex(RuntimeError,"attribution"):
                 m.verify_bundle_license(folder,dict(manifest,attribution="Other"))
-
-    def test_public_distribution_is_exact_and_immutable(self):
-        rows=[{"osm_type":"node","osm_id":i,"name":f"Fixture {i}","amenity":"restaurant",
-            "shop":"","cuisine_raw":"pasta","source_tags":{"cuisine":"pasta"},
-            "geometry_json":{"type":"Point","coordinates":[18.0,59.3]}} for i in range(1,18001)]
-        with tempfile.TemporaryDirectory() as work:
-            folder=Path(work)
-            # Fix the clock and parser output: no network or private database.
-            with patch.object(m,"prepare",return_value=(rows,"a"*64,"2026-11-29T21:21:19Z")):
-                manifest=m.write_bundle(folder/"fixture.pbf",folder)
-            with patch.object(d.maintenance,"read_bundle",
-                wraps=lambda folder,now=None,require_distribution=False:
-                    m.read_bundle(folder,now or NOW,require_distribution=require_distribution)):
-                archive=d.build_archive(folder)
-                self.assertEqual(archive,d.build_archive(folder))
-            digest=d.sha256(archive)
-            repo="emibr678/osm-only-fixture"
-            metadata_url,asset_url,tag=d.release_urls(repo,digest)
-            release=dict(immutable=True,draft=False,prerelease=False,tag_name=tag,assets=[
-                dict(name="osm-bundle.zip",browser_download_url=asset_url,
-                    digest="sha256:"+digest,size=len(archive))])
-            def fetch(url,limit,hosts):
-                self.assertIn(urllib.parse.urlsplit(url).hostname,hosts)
-                return json.dumps(release).encode() if url==metadata_url else archive
-            observed,observed_manifest,url=d.verify_release(repo,digest,fetch,NOW)
-            self.assertEqual(observed,rows)
-            self.assertEqual(observed_manifest,manifest)
-            self.assertEqual(url,asset_url)
-            release["immutable"]=False
-            with self.assertRaisesRegex(RuntimeError,"immutable"):
-                d.verify_release(repo,digest,fetch,NOW)
-            release["immutable"]=True
-            release["assets"][0]["digest"]="sha256:"+"b"*64
-            with self.assertRaisesRegex(RuntimeError,"metadata"):
-                d.verify_release(repo,digest,fetch,NOW)
-            with self.assertRaisesRegex(RuntimeError,"checksum"):
-                d.read_archive(archive,"b"*64,NOW)
-            with self.assertRaisesRegex(RuntimeError,"separate approved"):
-                d.release_urls("emibr678/matrundan",digest)
-            stream=io.BytesIO()
-            with zipfile.ZipFile(stream,"w") as z:
-                z.writestr("../private.txt","not allowed")
-            bad=stream.getvalue()
-            with self.assertRaisesRegex(RuntimeError,"three OSM-only"):
-                d.read_archive(bad,d.sha256(bad),NOW)
-            with self.assertRaisesRegex(RuntimeError,"download host"):
-                d.check_url("https://example.invalid/",{"github.com"})
 
     def test_retry_after_and_forbidden(self):
         self.assertGreaterEqual(m.importer.retry_delay(0,"45"),45)

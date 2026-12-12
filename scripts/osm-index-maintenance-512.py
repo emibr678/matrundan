@@ -27,7 +27,7 @@ LEGACY_LICENSE = (
     "© OpenStreetMap contributors. ODbL 1.0. https://www.openstreetmap.org/copyright\n"
     "Source extract: Geofabrik. Public OSM-derived food POIs only.\n"
 )
-DISTRIBUTION_LICENSE = LEGACY_LICENSE + "License: https://opendatacommons.org/licenses/odbl/1-0/\n"
+CURRENT_LICENSE = LEGACY_LICENSE + "License: https://opendatacommons.org/licenses/odbl/1-0/\n"
 SQL = ROOT / "scripts/osm-index-maintenance-512.sql"
 IMPORTER = ROOT / "scripts/diagnostics/osm-staging-upload-516.py"
 spec = importlib.util.spec_from_file_location("osm_importer_516", IMPORTER)
@@ -131,14 +131,14 @@ def write_bundle(pbf, folder):
         csv_sha256=hashlib.sha256(data.read_bytes()).hexdigest(), count=len(rows),
         parser=parser_fingerprint(), source="https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
         license="ODbL 1.0", attribution=ATTRIBUTION,
-        license_sha256=hashlib.sha256(DISTRIBUTION_LICENSE.encode("utf-8")).hexdigest())
+        license_sha256=hashlib.sha256(CURRENT_LICENSE.encode("utf-8")).hexdigest())
     (folder/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    (folder/"LICENSE.txt").write_bytes(DISTRIBUTION_LICENSE.encode("utf-8"))
+    (folder/"LICENSE.txt").write_bytes(CURRENT_LICENSE.encode("utf-8"))
     assert importer.parse_csv(data)==rows
     return manifest
 
 
-def verify_bundle_license(folder, manifest, require_distribution=False):
+def verify_bundle_license(folder, manifest):
     """Check the actual notice, not just a license label in the manifest."""
     notice = folder/"LICENSE.txt"
     if not notice.is_file() or not 0<notice.stat().st_size<=8192:
@@ -146,19 +146,18 @@ def verify_bundle_license(folder, manifest, require_distribution=False):
     if manifest.get("attribution")!=ATTRIBUTION:
         raise RuntimeError("OSM attribution mismatch")
     content=notice.read_bytes()
-    if content==DISTRIBUTION_LICENSE.encode("utf-8"):
+    if content==CURRENT_LICENSE.encode("utf-8"):
         if manifest.get("license_sha256")!=hashlib.sha256(content).hexdigest():
             raise RuntimeError("OSM license checksum mismatch")
         return
-    # Retain exact old staging artifacts for safe resume; never distribute them
-    # as a new production bundle without the explicit license link and checksum.
-    if (not require_distribution and content==LEGACY_LICENSE.encode("utf-8")
+    # Retain exact old staging artifacts for safe resume.
+    if (content==LEGACY_LICENSE.encode("utf-8")
         and "license_sha256" not in manifest):
         return
     raise RuntimeError("OSM license notice mismatch")
 
 
-def read_bundle(folder, now=None, require_distribution=False):
+def read_bundle(folder, now=None):
     data = folder/"places.csv"
     manifest_path = folder/"manifest.json"
     if not data.is_file() or not 0<data.stat().st_size<=20_000_000:
@@ -172,7 +171,7 @@ def read_bundle(folder, now=None, require_distribution=False):
         raise RuntimeError("Unexpected source")
     if manifest.get("csv_sha256")!=hashlib.sha256(data.read_bytes()).hexdigest():
         raise RuntimeError("Prepared CSV checksum mismatch")
-    verify_bundle_license(folder,manifest,require_distribution=require_distribution)
+    verify_bundle_license(folder,manifest)
     rows=importer.parse_csv(data)
     if manifest.get("count")!=len(rows):
         raise RuntimeError("Prepared CSV count mismatch")
