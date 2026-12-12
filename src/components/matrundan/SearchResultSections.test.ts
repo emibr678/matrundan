@@ -52,7 +52,8 @@ describe("resultLocationContextFor", () => {
 
     expect(resultLocationContextFor(result, false)).toBe("Stockholm · ~1,9 km");
     expect(result.distanceKm).toBe(1.897634528791);
-    expect(resultLocationContextFor(suggestion({ distanceKm: 2 }), false)).toBe("Stockholm · ~2 km");
+    const rounded = suggestion({ distanceKm: 2 });
+    expect(resultLocationContextFor(rounded, false)).toBe("Stockholm · ~2 km");
   });
 
   test("behåller sökområdeskontext för områdessökning utan avstånd", () => {
