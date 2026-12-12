@@ -43,7 +43,8 @@ export function adapter(
   isStaging = false,
 ) {
   const calls: URL[] = [];
-  const requestUrl = isStaging ? "https://staging.matrundan.workers.dev/" : "http://localhost:3000/";
+  const stagingUrl = "https://staging.matrundan.workers.dev/";
+  const requestUrl = isStaging ? stagingUrl : "http://localhost:3000/";
   const modules = new Map<string, { exports: Record<string, unknown> }>();
   function load(file: string): Record<string, unknown> {
     const cached = modules.get(file);
