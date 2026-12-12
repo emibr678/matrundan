@@ -106,6 +106,20 @@ class Contracts(unittest.TestCase):
         self.assertEqual(s.select_artifact(plan,results,artifacts,repo,"main",99,NOW),(42,valid))
         self.assertIsNone(s.select_artifact(plan,results,lambda _:[{"name":wrong,"expired":False}],repo,"main",99,NOW))
 
+    def test_bootstrap_artifact_can_resume_exact_production_source(self):
+        manifest=dict(source_timestamp="2026-11-29T21:21:19Z",source_sha256="b"*64,
+                      parser=m.parser_fingerprint())
+        valid=s.artifact_name(manifest)
+        repo="emibr678/matrundan"
+        plan=dict(source_time="",active_hash="",building_hash="b"*64,active=0,building_id=1)
+        results=[dict(id=42,head_branch="main",head_repository=dict(full_name=repo),
+                      event="workflow_dispatch",status="completed")]
+        artifacts=lambda _: [{"name":valid,"expired":False}]
+        self.assertEqual(s.select_artifact(plan,results,artifacts,repo,"main",99,NOW),(42,valid))
+        self.assertIsNone(s.select_artifact(dict(plan,building_hash="c"*64),
+                          results,artifacts,repo,"main",99,NOW))
+        self.assertIn("DISCARD_BOOTSTRAP_OSM_PROD_529",s.missing_building_artifact(plan,True))
+
     def test_missing_building_artifact_reports_explicit_recovery(self):
         plan=m.due_plan(state(building_hash="b"*64,generations=3,building_count=1),NOW)
         with tempfile.TemporaryDirectory() as work:
