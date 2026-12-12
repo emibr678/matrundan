@@ -646,6 +646,8 @@ for (const width of [360, 1280]) {
     expect(Math.abs(directBounds!.height - geoBounds!.height)).toBeLessThanOrEqual(2);
     await noOverflow(page);
     await page.screenshot({ path: `visual-review/hybrid-presentation-529-${width}.png` });
+    // This local fixture selects the candidate, but cannot enable real OSM addition.
+    await direct.click();
     if (width === 360) {
       await search.getByRole("button", { name: "Karta", exact: true }).click();
     }
@@ -653,7 +655,10 @@ for (const width of [360, 1280]) {
       name: "Karta över sökresultat och valda sökområden",
       exact: true,
     });
-    await expect(map).toHaveAttribute("data-map-rendered-items", "4");
+    await expect(map).toHaveAttribute("data-map-ready", "true");
+    await expect(map.getByText("Nudelhuset", { exact: true })).toBeVisible();
+    await expect(map.getByText("Ramen", { exact: true })).toBeVisible();
+    await expect(map).not.toContainText(/Direkt taggat|inte verifierad meny/);
     if (width === 360) {
       await search.getByRole("button", { name: "Lista", exact: true }).click();
     }
