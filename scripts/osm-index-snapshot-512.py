@@ -121,14 +121,17 @@ def select_artifact(plan, runs, list_artifacts, repo, branch, current_run, now=N
     return max(candidates)[1:] if candidates else None
 
 
-def find(plan):
-    if not plan["source_time"]:
+def find(plan, production=False):
+    if not plan["source_time"] and not plan["building_hash"]:
         return None
     repo=os.environ["GITHUB_REPOSITORY"]
     branch=os.environ["GITHUB_REF_NAME"]
     if repo!="emibr678/matrundan":
         raise RuntimeError("Unexpected repository")
-    runs=api(f"/repos/{repo}/actions/workflows/osm-index-staging-maintenance-512.yml/runs?"
+    if production and branch!="main":
+        raise RuntimeError("Production artifacts must originate on main")
+    workflow="osm-index-production-maintenance-529.yml" if production else "osm-index-staging-maintenance-512.yml"
+    runs=api(f"/repos/{repo}/actions/workflows/{workflow}/runs?"
              +urllib.parse.urlencode({"branch":branch,"per_page":20}))["workflow_runs"]
     return select_artifact(plan,runs,lambda run:api(f"/repos/{repo}/actions/runs/{run}/artifacts?per_page=100")["artifacts"],
         repo,branch,os.environ["GITHUB_RUN_ID"])
@@ -139,13 +142,16 @@ def output(key,value):
         file.write(f"{key}={value}\n")
 
 
-def missing_building_artifact(plan):
+def missing_building_artifact(plan, production=False):
+    action="discard-bootstrap" if production and not plan["active"] else "discard"
+    confirmation=action.upper().replace("-","_")+"_OSM_PROD_529" if production else "DISCARD_OSM_STAGING_512"
+    extra=f", expected_hash={plan['building_hash']}" if action=="discard-bootstrap" else ""
     message=(f"OSM generation {plan.get('building_id')} cannot resume: no retained, fresh artifact "
              f"matches its source hash {plan['building_hash']}. Active generation {plan['active']} "
              "is unchanged. After operator review and explicit approval, dispatch this workflow "
-             "with action=discard, expected_sha=reviewed workflow commit, "
+             f"with action={action}, expected_sha=reviewed workflow commit, "
              f"expected_active={plan['active']}, target={plan.get('building_id')}, "
-             "confirmation=DISCARD_OSM_STAGING_512; then run refresh again. No automatic discard.")
+             f"confirmation={confirmation}{extra}; then retry the import. No automatic discard.")
     summary=os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary,"a",encoding="utf-8") as file:
@@ -158,15 +164,16 @@ def main():
     parser.add_argument("operation",choices=("find","prepare","validate"))
     parser.add_argument("--folder",type=Path)
     parser.add_argument("--pbf",type=Path)
+    parser.add_argument("--production",action="store_true")
     args=parser.parse_args()
     plan=json.loads(os.environ["OSM_PLAN"])
     if args.operation=="find":
-        selected=find(plan)
+        selected=find(plan,args.production)
         if selected:
             output("run",selected[0])
             output("name",selected[1])
         elif plan["building_hash"]:
-            raise RuntimeError(missing_building_artifact(plan))
+            raise RuntimeError(missing_building_artifact(plan,args.production))
         else:
             output("run","")
             output("name","")

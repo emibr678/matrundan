@@ -30,6 +30,17 @@ BEGIN
     RAISE EXCEPTION 'Invalid expected active generation';
   END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
+  -- No first index may become readable by clients before explicit activation.
+  IF cfg.bootstrap IS TRUE AND EXISTS (
+    SELECT 1 FROM (VALUES ('anon'),('authenticated'),('service_role')) AS r(role_name)
+    WHERE has_schema_privilege(r.role_name,'osm_search_api','USAGE')
+      OR has_function_privilege(r.role_name,
+        'public.osm_staging_search_v1(double precision,double precision,double precision,text[],integer,jsonb)','EXECUTE')
+      OR has_function_privilege(r.role_name,
+        'public.osm_staging_search_v2(jsonb,double precision,jsonb,jsonb,integer,jsonb)','EXECUTE')
+      OR has_function_privilege(r.role_name,
+        'osm_search_api.search_v2(jsonb,double precision,jsonb,jsonb,integer,jsonb)','EXECUTE')
+  ) THEN RAISE EXCEPTION 'Bootstrap requires closed OSM RPC privileges'; END IF;
   -- A lost HTTP response may arrive after COMMIT. Reconcile under the same
   -- lock before checking the old pointer. A replay must never switch it twice.
   IF cfg.action='finish' AND EXISTS (

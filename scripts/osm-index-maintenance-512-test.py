@@ -13,6 +13,10 @@ spec = importlib.util.spec_from_file_location("maintenance",root/"scripts/osm-in
 assert spec and spec.loader
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
+pspec=importlib.util.spec_from_file_location("production",root/"scripts/osm-index-production-529.py")
+assert pspec and pspec.loader
+prod=importlib.util.module_from_spec(pspec)
+pspec.loader.exec_module(prod)
 assert os.environ.get("PGHOST") == "localhost" and os.environ.get("PGDATABASE") == "osm_poc"
 
 # A migration credential alone must never be accepted for OSM data writes.
@@ -31,6 +35,23 @@ with patch.dict(os.environ,dict(env,OSM_STAGING_IMPORT_ACCESS_TOKEN="synthetic-o
     assert db.token=="synthetic-osm"
     assert m.PROJECT in db.url
 print("Dedicated OSM credential guard passed")
+penv={"GITHUB_REPOSITORY":"emibr678/matrundan","GITHUB_REF":"refs/heads/main",
+      "PROD_SUPABASE_PROJECT_ID":prod.PROJECT,"GITHUB_SHA":"a"*40,"EXPECTED_SHA":"a"*40,
+      "OSM_INDEX_CONFIRMATION":"BOOTSTRAP_OSM_PROD_529",
+      "OSM_PROD_IMPORT_ACCESS_TOKEN":"synthetic-production"}
+with patch.dict(os.environ,penv,clear=True):
+    db=prod.production_database("bootstrap")
+    assert prod.PROJECT in db.url and m.PROJECT not in db.url
+for wrong in ({"PROD_SUPABASE_PROJECT_ID":m.PROJECT},{"GITHUB_REF":"refs/heads/feature"},
+              {"EXPECTED_SHA":"b"*40},{"OSM_INDEX_CONFIRMATION":"REFRESH_OSM_STAGING_512"},
+              {"OSM_PROD_IMPORT_ACCESS_TOKEN":"","OSM_STAGING_IMPORT_ACCESS_TOKEN":"synthetic-staging"}):
+    with patch.dict(os.environ,dict(penv,**wrong),clear=True):
+        try:
+            prod.production_database("bootstrap")
+            raise AssertionError("Wrong production credentials or environment accepted")
+        except RuntimeError:
+            pass
+print("Production project, branch, exact SHA, confirmation and dedicated credential guards passed")
 
 def run(sql, error=None):
     p = subprocess.run(["psql","-X","-v","ON_ERROR_STOP=1","-At"], input=sql,
@@ -59,6 +80,10 @@ try:
     raise AssertionError("Implicit bootstrap accepted")
 except ValueError:
     pass
+run(m.build_sql("begin",0,bootstrap=True,**initial),"Bootstrap requires closed")
+run(prod.gate_sql(False))
+assert run("SELECT closed FROM ("+prod.ACL_SQL+") q;")=="t"
+run(prod.gate_sql(True,1,initial["source_hash"]),"Cannot enable")
 run(m.build_sql("begin",0,bootstrap=True,**initial))
 run(m.build_sql("begin",0,bootstrap=True,**initial))
 run(m.build_sql("append",0,rows=rows[:175],bootstrap=True,**initial))
@@ -73,7 +98,24 @@ run(m.build_sql("finish",0,bootstrap=True,**initial)) # lost response after swit
 run(m.build_sql("begin",0,bootstrap=True,**dict(initial,source_hash="f"*64)),
     "Bootstrap requires")
 assert active()=="1"
-print("First import, resume and non-replacement guards passed")
+# The privileged operator smoke succeeded; all application RPCs are still closed.
+assert run("SELECT closed FROM ("+prod.ACL_SQL+") q;")=="t"
+run("SET ROLE authenticated; SELECT public.osm_staging_search_v2('[]',5,'[]','[]',20,NULL);","permission denied")
+run("SET ROLE authenticated; SELECT osm_search_api.search_v2('[]',5,'[]','[]',20,NULL);","permission denied")
+run("SET ROLE authenticated; SELECT public.osm_staging_search_v1(59.3,18.0,5,ARRAY[]::text[],20,NULL);","permission denied")
+run(prod.gate_sql(True,1,"f"*64),"Cannot enable")
+run(prod.gate_sql(True,1,initial["source_hash"]))
+assert run("SELECT enabled FROM ("+prod.ACL_SQL+") q;")=="t"
+q="SELECT public.osm_staging_search_v2('[{\"id\":\"a\",\"mode\":\"point\",\"lat\":59.3,\"lng\":18.0}]',5,'[{\"conceptId\":\"pasta\",\"cuisineTokens\":[\"pasta\"],\"amenities\":[],\"shops\":[]}]','[]',20,NULL)->>'status';"
+claim="SELECT set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);"
+assert run(claim+"SET ROLE authenticated;"+q).splitlines()[-1]=="ok"
+run("SET ROLE anon;"+q,"permission denied")
+run("SET ROLE authenticated; SELECT public.osm_staging_search_v1(59.3,18.0,5,ARRAY[]::text[],20,NULL);","permission denied")
+run(prod.gate_sql(False))
+assert run("SELECT closed FROM ("+prod.ACL_SQL+") q;")=="t"
+assert active()=="1"
+run(prod.gate_sql(True,1,initial["source_hash"]))
+print("First import, resume, non-replacement and explicit production ACL activation/disable passed")
 # Check failure never changes the active generation; staged rows remain invisible.
 bad=[dict(r, cuisine_raw="") for r in rows]
 # The source is staged but never activated; an explicit discard cleans only the building snapshot.
