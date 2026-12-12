@@ -43,6 +43,7 @@ export function adapter(
   isStaging = false,
 ) {
   const calls: URL[] = [];
+  const requestUrl = isStaging ? "https://staging.matrundan.workers.dev/" : "http://localhost:3000/";
   const modules = new Map<string, { exports: Record<string, unknown> }>();
   function load(file: string): Record<string, unknown> {
     const cached = modules.get(file);
@@ -82,14 +83,12 @@ export function adapter(
               APP_ENVIRONMENT: isStaging ? "staging" : "local",
               OSM_PRODUCTION_ENABLED: false,
             };
-          if (specifier === "@/lib/observability")
+          if (specifier === "@/lib/observability") {
             return load(resolve(directory, "../observability.ts"));
-          if (specifier === "@tanstack/react-start/server")
-            return {
-              getRequest: () => ({
-                url: isStaging ? "https://staging.matrundan.workers.dev/" : "http://localhost:3000/",
-              }),
-            };
+          }
+          if (specifier === "@tanstack/react-start/server") {
+            return { getRequest: () => ({ url: requestUrl }) };
+          }
           if (specifier === "@/integrations/supabase/auth-middleware")
             return { requireSupabaseAuth: {} };
           if (specifier === "@tanstack/react-start")
