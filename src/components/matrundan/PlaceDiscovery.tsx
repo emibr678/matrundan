@@ -25,7 +25,11 @@ import { toast } from "sonner";
 import { MatrundanBrand } from "./MatrundanBrand";
 import { MultiAreaPlaceMap, type MultiAreaMapItem } from "./MultiAreaPlaceMap";
 import { SearchAreaControls } from "./SearchAreaControls";
-import { SearchResultSections, type SourceMatchResult } from "./SearchResultSections";
+import {
+  SearchResultSections,
+  searchResultAssociationHint,
+  type SourceMatchResult,
+} from "./SearchResultSections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -413,7 +417,7 @@ export function PlaceDiscovery({
     if (!searchOpen || !canUseOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
     const parsed = /^(node|way|relation):([1-9][0-9]{0,18})$/.exec(result.externalId);
     if (!parsed || result.lat == null || result.lng == null || !selectedFilter) {
-      toast.error("Kartträffens identitet eller position gick inte att läsa.");
+      toast.error("Matstället kunde inte öppnas. Prova att söka efter namnet.");
       return;
     }
     const guard = osmSelectionGuard.current;
@@ -462,12 +466,10 @@ export function PlaceDiscovery({
         return;
       }
       onBeginAdd(confirmed);
-    } catch (error) {
+    } catch {
       if (!isCurrent()) return;
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Matstället kunde inte verifieras. Prova att lägga till manuellt.",
+        "Matstället kunde inte kontrolleras. Prova att söka efter namnet eller lägg till manuellt.",
       );
     } finally {
       if (isCurrent()) setOsmResolvingId(null);
@@ -1459,7 +1461,7 @@ export function PlaceDiscovery({
       actionLabel:
         result.provider === "openstreetmap"
           ? osmResolvingId === result.externalId
-            ? "Verifierar…"
+            ? "Kontrollerar…"
             : "Lägg till"
           : statusForResult(result) === "existing"
             ? "Öppna stället"
@@ -1470,7 +1472,15 @@ export function PlaceDiscovery({
                 : "Lägg till",
       bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
       eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
-      description: [result.address, result.area, result.city].filter(Boolean).join(" · "),
+      description: [
+        result.cuisines?.join(", "),
+        result.address,
+        result.area,
+        result.city,
+        searchResultAssociationHint(result),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     };
   });
   const unmappedCount = mapResults.filter(
@@ -1877,7 +1887,7 @@ export function PlaceDiscovery({
           <>
             {osmResolvingId ? (
               <p className="text-xs text-muted-foreground" role="status">
-                Verifierar matstället mot karttjänsten…
+                Kontrollerar matstället…
               </p>
             ) : null}
             {searchFailed ? (

@@ -256,3 +256,14 @@ Migrationen är separat från merge och publicering. Efter separat godkänd data
 3. autentiserad live-läsning verifiera v5i;
 4. live-smoke täcka minst boundary, point och en blandad sökning;
 5. ett befintligt historiskt sökområde verifieras fortsatt vara `point`.
+
+### Gemensam presentation av hybrida sökträffar (#529)
+
+Fristående OSM-träffar och Geoapify-träffar använder samma produktetiketter,
+symbolregler och platsrad. Okända externa kökstaggar visas inte som råtext;
+sökbeviset behålls separat och får inte skapa påståenden om menyn eller nya
+sparade platsfakta. Direkta träffar har ingen källspecifik förklaringsrad.
+Indirekt relevans kan förklaras med en neutral, källoberoende hjälprad.
+Källhänvisning ligger kvar på gemensam yta. Kartan använder fortsatt sina
+gemensamma typmarkörer. Verifiering vid val och det kanoniska skrivflödet
+är oförändrade.

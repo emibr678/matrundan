@@ -2,7 +2,7 @@
  * Ren normalisering av Geoapify-svar till Matrundans domänmodell.
  * Filen innehåller ingen nätverks- eller secret-hantering.
  */
-import { normalizeFoodTags } from "./food-tags";
+import { normalizeProviderFoodTags } from "./food-tags";
 import { isCredibleStreetAddress } from "./place-links";
 import type { PlaceCategory } from "./types";
 
@@ -365,10 +365,7 @@ export function cuisinesFromGeoapify(props: GeoapifyProperties | undefined): str
     }
   }
 
-  return normalizeFoodTags(
-    values.filter((value) => value.trim().toLowerCase() !== "danish"),
-    false,
-  ).slice(0, 8);
+  return normalizeProviderFoodTags(values);
 }
 
 export function areaFromGeoapify(props: GeoapifyLocationProperties): string | undefined {

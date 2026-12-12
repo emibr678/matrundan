@@ -4,7 +4,6 @@ import {
   isHiddenOsmAlias,
   mergeOsmPreviewPages,
   mergeHybridPreviewResults,
-  osmSearchEvidenceLabel,
   resolveOsmSelectionIfCurrent,
   retainHybridPreviewOrder,
   osmPreviewKey,
@@ -118,8 +117,12 @@ describe("staging: hybrid OSM search (#512)", () => {
       "cuisine:japanese",
       areas,
     );
-    expect(osmSearchEvidenceLabel(sushi)).toBe("Möjlig koppling: Sushi (inte verifierad meny)");
-    expect(osmSearchEvidenceLabel(suggest())).toBe("Direkt taggat i OSM (inte verifierad meny)");
+    expect(sushi.searchEvidence).toEqual({
+      intentId: "cuisine:japanese",
+      kind: "association",
+      relatedId: "specialty:sushi",
+    });
+    expect(suggest().searchEvidence?.kind).toBe("metadata");
   });
 });
 
