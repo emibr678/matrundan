@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { osmCatalogueResponseSchema, osmCatalogueSuggestion } from "./osm-search-v2";
 import { mergeHybridPreviewResults } from "./osm-staging-preview";
 import type { OsmCatalogueRow } from "./osm-search-v2";
+import { cuisinesFromGeoapify } from "./geoapify-normalize";
+import { resolvePlaceSymbol } from "./place-symbol";
 
 const row: OsmCatalogueRow = {
   osmType: "node",
@@ -53,6 +55,32 @@ describe("OSM H3 response and union presentation", () => {
     expect(merged[0].externalId).toBe("geoapify");
     expect(merged[0].distanceKm).toBe(0.25);
     expect(merged[0].matchingAreaIds).toEqual(["boundary", "point"]);
+  });
+
+  test("provider tags use the same product labels without inventing cuisine facts", () => {
+    const cuisine = "noodle;ramen;poke;japanese;RAMEN;danish";
+    const result = osmCatalogueSuggestion(
+      { ...row, cuisine, matchConceptId: "specialty:ramen", matchPhase: "direct" },
+      "specialty:ramen",
+      areas,
+    );
+    expect(result.cuisines).toEqual(["Ramen", "Bowl", "Japanskt"]);
+    const geoapifyCuisines = cuisinesFromGeoapify({ datasource: { raw: { cuisine } } });
+    expect(result.cuisines).toEqual(geoapifyCuisines);
+    expect(result.searchEvidence?.kind).toBe("metadata");
+    expect(resolvePlaceSymbol(result)).toBe("🍽️");
+    const ramenRow: OsmCatalogueRow = {
+      ...row,
+      cuisine: "ramen;japanese",
+      matchConceptId: "specialty:ramen",
+      matchPhase: "direct",
+    };
+    const ramen = osmCatalogueSuggestion(ramenRow, "specialty:ramen", areas);
+    expect(resolvePlaceSymbol(ramen)).toBe("🍜");
+    const related = osmCatalogueSuggestion(row, "specialty:pasta", areas);
+    expect(related.cuisines).toEqual(["Italienskt"]);
+    expect(related.cuisines).not.toContain("Pasta");
+    expect(related.identity).toBeUndefined();
   });
 
   test("unknown concept or area and false boundary distances are rejected", () => {

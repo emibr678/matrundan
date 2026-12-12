@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline fault injection; no network, real credentials or database writes."""
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -105,6 +106,20 @@ class Contracts(unittest.TestCase):
         self.assertEqual(s.select_artifact(plan,results,artifacts,repo,"main",99,NOW),(42,valid))
         self.assertIsNone(s.select_artifact(plan,results,lambda _:[{"name":wrong,"expired":False}],repo,"main",99,NOW))
 
+    def test_bootstrap_artifact_can_resume_exact_production_source(self):
+        manifest=dict(source_timestamp="2026-11-29T21:21:19Z",source_sha256="b"*64,
+                      parser=m.parser_fingerprint())
+        valid=s.artifact_name(manifest)
+        repo="emibr678/matrundan"
+        plan=dict(source_time="",active_hash="",building_hash="b"*64,active=0,building_id=1)
+        results=[dict(id=42,head_branch="main",head_repository=dict(full_name=repo),
+                      event="workflow_dispatch",status="completed")]
+        artifacts=lambda _: [{"name":valid,"expired":False}]
+        self.assertEqual(s.select_artifact(plan,results,artifacts,repo,"main",99,NOW),(42,valid))
+        self.assertIsNone(s.select_artifact(dict(plan,building_hash="c"*64),
+                          results,artifacts,repo,"main",99,NOW))
+        self.assertIn("DISCARD_BOOTSTRAP_OSM_PROD_529",s.missing_building_artifact(plan,True))
+
     def test_missing_building_artifact_reports_explicit_recovery(self):
         plan=m.due_plan(state(building_hash="b"*64,generations=3,building_count=1),NOW)
         with tempfile.TemporaryDirectory() as work:
@@ -125,6 +140,28 @@ class Contracts(unittest.TestCase):
                 license="ODbL 1.0",source=s.URL,csv_sha256="a"*64)),encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError,"checksum"):
                 m.read_bundle(folder,NOW)
+
+    def test_license_notice_is_bound_to_snapshot_manifest(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            notice=folder/"LICENSE.txt"
+            manifest=dict(attribution=m.ATTRIBUTION,license="ODbL 1.0")
+            with self.assertRaisesRegex(RuntimeError,"license notice"):
+                m.verify_bundle_license(folder,manifest)
+            notice.write_bytes(m.LEGACY_LICENSE.encode("utf-8"))
+            m.verify_bundle_license(folder,manifest)
+            content=m.CURRENT_LICENSE.encode("utf-8")
+            notice.write_bytes(content)
+            with self.assertRaisesRegex(RuntimeError,"license checksum"):
+                m.verify_bundle_license(folder,manifest)
+            manifest["license_sha256"]=hashlib.sha256(content).hexdigest()
+            m.verify_bundle_license(folder,manifest)
+            notice.write_bytes(content+b"tampered")
+            with self.assertRaisesRegex(RuntimeError,"license notice"):
+                m.verify_bundle_license(folder,manifest)
+            notice.write_bytes(content)
+            with self.assertRaisesRegex(RuntimeError,"attribution"):
+                m.verify_bundle_license(folder,dict(manifest,attribution="Other"))
 
     def test_retry_after_and_forbidden(self):
         self.assertGreaterEqual(m.importer.retry_delay(0,"45"),45)

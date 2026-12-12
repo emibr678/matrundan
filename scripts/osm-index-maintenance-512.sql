@@ -20,8 +20,27 @@ BEGIN
   SELECT * INTO STRICT cfg FROM jsonb_to_record(
     convert_from(decode('__CONFIG__','base64'),'UTF8')::jsonb
   ) AS c(action text,expected_active bigint,target bigint,source_hash text,
-         source_time timestamptz,expected_count integer,rotate_retired boolean);
+         source_time timestamptz,expected_count integer,rotate_retired boolean,bootstrap boolean);
+  IF cfg.bootstrap IS TRUE THEN
+    IF cfg.expected_active IS DISTINCT FROM 0 OR cfg.rotate_retired IS TRUE
+      OR cfg.action NOT IN ('begin','append','finish') THEN
+      RAISE EXCEPTION 'Invalid bootstrap operation';
+    END IF;
+  ELSIF cfg.expected_active IS NULL OR cfg.expected_active<=0 THEN
+    RAISE EXCEPTION 'Invalid expected active generation';
+  END IF;
   PERFORM pg_catalog.pg_advisory_xact_lock(516, 1);
+  -- No first index may become readable by clients before explicit activation.
+  IF cfg.bootstrap IS TRUE AND EXISTS (
+    SELECT 1 FROM (VALUES ('anon'),('authenticated'),('service_role')) AS r(role_name)
+    WHERE has_schema_privilege(r.role_name,'osm_search_api','USAGE')
+      OR has_function_privilege(r.role_name,
+        'public.osm_staging_search_v1(double precision,double precision,double precision,text[],integer,jsonb)','EXECUTE')
+      OR has_function_privilege(r.role_name,
+        'public.osm_staging_search_v2(jsonb,double precision,jsonb,jsonb,integer,jsonb)','EXECUTE')
+      OR has_function_privilege(r.role_name,
+        'osm_search_api.search_v2(jsonb,double precision,jsonb,jsonb,integer,jsonb)','EXECUTE')
+  ) THEN RAISE EXCEPTION 'Bootstrap requires closed OSM RPC privileges'; END IF;
   -- A lost HTTP response may arrive after COMMIT. Reconcile under the same
   -- lock before checking the old pointer. A replay must never switch it twice.
   IF cfg.action='finish' AND EXISTS (
@@ -32,7 +51,9 @@ BEGIN
       AND g.expected_count=cfg.expected_count
       AND (SELECT count(*) FROM osm_staging.places WHERE generation_id=g.id)=cfg.expected_count
       AND (g.id=cfg.expected_active OR EXISTS (
-        SELECT 1 FROM osm_staging.generations WHERE id=cfg.expected_active AND status='retired'))
+        SELECT 1 FROM osm_staging.generations WHERE id=cfg.expected_active AND status='retired')
+        OR (cfg.bootstrap IS TRUE AND
+          (SELECT count(*) FROM osm_staging.generations)=1))
   ) THEN RETURN; END IF;
   IF cfg.action='rollback' AND EXISTS (
     SELECT 1 FROM osm_staging.current_generation c JOIN osm_staging.generations g
@@ -41,18 +62,32 @@ BEGIN
       AND (SELECT count(*) FROM osm_staging.places WHERE generation_id=g.id)=g.expected_count
       AND EXISTS (SELECT 1 FROM osm_staging.generations WHERE id=cfg.expected_active AND status='retired')
   ) THEN RETURN; END IF;
-  IF (SELECT generation_id FROM osm_staging.current_generation WHERE singleton)
-       IS DISTINCT FROM cfg.expected_active THEN
-    RAISE EXCEPTION 'Active generation changed; inspect before retry';
+  IF cfg.bootstrap IS TRUE THEN
+    -- First import only. Never replace a live pointer or reuse a different
+    -- unfinished generation. A lost response may resume the exact build.
+    IF EXISTS (SELECT 1 FROM osm_staging.current_generation)
+      OR (SELECT count(*) FROM osm_staging.generations)>1
+      OR EXISTS (SELECT 1 FROM osm_staging.generations
+        WHERE status<>'building' OR source_sha256 IS DISTINCT FROM cfg.source_hash
+          OR source_timestamp IS DISTINCT FROM cfg.source_time
+          OR expected_count IS DISTINCT FROM cfg.expected_count) THEN
+      RAISE EXCEPTION 'Bootstrap requires an empty index or exact unfinished build';
+    END IF;
+    old_count:=0;
+  ELSE
+    IF (SELECT generation_id FROM osm_staging.current_generation WHERE singleton)
+         IS DISTINCT FROM cfg.expected_active THEN
+      RAISE EXCEPTION 'Active generation changed; inspect before retry';
+    END IF;
+    SELECT validated_at INTO active_validated FROM osm_staging.generations
+      WHERE id=cfg.expected_active AND status='active';
+    IF active_validated IS NULL THEN RAISE EXCEPTION 'Invalid active generation'; END IF;
+    SELECT count(*) INTO old_count FROM osm_staging.places
+      WHERE generation_id=cfg.expected_active;
+    IF old_count < 15000 OR NOT EXISTS (SELECT 1 FROM osm_staging.generations
+      WHERE id=cfg.expected_active AND expected_count=old_count) THEN
+      RAISE EXCEPTION 'Active index is incomplete'; END IF;
   END IF;
-  SELECT validated_at INTO active_validated FROM osm_staging.generations
-    WHERE id=cfg.expected_active AND status='active';
-  IF active_validated IS NULL THEN RAISE EXCEPTION 'Invalid active generation'; END IF;
-  SELECT count(*) INTO old_count FROM osm_staging.places
-    WHERE generation_id=cfg.expected_active;
-  IF old_count < 15000 OR NOT EXISTS (SELECT 1 FROM osm_staging.generations
-    WHERE id=cfg.expected_active AND expected_count=old_count) THEN
-    RAISE EXCEPTION 'Active index is incomplete'; END IF;
 
   IF cfg.action IN ('begin','append','finish') THEN
     SELECT id INTO next_id FROM osm_staging.generations
@@ -70,8 +105,8 @@ BEGIN
     IF cfg.source_time > now()+interval '1 hour'
       OR cfg.source_time < now()-interval '14 days'
       OR cfg.expected_count NOT BETWEEN 18000 AND 40000
-      OR cfg.expected_count < old_count*0.75
-      OR cfg.expected_count > old_count*1.5
+      OR (cfg.bootstrap IS NOT TRUE AND
+        (cfg.expected_count < old_count*0.75 OR cfg.expected_count > old_count*1.5))
       OR pg_database_size(current_database()) >= 350000000 THEN
       RAISE EXCEPTION 'Source freshness, count or capacity guard failed';
     END IF;
@@ -238,7 +273,11 @@ BEGIN
   -- the retired snapshot. Update validated_at to record the most recent switch.
   UPDATE osm_staging.generations SET status='retired' WHERE id=cfg.expected_active;
   UPDATE osm_staging.generations SET status='active',validated_at=now() WHERE id=next_id;
-  UPDATE osm_staging.current_generation SET generation_id=next_id WHERE singleton;
+  IF cfg.bootstrap IS TRUE THEN
+    INSERT INTO osm_staging.current_generation(singleton,generation_id) VALUES(true,next_id);
+  ELSE
+    UPDATE osm_staging.current_generation SET generation_id=next_id WHERE singleton;
+  END IF;
   -- Verify the actual read contract before committing the new pointer.
   -- No real user identity, group or private data is involved.
   PERFORM set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);

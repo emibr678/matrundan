@@ -541,6 +541,7 @@ jobs:
           VAPID_SUBJECT: ${{ vars.PROD_VAPID_SUBJECT }}
           VAPID_PUBLIC_KEY: ${{ vars.PROD_VAPID_PUBLIC_KEY }}
           MATRUNDAN_ENVIRONMENT: prod
+          OSM_PROD_APP_ENABLED: ${{ vars.OSM_PROD_APP_ENABLED }}
           MATRUNDAN_RELEASE_SHA: ${{ github.sha }}
         run: bun run cloudflare:build
 

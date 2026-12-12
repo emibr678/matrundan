@@ -524,6 +524,59 @@ att ersätta dess aktiva deployment. En push till `main` uppdaterar den aktiva
 stagingdeploymenten. Worker `app` får inte konfigureras så att merge till `main`
 automatiskt promoverar produktion.
 
+### Produktionsdrift av OSM-indexet (#529)
+
+Produktionsvägen återanvänder importens datamodell, verifiering och
+generationsunderhåll, men har ett separat main-only workflow och en dedikerad
+`OSM_PROD_IMPORT_ACCESS_TOKEN` i GitHub Environment `production`, begränsad
+till Matrundan Production (`wsikirbxqejjwtgxcvjl`, SQL-querybehörigheter).
+Inga stagingtokens eller migrationstokens får återanvändas. Källpreparation
+sker utan DB-token och producerar endast OSM-data. Privata Actions-artifacts
+är till för retry, inte publicering.
+
+Efter separat godkänd merge och produktions-DB-driftsättning av de redan
+befintliga OSM-migrationerna (tomt index), följ den separata manuella
+workflowen **OSM production index maintenance** på exakt aktuell main-SHA:
+
+1. `disable` + `DISABLE_OSM_PROD_529`: stäng samtliga tre sök-RPC-behörigheter
+   inklusive den interna v2-funktionen. Inga kanoniska data eller indexrader ändras.
+2. `plan` (tom bekräftelse): verifiera tomt index, stängd grind och eventuellt
+   exakt ofärdigt bygge. Läs kapacitet, backup och migreringshistorik före skrivning.
+3. `bootstrap` + `BOOTSTRAP_OSM_PROD_529`, expected_active=0: separat
+   godkänd första import. SQL kräver stängda klient-RPC:er i varje transaktion;
+   ägarens atomiska röktest fungerar utan att ge användarna tillgång. Samma
+   källhash kan återupptas; saknas artefakten för en ofärdig bootstrap kräver
+   `discard-bootstrap` + `DISCARD_BOOTSTRAP_OSM_PROD_529` exakt target-ID
+   och källhash, utan aktiv generation, efter explicit godkännande.
+4. Läs verifierad aktiv generation/källhash. Efter separat godkänd
+   licens-, integritets- och aktiveringsgrind: `enable` +
+   `ENABLE_OSM_PROD_529`, expected_active och expected_hash. Endast
+   authenticated v2 och dess interna funktion får EXECUTE; v1 förblir stängd.
+   SQL verifierar komplett, färsk, exakt aktiv generation och laddar om
+   PostgREST schema-cache via NOTIFY. Verifiera riktiga API-behörigheter och
+   autentiserad smoke separat.
+5. Sätt `OSM_PROD_APP_ENABLED=true` i production-environmenten endast vid
+   godkänd OSM-release. Den befintliga prod-preflighten bygger exakt
+   produktionskandidat med denna uttryckliga flagga; utan den är klient och
+   server avstängda. Separat godkänd publicering efter autentiserad preview.
+6. Aktivera därefter schemalagd underhållskontroll med repo-variabel
+   `OSM_PROD_REFRESH_ENABLED=true` (default off) efter separat godkännande.
+   Daglig behovskontroll 04:17 UTC; samma sju dagars refresh-/retentionregler
+   som staging, aldrig schemalagd bootstrap. Kontrollera environment-skydd och
+   faktisk automatisk körning; ett no-op är inte en full refresh.
+
+Manuell refresh, rollback, prune och discard kräver motsvarande exakta
+`REFRESH_OSM_PROD_529`, `ROLLBACK_OSM_PROD_529`, `PRUNE_OSM_PROD_529`
+eller `DISCARD_OSM_PROD_529`, förväntad aktiv generation och target där
+relevant. Endast indexet berörs. Vid incident: kör `disable` för att omedelbart
+ta bort klienternas RPC-behörighet och pausa schedule-variabeln; Geoapify
+fortsätter som ordinarie källa. Vid behov rulla tillbaka till verifierad
+retained-generation eller bygg/publicera en kandidat med appflaggan av.
+Operativa ACL-grinden är avsiktligt ett explicit, reversibelt driftsteg
+eftersom de två redan stagingdriftsatta migrationerna är append-only.
+Revidera/återverifiera denna grind om nya OSM-RPC:er tillkommer.
+
+
 ### Produktionskandidat och publicering
 
 Produktion använder två separata manuella GitHub Actions-grindar men

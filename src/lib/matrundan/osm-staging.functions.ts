@@ -2,7 +2,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { IS_STAGING } from "@/lib/app-environment";
+import { APP_ENVIRONMENT, OSM_PRODUCTION_ENABLED } from "@/lib/app-environment";
+import { getRequest } from "@tanstack/react-start/server";
+import { isOsmEnvironmentEnabled, osmRequestEnvironment } from "./osm-runtime-policy";
 import { osmSearchCriteria } from "./osm-search-catalogue";
 import { osmCatalogueFilterSchema, osmCatalogueResponseSchema } from "./osm-search-v2";
 import { providerIdentityReviewSchema } from "./place-discovery.schemas";
@@ -29,7 +31,18 @@ export const resolveOsmStagingSelection = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<PlaceSuggestion> => {
-    if (!IS_STAGING) throw new Error("Den kompletterande sökkällan kan bara användas i staging.");
+    if (
+      !isOsmEnvironmentEnabled(
+        osmRequestEnvironment({
+          environment: APP_ENVIRONMENT,
+          requestUrl: getRequest()?.url,
+          issuer: context.claims.iss,
+        }),
+        OSM_PRODUCTION_ENABLED,
+      )
+    ) {
+      throw new Error("Den kompletterande sökkällan är inte tillgänglig.");
+    }
     const access = await context.supabase.rpc("get_place_discovery_context_v1", {
       _group_id: data.groupId,
     });

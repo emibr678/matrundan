@@ -25,7 +25,11 @@ import { toast } from "sonner";
 import { MatrundanBrand } from "./MatrundanBrand";
 import { MultiAreaPlaceMap, type MultiAreaMapItem } from "./MultiAreaPlaceMap";
 import { SearchAreaControls } from "./SearchAreaControls";
-import { SearchResultSections, type SourceMatchResult } from "./SearchResultSections";
+import {
+  SearchResultSections,
+  searchResultAssociationHint,
+  type SourceMatchResult,
+} from "./SearchResultSections";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,8 +72,8 @@ import {
   selectMapCandidates,
 } from "@/lib/matrundan/place-search-pagination";
 import { getPlacesProvider, type PlaceSuggestion } from "@/lib/matrundan/places-provider";
-import { APP_ENVIRONMENT } from "@/lib/app-environment";
-import { canUseStagingTestTools } from "@/lib/matrundan/staging-test-tools";
+import { APP_ENVIRONMENT, OSM_PRODUCTION_ENABLED } from "@/lib/app-environment";
+import { canUseOsmHybridSearch } from "@/lib/matrundan/osm-runtime-policy";
 import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
 import { isOsmCatalogueFilter } from "@/lib/matrundan/osm-search-v2";
@@ -189,10 +193,11 @@ export function PlaceDiscovery({
   const { state, submitting } = useStore();
   const { mode, activeGroupId, exampleMode, user } = useSession();
   const isLive = mode === "live";
-  const canCompareOsm = canUseStagingTestTools({
+  const canUseOsm = canUseOsmHybridSearch({
     environment: APP_ENVIRONMENT,
     signedIn: Boolean(user),
-    liveMode: isLive,
+    liveMode: isLive && !exampleMode,
+    productionEnabled: OSM_PRODUCTION_ENABLED,
   });
   const groupId = isLive ? activeGroupId : state.group.id;
   const currentRole = state.members.find((member) => member.id === state.currentUserId)?.role;
@@ -364,7 +369,7 @@ export function PlaceDiscovery({
 
   // All main catalogue filters use the isolated index in authenticated staging.
   const osmPreviewEnabled =
-    canCompareOsm &&
+    canUseOsm &&
     Boolean(groupId) &&
     activeAreas.length > 0 &&
     isOsmCatalogueFilter(selectedFilter?.id);
@@ -409,10 +414,10 @@ export function PlaceDiscovery({
       onBeginAdd(result);
       return;
     }
-    if (!searchOpen || !canCompareOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
+    if (!searchOpen || !canUseOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
     const parsed = /^(node|way|relation):([1-9][0-9]{0,18})$/.exec(result.externalId);
     if (!parsed || result.lat == null || result.lng == null || !selectedFilter) {
-      toast.error("Kartträffens identitet eller position gick inte att läsa.");
+      toast.error("Matstället kunde inte öppnas. Prova att söka efter namnet.");
       return;
     }
     const guard = osmSelectionGuard.current;
@@ -461,12 +466,10 @@ export function PlaceDiscovery({
         return;
       }
       onBeginAdd(confirmed);
-    } catch (error) {
+    } catch {
       if (!isCurrent()) return;
       toast.error(
-        error instanceof Error
-          ? error.message
-          : "Matstället kunde inte verifieras. Prova att lägga till manuellt.",
+        "Matstället kunde inte kontrolleras. Prova att söka efter namnet eller lägg till manuellt.",
       );
     } finally {
       if (isCurrent()) setOsmResolvingId(null);
@@ -1458,7 +1461,7 @@ export function PlaceDiscovery({
       actionLabel:
         result.provider === "openstreetmap"
           ? osmResolvingId === result.externalId
-            ? "Verifierar…"
+            ? "Kontrollerar…"
             : "Lägg till"
           : statusForResult(result) === "existing"
             ? "Öppna stället"
@@ -1469,7 +1472,15 @@ export function PlaceDiscovery({
                 : "Lägg till",
       bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
       eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
-      description: [result.address, result.area, result.city].filter(Boolean).join(" · "),
+      description: [
+        result.cuisines?.join(", "),
+        result.address,
+        result.area,
+        result.city,
+        searchResultAssociationHint(result),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     };
   });
   const unmappedCount = mapResults.filter(
@@ -1876,7 +1887,7 @@ export function PlaceDiscovery({
           <>
             {osmResolvingId ? (
               <p className="text-xs text-muted-foreground" role="status">
-                Verifierar matstället mot karttjänsten…
+                Kontrollerar matstället…
               </p>
             ) : null}
             {searchFailed ? (
@@ -2085,6 +2096,19 @@ export function PlaceDiscovery({
             {isLive ? (
               <>
                 Platsdata: <PlaceDataAttribution />
+                {canUseOsm ? (
+                  <>
+                    {" · "}
+                    <a
+                      href="https://download.geofabrik.de/europe/sweden.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline"
+                    >
+                      OSM-källdata
+                    </a>
+                  </>
+                ) : null}
               </>
             ) : (
               "Fiktiv demodata för utveckling."

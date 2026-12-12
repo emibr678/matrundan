@@ -22,6 +22,12 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "wpihfmwbubvdiaavtpia"
+ATTRIBUTION = "© OpenStreetMap contributors https://www.openstreetmap.org/copyright"
+LEGACY_LICENSE = (
+    "© OpenStreetMap contributors. ODbL 1.0. https://www.openstreetmap.org/copyright\n"
+    "Source extract: Geofabrik. Public OSM-derived food POIs only.\n"
+)
+CURRENT_LICENSE = LEGACY_LICENSE + "License: https://opendatacommons.org/licenses/odbl/1-0/\n"
 SQL = ROOT / "scripts/osm-index-maintenance-512.sql"
 IMPORTER = ROOT / "scripts/diagnostics/osm-staging-upload-516.py"
 spec = importlib.util.spec_from_file_location("osm_importer_516", IMPORTER)
@@ -31,12 +37,15 @@ spec.loader.exec_module(importer)
 
 
 def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
-              source_time=None, expected_count=None, rotate_retired=False):
+              source_time=None, expected_count=None, rotate_retired=False, bootstrap=False):
     if type(rotate_retired) is not bool or (rotate_retired and action!="begin"):
         raise ValueError("Rotation only allowed when reserving a new build")
     if action not in ("begin", "append", "finish", "rollback", "prune", "discard"):
         raise ValueError("Unknown action")
-    if type(expected_active) is not int or expected_active <= 0:
+    if type(bootstrap) is not bool or (bootstrap and
+        (action not in ("begin","append","finish") or rotate_retired)):
+        raise ValueError("Invalid bootstrap operation")
+    if type(expected_active) is not int or (expected_active != 0 if bootstrap else expected_active <= 0):
         raise ValueError("Invalid expected active generation")
     if action in ("begin", "append", "finish"):
         if target is not None or not re.fullmatch(r"[0-9a-f]{64}", source_hash or ""):
@@ -57,13 +66,15 @@ def build_sql(action, expected_active, target=None, rows=None, source_hash=None,
             separators=(",", ":")).encode("utf-8")).decode("ascii")
     cfg = dict(action=action, expected_active=expected_active, target=target,
                source_hash=source_hash, source_time=source_time, expected_count=expected_count,
-               rotate_retired=rotate_retired)
+               rotate_retired=rotate_retired,bootstrap=bootstrap)
     return SQL.read_text(encoding="utf-8").replace("__CONFIG__", encode(cfg)).replace(
         "__PAYLOAD__", encode(rows or []))
 
 
-def refresh(query, expected_active, rows, digest, timestamp, progress=False, rotate_retired=False):
-    scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows))
+def refresh(query, expected_active, rows, digest, timestamp, progress=False, rotate_retired=False,
+            bootstrap=False):
+    scope = dict(source_hash=digest, source_time=timestamp, expected_count=len(rows),
+                 bootstrap=bootstrap)
     query(build_sql("begin", expected_active, rotate_retired=rotate_retired, **scope))
     for start in range(0, len(rows), 175):
         query(build_sql("append", expected_active, rows=rows[start:start+175], **scope))
@@ -119,13 +130,31 @@ def write_bundle(pbf, folder):
     manifest = dict(source_sha256=digest, source_timestamp=timestamp,
         csv_sha256=hashlib.sha256(data.read_bytes()).hexdigest(), count=len(rows),
         parser=parser_fingerprint(), source="https://download.geofabrik.de/europe/sweden-latest.osm.pbf",
-        license="ODbL 1.0", attribution="© OpenStreetMap contributors https://www.openstreetmap.org/copyright")
+        license="ODbL 1.0", attribution=ATTRIBUTION,
+        license_sha256=hashlib.sha256(CURRENT_LICENSE.encode("utf-8")).hexdigest())
     (folder/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    (folder/"LICENSE.txt").write_text(
-        "© OpenStreetMap contributors. ODbL 1.0. https://www.openstreetmap.org/copyright\n"
-        "Source extract: Geofabrik. Public OSM-derived food POIs only.\n",encoding="utf-8")
+    (folder/"LICENSE.txt").write_bytes(CURRENT_LICENSE.encode("utf-8"))
     assert importer.parse_csv(data)==rows
     return manifest
+
+
+def verify_bundle_license(folder, manifest):
+    """Check the actual notice, not just a license label in the manifest."""
+    notice = folder/"LICENSE.txt"
+    if not notice.is_file() or not 0<notice.stat().st_size<=8192:
+        raise RuntimeError("Missing or invalid OSM license notice")
+    if manifest.get("attribution")!=ATTRIBUTION:
+        raise RuntimeError("OSM attribution mismatch")
+    content=notice.read_bytes()
+    if content==CURRENT_LICENSE.encode("utf-8"):
+        if manifest.get("license_sha256")!=hashlib.sha256(content).hexdigest():
+            raise RuntimeError("OSM license checksum mismatch")
+        return
+    # Retain exact old staging artifacts for safe resume.
+    if (content==LEGACY_LICENSE.encode("utf-8")
+        and "license_sha256" not in manifest):
+        return
+    raise RuntimeError("OSM license notice mismatch")
 
 
 def read_bundle(folder, now=None):
@@ -142,6 +171,7 @@ def read_bundle(folder, now=None):
         raise RuntimeError("Unexpected source")
     if manifest.get("csv_sha256")!=hashlib.sha256(data.read_bytes()).hexdigest():
         raise RuntimeError("Prepared CSV checksum mismatch")
+    verify_bundle_license(folder,manifest)
     rows=importer.parse_csv(data)
     if manifest.get("count")!=len(rows):
         raise RuntimeError("Prepared CSV count mismatch")
