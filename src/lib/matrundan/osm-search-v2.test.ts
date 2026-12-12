@@ -65,14 +65,17 @@ describe("OSM H3 response and union presentation", () => {
       areas,
     );
     expect(result.cuisines).toEqual(["Ramen", "Bowl", "Japanskt"]);
-    expect(result.cuisines).toEqual(cuisinesFromGeoapify({ datasource: { raw: { cuisine } } }));
+    const geoapifyCuisines = cuisinesFromGeoapify({ datasource: { raw: { cuisine } } });
+    expect(result.cuisines).toEqual(geoapifyCuisines);
     expect(result.searchEvidence?.kind).toBe("metadata");
     expect(resolvePlaceSymbol(result)).toBe("🍽️");
-    const ramen = osmCatalogueSuggestion(
-      { ...row, cuisine: "ramen;japanese", matchConceptId: "specialty:ramen", matchPhase: "direct" },
-      "specialty:ramen",
-      areas,
-    );
+    const ramenRow: OsmCatalogueRow = {
+      ...row,
+      cuisine: "ramen;japanese",
+      matchConceptId: "specialty:ramen",
+      matchPhase: "direct",
+    };
+    const ramen = osmCatalogueSuggestion(ramenRow, "specialty:ramen", areas);
     expect(resolvePlaceSymbol(ramen)).toBe("🍜");
     const related = osmCatalogueSuggestion(row, "specialty:pasta", areas);
     expect(related.cuisines).toEqual(["Italienskt"]);

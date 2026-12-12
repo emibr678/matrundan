@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fromJSON } from "seroval";
+import { osmCatalogueSuggestion } from "../../src/lib/matrundan/osm-search-v2";
+import type { OsmCatalogueRow } from "../../src/lib/matrundan/osm-search-v2";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -64,6 +66,7 @@ async function setup(
     hintPartialOnce?: boolean;
     hintResolution?: "slow" | "fail-once";
     mapPaging?: boolean;
+    mixedSearchPresentation?: boolean;
     mapPagingExtra?: boolean;
     mapFailOnce?: boolean;
     morePartialOnce?: boolean;
@@ -311,6 +314,75 @@ async function setup(
         budgetUsage: { requests: 1, reservedCredits: 1, limited: false },
         observation: { requests: 1, failures: 0, providerFeatures: 2, providerMs: 1, elapsedMs: 1 },
       };
+    if (options.mixedSearchPresentation && name.startsWith("searchPlaceDiscovery")) {
+      // Render actual normalized OSM candidates through the live-result fixture,
+      // without enabling production OSM or pretending to test live verification.
+      const areas = [{ id: "area-1", label: "Teststad", searchMode: "point" as const }];
+      const osmRow: OsmCatalogueRow = {
+        osmType: "node",
+        osmId: 52901,
+        name: "Nudelhuset",
+        amenity: "restaurant",
+        shop: null,
+        cuisine: "ramen",
+        lat: 59.001,
+        lng: 18,
+        distanceM: 1000,
+        nearestAreaId: "area-1",
+        matchingAreaIds: ["area-1"],
+        matchConceptId: "specialty:ramen",
+        matchPhase: "direct",
+      };
+      const direct = osmCatalogueSuggestion(osmRow, "specialty:ramen", areas);
+      const mixed = osmCatalogueSuggestion(
+        {
+          ...osmRow,
+          osmId: 52902,
+          name: "Blandade Bowls",
+          cuisine: "noodle;ramen;poke;japanese",
+          distanceM: 1300,
+          lat: 59.002,
+        },
+        "specialty:ramen",
+        areas,
+      );
+      const related = {
+        ...osmCatalogueSuggestion(
+          {
+            ...osmRow,
+            osmId: 52903,
+            name: "Sushiköket",
+            cuisine: "sushi",
+            matchConceptId: "specialty:sushi",
+          },
+          "specialty:sushi",
+          areas,
+        ),
+        searchEvidence: {
+          intentId: "specialty:ramen",
+          kind: "association",
+          relatedId: "specialty:sushi",
+        },
+      };
+      reply = {
+        ...(reply as Record<string, unknown>),
+        results: [
+          {
+            ...provider,
+            name: "Ramenhörnet",
+            category: "restaurang",
+            cuisines: ["Ramen"],
+            address: "",
+            city: "",
+            distanceKm: 1,
+            identity: { ...provider.identity, candidates: [], reviewRequired: false },
+          },
+          direct,
+          mixed,
+          related,
+        ],
+      };
+    }
     if (options.mapPaging && name.startsWith("searchPlaceDiscovery")) {
       const request = fromJSON(JSON.parse(route.request().postData()!)) as {
         data: {
@@ -537,6 +609,56 @@ async function noOverflow(page: Page) {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(1);
+}
+
+for (const width of [360, 1280]) {
+  test(`blandade sökträffar har samma lugna presentation vid ${width}px (#529)`, async ({ page }) => {
+    await setup(page, { mixedSearchPresentation: true });
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/matstallen");
+    await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+    const search = page.getByRole("dialog", { name: "Lägg till matställe" });
+    await search.getByRole("combobox", { name: "Sök matställen" }).fill("Ramen");
+    await search.getByRole("option", { name: /Ramen.*Visa matställen/ }).click();
+    const row = (name: string) =>
+      search.getByRole("button", { name: `Visa information om ${name}`, exact: true });
+    const direct = row("Nudelhuset");
+    const geo = row("Ramenhörnet");
+    const mixed = row("Blandade Bowls");
+    const related = row("Sushiköket");
+    await expect(direct).toBeVisible();
+    await expect(geo).toBeVisible();
+    await expect(mixed).toContainText("Restaurang · Ramen, Bowl, Japanskt");
+    await expect(direct).toContainText("🍜");
+    await expect(direct).toContainText("Restaurang · Ramen");
+    await expect(geo).toContainText("🍜");
+    await expect(direct.getByText("~1 km", { exact: true })).toBeVisible();
+    await expect(mixed.getByText("~1,3 km", { exact: true })).toBeVisible();
+    await expect(search).not.toContainText(/Direkt taggat|inte verifierad meny|noodle|japanese/);
+    await expect(direct).not.toContainText("Kan passa din sökning");
+    await expect(geo).not.toContainText("Kan passa din sökning");
+    await expect(related).toContainText("Kan passa din sökning");
+    const directBounds = await direct.boundingBox();
+    const geoBounds = await geo.boundingBox();
+    expect(directBounds).not.toBeNull();
+    expect(geoBounds).not.toBeNull();
+    expect(Math.abs(directBounds!.height - geoBounds!.height)).toBeLessThanOrEqual(2);
+    await noOverflow(page);
+    await page.screenshot({ path: `visual-review/hybrid-presentation-529-${width}.png` });
+    if (width === 360) {
+      await search.getByRole("button", { name: "Karta", exact: true }).click();
+    }
+    const map = search.getByRole("region", {
+      name: "Karta över sökresultat och valda sökområden",
+      exact: true,
+    });
+    await expect(map).toHaveAttribute("data-map-rendered-items", "4");
+    if (width === 360) {
+      await search.getByRole("button", { name: "Lista", exact: true }).click();
+    }
+    await expect(direct).toBeVisible();
+    await noOverflow(page);
+  });
 }
 
 test("entydig träff visas en gång och admin bekräftar via vanligt tillägg", async ({

@@ -32,7 +32,8 @@ describe("resultLocationContextFor", () => {
       nearestAreaLabel: "Folksam huset",
     });
 
-    expect(resultLocationContextFor(result, true)).toBe("Södermalm · Stockholm · ~0,8 km · närmast Folksam huset");
+    const location = resultLocationContextFor(result, true);
+    expect(location).toBe("Södermalm · Stockholm · ~0,8 km · närmast Folksam huset");
   });
 
   test("dubblerar inte närmaste utgångspunkt om den redan är platsens ort", () => {
@@ -67,12 +68,10 @@ describe("gemensam sökträffspresentation", () => {
     const osm = suggestion({ provider: "openstreetmap", city: "", address: "" });
     expect(resultLocationContextFor(osm, false)).toBe("");
     expect(resultLocationContextFor({ ...osm, distanceKm: 1.3 }, false)).toBe("~1,3 km");
-    expect(resultLocationContextFor({ ...osm, nearestAreaLabel: "Värmdö kommun" }, false)).toBe(
-      "Värmdö kommun",
-    );
-    expect(resultLocationContextFor(suggestion({ city: "", area: "Södermalm" }), false)).toBe(
-      "Södermalm",
-    );
+    const boundary = { ...osm, nearestAreaLabel: "Värmdö kommun" };
+    const district = suggestion({ city: "", area: "Södermalm" });
+    expect(resultLocationContextFor(boundary, false)).toBe("Värmdö kommun");
+    expect(resultLocationContextFor(district, false)).toBe("Södermalm");
   });
 
   test("direkta träffar har ingen källspecifik rad; indirekt relevans förklaras lika", () => {
