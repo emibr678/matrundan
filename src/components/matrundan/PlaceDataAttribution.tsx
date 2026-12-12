@@ -8,7 +8,7 @@ export function PlaceDataAttribution({ map = false }: { map?: boolean }) {
         rel="noopener noreferrer"
         className="pointer-events-auto underline"
       >
-        Geoapify
+        {map ? "Powered by Geoapify" : "Geoapify"}
       </a>
       {map ? (
         <>

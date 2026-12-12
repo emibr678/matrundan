@@ -1,5 +1,4 @@
 /** Staging-only hybrid search. OSM evidence is never saved as place metadata. */
-import { searchConceptById } from "./search-catalogue";
 import { rankNewPlaceSearchPage } from "./place-search-pagination";
 import type { PlaceSuggestion } from "./places-provider";
 import type { PlaceCategory } from "./types";
@@ -51,16 +50,6 @@ export function isHiddenOsmAlias(
 ): boolean {
   const key = result.searchIdentityKey;
   return Boolean(key && hiddenKeys.has(aliases[key]));
-}
-
-export function osmSearchEvidenceLabel(suggestion: PlaceSuggestion): string {
-  if (suggestion.searchEvidence?.kind === "association") {
-    const related = searchConceptById(suggestion.searchEvidence.relatedId ?? "");
-    return related
-      ? `Möjlig koppling: ${related.label} (inte verifierad meny)`
-      : "Möjlig koppling (inte verifierad meny)";
-  }
-  return "Direkt taggat i OSM (inte verifierad meny)";
 }
 
 /** Stable OSM type+ID only; never fuzzy-name or coordinate matching. */

@@ -17,7 +17,6 @@ import { placeSignalKey, type PlaceDataSignal } from "@/lib/matrundan/place-data
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import type { PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { formatSearchDistanceKm } from "@/lib/matrundan/search-distance";
-import { osmSearchEvidenceLabel } from "@/lib/matrundan/osm-staging-preview";
 import { useOwnOpenPlaceSuggestionReportKeys } from "@/lib/matrundan/use-own-place-suggestion-reports";
 import { usePlaceDataSignalsForSuggestions } from "@/lib/matrundan/use-place-data-signals";
 import { CATEGORY_LABEL, type Place } from "@/lib/matrundan/types";
@@ -106,12 +105,12 @@ export function SearchResultSections({
   );
   const statusFooterFor = React.useCallback(
     (suggestion: PlaceSuggestion, signal?: PlaceDataSignal): React.ReactNode | undefined => {
-      if (readOnly || suggestion.provider === "openstreetmap")
-        return (
-          <span className="text-[11px] text-muted-foreground">
-            {osmSearchEvidenceLabel(suggestion)}
-          </span>
-        );
+      const association = searchResultAssociationHint(suggestion);
+      if (readOnly || suggestion.provider === "openstreetmap") {
+        return association ? (
+          <span className="text-[11px] text-muted-foreground">{association}</span>
+        ) : undefined;
+      }
       const ownReportOpen = hasOwnOpenReport(suggestion);
       const supporting =
         suggestion.searchMatchType === "tolerant"
@@ -120,7 +119,7 @@ export function SearchResultSections({
             ? "Utanför vald radie"
             : suggestion.searchAreaGroup === "name-outside"
               ? "Namnträff utanför sökområdet"
-              : null;
+              : association;
       if ((!signal || signal.closureStatus === "none") && !ownReportOpen && !supporting)
         return undefined;
       return (
@@ -345,6 +344,11 @@ export function SearchResultSections({
   );
 }
 
+/** Explain weaker relevance, not the technical data source or a menu claim. */
+export function searchResultAssociationHint(result: PlaceSuggestion): string | undefined {
+  return result.searchEvidence?.kind === "association" ? "Kan passa din sökning" : undefined;
+}
+
 function searchAreaContextFor(result: PlaceSuggestion): string {
   const label = result.nearestAreaLabel?.trim();
   if (!label) return "";
@@ -352,16 +356,21 @@ function searchAreaContextFor(result: PlaceSuggestion): string {
   const alreadyShown = [result.area, result.city].some(
     (value) => value?.trim().localeCompare(label, "sv-SE", { sensitivity: "base" }) === 0,
   );
-  return alreadyShown ? "" : ` · ${label}`;
+  return alreadyShown ? "" : label;
 }
 
 export function resultLocationContextFor(
   result: PlaceSuggestion,
   showNearestAreaLabel: boolean,
 ): string {
-  if (result.distanceKm == null) return searchAreaContextFor(result);
+  const location = [result.area?.trim(), result.city?.trim()].filter(Boolean).join(" · ");
+  if (result.distanceKm == null) {
+    return [location, searchAreaContextFor(result)].filter(Boolean).join(" · ");
+  }
 
-  const distance = ` · ~${formatSearchDistanceKm(result.distanceKm)} km`;
+  const distance = [location, `~${formatSearchDistanceKm(result.distanceKm)} km`]
+    .filter(Boolean)
+    .join(" · ");
   if (!showNearestAreaLabel) return distance;
 
   const label = result.nearestAreaLabel?.trim();
@@ -398,6 +407,7 @@ function SuggestionRow({
   footer?: React.ReactNode;
   disabled?: boolean;
 }) {
+  const location = resultLocationContextFor(result, showNearestAreaLabel);
   return (
     <div
       className={`relative flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-3 py-2 sm:flex-row sm:items-center sm:p-3 ${
@@ -426,11 +436,11 @@ function SuggestionRow({
           {result.kind === "canonical" ? (
             <span className="block text-[11px] text-muted-foreground">Förslag från Matrundan</span>
           ) : null}
-          <span className="block break-words text-xs leading-snug text-muted-foreground">
-            {result.area ? `${result.area} · ` : ""}
-            {result.city}
-            {resultLocationContextFor(result, showNearestAreaLabel)}
-          </span>
+          {location ? (
+            <span className="block break-words text-xs leading-snug text-muted-foreground">
+              {location}
+            </span>
+          ) : null}
           {result.address ? (
             <span className="block break-words text-xs leading-snug text-muted-foreground">
               {result.address}

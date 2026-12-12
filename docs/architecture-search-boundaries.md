@@ -161,6 +161,61 @@ källgranskning. Sökdeduplicering får använda exakt verifierad OSM-typ + OSM-
 namn/avstånd ger ingen automatisk sammanslagning. Råmetadata stannar på servern;
 klienten får minimalt temporärt sökbevis som aldrig sparas som ny klassificering.
 
+## OSM-indexets käll- och licensgräns
+
+Det isolerade OSM-indexet innehåller OSM-typ/id, namn, verksamhetstyp,
+kökstaggar, diet-/källtaggar och härledd geometri. Sökningen använder dessa
+uppgifter som temporärt sökbevis, inte som en alternativ platsmaster.
+En fristående OSM-träff måste återfinnas via Geoapify Places med exakt samma
+OSM-typ och id; Place Details verifierar samma identitet före kanoniskt tillägg.
+
+Fältvis proveniens i den verifierade skrivvägen:
+
+- `places`: namn, kategori, kök, adress, område, stad och koordinater kommer
+  från serververifierad Geoapify Place Details för providerplatser; manuella
+  platser kommer från den validerade manuella vägen. Indexets kökstaggar
+  skrivs inte direkt till platsen. Normaliseringen av Geoapify-data kan i sin
+  tur använda `datasource.raw.cuisine` och andra OSM-härledda källfält.
+- `place_sources`: verifierad Geoapify-identitet och OSM-typ/id är verkliga
+  källkopplingar. De är inte ett bevis för licensmässigt oberoende data.
+- `place_external_info_snapshots`: praktisk information som webbplats,
+  öppettider och tidszon hämtas och verifieras via Place Details; geografisk
+  uppdatering går genom sin särskilda verifierade server-/RPC-väg.
+- `group_places`, medlemskap, besök, deltagare, kommentarer, omdömen och
+  bilder är privata produktrelationer. Ingen sådan data eller intern identitet
+  får ingå i en OSM-distribution.
+
+ODbL 1.0 gäller OSM-data. Det isolerade indexet filtrerar, formatkonverterar
+och indexerar Geofabriks OSM-extrakt med algoritmiska geometri- och
+tokenbearbetningar utan externa fakta eller användardata. Beslut 12 december
+2026: för denna rena källbearbetning följer vi OSMF:s
+[Trivial Transformations-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Trivial_Transformations_-_Guideline),
+som [styrelsen antog 6 juni 2014](https://osmfoundation.org/wiki/Board_Meeting_Minutes_2014-08-05)
+(trots äldre förslagstext på wiki-sidan). Hänvisa till motsvarande
+[svenska OSM-källdata](https://download.geofabrik.de/europe/sweden.html) och
+licens/attribution i appen; ingen separat distributionsrepo, exporttjänst
+eller manuell utlämningsprocess för indexet. Manifestets källtid, källhash,
+parserfingerprint, CSV-hash, antal och licensnotis behålls för driftspårbarhet
+och säker återupptagning, inte som en publik distributionsgrind.
+
+Detta är en proportionerlig tolkning av riktlinjen, inte bindande juridisk
+rådgivning eller ett generellt undantag för blandad data. Den aktuella hybridlistan är ett temporärt söksvar, inte en beständig nationell
+blanddatabas. Exakt källidentitet deduplicerar kandidater utan att kopiera
+indexets sökklassificering till kanoniska platser. Kanoniska platser läggs till
+individuellt genom användarens val och den ordinarie verifierade Geoapify-vägen,
+inte genom systematisk import av sammanslagna kataloger. Ingen ny publik
+platskatalog införs. Denna avgränsning är inte ett bevis för att Geoapify-fält
+är oberoende av OSM eller för att alla framtida uttag är oväsentliga. Om en
+beständig blanddatabas, systematiska uttag, bulkimport eller publik katalog
+införs krävs en ny bedömning av den ändrade användningen;
+se [ODbL §4.6](https://opendatacommons.org/licenses/odbl/1-0/),
+[OSMF:s collective database-vägledning](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline)
+och [Geoapifys villkor](https://www.geoapify.com/terms-and-conditions/).
+Inga interna plats-ID:n, användarstyrda platsurval, grupprelationer eller
+användaruppgifter får exporteras. Om källbearbetningen ändras till att
+tillföra externa fakta eller materiell licensosäkerhet kvarstår ska frågan
+omprövas innan berörd aktivering.
+
 ## Blandade områden och deduplicering
 
 En och samma sökning får innehålla exempelvis:
@@ -201,3 +256,14 @@ Migrationen är separat från merge och publicering. Efter separat godkänd data
 3. autentiserad live-läsning verifiera v5i;
 4. live-smoke täcka minst boundary, point och en blandad sökning;
 5. ett befintligt historiskt sökområde verifieras fortsatt vara `point`.
+
+### Gemensam presentation av hybrida sökträffar (#529)
+
+Fristående OSM-träffar och Geoapify-träffar använder samma produktetiketter,
+symbolregler och platsrad. Okända externa kökstaggar visas inte som råtext;
+sökbeviset behålls separat och får inte skapa påståenden om menyn eller nya
+sparade platsfakta. Direkta träffar har ingen källspecifik förklaringsrad.
+Indirekt relevans kan förklaras med en neutral, källoberoende hjälprad.
+Källhänvisning ligger kvar på gemensam yta. Kartan använder fortsatt sina
+gemensamma typmarkörer. Verifiering vid val och det kanoniska skrivflödet
+är oförändrade.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeProviderFoodTags } from "./food-tags";
 import { osmSearchCriteria } from "./osm-search-catalogue";
 import { searchConceptById } from "./search-catalogue";
 import { osmCategory, osmPreviewKey } from "./osm-staging-preview";
@@ -91,10 +92,7 @@ export function osmCatalogueSuggestion(
     category: osmCategory(row),
     address: "",
     city: "",
-    cuisines: row.cuisine
-      ?.split(";")
-      .map((value) => value.trim())
-      .filter(Boolean),
+    cuisines: normalizeProviderFoodTags(row.cuisine?.split(/[;,]/) ?? []),
     lat: row.lat,
     lng: row.lng,
     ...(row.distanceM === null ? {} : { distanceKm: row.distanceM / 1000 }),

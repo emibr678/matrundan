@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/osm-index-maintenance-512.*
       - scripts/osm-index-maintenance-512-test.py
+      - scripts/osm-index-production-529.py
+      - .github/workflows/osm-index-production-maintenance-529.yml
       - scripts/osm-index-snapshot-512*.py
       - scripts/diagnostics/osm-staging-upload-516.py
       - .github/workflows/osm-index-staging-maintenance-512.yml

@@ -180,6 +180,14 @@ export function normalizeFoodTags(values: readonly string[], preserveUnknown = t
   return result;
 }
 
+/** Known provider food tags only; ambiguous national "danish" is not pastry evidence. */
+export function normalizeProviderFoodTags(values: readonly string[]): string[] {
+  return normalizeFoodTags(
+    values.filter((value) => value.trim().toLowerCase() !== "danish"),
+    false,
+  ).slice(0, 8);
+}
+
 export function foodTagSearchValue(tag: FoodTagDefinition): string {
   return [tag.label, tag.id, ...tag.aliases].join(" ");
 }
