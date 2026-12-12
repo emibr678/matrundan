@@ -76,7 +76,20 @@ export function adapter(
         require: (specifier: string) => {
           if (specifier === "node:async_hooks") return { AsyncLocalStorage };
           if (specifier === "zod") return { z };
-          if (specifier === "@/lib/app-environment") return { IS_STAGING: isStaging };
+          if (specifier === "@/lib/app-environment")
+            return {
+              IS_STAGING: isStaging,
+              APP_ENVIRONMENT: isStaging ? "staging" : "local",
+              OSM_PRODUCTION_ENABLED: false,
+            };
+          if (specifier === "@/lib/observability")
+            return load(resolve(directory, "../observability.ts"));
+          if (specifier === "@tanstack/react-start/server")
+            return {
+              getRequest: () => ({
+                url: isStaging ? "https://staging.matrundan.workers.dev/" : "http://localhost:3000/",
+              }),
+            };
           if (specifier === "@/integrations/supabase/auth-middleware")
             return { requireSupabaseAuth: {} };
           if (specifier === "@tanstack/react-start")
