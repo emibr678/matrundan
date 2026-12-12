@@ -20,16 +20,25 @@ export function osmRequestEnvironment({
   return null;
 }
 
+/** Production is opt-in in the reviewed build, with a separate database ACL gate. */
+export function isOsmEnvironmentEnabled(
+  environment: AppEnvironment | null,
+  productionEnabled = false,
+): boolean {
+  return environment === "staging" || (environment === "prod" && productionEnabled === true);
+}
+
 /** Client eligibility is a presentation hint, never a server authorization check. */
 export function canUseOsmHybridSearch({
   environment,
   signedIn,
   liveMode,
+  productionEnabled = false,
 }: {
   environment: AppEnvironment;
   signedIn: boolean;
   liveMode: boolean;
+  productionEnabled?: boolean;
 }): boolean {
-  // Production remains disabled until its index and activation gates are verified.
-  return environment === "staging" && signedIn && liveMode;
+  return isOsmEnvironmentEnabled(environment, productionEnabled) && signedIn && liveMode;
 }

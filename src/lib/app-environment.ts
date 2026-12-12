@@ -10,6 +10,8 @@ export function normalizeAppEnvironment(value: string | undefined): AppEnvironme
 
 export const APP_ENVIRONMENT = normalizeAppEnvironment(import.meta.env.VITE_MATRUNDAN_ENVIRONMENT);
 export const IS_STAGING = APP_ENVIRONMENT === "staging";
+export const OSM_PRODUCTION_ENABLED =
+  APP_ENVIRONMENT === "prod" && import.meta.env.VITE_MATRUNDAN_OSM_PRODUCTION_ENABLED === "true";
 export const APP_DISPLAY_NAME = IS_STAGING ? "Matrundan Staging" : "Matrundan";
 export const APP_MANIFEST_PATH = IS_STAGING
   ? "/manifest-staging.webmanifest"

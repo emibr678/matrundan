@@ -68,7 +68,7 @@ import {
   selectMapCandidates,
 } from "@/lib/matrundan/place-search-pagination";
 import { getPlacesProvider, type PlaceSuggestion } from "@/lib/matrundan/places-provider";
-import { APP_ENVIRONMENT } from "@/lib/app-environment";
+import { APP_ENVIRONMENT, OSM_PRODUCTION_ENABLED } from "@/lib/app-environment";
 import { canUseOsmHybridSearch } from "@/lib/matrundan/osm-runtime-policy";
 import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
@@ -192,7 +192,8 @@ export function PlaceDiscovery({
   const canUseOsm = canUseOsmHybridSearch({
     environment: APP_ENVIRONMENT,
     signedIn: Boolean(user),
-    liveMode: isLive,
+    liveMode: isLive && !exampleMode,
+    productionEnabled: OSM_PRODUCTION_ENABLED,
   });
   const groupId = isLive ? activeGroupId : state.group.id;
   const currentRole = state.members.find((member) => member.id === state.currentUserId)?.role;

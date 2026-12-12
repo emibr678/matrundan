@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canUseOsmHybridSearch, osmRequestEnvironment } from "./osm-runtime-policy";
+import { canUseOsmHybridSearch, isOsmEnvironmentEnabled, osmRequestEnvironment } from "./osm-runtime-policy";
 
 const stagingIssuer = "https://wpihfmwbubvdiaavtpia.supabase.co/auth/v1";
 const prodIssuer = "https://wsikirbxqejjwtgxcvjl.supabase.co/auth/v1";
@@ -36,7 +36,36 @@ describe("OSM runtime isolation", () => {
     ).toBeNull();
   });
 
-  test("production, demo, example and unknown environments remain ineligible", () => {
+  test("production requires explicit opt-in after exact origin and issuer validation", () => {
+    const verified = osmRequestEnvironment({
+      environment: "prod",
+      requestUrl: prodUrl,
+      issuer: prodIssuer,
+    });
+    expect(isOsmEnvironmentEnabled(verified)).toBe(false);
+    expect(isOsmEnvironmentEnabled(verified, true)).toBe(true);
+    expect(isOsmEnvironmentEnabled(null, true)).toBe(false);
+    expect(isOsmEnvironmentEnabled("local", true)).toBe(false);
+    expect(isOsmEnvironmentEnabled("staging")).toBe(true);
+    expect(
+      canUseOsmHybridSearch({
+        environment: "prod",
+        signedIn: true,
+        liveMode: true,
+        productionEnabled: true,
+      }),
+    ).toBe(true);
+    expect(
+      canUseOsmHybridSearch({
+        environment: "prod",
+        signedIn: true,
+        liveMode: false,
+        productionEnabled: true,
+      }),
+    ).toBe(false);
+  });
+
+  test("production by default, demo, example and unknown environments remain ineligible", () => {
     for (const environment of ["prod", "unknown", "local"] as const) {
       expect(canUseOsmHybridSearch({ environment, signedIn: true, liveMode: true })).toBe(false);
     }
