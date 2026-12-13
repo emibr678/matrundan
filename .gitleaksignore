@@ -15,3 +15,7 @@ c4f9390186fd3c343a6ce311c0149b246b922bf1:.github/workflows/tmp-visual-214.yml:ge
 5d51b16d769a95b709c001a5a10a1c52a6962fa1:src/integrations/supabase/public-runtime-config.ts:generic-api-key:11
 aff5bc73f26a7eff2b840bee738d810d422a6481:src/integrations/supabase/public-runtime-config.ts:generic-api-key:11
 9ee32a2ca2d64327b0617f968a94d49d2708b66d:src/integrations/supabase/client.ts:jwt:6
+
+# 2026-12-13: reviewed historical IndexedDB database name in a temporary Geoapify probe.
+# Only this exact non-credential finding is excluded; all other history remains scanned.
+7d5280a9b5e6bc313a1aa11f306359e39182cde5:src/lib/geoapify-probe-document.ts:generic-api-key:19
