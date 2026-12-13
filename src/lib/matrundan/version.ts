@@ -3,6 +3,29 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_46_0_CHANGELOG: ChangelogEntry = {
+  version: "1.46.0",
+  date: "2026-12-13",
+  summary: "Fler relevanta matställen och ett enklare sökflöde för gruppens nästa matupplevelse.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Sökningen kombinerar Geoapify och OpenStreetMap i samma lista och karta så att gruppen kan upptäcka fler relevanta matställen.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Sökning efter kök, inriktningar och typer av matställen ger fler relevanta förslag och träffar i valda sökområden.",
+        "Valda sökfilter börjar söka direkt och visar tydligare status när svaret dröjer. Redan hämtade träffar finns kvar vid delfel och du kan försöka hämta fler igen.",
+        "Det är enklare att välja ett matställe med ett tryck eller lägga till det manuellt från snabbförslagen. Tillbaka bevarar sökningen och om kartan inte kan visas går det att fortsätta i listan.",
+        "Sökträffar har enhetliga svenska köksetiketter, tydligare platsinformation och gemensamma källhänvisningar.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_45_2_CHANGELOG: ChangelogEntry = {
   version: "1.45.2",
   date: "2026-10-18",
@@ -590,6 +613,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_46_0_CHANGELOG,
   VERSION_1_45_2_CHANGELOG,
   VERSION_1_45_1_CHANGELOG,
   VERSION_1_45_0_CHANGELOG,
