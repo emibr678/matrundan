@@ -1,6 +1,6 @@
 import { normalizeOccasionClassification } from "./occasions";
 import { OCCASION_LABEL } from "./types";
-import type { Occasion, ReviewModel } from "./types";
+import type { Occasion, ReviewModel, VisibleReview } from "./types";
 
 export type { ReviewModel } from "./types";
 
@@ -96,6 +96,12 @@ export function effectiveReviewOverall(
     service: review.service ?? 0,
     atmosphere: review.atmosphere ?? 0,
   });
+}
+
+/** Completeness follows the stored model, even when a group hides the rating. */
+export function hasCompleteVisitRating(review: VisibleReview): boolean {
+  const overall = effectiveReviewOverall(review, false);
+  return overall != null && overall >= 1 && overall <= 5;
 }
 
 export function reviewModelExplanation(model: ReviewModel): string | null {

@@ -33,7 +33,19 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
     buffer: PNG_1PX,
   });
   await expect(visitDialog.getByAltText("Förhandsvisning av valt besöksfoto")).toBeVisible();
-  await expect(visitDialog.getByRole("button", { name: "Spara besök" })).toBeDisabled();
+  const save = visitDialog.getByRole("button", { name: "Spara besök" });
+  await expect(save).toBeEnabled();
+  const comment = visitDialog.getByLabel("Kommentar (frivilligt)");
+  await comment.fill("En fin kväll");
+  for (const dimension of ["Smak", "Service", "Prisvärdhet"]) {
+    await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
+    await expect(save).toBeDisabled();
+  }
+  await expect(visitDialog.getByText(/Fyll i alla betyg/)).toBeVisible();
+  await visitDialog.getByRole("button", { name: "Rensa betyg" }).click();
+  await expect(save).toBeEnabled();
+  await expect(comment).toHaveValue("En fin kväll");
+  await expect(visitDialog.getByAltText("Förhandsvisning av valt besöksfoto")).toBeVisible();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
     await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
   }
