@@ -14,6 +14,19 @@ Tidigare historik är bevarad i:
 
 Inga ändringar ännu.
 
+## [1.46.0] – 2026-12-13
+
+### Nytt
+
+- Sökningen kombinerar Geoapify och OpenStreetMap i samma lista och karta så att gruppen kan upptäcka fler relevanta matställen.
+
+### Förbättrat
+
+- Sökning efter kök, inriktningar och typer av matställen ger fler relevanta förslag och träffar i valda sökområden.
+- Valda sökfilter börjar söka direkt och visar tydligare status när svaret dröjer. Redan hämtade träffar finns kvar vid delfel och du kan försöka hämta fler igen.
+- Det är enklare att välja ett matställe med ett tryck eller lägga till det manuellt från snabbförslagen. Tillbaka bevarar sökningen och om kartan inte kan visas går det att fortsätta i listan.
+- Sökträffar har enhetliga svenska köksetiketter, tydligare platsinformation och gemensamma källhänvisningar.
+
 ## [1.45.2] – 2026-10-18
 
 ### Förbättrat
