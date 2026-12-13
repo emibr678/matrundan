@@ -507,8 +507,21 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
   await dialog
     .getByText("Lägg till besöket i fler grupper", { exact: true })
     .scrollIntoViewIfNeeded();
+  const existingGroup = dialog.getByRole("checkbox", {
+    name: "Dela besöket med Jobbgänget med ett lite längre namn",
+  });
+  const newGroup = dialog.getByRole("checkbox", {
+    name: "Dela besöket med Stockholms skärgård",
+  });
+  await expect(dialog.getByText("Sparas i Kompisgänget", { exact: true })).toBeVisible();
+  await expect(existingGroup).not.toBeChecked();
+  await expect(newGroup).not.toBeChecked();
   const photoSwitch = dialog.getByRole("switch", { name: "Dela min bild" });
   const commentSwitch = dialog.getByRole("switch", { name: "Dela min kommentar" });
+  await expect(photoSwitch).toHaveCount(0);
+  await expect(commentSwitch).toHaveCount(0);
+  await existingGroup.click();
+  await expect(newGroup).not.toBeChecked();
   await expect(photoSwitch).toBeVisible();
   await expect(commentSwitch).toBeVisible();
   await expect(photoSwitch).toBeChecked();
@@ -615,6 +628,9 @@ for (const confirmedExperience of [false, true]) {
     await form.getByRole("combobox").first().click();
     await page.getByRole("option", { name: "Ett glas" }).click();
     await form.getByLabel("Kommentar (frivilligt)").fill("Ska inte delas.");
+    await form
+      .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
+      .click();
 
     const commentSwitch = form.getByRole("switch", { name: "Dela min kommentar" });
     await expect(commentSwitch).toBeChecked();
@@ -696,8 +712,76 @@ for (const confirmedExperience of [false, true]) {
   });
 }
 
+test("registrering sparar bara i aktuell grupp utan aktivt gruppval (#509)", async ({
+  page,
+}, testInfo) => {
+  await seedSession(page);
+  await mockLive(page, false);
+  const creates: Record<string, unknown>[] = [];
+  const shares: Record<string, unknown>[] = [];
+  await page.route("**/rest/v1/rpc/create_visit_with_review_v5", async (route) => {
+    creates.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(VISIT_ID),
+    });
+  });
+  await page.route("**/rest/v1/rpc/find_registration_visit_duplicate_v2", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "null" }),
+  );
+  await page.route("**/rest/v1/rpc/share_visit_to_group_*", async (route) => {
+    shares.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(TARGET_GROUP_ID),
+    });
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  const open = page.getByRole("button", { name: "Registrera besök" });
+  await open.click();
+  const form = page.getByRole("dialog", { name: "Registrera besök" });
+  const existing = form.getByRole("checkbox", {
+    name: "Dela besöket med Jobbgänget med ett lite längre namn",
+  });
+  const other = form.getByRole("checkbox", {
+    name: "Dela besöket med Stockholms skärgård",
+  });
+  await expect(existing).toBeVisible();
+  await expect(existing).not.toBeChecked();
+  await expect(other).not.toBeChecked();
+  await form.getByRole("button", { name: "Välj alla", exact: true }).click();
+  await expect(existing).toBeChecked();
+  await expect(other).toBeChecked();
+  await form.getByRole("button", { name: "Rensa val", exact: true }).click();
+  await expect(existing).not.toBeChecked();
+  await expect(other).not.toBeChecked();
+  await existing.click();
+  await form.getByRole("button", { name: "Avbryt", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await open.click();
+  await expect(existing).toBeVisible();
+  await expect(existing).not.toBeChecked();
+  await expect(other).not.toBeChecked();
+  await form.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: "Ett glas" }).click();
+  await form.getByLabel("Kommentar (frivilligt)").fill("Endast vår grupp.");
+  await expect(form.getByRole("switch", { name: "Dela min kommentar" })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await stabilize(page);
+  await capture(page, testInfo, "issue-509-registrera-aktuell-grupp");
+  await form.getByRole("button", { name: "Spara besök", exact: true }).click();
+  await expect.poll(() => creates.length).toBe(1);
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(creates[0]._group_id).toBe(SOURCE_GROUP_ID);
+  expect(shares).toEqual([]);
+});
+
 for (const fromNextStop of [false, true]) {
-  test(`registrering bekräftar förvalda grupper före skrivning och behåller utkastet vid tillbaka (${fromNextStop ? "Hem" : "ställets sida"})`, async ({
+  test(`registrering bekräftar aktivt valda grupper före skrivning och behåller utkastet vid tillbaka (${fromNextStop ? "Hem" : "ställets sida"})`, async ({
     page,
   }, testInfo) => {
     await seedSession(page);
@@ -730,6 +814,9 @@ for (const fromNextStop of [false, true]) {
     await form.getByRole("combobox").first().click();
     await page.getByRole("option", { name: "Ett glas" }).click();
     await form.getByLabel("Kommentar (frivilligt)").fill("En fin kväll.");
+    await form
+      .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
+      .click();
     await expect(form.getByRole("switch", { name: "Dela min kommentar" })).toBeChecked();
     await form.getByRole("button", { name: "Spara besök", exact: true }).click();
     const confirmation = page.getByRole("alertdialog", { name: "Spara besöket i 2 grupper?" });
@@ -748,6 +835,12 @@ for (const fromNextStop of [false, true]) {
     await expect(confirmation).toHaveCount(0);
     expect(creates).toBe(0);
     await expect(form.getByLabel("Kommentar (frivilligt)")).toHaveValue("En fin kväll.");
+    await expect(
+      form.getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" }),
+    ).toBeChecked();
+    await expect(
+      form.getByRole("checkbox", { name: "Dela besöket med Stockholms skärgård" }),
+    ).not.toBeChecked();
     await form.getByRole("button", { name: "Spara besök", exact: true }).click();
     await confirmation.getByRole("button", { name: "Spara besöket i 2 grupper" }).click();
     await expect.poll(() => creates).toBe(1);
@@ -960,6 +1053,9 @@ for (const suggestion of ["default", "two"] as const) {
     const form = page.getByRole("dialog", { name: "Registrera besök" });
     await form.getByRole("combobox").first().click();
     await page.getByRole("option", { name: "Ett glas" }).click();
+    await form
+      .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
+      .click();
     await form.getByRole("button", { name: /^Spara besök(?: utan omdöme)?$/ }).click();
     const confirmation = page.getByRole("alertdialog");
     const field = confirmation.getByTestId("share-experience");

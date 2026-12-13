@@ -43,7 +43,7 @@ import {
 } from "@/lib/matrundan/review-model";
 import { NEXT_STOP_COMPLETED_EVENT } from "@/lib/matrundan/next-stop-v2";
 import { useSession } from "@/lib/matrundan/session";
-import { defaultShareGroupIds, toggleAllSelection } from "@/lib/matrundan/sharing-selection";
+import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
 import { VISIT_MEALS, VISIT_MEAL_LABEL, visitMealHasScore } from "@/lib/matrundan/visit-context";
@@ -88,12 +88,17 @@ export function VisitDialog({
   const { addVisit, saveVisitPhoto, state, getPlace, submitting, mode } = useStore();
   const { activeGroupId } = useSession();
   const shareBatch = useVisitShareBatch();
+  const shareContext = JSON.stringify([mode, activeGroupId, placeId]);
+  const [shareTargetsContext, setShareTargetsContext] = React.useState<string | null>(null);
   const [shareTargets, setShareTargets] = React.useState<PlaceShareTarget[]>([]);
   const [shareTargetsLoading, setShareTargetsLoading] = React.useState(false);
   const [shareTargetsError, setShareTargetsError] = React.useState<string | null>(null);
   const shareableGroups = React.useMemo(
-    () => shareTargets.filter((group) => group.groupId !== activeGroupId),
-    [shareTargets, activeGroupId],
+    () =>
+      open && shareTargetsContext === shareContext
+        ? shareTargets.filter((group) => group.groupId !== activeGroupId)
+        : [],
+    [open, shareTargets, shareTargetsContext, shareContext, activeGroupId],
   );
   const showShareSection =
     mode === "live" && state.group.lifecycleStatus !== "archived" && !!activeGroupId;
@@ -175,6 +180,7 @@ export function VisitDialog({
       setSharePhoto(false);
       setShareComment(false);
       setShareTargets([]);
+      setShareTargetsContext(null);
       setShareTargetsError(null);
       setShareGroupIds([]);
       setConfirmGroups(false);
@@ -198,6 +204,11 @@ export function VisitDialog({
   }, [meal]);
 
   React.useEffect(() => {
+    // A new registration context always starts with no extra groups selected.
+    setShareTargetsContext(null);
+    setShareTargets([]);
+    setShareGroupIds([]);
+    setConfirmGroups(false);
     if (!open || mode !== "live" || !placeId) return;
     let cancelled = false;
     setShareTargetsLoading(true);
@@ -206,7 +217,7 @@ export function VisitDialog({
       .then((targets) => {
         if (cancelled) return;
         setShareTargets(targets);
-        setShareGroupIds(defaultShareGroupIds(targets, activeGroupId));
+        setShareTargetsContext(shareContext);
       })
       .catch(() => {
         if (cancelled) return;
@@ -220,7 +231,7 @@ export function VisitDialog({
     return () => {
       cancelled = true;
     };
-  }, [activeGroupId, open, mode, placeId]);
+  }, [shareContext, open, mode, placeId]);
 
   React.useEffect(() => {
     setSharePhoto(photoFile != null);
@@ -536,7 +547,12 @@ export function VisitDialog({
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">Registrera besök</DialogTitle>
             <DialogDescription>
-              {currentPlace.name} · {currentPlace.address}
+              <span className="block [overflow-wrap:anywhere]">
+                {currentPlace.name} · {currentPlace.address}
+              </span>
+              <span className="mt-1 block [overflow-wrap:anywhere]">
+                Sparas i <span className="font-medium text-foreground">{state.group.name}</span>
+              </span>
             </DialogDescription>
           </DialogHeader>
 
@@ -935,7 +951,7 @@ export function VisitDialog({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={open && confirmGroups} onOpenChange={setConfirmGroups}>
+      <AlertDialog open={open && canShare && confirmGroups} onOpenChange={setConfirmGroups}>
         <AlertDialogContent className="flex max-h-[90dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[16px] p-0 sm:rounded-lg">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-6">
             <AlertDialogHeader className="text-left">
