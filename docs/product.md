@@ -93,6 +93,11 @@ identiteten hanteras uttryckligt och inte antas utifrån namn.
 ### Omdömen beskriver upplevelsen i rätt sammanhang
 
 Ett omdöme hör till en faktisk deltagares erfarenhet av ett verkligt besök.
+Besöket kan sparas direkt, även utan typ av upplevelse. Kommentar och bild är
+frivilliga och kräver inget betyg. Den som börjar betygsätta fyller i alla
+tillämpliga aspekter eller rensar betygen. En deltagare som väntar med betyget
+kan komplettera senare, även om personen själv registrerade besöket. Den egna
+kommentaren och dess synlighet i varje grupp bevaras då.
 
 **Typ av upplevelse** beskriver matstället i gruppens kontext och hjälper
 omdömet att tolkas i rätt sammanhang:

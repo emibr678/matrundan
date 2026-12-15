@@ -1,3 +1,4 @@
+import { hasCompleteVisitRating } from "./review-model";
 import type { Visit } from "./types";
 import { visitHasScore } from "./visit-context";
 
@@ -14,11 +15,9 @@ function ownParticipationStatus(visit: Visit, currentUserId: string) {
 }
 
 function hasOwnCanonicalReview(visit: Visit, currentUserId: string): boolean {
-  // Read-modellen exponerar alltid den inloggades egen reviewrad när den finns,
-  // även om ett äldre gruppspecifikt val har satt ratingVisible=false. Pending
-  // ska därför följa existensen av den kanoniska (visit,user)-reviewn, inte
-  // gruppens presentationsval för betyget.
-  return (visit.visibleReviews ?? []).some((review) => review.userId === currentUserId);
+  return (visit.visibleReviews ?? []).some(
+    (review) => review.userId === currentUserId && hasCompleteVisitRating(review),
+  );
 }
 
 function localCalendarDayNumber(value: string): number | null {

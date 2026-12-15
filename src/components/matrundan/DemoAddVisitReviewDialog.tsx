@@ -63,7 +63,11 @@ export function DemoAddVisitReviewDialog({
   const [atmosphere, setAtmosphere] = React.useState(0);
   const [reviewOccasions, setReviewOccasions] = React.useState<Occasion[]>([]);
   const [classificationSaved, setClassificationSaved] = React.useState(false);
-  const [comment, setComment] = React.useState("");
+  const savedComment = visit?.visibleReviews?.find(
+    (review) => review.userId === state.currentUserId,
+  )?.comment;
+  const [draftComment, setComment] = React.useState<string | null>(null);
+  const comment = draftComment ?? savedComment ?? "";
   const [photoFile, setPhotoFile] = React.useState<File | null>(null);
 
   React.useEffect(() => {
@@ -74,7 +78,7 @@ export function DemoAddVisitReviewDialog({
     setAtmosphere(0);
     setReviewOccasions([]);
     setClassificationSaved(false);
-    setComment("");
+    setComment(null);
     setPhotoFile(null);
   }, [open]);
 
@@ -262,12 +266,17 @@ export function DemoAddVisitReviewDialog({
 
               <div className="space-y-1.5">
                 <Label htmlFor={`demo-visit-review-comment-${visitId}`}>
-                  {scoreless ? "Kommentar" : "Kommentar (frivilligt)"}
+                  {scoreless
+                    ? "Kommentar"
+                    : savedComment
+                      ? "Din sparade kommentar"
+                      : "Kommentar (frivilligt)"}
                 </Label>
                 <Textarea
                   id={`demo-visit-review-comment-${visitId}`}
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
+                  readOnly={Boolean(savedComment) && !scoreless}
                   rows={3}
                   placeholder="En liten minnesnotering…"
                 />

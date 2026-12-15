@@ -6,6 +6,18 @@
 
 WITH checks(name, ok) AS (
   VALUES
+    ('visit508:optional-rating', COALESCE((
+      SELECT count(*) = 10 AND bool_and(
+        p.prosecdef AND p.proconfig @> ARRAY['search_path=public']::text[]
+        AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+        AND has_function_privilege('authenticated', p.oid, 'EXECUTE') = (p.proname <> 'get_group_app_state')
+        AND (p.proname <> 'create_visit_with_review_v5' OR p.prosrc LIKE '%_normalized_comment IS NOT NULL OR _has_review%')
+        AND (p.proname <> 'save_own_review_for_visit_v2' OR p.prosrc LIKE '%IF _existing_overall IS NULL AND NOT _scoreless%')
+      ) FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+        AND p.proname IN ('create_visit_with_review_v5','save_own_review_for_visit_v2','share_visit_to_group',
+          'share_visit_to_group_v5','update_own_review_v3','set_review_group_visibility','get_group_app_state',
+          'list_personal_journey_visits_v1','get_personal_journey_visit_v1','get_personal_journey_overview_v1')
+    ), false)),
     -- Release 1.45.0: read-only schema, grants and backfill gates for new APIs.
     ('release145:favorite-group-key', COALESCE((SELECT pg_get_constraintdef(c.oid) = 'PRIMARY KEY (user_id, place_id, group_id)' FROM pg_constraint c WHERE c.conrelid = 'public.favorites'::regclass AND c.contype = 'p'), false)),
     ('release145:media-origin-backfill', NOT EXISTS (SELECT 1 FROM public.visit_media m WHERE NOT EXISTS (SELECT 1 FROM public.visit_media_group_visibility v WHERE v.media_id = m.id AND v.group_id = m.group_id))),

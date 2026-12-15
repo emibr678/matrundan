@@ -1,3 +1,4 @@
+import { hasCompleteVisitRating } from "./review-model";
 import type { Visit, VisibleReview } from "./types";
 import { visitHasScore } from "./visit-context";
 
@@ -18,8 +19,7 @@ function uniqueParticipantIds(visit: Visit): string[] {
  *
  * `visibleReviews` kan innehålla historiskt eller gruppfiltrerat material. UI:t
  * ska bara räkna bidrag från personer som fortfarande finns i besökets
- * kanoniska deltagarlista. På scorebara besök krävs ett synligt betyg för
- * andras bidrag; på scorelösa besök krävs en synlig kommentar. Den egna raden
+ * kanoniska deltagarlista. Synliga kommentarer kan visas även utan betyg. Den egna raden
  * behålls även när den är dold i gruppen så att användaren kan redigera sitt
  * eget bidrag.
  */
@@ -31,9 +31,11 @@ export function getVisitReviewSummary(visit: Visit, currentUserId: string): Visi
 
   const reviews = (visit.visibleReviews ?? []).filter((review) => {
     if (!participantSet.has(review.userId)) return false;
-    const visibleContribution = scored
-      ? review.ratingVisible
-      : review.commentVisible && Boolean(review.comment?.trim());
+    const visibleContribution =
+      (scored && review.ratingVisible && hasCompleteVisitRating(review)) ||
+      ((!scored || review.overall == null) &&
+        review.commentVisible &&
+        Boolean(review.comment?.trim()));
     if (!visibleContribution && review.userId !== currentUserId) return false;
     if (seenAuthors.has(review.userId)) return false;
     seenAuthors.add(review.userId);
@@ -58,7 +60,9 @@ export function getVisitReviewSummary(visit: Visit, currentUserId: string): Visi
     reviews: orderedReviews,
     ownReview,
     participantCount: participantIds.length,
-    reviewCount: reviews.length,
+    reviewCount: scored
+      ? reviews.filter((r) => r.ratingVisible && hasCompleteVisitRating(r)).length
+      : reviews.length,
     legacyComment: visitComment && !commentAlreadyRepresented ? visitComment : undefined,
   };
 }

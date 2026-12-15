@@ -14,6 +14,7 @@ import { Card } from "@/components/ui/card";
 import {
   effectiveReviewModel,
   effectiveReviewOverall,
+  hasCompleteVisitRating,
   reviewModelIncludesAtmosphere,
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
@@ -72,7 +73,9 @@ export function VisitReviewsSection({
     !groupArchived && !demoReadOnly && (mode === "live" ? Boolean(activeGroupId) : true);
   const canAddOwnReview =
     participationStatus === "participant" &&
-    (scored ? !summary.ownReview || summary.ownReview.overall == null : !summary.ownReview);
+    (scored
+      ? !summary.ownReview || !hasCompleteVisitRating(summary.ownReview)
+      : !summary.ownReview);
   const visibleReviews = showAll
     ? summary.reviews
     : summary.reviews.slice(0, INITIAL_VISIBLE_REVIEWS);
@@ -272,7 +275,12 @@ export function VisitReviewsSection({
                 className="min-h-11 text-sm text-primary"
                 onClick={() => setShowAll(true)}
               >
-                Visa alla {summary.reviewCount} {scored ? "omdömen" : "kommentarer"}
+                Visa alla {summary.reviews.length}{" "}
+                {scored
+                  ? summary.reviewCount === summary.reviews.length
+                    ? "omdömen"
+                    : "bidrag"
+                  : "kommentarer"}
               </Button>
             </div>
           ) : showAll && summary.reviews.length > INITIAL_VISIBLE_REVIEWS ? (
@@ -427,14 +435,14 @@ function ReviewRow({
     own &&
     !groupArchived &&
     !demoReadOnly &&
-    (scoreless || review.overall != null || review.reviewModel != null);
+    (scoreless || review.overall != null || review.reviewModel != null || Boolean(comment));
   const showFullComment = commentExpanded || focused;
   const editAction = canEditOwn ? (
     <EditReviewDialog
       review={review}
       placeName={placeName}
       compact
-      scoreless={scoreless}
+      scoreless={scoreless || (review.overall == null && !review.reviewModel)}
       isTakeaway={isTakeaway}
       onChanged={onChanged}
     />

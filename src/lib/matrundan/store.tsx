@@ -164,35 +164,36 @@ function normalizeDemoState(input: AppState): AppState {
   const places = input.places.map(normalizePlace);
   const visits = input.visits.map((visit) => {
     const scored = visitHasScore(visit);
-    const fallbackReview: VisibleReview | null = scored
-      ? {
-          id: `demo-review-${visit.id}-${visit.createdBy}`,
-          userId: visit.createdBy,
-          overall: visit.overall,
-          taste: visit.taste ?? null,
-          value: visit.value ?? null,
-          service: visit.service ?? null,
-          atmosphere: visit.atmosphere ?? null,
-          reviewModel: null,
-          comment: visit.comment ?? null,
-          ratingVisible: true,
-          commentVisible: true,
-        }
-      : visit.comment?.trim()
+    const fallbackReview: VisibleReview | null =
+      scored && visit.overall > 0
         ? {
             id: `demo-review-${visit.id}-${visit.createdBy}`,
             userId: visit.createdBy,
-            overall: null,
-            taste: null,
-            value: null,
-            service: null,
-            atmosphere: null,
+            overall: visit.overall,
+            taste: visit.taste ?? null,
+            value: visit.value ?? null,
+            service: visit.service ?? null,
+            atmosphere: visit.atmosphere ?? null,
             reviewModel: null,
-            comment: visit.comment,
-            ratingVisible: false,
+            comment: visit.comment ?? null,
+            ratingVisible: true,
             commentVisible: true,
           }
-        : null;
+        : visit.comment?.trim()
+          ? {
+              id: `demo-review-${visit.id}-${visit.createdBy}`,
+              userId: visit.createdBy,
+              overall: null,
+              taste: null,
+              value: null,
+              service: null,
+              atmosphere: null,
+              reviewModel: null,
+              comment: visit.comment,
+              ratingVisible: false,
+              commentVisible: true,
+            }
+          : null;
     const reviews: VisibleReview[] =
       visit.visibleReviews && visit.visibleReviews.length > 0
         ? visit.visibleReviews
@@ -548,9 +549,6 @@ export function StoreProvider({
             reviewModel ? "Sätt alla relevanta betyg." : "Välj typ av upplevelse först.",
           );
         }
-        if (scored && !hasNewDimensions && !visitInput.overall && visitInput.comment?.trim()) {
-          throw new Error("Sätt alla relevanta betyg innan kommentaren sparas med omdömet.");
-        }
 
         const derivedOverall = reviewModel
           ? deriveReviewOverall(reviewModel, {
@@ -562,18 +560,18 @@ export function StoreProvider({
           : null;
         const legacyReview = scored && !hasNewDimensions && visitInput.overall > 0;
         const review: VisibleReview | null =
-          hasNewDimensions || legacyReview || (!scored && Boolean(visitInput.comment?.trim()))
+          hasNewDimensions || legacyReview || Boolean(visitInput.comment?.trim())
             ? {
                 id: `demo-review-${timestamp}`,
                 userId: state.currentUserId,
-                overall: scored ? (derivedOverall ?? visitInput.overall) : null,
+                overall: derivedOverall ?? (legacyReview ? visitInput.overall : null),
                 taste: scored ? (visitInput.taste ?? null) : null,
                 value: scored ? (visitInput.value ?? null) : null,
                 service: scored ? (visitInput.service ?? null) : null,
                 atmosphere: scored && reviewModel ? (visitInput.atmosphere ?? null) : null,
                 reviewModel,
                 comment: visitInput.comment ?? null,
-                ratingVisible: scored,
+                ratingVisible: hasNewDimensions || legacyReview,
                 commentVisible: true,
               }
             : null;
@@ -1111,7 +1109,7 @@ export function StoreProvider({
             const scored = visitHasScore(visit);
             const reviews = (visit.visibleReviews ?? []).map((review) => {
               if (review.id !== reviewId || review.userId !== current.currentUserId) return review;
-              if (!scored) {
+              if (!scored || (review.overall == null && !review.reviewModel)) {
                 return {
                   ...review,
                   comment: input.comment ?? null,

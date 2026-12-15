@@ -57,7 +57,7 @@ import { useVisitShareBatch } from "./useVisitShareBatch";
 import { VisitShareExperience } from "./VisitShareExperience";
 import { shareVisitToGroup } from "@/lib/matrundan/live-sharing";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
-import { OccasionPicker } from "./OccasionPicker";
+import { OccasionClassificationChoices } from "./OccasionPicker";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitDuplicatePrompt } from "./VisitDuplicatePrompt";
@@ -153,7 +153,7 @@ export function VisitDialog({
   });
   const reviewGuidanceActive = reviewGuidance.state === "guide";
   const reviewGuidanceLoading = reviewGuidance.state === "loading";
-  const reviewGuidanceBlocking = reviewGuidanceActive || reviewGuidanceLoading;
+
   const currentUserParticipates = participants.includes(state.currentUserId);
   const canShare = showShareSection && currentUserParticipates && shareableGroups.length > 0;
   const hasComment = currentUserParticipates && comment.trim().length > 0;
@@ -244,7 +244,7 @@ export function VisitDialog({
   if (!place) return null;
   const currentPlace = place;
   const placeNeedsOccasionClassification = scoredVisit && currentPlace.occasions.length === 0;
-  const needsOccasionForReview = placeNeedsOccasionClassification && !isTakeaway;
+
   const applicableOccasions = placeNeedsOccasionClassification
     ? reviewOccasions
     : currentPlace.occasions;
@@ -267,7 +267,19 @@ export function VisitDialog({
   });
   const derivedOverall =
     deriveReviewOverall(reviewModel, { taste, service, value, atmosphere }) ?? 0;
-  const savingVisitWithoutReview = scoredVisit && reviewModel == null;
+  const partialRating =
+    scoredVisit &&
+    !reviewComplete &&
+    (taste > 0 ||
+      service > 0 ||
+      value > 0 ||
+      (atmosphere > 0 && (reviewModel == null || reviewModelIncludesAtmosphere(reviewModel))));
+  const clearRating = () => {
+    setTaste(0);
+    setService(0);
+    setValue(0);
+    setAtmosphere(0);
+  };
 
   const toggleParticipant = (id: string) => {
     if (id === state.currentUserId) return;
@@ -324,7 +336,7 @@ export function VisitDialog({
   }
 
   async function persistNewVisit() {
-    const hasReview = scoredVisit && reviewModel != null;
+    const hasReview = reviewComplete;
     const created = await addVisit({
       placeId: currentPlace.id,
       date: new Date(date).toISOString(),
@@ -338,7 +350,7 @@ export function VisitDialog({
       value: hasReview ? value : undefined,
       service: hasReview ? service : undefined,
       atmosphere: hasReview && reviewModelIncludesAtmosphere(reviewModel) ? atmosphere : undefined,
-      comment: scoredVisit && !hasReview ? undefined : comment.trim() || undefined,
+      comment: comment.trim() || undefined,
       reviewOccasions:
         hasReview && placeNeedsOccasionClassification && reviewOccasions.length > 0
           ? reviewOccasions
@@ -445,7 +457,7 @@ export function VisitDialog({
       toast.error("Den som registrerar besöket måste vara deltagare.");
       return false;
     }
-    if (scoredVisit && reviewModel && !reviewComplete) {
+    if (partialRating) {
       toast.error("Sätt alla relevanta betyg.");
       return false;
     }
@@ -729,18 +741,33 @@ export function VisitDialog({
 
             {scoredVisit ? (
               <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Betyg (frivilligt)</Label>
+                  {reviewComplete ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={clearRating}
+                    >
+                      Rensa betyg
+                    </Button>
+                  ) : null}
+                </div>
                 {placeNeedsOccasionClassification ? (
-                  <div className="rounded-2xl bg-secondary/40 p-4">
-                    <OccasionPicker
-                      id="visit-review-occasions"
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Typ av upplevelse</p>
+                    <p className="text-sm text-muted-foreground">
+                      {isTakeaway
+                        ? "Valfritt för hämtmat."
+                        : "Välj en eller två typer om du vill sätta betyg nu."}{" "}
+                      Valet sparas för gruppen när du lämnar betyg.
+                    </p>
+                    <OccasionClassificationChoices
                       value={reviewOccasions}
                       onChange={setReviewOccasions}
                       disabled={isBusy}
-                      description={
-                        isTakeaway
-                          ? "Valfritt – välj typ av upplevelse. Det hjälper gruppen att välja rätt matställe nästa gång."
-                          : "Välj typ av upplevelse om du vill lämna omdömet direkt. Det avgör om Atmosfär är relevant."
-                      }
                     />
                   </div>
                 ) : null}
@@ -770,15 +797,29 @@ export function VisitDialog({
                     onValueChange={setValue}
                     onAtmosphereChange={setAtmosphere}
                   />
-                ) : (
-                  <div className="rounded-2xl border border-border/70 bg-secondary/40 p-4">
-                    <p className="text-sm font-medium">Spara besöket nu, omdömet kan vänta</p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Besöket sparas även utan omdöme. Välj Typ av upplevelse ovan om du vill
-                      betygsätta direkt, eller komplettera ditt omdöme senare.
+                ) : null}
+                {partialRating ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/50 px-3 py-2">
+                    <p
+                      role="status"
+                      id="visit-rating-help"
+                      className="min-w-0 flex-1 basis-40 text-sm"
+                    >
+                      {reviewModel
+                        ? "Fyll i alla betyg eller rensa för att spara utan betyg."
+                        : "Välj typ av upplevelse för att fortsätta eller rensa betygen."}
                     </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={clearRating}
+                    >
+                      Rensa betyg
+                    </Button>
                   </div>
-                )}
+                ) : null}
               </div>
             ) : (
               <div className="rounded-2xl border border-border/70 bg-secondary/40 p-4">
@@ -789,18 +830,16 @@ export function VisitDialog({
               </div>
             )}
 
-            {!reviewGuidanceBlocking && (!scoredVisit || reviewModel) ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="comment">Kommentar (frivilligt)</Label>
-                <Textarea
-                  id="comment"
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                  rows={2}
-                  placeholder="En liten minnesnotering…"
-                />
-              </div>
-            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="comment">Kommentar (frivilligt)</Label>
+              <Textarea
+                id="comment"
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                rows={2}
+                placeholder="En liten minnesnotering…"
+              />
+            </div>
 
             <VisitPhotoField
               file={photoFile}
@@ -941,11 +980,12 @@ export function VisitDialog({
             </Button>
             <Button
               onClick={submit}
-              disabled={isBusy || (scoredVisit && reviewModel != null && !reviewComplete)}
+              disabled={isBusy || partialRating}
+              aria-describedby={partialRating ? "visit-rating-help" : undefined}
               className="w-full sm:w-auto"
             >
               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {savingVisitWithoutReview ? "Spara besök utan omdöme" : "Spara besök"}
+              Spara besök
             </Button>
           </DialogFooter>
         </DialogContent>

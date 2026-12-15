@@ -258,7 +258,7 @@ export function EditReviewDialog({
           <DialogTitle>{scoreless ? "Redigera din kommentar" : "Redigera ditt omdöme"}</DialogTitle>
           <DialogDescription>
             {scoreless
-              ? `${placeName}. Dryckesbesöket påverkar inte ställets betyg.`
+              ? `${placeName}. Kommentaren påverkar inte ställets betyg.`
               : historicalOverallOnly
                 ? placeName
                 : review.reviewModel === "food_v0_3d"

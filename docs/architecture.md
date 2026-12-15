@@ -724,8 +724,13 @@ nya regeln införs.
 
 Regler:
 
-- registreraren är låst som faktisk deltagare vid nya besök och lämnar sitt eget
-  omdöme i registreringsflödet för scorebara matbesök;
+- registreraren är låst som faktisk deltagare vid nya besök och kan betygsätta
+  direkt eller senare. Enbart en kommentar lagras på samma unika reviewrad
+  för besök och deltagare, med null i modell och betyg samt rating_visible=false.
+  Utan kommentar eller betyg behövs ingen rad. Endast ett fullständigt betyg
+  enligt lagrad modell avslutar deltagarens påminnelse och räknas i betygsunderlaget.
+  Det första betyget återanvänder raden utan att ändra kommentaren eller dess
+  gruppspecifika synlighet;
 - scorelösa dryckesbesök räknas som verkliga besök men skapar ingen rating eller
   omdömesbacklog;
 - registreraren får ingen extra progression eller belöning för själva
