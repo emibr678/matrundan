@@ -1,3 +1,4 @@
+import { PhotoChoices } from "./PhotoChoices";
 import * as React from "react";
 import { toast } from "sonner";
 import { Check, Image as ImageIcon, MessageSquare } from "lucide-react";
@@ -28,6 +29,7 @@ interface Props {
     groupIds: string[];
     shareComment: boolean;
     sharePhoto: boolean;
+    photoRevisions?: string[];
     experience?: Occasion[];
     experienceConfirmed?: boolean;
   } | null;
@@ -60,6 +62,7 @@ export function ShareVisitDialog({
   const [selected, setSelected] = React.useState<string[]>([]);
   const [query, setQuery] = React.useState("");
   const [shareComment, setShareComment] = React.useState(true);
+  const [revisions, setRevisions] = React.useState<string[]>([]);
   const [sharePhoto, setSharePhoto] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
   const [failures, setFailures] = React.useState<
@@ -83,6 +86,9 @@ export function ShareVisitDialog({
       .then((rows) => {
         if (cancelled) return;
         setTargets(rows);
+        setRevisions(
+          initialSelection?.photoRevisions ?? rows[0]?.ownPhotos.map((p) => p.revision) ?? [],
+        );
         if (initialSelection) {
           const requested = new Set(initialSelection.groupIds);
           setSelected(
@@ -125,12 +131,19 @@ export function ShareVisitDialog({
   const hasComment = chosen.some(
     (target) => target.ownHasComment && (!target.alreadyLinked || !target.ownCommentShared),
   );
-  const hasPhoto = chosen.some((target) => target.ownHasPhoto && !target.ownPhotoShared);
+  const choices = chosen[0]?.ownPhotos ?? [];
+  const hasPhoto = choices.length > 0;
+  function missing(t: VisitShareTarget) {
+    return t.ownPhotos
+      .filter((p) => !p.shared && revisions.includes(p.revision))
+      .map((p) => p.revision);
+  }
+
   const jobs = chosen.filter(
     (target) =>
       !target.alreadyLinked ||
       (shareComment && target.ownHasComment && !target.ownCommentShared) ||
-      (sharePhoto && target.ownHasPhoto && !target.ownPhotoShared),
+      (sharePhoto && missing(target).length > 0),
   );
   async function submit() {
     if (!visitId || submitting || jobs.length === 0) return;
@@ -147,7 +160,8 @@ export function ShareVisitDialog({
           label: target.name,
           alreadyLinked: target.alreadyLinked,
           shareComment: target.ownHasComment && shareComment,
-          sharePhoto: target.ownHasPhoto && sharePhoto,
+          sharePhoto: sharePhoto && missing(target).length > 0,
+          photoRevisions: missing(target),
           confirmedExperience:
             !target.hasExperienceClassification && experienceConfirmed
               ? experienceValue
@@ -178,7 +192,14 @@ export function ShareVisitDialog({
                     (experienceConfirmed && experienceValue.length > 0),
                   ownCommentShared:
                     target.ownCommentShared || (target.ownHasComment && shareComment),
-                  ownPhotoShared: target.ownPhotoShared || (target.ownHasPhoto && sharePhoto),
+                  ownPhotos: target.ownPhotos.map((p) => ({
+                    ...p,
+                    shared: p.shared || (sharePhoto && revisions.includes(p.revision)),
+                  })),
+                  ownPhotoShared:
+                    target.ownPhotoShared ||
+                    (sharePhoto &&
+                      target.ownPhotos.every((p) => p.shared || revisions.includes(p.revision))),
                 }
               : target,
           ),
@@ -357,7 +378,7 @@ export function ShareVisitDialog({
                   <div className="flex min-h-11 items-center justify-between gap-3">
                     <Label htmlFor="share-photo" className="flex items-center gap-2">
                       <ImageIcon className="h-4 w-4 shrink-0" />
-                      Dela min bild
+                      {choices.length === 1 ? "Dela min bild" : "Dela mina bilder"}
                     </Label>
                     <Switch
                       id="share-photo"
@@ -366,6 +387,15 @@ export function ShareVisitDialog({
                       disabled={submitting}
                     />
                   </div>
+                ) : null}
+                {hasPhoto ? (
+                  <PhotoChoices
+                    photos={choices}
+                    selected={revisions}
+                    onChange={setRevisions}
+                    disabled={submitting || !sharePhoto}
+                    targets={chosen}
+                  />
                 ) : null}
                 <p className="text-xs text-muted-foreground">
                   Valen gäller alla valda grupper. Andras kommentarer och bilder följer inte med.

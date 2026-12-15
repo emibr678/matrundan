@@ -205,8 +205,10 @@ och gemenskap utan att konkurrera med matresan.
 
 Efterhandsdelning utgår från besöksdetaljens handling **Lägg till besöket i en
 annan grupp**. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
-flera mål kan väljas; **Dela min kommentar** och **Dela min bild** är gemensamma
-val för handlingen och förvalda när eget innehåll finns. Tidigare besök som
+flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
+eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
+Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
+de valda grupperna. Ett nytt foto ärver aldrig en annan bilds delning. Tidigare besök som
 erbjuds när ett ställe läggs till börjar däremot ovalda.
 
 Vid nyregistrering sparas besöket som standard endast i aktuell grupp. Andra

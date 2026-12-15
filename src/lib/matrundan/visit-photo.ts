@@ -30,6 +30,20 @@ export function getVisitPhotos(visit: Pick<Visit, "photos" | "photo">): VisitPho
   });
 }
 
+export function getOwnVisitPhotos(visit: Pick<Visit, "photos" | "photo">, userId: string) {
+  return getVisitPhotos(visit).filter((photo) => photo.uploadedBy === userId);
+}
+
+// Demo fixtures from earlier versions have no revision.
+export function photoKey(photo: VisitPhoto) {
+  return (
+    photo.revision ??
+    photo.deliveryToken ??
+    photo.storagePath ??
+    [photo.uploadedBy, photo.updatedAt, photo.url].join(":")
+  );
+}
+
 export function getOwnVisitPhoto(
   visit: Pick<Visit, "photos" | "photo">,
   currentUserId: string,
@@ -49,6 +63,8 @@ export function applyPreparedVisitPhotoToDemoState(
   prepared: PreparedVisitPhoto,
   url: string,
   updatedAt = new Date().toISOString(),
+  replace?: string,
+  revision = crypto.randomUUID(),
 ): AppState {
   const visit = state.visits.find((item) => item.id === visitId);
   if (!visit) throw new Error("Besöket finns inte.");
@@ -65,21 +81,25 @@ export function applyPreparedVisitPhotoToDemoState(
     throw new Error("Endast faktiska deltagare kan lägga till en bild.");
   }
 
-  const ownPhoto = getOwnVisitPhoto(visit, state.currentUserId);
+  const own = getOwnVisitPhotos(visit, state.currentUserId);
+  const ownPhoto = own.find((photo) => photoKey(photo) === replace);
+  if (replace && !ownPhoto) throw new Error("Bilden finns inte längre.");
+  if (!replace && own.length >= 3) throw new Error("Du har redan tre bilder.");
   const nextPhoto: VisitPhoto = {
     url,
+    revision,
     uploadedBy: state.currentUserId,
     mimeType: prepared.mimeType,
     byteSize: prepared.byteSize,
     width: prepared.width,
     height: prepared.height,
-    createdAt: ownPhoto?.createdAt ?? updatedAt,
+    createdAt: ownPhoto?.createdAt ?? ownPhoto?.updatedAt ?? updatedAt,
     updatedAt,
   };
-  const photos = [
-    ...getVisitPhotos(visit).filter((photo) => photo.uploadedBy !== state.currentUserId),
-    nextPhoto,
-  ].sort((a, b) => (a.createdAt ?? a.updatedAt).localeCompare(b.createdAt ?? b.updatedAt));
+  const previous = getVisitPhotos(visit);
+  const photos = ownPhoto
+    ? previous.map((item) => (item === ownPhoto ? nextPhoto : item))
+    : [...previous, nextPhoto];
   const photo = representativeVisitPhoto({ photos, photo: null });
 
   return {
@@ -242,7 +262,10 @@ const OPTIONAL_PATH = z.string().nullable();
 export async function removeVisitPhotoStoragePaths(paths: string[]) {
   const unique = [...new Set(paths.filter(Boolean))];
   if (unique.length === 0) return;
-  const { error } = await supabase.storage.from(VISIT_PHOTO_BUCKET).remove(unique);
+  const { error } = await supabase.storage
+    .from(VISIT_PHOTO_BUCKET)
+    .remove(unique)
+    .catch((error) => ({ error }));
   if (error) console.error("[Matrundan] Kunde inte städa besöksfoto:", error);
 }
 
@@ -254,7 +277,8 @@ export async function liveSaveVisitPhoto(
   groupId: string,
   visitId: string,
   photo: PreparedVisitPhoto,
-): Promise<void> {
+  replace?: string,
+): Promise<string> {
   const storagePath = uniquePhotoPath(groupId, visitId);
   const { error: uploadError } = await supabase.storage
     .from(VISIT_PHOTO_BUCKET)
@@ -266,9 +290,10 @@ export async function liveSaveVisitPhoto(
   if (uploadError) throw new Error(uploadError.message || "Kunde inte ladda upp fotot.");
 
   try {
-    const previousPath = await rpcClient.call(
-      "upsert_visit_photo",
+    const { revision, previousPath } = await rpcClient.call(
+      "save_visit_photo_v3",
       {
+        _replace: replace ?? null,
         _group_id: groupId,
         _visit_id: visitId,
         _storage_path: storagePath,
@@ -277,10 +302,11 @@ export async function liveSaveVisitPhoto(
         _width: photo.width,
         _height: photo.height,
       },
-      OPTIONAL_PATH,
+      z.object({ revision: z.string().uuid(), previousPath: OPTIONAL_PATH }),
       "Servern kunde inte koppla fotot till besöket.",
     );
     if (previousPath && previousPath !== storagePath) await removeStoragePath(previousPath);
+    return revision;
   } catch (error) {
     await removeStoragePath(storagePath);
     throw error;
@@ -290,11 +316,11 @@ export async function liveSaveVisitPhoto(
 export async function liveDeleteVisitPhoto(
   groupId: string,
   visitId: string,
-  uploadedBy: string,
+  revision: string,
 ): Promise<void> {
   const previousPath = await rpcClient.call(
-    "delete_visit_photo_v2",
-    { _group_id: groupId, _visit_id: visitId, _uploaded_by: uploadedBy },
+    "delete_visit_photo_v3",
+    { _group_id: groupId, _visit_id: visitId, _revision: revision },
     OPTIONAL_PATH,
     "Servern kunde inte ta bort fotot från besöket.",
   );
@@ -358,4 +384,24 @@ export async function createSignedVisitPhotoUrls(paths: string[]) {
     if (item.path && item.signedUrl) result.set(item.path, item.signedUrl);
   }
   return result;
+}
+
+export type PhotoChange = { prepared: PreparedVisitPhoto; replace?: string } | { remove: string };
+export async function savePhotoChanges(
+  changes: PhotoChange[],
+  save: (change: PhotoChange) => Promise<string>,
+) {
+  const saved: string[] = [];
+  const failures: { change: PhotoChange; message: string }[] = [];
+  for (const change of changes) {
+    try {
+      saved.push(await save(change));
+    } catch (error) {
+      failures.push({
+        change,
+        message: error instanceof Error ? error.message : "Kunde inte spara bilden.",
+      });
+    }
+  }
+  return { saved, failures };
 }

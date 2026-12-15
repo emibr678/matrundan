@@ -62,6 +62,7 @@ import { ReviewScoreFields } from "./ReviewScoreFields";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitDuplicatePrompt } from "./VisitDuplicatePrompt";
 import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import { useReviewContextGate } from "./useReviewContextGate";
 
 interface DraftGuest {
@@ -118,6 +119,7 @@ export function VisitDialog({
       groupIds: string[];
       shareComment: boolean;
       sharePhoto: boolean;
+      photoRevisions?: string[];
       experience?: Occasion[];
       experienceConfirmed?: boolean;
     };
@@ -126,7 +128,10 @@ export function VisitDialog({
     visitId: string;
     sourceGroupId: string;
   } | null>(null);
-  const isBusy = busy || duplicateBusy || submitting;
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + String(open) + placeId);
+  const photoCount = draft.changes.length;
+  const hasPhotos = photoCount > 0;
+  const isBusy = draft.preparing || busy || duplicateBusy || submitting;
   const place = placeId ? getPlace(placeId) : undefined;
 
   const [meal, setMeal] = React.useState<(typeof VISIT_MEALS)[number]>("middag");
@@ -142,7 +147,7 @@ export function VisitDialog({
   const [atmosphere, setAtmosphere] = React.useState(0);
   const [reviewOccasions, setReviewOccasions] = React.useState<Occasion[]>([]);
   const [comment, setComment] = React.useState("");
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+
   const [shareGroupIds, setShareGroupIds] = React.useState<string[]>([]);
   const [sharePhoto, setSharePhoto] = React.useState(false);
   const [shareComment, setShareComment] = React.useState(false);
@@ -176,7 +181,7 @@ export function VisitDialog({
       setAtmosphere(0);
       setReviewOccasions([]);
       setComment("");
-      setPhotoFile(null);
+
       setSharePhoto(false);
       setShareComment(false);
       setShareTargets([]);
@@ -234,8 +239,8 @@ export function VisitDialog({
   }, [shareContext, open, mode, placeId]);
 
   React.useEffect(() => {
-    setSharePhoto(photoFile != null);
-  }, [photoFile]);
+    setSharePhoto(hasPhotos);
+  }, [hasPhotos]);
 
   React.useEffect(() => {
     setShareComment(hasComment);
@@ -367,15 +372,10 @@ export function VisitDialog({
       );
     }
 
-    let photoError: Error | null = null;
-    if (photoFile && created?.id) {
-      try {
-        await saveVisitPhoto(created.id, photoFile, created);
-      } catch (error) {
-        photoError = error instanceof Error ? error : new Error("Fotot kunde inte sparas.");
-      }
-    }
-
+    const outcome = created?.id
+      ? await saveDraft(draft, created, saveVisitPhoto)
+      : { saved: [], failures: [] };
+    const photoRevisions = sharePhoto ? outcome.saved : [];
     const targets = canShare && created?.id ? shareGroupIds : [];
     const results = await shareBatch.run(
       targets.map((groupId) => ({
@@ -383,7 +383,8 @@ export function VisitDialog({
         groupId,
         label: shareableGroups.find((group) => group.groupId === groupId)?.name ?? "Gruppen",
         shareComment: hasComment && shareComment,
-        sharePhoto: photoFile != null && photoError == null && sharePhoto,
+        sharePhoto: photoRevisions.length > 0,
+        photoRevisions,
         confirmedExperience:
           shareExperienceConfirmed &&
           !shareableGroups.find((group) => group.groupId === groupId)?.hasExperienceClassification
@@ -438,7 +439,8 @@ export function VisitDialog({
                     initialSelection: {
                       groupIds: remaining.map((result) => result.job.groupId),
                       shareComment: hasComment && shareComment,
-                      sharePhoto: photoFile != null && photoError == null && sharePhoto,
+                      sharePhoto: photoRevisions.length > 0,
+                      photoRevisions,
                       experience: [...shareExperienceValue],
                       experienceConfirmed: shareExperienceConfirmed,
                     },
@@ -447,9 +449,13 @@ export function VisitDialog({
             : undefined,
       });
     }
-    if (photoError) {
-      toast.warning("Besöket sparades utan foto.", { description: photoError.message });
-    }
+    reportPhotoErrors(
+      outcome,
+      "Besöket är sparat." +
+        (sharedCount && sharePhoto
+          ? " " + photoRevisions.length + " bilder följde med till " + sharedCount + " grupper."
+          : ""),
+    );
   }
 
   function validateVisitDraft(): boolean {
@@ -841,13 +847,7 @@ export function VisitDialog({
               />
             </div>
 
-            <VisitPhotoField
-              file={photoFile}
-              onFileChange={setPhotoFile}
-              disabled={isBusy}
-              showHelpText={false}
-            />
-
+            <VisitPhotoField draft={draft} userId={state.currentUserId} disabled={isBusy} />
             {showShareSection && shareTargetsLoading ? (
               <div
                 role="status"
@@ -883,7 +883,7 @@ export function VisitDialog({
                       </summary>
                       <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed">
                         <li>Besöket och stället läggs till i valda grupper.</li>
-                        <li>Din bild och kommentar följer med om valen nedan är på.</li>
+                        <li>Dina bilder och din kommentar följer med om valen nedan är på.</li>
                         <li>Ursprungsgrupp och privata gästuppgifter delas inte.</li>
                       </ul>
                     </details>
@@ -930,10 +930,10 @@ export function VisitDialog({
                     );
                   })}
                 </div>
-                {photoFile && shareGroupIds.length > 0 ? (
+                {photoCount > 0 && shareGroupIds.length > 0 ? (
                   <div className="flex items-center justify-between gap-3 rounded-xl bg-background px-3 py-2">
                     <Label htmlFor="share-photo" className="text-sm font-normal">
-                      Dela min bild
+                      {photoCount === 1 ? "Dela min bild" : "Dela mina bilder"}
                     </Label>
                     <Switch
                       id="share-photo"
@@ -1019,12 +1019,17 @@ export function VisitDialog({
                         </li>
                       ))}
                   </ul>
-                  {hasComment && shareComment && photoFile && sharePhoto ? (
-                    <p>Din kommentar och bild delas också.</p>
+                  {hasComment && shareComment && photoCount > 0 && sharePhoto ? (
+                    <p>
+                      Din kommentar och {photoCount} {photoCount === 1 ? "bild" : "bilder"} delas
+                      också.
+                    </p>
                   ) : hasComment && shareComment ? (
                     <p>Din kommentar delas också.</p>
-                  ) : photoFile && sharePhoto ? (
-                    <p>Din bild delas också.</p>
+                  ) : photoCount > 0 && sharePhoto ? (
+                    <p>
+                      {photoCount} {photoCount === 1 ? "bild delas" : "bilder delas"} också.
+                    </p>
                   ) : null}
                 </div>
               </AlertDialogDescription>

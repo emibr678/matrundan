@@ -1,6 +1,6 @@
 -- Kompletterande skrivskyddad produktionskontroll för besöksbilder.
 -- Kör efter den ordinarie supabase/production-preflight.sql när migrationen
--- 20260919164000_visit_photo_gallery_v1.sql har driftsatts.
+-- 20261215200000_multiple_visit_photos.sql har driftsatts.
 
 WITH function_defs AS (
   SELECT
@@ -17,7 +17,8 @@ WITH function_defs AS (
         to_regprocedure('public.upsert_visit_photo(uuid,uuid,text,text,integer,integer,integer)')
       ),
       ''
-    ) AS upsert_def,
+    ) AS legacy_def,
+    pg_get_functiondef(to_regprocedure('public.save_visit_photo_v3(uuid,uuid,uuid,text,text,integer,integer,integer)')) AS upsert_def,
     COALESCE(
       pg_get_functiondef(to_regprocedure('public.get_group_app_state_v5c(uuid)')),
       ''
@@ -31,7 +32,7 @@ WITH function_defs AS (
       ''
     ) AS v5n_def,
     COALESCE(
-      pg_get_functiondef(to_regprocedure('public.grant_own_visit_photo_visibility_v1(uuid,uuid)')),
+      pg_get_functiondef(to_regprocedure('public.grant_own_visit_photo_visibility_v2(uuid,uuid,uuid)')),
       ''
     ) AS grant_visibility_def,
     COALESCE(
@@ -41,8 +42,15 @@ WITH function_defs AS (
 ),
 checks(name, ok) AS (
   VALUES
+    ('visit-photo:slot-range', EXISTS (
+      SELECT FROM pg_constraint WHERE conrelid='public.visit_media'::regclass
+        AND conname='visit_media_slot_range' AND convalidated
+        AND pg_get_constraintdef(oid) LIKE '%slot >= 1%slot <= 3%'
+    )),
+    ('visit-photo:selector-internal', NOT has_function_privilege(
+      'authenticated','public.own_visit_photo_choices(uuid,uuid)','EXECUTE')),
     (
-      'visit-photo:one-active-photo-per-participant',
+      'visit-photo:three-photo-slots-per-participant',
       EXISTS (
         SELECT 1
         FROM pg_constraint constraint_row
@@ -50,9 +58,9 @@ checks(name, ok) AS (
         JOIN pg_namespace namespace_row ON namespace_row.oid = table_row.relnamespace
         WHERE namespace_row.nspname = 'public'
           AND table_row.relname = 'visit_media'
-          AND constraint_row.conname = 'visit_media_visit_group_uploader_unique'
+          AND constraint_row.conname = 'visit_media_slot_unique'
           AND lower(pg_get_constraintdef(constraint_row.oid))
-            LIKE '%unique (visit_id, group_id, uploaded_by)%'
+            LIKE '%unique (visit_id, group_id, uploaded_by, slot)%'
       )
     ),
     (
@@ -191,12 +199,12 @@ checks(name, ok) AS (
       )
     ),
     (
-      'visit-photo:upsert-conflicts-per-uploader',
+      'visit-photo:legacy-rejects-ambiguous-photo',
       COALESCE(
         (
           SELECT position(
-            'on conflict (visit_id, group_id, uploaded_by)'
-            IN lower(upsert_def)
+            'cardinality_violation'
+            IN lower(legacy_def)
           ) > 0
           FROM function_defs
         ),

@@ -55,7 +55,7 @@ export function useVisitShareBatch() {
             job.groupId,
             job.shareComment,
             allow,
-            job.sharePhoto,
+            job.sharePhoto ? job.photoRevisions : [],
             job.confirmedExperience,
           ),
       });

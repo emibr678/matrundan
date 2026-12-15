@@ -17,6 +17,20 @@ const migration = readFileSync(migrationPath, "utf8");
 const crossGroupMigration = readFileSync(crossGroupMigrationPath, "utf8");
 const preflight = readFileSync(preflightPath, "utf8");
 const errors = [];
+const slots = readFileSync(
+  resolve(root, "supabase/migrations/20261215200000_multiple_visit_photos.sql"),
+  "utf8",
+);
+requirePattern(
+  slots,
+  /CHECK \(slot BETWEEN 1 AND 3\)[\s\S]*UNIQUE \(visit_id, group_id, uploaded_by, slot\)/i,
+  "Tre platser per deltagare krävs.",
+);
+requirePattern(
+  slots,
+  /share_visit_to_group_v6[\s\S]*false,_confirmed_occasions[\s\S]*grant_own_visit_photo_visibility_v2/i,
+  "Bildval måste skickas explicit.",
+);
 
 function requirePattern(source, pattern, message) {
   if (!pattern.test(source)) errors.push(message);
@@ -134,7 +148,7 @@ requirePattern(
 );
 
 for (const marker of [
-  "visit-photo:one-active-photo-per-participant",
+  "visit-photo:three-photo-slots-per-participant",
   "visit-photo:actual-participant-required-for-upload",
   "visit-photo:targeted-delete-supports-owner-admin-moderation",
   "visit-photo:authenticated-cannot-call-internal-manage-helper",
@@ -143,7 +157,7 @@ for (const marker of [
   "visit-photo:upload-policy-uses-current-user-guard",
   "visit-photo:delete-policy-cleans-only-orphaned-media",
   "visit-photo:whole-visit-delete-returns-storage-paths",
-  "visit-photo:upsert-conflicts-per-uploader",
+  "visit-photo:legacy-rejects-ambiguous-photo",
   "visit-photo:legacy-read-model-keeps-one-representative",
   "visit-photo:gallery-migration-exposed-photo-array",
   "visit-photo:cross-group-visibility-table",

@@ -187,7 +187,7 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
   });
 
   test("omdömesdialogerna visar bildvalet utan teknisk komprimeringscopy", () => {
-    expect(addReviewDialog).toContain("showHelpText={false}");
-    expect(demoAddReviewDialog).toContain("showHelpText={false}");
+    expect(addReviewDialog).toContain("<VisitPhotoField");
+    expect(demoAddReviewDialog).toContain("<VisitPhotoField");
   });
 });

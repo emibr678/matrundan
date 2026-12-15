@@ -18,12 +18,14 @@ import {
 
 export function ShareOwnVisitPhotoDialog({
   visitId,
+  photo,
   currentGroupId,
   open,
   onOpenChange,
   onShared,
 }: {
   visitId: string;
+  photo?: import("@/lib/matrundan/types").VisitPhoto;
   currentGroupId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,7 +43,14 @@ export function ShareOwnVisitPhotoDialog({
     setError(null);
     listVisitShareTargets(visitId)
       .then((rows) => {
-        if (!cancelled) setTargets(rows);
+        if (!cancelled)
+          setTargets(
+            rows.map((t) => ({
+              ...t,
+              ownHasPhoto: t.ownPhotos.some((p) => p.revision === photo?.revision),
+              ownPhotoShared: t.ownPhotos.some((p) => p.revision === photo?.revision && p.shared),
+            })),
+          );
       })
       .catch((cause) => {
         if (cancelled) return;
@@ -54,7 +63,7 @@ export function ShareOwnVisitPhotoDialog({
     return () => {
       cancelled = true;
     };
-  }, [open, visitId]);
+  }, [open, visitId, photo?.revision]);
 
   const linkedTargets = targets.filter(
     (target) => target.groupId !== currentGroupId && target.alreadyLinked && target.ownHasPhoto,
@@ -62,10 +71,10 @@ export function ShareOwnVisitPhotoDialog({
   const eligibleTargets = linkedTargets.filter((target) => !target.ownPhotoShared);
 
   async function share(target: VisitShareTarget) {
-    if (busyGroupId) return;
+    if (busyGroupId || !photo?.revision) return;
     setBusyGroupId(target.groupId);
     try {
-      await shareOwnVisitPhotoToGroup(visitId, target.groupId);
+      await shareOwnVisitPhotoToGroup(visitId, target.groupId, photo.revision);
       setTargets((current) =>
         current.map((item) =>
           item.groupId === target.groupId ? { ...item, ownPhotoShared: true } : item,
@@ -89,6 +98,13 @@ export function ShareOwnVisitPhotoDialog({
             Välj en grupp där samma besök redan finns. Bara din bild blir synlig där.
           </DialogDescription>
         </DialogHeader>
+        {photo?.url ? (
+          <img
+            className="mx-auto max-h-36 rounded-xl object-contain"
+            src={photo.url}
+            alt="Bilden du delar"
+          />
+        ) : null}
 
         {loading ? (
           <div className="flex min-h-20 items-center justify-center gap-2 text-sm text-muted-foreground">

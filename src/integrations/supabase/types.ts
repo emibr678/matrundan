@@ -1997,6 +1997,8 @@ export type Database = {
           height: number
           id: string
           mime_type: string
+          revision: string
+          slot: number
           storage_path: string
           updated_at: string
           uploaded_by: string
@@ -2010,6 +2012,8 @@ export type Database = {
           height: number
           id?: string
           mime_type: string
+          revision?: string
+          slot?: number
           storage_path: string
           updated_at?: string
           uploaded_by: string
@@ -2023,6 +2027,8 @@ export type Database = {
           height?: number
           id?: string
           mime_type?: string
+          revision?: string
+          slot?: number
           storage_path?: string
           updated_at?: string
           uploaded_by?: string
@@ -2619,6 +2625,38 @@ export type Database = {
       delete_original_visit: {
         Args: { _group_id: string; _visit_id: string }
         Returns: string[]
+      }
+      delete_visit_photo_v3: {
+        Args: { _group_id: string; _visit_id: string; _revision: string }
+        Returns: string
+      }
+      grant_own_visit_photo_visibility_v2: {
+        Args: { _visit_id: string; _target_group_id: string; _revision: string }
+        Returns: string
+      }
+      save_visit_photo_v3: {
+        Args: {
+          _group_id: string
+          _visit_id: string
+          _replace: string | null
+          _storage_path: string
+          _mime_type: string
+          _byte_size: number
+          _width: number
+          _height: number
+        }
+        Returns: Json
+      }
+      share_visit_to_group_v7: {
+        Args: {
+          _visit_id: string
+          _target_group_id: string
+          _share_own_comment: boolean
+          _allow_strong_duplicate: boolean
+          _revisions: string[]
+          _confirmed_occasions?: string[] | null
+        }
+        Returns: string
       }
       delete_visit_photo: {
         Args: { _group_id: string; _visit_id: string }

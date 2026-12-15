@@ -1,236 +1,229 @@
 import * as React from "react";
-import { ImagePlus, RotateCcw, X } from "lucide-react";
+import { ImagePlus, X } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import type { Visit, VisitPhoto } from "@/lib/matrundan/types";
+import {
+  getOwnVisitPhotos,
+  photoKey,
+  prepareVisitPhoto,
+  type PhotoChange,
+} from "@/lib/matrundan/visit-photo";
+
+import type { Draft } from "./usePhotoDraft";
+function Preview({ blob }: { blob: Blob }) {
+  const [url, set] = React.useState<string>();
+  React.useEffect(() => {
+    const u = URL.createObjectURL(blob);
+    set(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return <img alt="Vald bild" className="aspect-square w-full rounded-xl object-cover" src={url} />;
+}
 
 export function VisitPhotoField({
-  file,
-  onFileChange,
-  existingUrl,
-  disabled = false,
-  showLabel = true,
-  showHelpText = true,
-  compact = false,
-  allowRemoveExisting = false,
-  removeExisting = false,
-  onRemoveExistingChange,
+  draft,
+  visit,
+  userId,
+  disabled,
+  detail = false,
+  replaceKey,
+  onReplaceDone,
+  allowRemove = false,
 }: {
-  file: File | null;
-  onFileChange: (file: File | null) => void;
-  existingUrl?: string;
-  disabled?: boolean;
-  showLabel?: boolean;
-  showHelpText?: boolean;
-  compact?: boolean;
-  allowRemoveExisting?: boolean;
-  removeExisting?: boolean;
-  onRemoveExistingChange?: (remove: boolean) => void;
+  draft: Draft;
+  visit?: Visit;
+  userId: string;
+  disabled: boolean;
+  detail?: boolean;
+  replaceKey?: string;
+  onReplaceDone?: () => void;
+  allowRemove?: boolean;
 }) {
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const inputId = React.useId();
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-
+  const own = visit ? getOwnVisitPhotos(visit, userId) : [];
+  const { changes, set, preparing, setPreparing, generation } = draft;
+  const [error, setError] = React.useState("");
+  const input = React.useRef<HTMLInputElement>(null);
+  const target = React.useRef<string | undefined>(undefined);
+  const count = own.length + changes.filter((t) => "prepared" in t && !t.replace).length;
+  const locked = disabled || preparing;
+  function pick(key?: string) {
+    target.current = key;
+    if (input.current) {
+      input.current.multiple = !key;
+      input.current.click();
+    }
+  }
   React.useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
+    if (replaceKey) {
+      pick(replaceKey);
+      onReplaceDone?.();
+    }
+  }, [replaceKey, onReplaceDone]);
+  async function choose(files: File[]) {
+    const replace = target.current;
+    const limit = replace ? 1 : 3 - count;
+    if (!files.length) return;
+    if (files.length > limit) {
+      setError("Du kan välja högst " + limit + " till. Inga nya bilder lades till.");
       return;
     }
-    const nextUrl = URL.createObjectURL(file);
-    setPreviewUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [file]);
-
-  const shownUrl = previewUrl ?? (removeExisting ? undefined : existingUrl);
-
-  if (compact) {
+    const batch = ++generation.current;
+    setPreparing(true);
+    setError("");
+    const errors: string[] = [];
+    for (const file of files) {
+      try {
+        const prepared = await prepareVisitPhoto(file);
+        if (batch !== generation.current) return;
+        set((prev) => [...prev, { prepared, replace }]);
+      } catch (e) {
+        errors.push(
+          file.name + ": " + (e instanceof Error ? e.message : "Bilden kunde inte läsas."),
+        );
+      }
+      if (batch !== generation.current) return;
+    }
+    setError(errors.join(" "));
+    setPreparing(false);
+  }
+  if (visit && (visit.linkType === "shared" || !visit.participantIds.includes(userId))) return null;
+  function undo(change: PhotoChange) {
+    set((prev) => prev.filter((item) => item !== change));
+    setError("");
+  }
+  function tile(photo: VisitPhoto | undefined, change: PhotoChange | undefined, index: number) {
+    const key = photo && photoKey(photo);
+    const removed = change && "remove" in change;
     return (
-      <div className="space-y-2">
-        {showLabel || showHelpText ? (
-          <div>
-            {showLabel ? <Label htmlFor={inputId}>Bild från besöket (frivilligt)</Label> : null}
-            {showHelpText ? (
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                Lägg till eller byt din bild från besöket. Bilden komprimeras innan den sparas.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {removeExisting && existingUrl && !file ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Bilden tas bort när du sparar</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                Omdömet påverkas inte.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 shrink-0 px-2 text-xs"
-              disabled={disabled}
-              onClick={() => onRemoveExistingChange?.(false)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Ångra
-            </Button>
-          </div>
-        ) : shownUrl ? (
-          <div className="relative flex items-center gap-3 rounded-xl border border-border/70 bg-muted/20 p-2">
-            <img
-              src={shownUrl}
-              alt={file ? "Förhandsvisning av vald bild" : "Din bild från besöket"}
-              className="h-16 w-20 shrink-0 rounded-lg object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{file ? "Ny bild vald" : "Din nuvarande bild"}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                {file
-                  ? "Sparas tillsammans med dina övriga ändringar."
-                  : "Du kan välja en annan bild."}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 shrink-0 px-2 text-xs"
-              disabled={disabled}
-              onClick={() => inputRef.current?.click()}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Byt
-            </Button>
-            {allowRemoveExisting && existingUrl && !file ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="absolute -right-2 -top-2 h-8 w-8 rounded-full border border-border bg-background shadow-sm"
-                disabled={disabled}
-                aria-label="Ta bort bild"
-                onClick={() => onRemoveExistingChange?.(true)}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            ) : null}
-          </div>
+      <div key={key ?? "new" + index} className="relative min-w-0">
+        {change && !removed ? (
+          <Preview blob={change.prepared.blob} />
+        ) : photo?.url ? (
+          <img
+            className={
+              "aspect-square w-full rounded-xl object-cover " + (removed ? "opacity-40" : "")
+            }
+            src={photo.url}
+            alt={"Din bild " + (index + 1)}
+          />
         ) : (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 w-full border-dashed"
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
-          >
-            <ImagePlus className="h-4 w-4" />
-            Lägg till bild
-          </Button>
+          <div className="aspect-square rounded-xl bg-muted" />
         )}
-
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="file"
-          accept="image/*"
-          aria-label="Välj bild från besöket"
-          className="sr-only"
-          disabled={disabled}
-          onChange={(event) => {
-            const nextFile = event.target.files?.[0] ?? null;
-            if (nextFile) onRemoveExistingChange?.(false);
-            onFileChange(nextFile);
-            event.currentTarget.value = "";
-          }}
-        />
-
-        {file ? (
-          <Button
+        {change ? (
+          <button
             type="button"
-            variant="ghost"
-            className="min-h-10 px-2 text-xs text-muted-foreground"
-            disabled={disabled}
-            onClick={() => onFileChange(null)}
+            className="min-h-11 w-full text-sm font-medium"
+            disabled={locked}
+            onClick={() => undo(change)}
+            aria-label={(key ? "Ångra ändring av bild " : "Ta bort vald bild ") + (index + 1)}
           >
-            <X className="h-3.5 w-3.5" />
-            Ångra bildbyte
-          </Button>
+            {key ? (removed ? "Ångra borttagning" : "Ångra byte") : "Ta bort"}
+          </button>
+        ) : key ? (
+          <>
+            <button
+              type="button"
+              className="min-h-11 w-full text-sm font-medium"
+              disabled={locked}
+              onClick={() => pick(key)}
+              aria-label={"Byt bild " + (index + 1)}
+            >
+              Byt
+            </button>
+            {allowRemove ? (
+              <button
+                className="absolute right-0 top-0 grid size-11 place-items-center"
+                type="button"
+                aria-label={"Ta bort bild " + (index + 1)}
+                disabled={locked}
+                onClick={() => set((prev) => [...prev, { remove: key }])}
+              >
+                <X className="size-7 rounded-full bg-black/70 p-1 text-white" />
+              </button>
+            ) : null}
+          </>
         ) : null}
       </div>
     );
   }
-
   return (
-    <div className="space-y-2">
-      {showLabel || showHelpText ? (
-        <div>
-          {showLabel ? <Label htmlFor={inputId}>Foto från besöket (frivilligt)</Label> : null}
-          {showHelpText ? (
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-              Bilden beskärs inte, men komprimeras och platsmetadata tas bort innan den sparas.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {shownUrl ? (
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-muted">
-          <img
-            src={shownUrl}
-            alt={file ? "Förhandsvisning av valt besöksfoto" : "Foto från besöket"}
-            className="aspect-[4/3] w-full object-cover"
-          />
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={disabled}
-          className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/80 bg-muted/30 px-4 text-sm text-muted-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <ImagePlus className="h-6 w-6" />
-          Lägg till ett minne från besöket
-        </button>
-      )}
-
+    <div className="min-w-0 space-y-2">
       <input
-        ref={inputRef}
-        id={inputId}
+        className="hidden"
+        ref={input}
         type="file"
+        multiple
         accept="image/*"
-        aria-label="Välj foto från besöket"
-        className="sr-only"
-        disabled={disabled}
+        disabled={locked}
+        aria-label="Välj bild från besöket"
         onChange={(event) => {
-          onFileChange(event.target.files?.[0] ?? null);
+          const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
+          void choose(files);
         }}
       />
-
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 flex-1 sm:flex-none"
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-        >
-          {shownUrl ? <RotateCcw className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
-          {shownUrl ? "Välj en annan bild" : "Välj foto"}
-        </Button>
-        {file ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {count < 3 ? (
           <Button
             type="button"
-            variant="ghost"
-            className="min-h-11 flex-1 sm:flex-none"
-            disabled={disabled}
-            onClick={() => onFileChange(null)}
+            className="min-h-11"
+            variant="outline"
+            disabled={locked}
+            onClick={() => pick()}
           >
-            <X className="h-4 w-4" /> Ta bort valt foto
+            <ImagePlus className="size-4" />
+            Lägg till bilder
           </Button>
-        ) : null}
+        ) : (
+          <span className="text-sm font-medium">Dina bilder</span>
+        )}
+        <span role="status" className="text-xs text-muted-foreground">
+          {preparing
+            ? "Förbereder…"
+            : count
+              ? count + " av 3"
+              : detail
+                ? "Upp till 3"
+                : "Frivilligt · max 3"}
+        </span>
       </div>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
+          {error}
+        </p>
+      ) : null}
+      {changes.length || (!detail && own.length) ? (
+        <div className="grid grid-cols-3 gap-2">
+          {!detail &&
+            own.map((photo, i) =>
+              tile(
+                photo,
+                changes.find((t) => ("remove" in t ? t.remove : t.replace) === photoKey(photo)),
+                i,
+              ),
+            )}
+          {changes
+            .filter((t) => "prepared" in t && (detail || !t.replace))
+            .map((t, i) =>
+              tile(
+                "prepared" in t ? own.find((p) => photoKey(p) === t.replace) : undefined,
+                t,
+                i + own.length,
+              ),
+            )}
+        </div>
+      ) : null}
+      {changes.some((t) => "prepared" in t && t.replace) ? (
+        <p className="text-xs text-muted-foreground">
+          Den nya bilden visas i alla grupper där du har delat bilden.
+        </p>
+      ) : null}
+      {changes.some((t) => "remove" in t) ? (
+        <p className="text-xs text-muted-foreground">
+          När du sparar tas den markerade bilden bort överallt där den visas.
+        </p>
+      ) : null}
     </div>
   );
 }
