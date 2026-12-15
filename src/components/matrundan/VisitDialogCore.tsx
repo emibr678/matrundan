@@ -57,7 +57,7 @@ import { useVisitShareBatch } from "./useVisitShareBatch";
 import { VisitShareExperience } from "./VisitShareExperience";
 import { shareVisitToGroup } from "@/lib/matrundan/live-sharing";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
-import { OccasionPicker } from "./OccasionPicker";
+import { OccasionClassificationChoices } from "./OccasionPicker";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitDuplicatePrompt } from "./VisitDuplicatePrompt";
@@ -756,17 +756,18 @@ export function VisitDialog({
                   ) : null}
                 </div>
                 {placeNeedsOccasionClassification ? (
-                  <div className="rounded-2xl bg-secondary/40 p-4">
-                    <OccasionPicker
-                      id="visit-review-occasions"
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Typ av upplevelse</p>
+                    <p className="text-sm text-muted-foreground">
+                      {isTakeaway
+                        ? "Valfritt för hämtmat."
+                        : "Välj en eller två typer om du vill sätta betyg nu."}{" "}
+                      Valet sparas för gruppen när du lämnar betyg.
+                    </p>
+                    <OccasionClassificationChoices
                       value={reviewOccasions}
                       onChange={setReviewOccasions}
                       disabled={isBusy}
-                      description={
-                        isTakeaway
-                          ? "Valfritt – välj typ av upplevelse. Det hjälper gruppen att välja rätt matställe nästa gång."
-                          : "Välj typ av upplevelse om du vill lämna omdömet direkt. Det avgör om Atmosfär är relevant."
-                      }
                     />
                   </div>
                 ) : null}
