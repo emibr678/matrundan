@@ -70,7 +70,9 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
     await reviewDialog.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
   }
   await reviewDialog.getByLabel("Kommentar (frivilligt)").fill("Mitt eget minne från kvällen.");
-  await expect(reviewDialog.getByRole("button", { name: "Lägg till bilder", exact: true })).toBeVisible();
+  await expect(
+    reviewDialog.getByRole("button", { name: "Lägg till bilder", exact: true }),
+  ).toBeVisible();
   await reviewDialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "taco-minne.png",
     mimeType: "image/png",
