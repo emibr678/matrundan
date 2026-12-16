@@ -1,6 +1,6 @@
 -- Kompletterande skrivskyddad produktionskontroll för besöksbilder.
 -- Kör efter den ordinarie supabase/production-preflight.sql när migrationen
--- 20261215200000_multiple_visit_photos.sql har driftsatts.
+-- 20261216210000_visit_photo_storage_cleanup.sql har driftsatts.
 
 WITH function_defs AS (
   SELECT
@@ -171,19 +171,27 @@ checks(name, ok) AS (
     ),
     (
       'visit-photo:delete-policy-cleans-only-orphaned-media',
-      COALESCE(
-        (
-          SELECT lower(qual) ~ E'not[[:space:]]*\\(exists'
-            AND position('visit_media' IN qual) > 0
-            AND position('has_group_role' IN qual) > 0
-            AND position('can_delete_original_visit' IN qual) = 0
-          FROM pg_policies
-          WHERE schemaname = 'storage'
-            AND tablename = 'objects'
-            AND policyname = 'visit photos allowed delete'
-            AND cmd = 'DELETE'
-        ),
-        false
+      EXISTS (
+        SELECT FROM pg_proc p
+        WHERE p.oid = to_regprocedure('private.can_cleanup_visit_photo(text,uuid)')
+          AND p.prosecdef
+          AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+          AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
+          AND position('public.visit_media' IN p.prosrc) > 0
+          AND position('public.has_group_role' IN p.prosrc) > 0
+          AND position('public.has_membership' IN p.prosrc) > 0
+          AND position('public.group_is_active' IN p.prosrc) > 0
+          AND position('can_delete_original_visit' IN p.prosrc) = 0
+      ) AND (
+        SELECT count(*) = 2 FROM pg_policies
+        WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND position('can_cleanup_visit_photo' IN qual) > 0
+          AND position('visit-photos' IN qual) > 0
+          AND (
+            (policyname = 'visit photos allowed delete' AND cmd = 'DELETE')
+            OR (policyname = 'visit photos cleanup visibility' AND cmd = 'SELECT'
+                AND position('storage.object.delete_many' IN qual) > 0)
+          )
       )
     ),
     (

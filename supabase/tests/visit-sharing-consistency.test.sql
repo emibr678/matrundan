@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(31);
+SELECT plan(34);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
 ('39800000-0000-4000-8000-000000000001','sharing-1@example.invalid','{"full_name":"Person 1"}'::jsonb),
@@ -89,5 +89,25 @@ SELECT throws_ok($$SELECT public.get_visit_content_impact_v1('39830000-0000-4000
 RESET ROLE;
 SELECT ok(NOT has_function_privilege('anon','public.share_visit_to_group_v5(uuid,uuid,boolean,boolean,boolean)','EXECUTE'),'Anonymous mutation denied');
 SELECT ok(NOT has_function_privilege('anon','public.get_visit_content_impact_v1(uuid,uuid,uuid)','EXECUTE'),'Anonymous impact denied');
+-- Exercise the actual RLS predicates as a member without base-table access.
+-- All fixtures roll back. Never delete Storage rows directly.
+INSERT INTO storage.objects(bucket_id, name, owner)
+SELECT 'visit-photos', '39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/' || suffix,
+       uploader::uuid
+FROM (VALUES
+  ('cleanup-own.jpg','39800000-0000-4000-8000-000000000001'),
+  ('cleanup-other.jpg','39800000-0000-4000-8000-000000000002')
+) AS fixture(suffix, uploader);
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='39800000-0000-4000-8000-000000000001';
+SET LOCAL storage.operation='storage.object.list';
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name LIKE '39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-%'),0::bigint,'Orphans remain invisible to ordinary reads');
+SET LOCAL storage.operation='storage.object.delete_many';
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name='39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-own.jpg'),1::bigint,'Storage remove can select own unlinked object');
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name='39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-other.jpg'),0::bigint,'Ordinary member cannot clean a sibling uploader object');
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;
