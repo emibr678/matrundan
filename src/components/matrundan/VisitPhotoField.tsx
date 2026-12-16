@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { Visit, VisitPhoto } from "@/lib/matrundan/types";
@@ -46,6 +46,7 @@ export function VisitPhotoField({
   const input = React.useRef<HTMLInputElement>(null);
   const target = React.useRef<string | undefined>(undefined);
   const count = own.length + changes.filter((t) => "prepared" in t && !t.replace).length;
+  const showTiles = detail ? changes.length > 0 : count > 0;
   const locked = disabled || preparing;
   function pick(key?: string) {
     target.current = key;
@@ -113,12 +114,24 @@ export function VisitPhotoField({
         {change ? (
           <button
             type="button"
-            className="min-h-11 w-full text-sm font-medium"
+            className={
+              key
+                ? "min-h-11 w-full text-sm font-medium"
+                : "absolute right-0 top-0 grid size-11 place-items-center"
+            }
             disabled={locked}
             onClick={() => undo(change)}
             aria-label={(key ? "Ångra ändring av bild " : "Ta bort vald bild ") + (index + 1)}
           >
-            {key ? (removed ? "Ångra borttagning" : "Ångra byte") : "Ta bort"}
+            {key ? (
+              removed ? (
+                "Ångra borttagning"
+              ) : (
+                "Ångra byte"
+              )
+            ) : (
+              <X className="size-7 rounded-full bg-black/70 p-1 text-white" />
+            )}
           </button>
         ) : key ? (
           <>
@@ -163,37 +176,34 @@ export function VisitPhotoField({
           void choose(files);
         }}
       />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {count < 3 ? (
+      {!showTiles && count < 3 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Button
             type="button"
             className="min-h-11"
-            variant="outline"
+            variant={detail ? "ghost" : "outline"}
             disabled={locked}
             onClick={() => pick()}
           >
-            <ImagePlus className="size-4" />
-            Lägg till bilder
+            {detail ? <Plus className="size-4" /> : <ImagePlus className="size-4" />}
+            {detail ? "Lägg till bild" : "Lägg till bilder"}
           </Button>
-        ) : (
-          <span className="text-sm font-medium">Dina bilder</span>
-        )}
+          {!detail && !preparing ? (
+            <span className="text-xs text-muted-foreground">Frivilligt · max 3</span>
+          ) : null}
+        </div>
+      ) : null}
+      {preparing ? (
         <span role="status" className="text-xs text-muted-foreground">
-          {preparing
-            ? "Förbereder…"
-            : count
-              ? count + " av 3"
-              : detail
-                ? "Upp till 3"
-                : "Frivilligt · max 3"}
+          Förbereder…
         </span>
-      </div>
+      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
           {error}
         </p>
       ) : null}
-      {changes.length || (!detail && own.length) ? (
+      {showTiles ? (
         <div className="grid grid-cols-3 gap-2">
           {!detail &&
             own.map((photo, i) =>
@@ -212,6 +222,17 @@ export function VisitPhotoField({
                 i + own.length,
               ),
             )}
+          {count < 3 ? (
+            <button
+              type="button"
+              aria-label="Lägg till fler bilder"
+              disabled={locked}
+              onClick={() => pick()}
+              className="grid aspect-square w-full self-start place-items-center rounded-xl border-2 border-dashed border-muted-foreground/50 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+            >
+              <Plus className="size-6" />
+            </button>
+          ) : null}
         </div>
       ) : null}
       {changes.some((t) => "prepared" in t && t.replace) ? (

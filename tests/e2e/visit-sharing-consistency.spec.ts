@@ -392,6 +392,27 @@ async function openShareDialog(page: Page, ownHasPhoto: boolean, unclassified: s
   return shareDialog;
 }
 
+test("lägg till en tredje bild och frigör en plats med krysset", async ({ page }) => {
+  await seedSession(page);
+  await mockLive(page, false);
+  await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
+  const dialog = page.getByRole("dialog").first();
+  const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+  const pick = async (label: string, names: string[]) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(label).click()]);
+    await chooser.setFiles(names.map((name) => ({ name, mimeType: "image/png", buffer: PNG_1PX })));
+  };
+  const more = "Lägg till fler bilder";
+  await pick("Lägg till bild", ["a.png", "b.png"]);
+  await expect(button("Ta bort vald bild 2")).toBeVisible();
+  await pick(more, ["c.png"]);
+  await expect(button("Ta bort vald bild 3")).toBeVisible();
+  await expect(button(more)).toHaveCount(0);
+  await button("Ta bort vald bild 2").click();
+  await expect(button(more)).toBeVisible();
+  await expect(dialog.getByAltText("Vald bild", { exact: true })).toHaveCount(2);
+});
+
 test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await seedSession(page);
@@ -416,7 +437,9 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   });
   await expect(declineButton).toBeVisible();
   await expect(shareButton).toBeVisible();
-  await expect(visitDialog.getByRole("button", { name: "Lägg till din bild" })).toBeVisible();
+  await expect(
+    visitDialog.getByRole("button", { name: "Lägg till bild", exact: true }),
+  ).toBeVisible();
 
   const participantHeading = visitDialog.getByRole("heading", { name: "Deltagare" });
   const reviewsHeading = visitDialog.getByRole("heading", { name: "Gruppens omdömen" });
@@ -494,7 +517,7 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
   await expect(dialog).toBeVisible();
 
   await dialog.getByLabel("Kommentar (frivilligt)").fill("Kvällens favorit.");
-  await dialog.getByLabel("Välj foto från besöket").setInputFiles({
+  await dialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "middag.png",
     mimeType: "image/png",
     buffer: PNG_1PX,

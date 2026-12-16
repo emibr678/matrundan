@@ -118,6 +118,8 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
   const [replaceKey, setReplaceKey] = React.useState<string>();
   const [selectedPhoto, setSelectedPhoto] = React.useState<VisitPhoto>();
   const galleryRef = React.useRef<HTMLDivElement>(null);
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = React.useState(0);
   const viewerRef = React.useRef<HTMLDivElement>(null);
   const [busy, setBusy] = React.useState(false);
   const [viewerOpen, setViewerOpen] = React.useState(false);
@@ -158,6 +160,32 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [viewerIndex, viewerOpen]);
+
+  const showStrip = galleryPhotos.length > 3;
+  function syncGallery() {
+    const gallery = galleryRef.current;
+    const second = gallery?.children.item(1) as HTMLElement | null;
+    const first = gallery?.children.item(0) as HTMLElement | null;
+    if (!first || !second || !gallery) return;
+    const step = second.offsetLeft - first.offsetLeft;
+    if (step > 0)
+      setActiveIndex(
+        Math.max(0, Math.min(gallery.children.length - 1, Math.round(gallery.scrollLeft / step))),
+      );
+  }
+  React.useEffect(() => {
+    if (showStrip) syncGallery();
+  }, [showStrip, galleryPhotos.length, visit.id]);
+  React.useEffect(() => {
+    const strip = stripRef.current;
+    const item = strip?.children.item(activeIndex) as HTMLElement | null;
+    if (!strip || !item) return;
+    const left = item.offsetLeft;
+    const right = left + item.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (right > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = right - strip.clientWidth;
+  }, [activeIndex, showStrip]);
 
   if (photos.length === 0 && !canContribute) return null;
 
@@ -202,13 +230,14 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
     <section aria-labelledby={`visit-photos-${visit.id}`} className="min-w-0">
       <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
         <h3 id={`visit-photos-${visit.id}`} className="text-sm font-medium">
-          {galleryPhotos.length <= 1 ? "Bild från besöket" : "Bilder från besöket"}
+          {galleryPhotos.length === 1 ? "Bild från besöket" : "Bilder från besöket"}
         </h3>
       </div>
       {galleryPhotos.length > 0 ? (
         <div className="min-w-0">
           <div
             ref={galleryRef}
+            onScroll={showStrip ? syncGallery : undefined}
             className={
               galleryPhotos.length > 1
                 ? "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
@@ -301,11 +330,44 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
               );
             })}
           </div>
+          {showStrip ? (
+            <div
+              ref={stripRef}
+              role="group"
+              aria-label="Välj bild från besöket"
+              className="relative flex gap-1 overflow-x-auto py-1"
+            >
+              {galleryPhotos.map((photo, index) => (
+                <button
+                  key={photoKey(photo)}
+                  type="button"
+                  aria-label={`Visa bild ${index + 1} från ${photoOwner(visit, photo, memberById).name}`}
+                  aria-current={activeIndex === index ? "true" : undefined}
+                  className="size-11 shrink-0 rounded-xl border-2 border-transparent p-0.5 aria-current:border-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => {
+                    const gallery = galleryRef.current;
+                    const first = gallery?.children.item(0) as HTMLElement | null;
+                    const item = gallery?.children.item(index) as HTMLElement | null;
+                    if (gallery && item && first)
+                      gallery.scrollLeft = item.offsetLeft - first.offsetLeft;
+                  }}
+                >
+                  {photo.url ? (
+                    <img alt="" src={photo.url} className="size-full rounded-lg object-cover" />
+                  ) : (
+                    <span className="grid size-full place-items-center rounded-lg bg-muted text-xs">
+                      {index + 1}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       {canContribute ? (
-        <div className="mt-2 space-y-2">
+        <div className="space-y-2">
           <VisitPhotoField
             detail
             draft={draft}
