@@ -5,8 +5,8 @@ import type { AppState, Role, Visit, VisitPhoto } from "./types";
 
 export const VISIT_PHOTO_BUCKET = "visit-photos";
 export const VISIT_PHOTO_MAX_INPUT_BYTES = 15 * 1024 * 1024;
-export const VISIT_PHOTO_MAX_EDGE = 1600;
-export const VISIT_PHOTO_TARGET_BYTES = 700 * 1024;
+export const VISIT_PHOTO_MAX_EDGE = 2048;
+export const VISIT_PHOTO_TARGET_BYTES = 350 * 1024;
 export const VISIT_PHOTO_MAX_STORED_BYTES = 1_500_000;
 
 export interface PreparedVisitPhoto {
@@ -224,8 +224,10 @@ export async function prepareVisitPhoto(file: File): Promise<PreparedVisitPhoto>
       }
     }
 
-    width = Math.max(1, Math.round(width * 0.82));
-    height = Math.max(1, Math.round(height * 0.82));
+    if (sizeAttempt < 3) {
+      width = Math.max(1, Math.round(width * 0.82));
+      height = Math.max(1, Math.round(height * 0.82));
+    }
   }
 
   if (!lastBlob || lastBlob.size > VISIT_PHOTO_MAX_STORED_BYTES) {

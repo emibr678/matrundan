@@ -294,6 +294,11 @@ Produktionsvakten för `visit-photos` är:
 Klienten får komprimera och validera för UX, men Storage-reglerna är den
 säkerhetsmässiga sanningen.
 
+Nya besöksbilder komprimeras lokalt till JPEG, med högst 2 048 px på längsta
+sidan och ett adaptivt mål på 350 KiB per bild. Mindre original skalas inte upp.
+Målet är inte en hård gräns; den befintliga lagringsgränsen på 1,5 MB gäller
+fortsatt. Befintliga bilder komprimeras inte om.
+
 Ett kanoniskt besök kan bära flera privata mediaobjekt i sin **ursprungsgrupp**,
 men högst **tre aktiva bilder per faktisk identifierad deltagare**. Den databasmässiga
 unikheten är därför `(visit_id, group_id, uploaded_by, slot)`. Varje mediaobjekt har

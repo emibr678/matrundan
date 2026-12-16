@@ -6,6 +6,10 @@ import {
   getOwnVisitPhoto,
   getVisitPhotos,
   representativeVisitPhoto,
+  VISIT_PHOTO_MAX_EDGE,
+  VISIT_PHOTO_TARGET_BYTES,
+  VISIT_PHOTO_MAX_INPUT_BYTES,
+  VISIT_PHOTO_MAX_STORED_BYTES,
 } from "./visit-photo";
 
 const photoByMemberOne = {
@@ -112,4 +116,11 @@ describe("behörighet för besöksbilder", () => {
     expect(canManageVisitPhoto(originalVisit, "admin-1", "admin", false)).toBe(true);
     expect(canManageVisitPhoto(originalVisit, "member-3", "medlem", false)).toBe(false);
   });
+});
+
+test("besöksbilder använder beslutad JPEG-profil med oförändrade storleksgränser", () => {
+  expect(VISIT_PHOTO_MAX_EDGE).toBe(2048);
+  expect(VISIT_PHOTO_TARGET_BYTES).toBe(350 * 1024);
+  expect(VISIT_PHOTO_MAX_INPUT_BYTES).toBe(15 * 1024 * 1024);
+  expect(VISIT_PHOTO_MAX_STORED_BYTES).toBe(1_500_000);
 });
