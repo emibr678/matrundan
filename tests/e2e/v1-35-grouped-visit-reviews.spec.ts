@@ -118,14 +118,10 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await expectNoLocatorOverflow(editReviewDialog, "Redigera omdöme med befintlig bild");
 
   await editReviewDialog.getByRole("button", { name: "Ta bort bild 1", exact: true }).click();
-  await expect(
-    editReviewDialog.getByText("När du sparar tas den markerade bilden bort överallt där den visas.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" }),
-  ).toBeVisible();
+  const removalMessage = "När du sparar tas den markerade bilden bort överallt där den visas.";
+  await expect(editReviewDialog.getByText(removalMessage, { exact: true })).toBeVisible();
+  const undoRemoval = editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" });
+  await expect(undoRemoval).toBeVisible();
   await editReviewDialog.getByRole("button", { name: "Avbryt" }).click();
 
   await expect(visitDialog.getByAltText("Bild från Alex")).toBeVisible();
