@@ -1,6 +1,7 @@
 import { APP_ENVIRONMENT, type AppEnvironment } from "./app-environment";
 import { environmentForRequestUrl } from "./observability";
 import { EXAMPLE_SESSION_KEY } from "./matrundan/demo-state";
+import photoCompressionReview from "./photo-compression-review.html?raw";
 
 // A separate document gives the real app its own viewport without changing
 // AppShell, responsive breakpoints, authentication or production navigation.
@@ -21,12 +22,17 @@ export function handleUxReviewRequest(
   }
 
   const nonce = crypto.randomUUID();
-  return new Response(reviewDocument(nonce), {
+  // Temporary local/staging-only experiment for #522. Remove before merge.
+  const photoTest = new URL(request.url).searchParams.get("bildtest") === "1";
+  const document = photoTest
+    ? photoCompressionReview.replace("__PHOTO_TEST_NONCE__", nonce)
+    : reviewDocument(nonce);
+  return new Response(document, {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "x-robots-tag": "noindex, nofollow",
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-src 'self'; ${photoTest ? "img-src blob:; " : ""}frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
       "referrer-policy": "same-origin",
     },
   });

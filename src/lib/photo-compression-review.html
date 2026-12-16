@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Bildtest · Matrundan</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f1e7;color:#382b23;font:16px/1.5 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:16px}h1{font:700 29px/1.2 Georgia,serif;margin:8px 0}p{margin:8px 0 16px}.muted{color:#695f56;font-size:14px}.panel{background:#fffcf6;border:1px solid #ded5c7;border-radius:16px;padding:14px;margin:12px 0}button,select,input{font:inherit;max-width:100%}button,select{min-height:44px;border:1px solid #b9a898;border-radius:10px;padding:8px 12px;color:inherit;background:#fffcf6}button{cursor:pointer}button[aria-pressed=true]{background:#a94e31;color:white;border-color:#a94e31}button:disabled,input:disabled{opacity:.5;cursor:default}input[type=file]{width:100%;margin:8px 0}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #a94e31;outline-offset:3px}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.viewer{max-width:720px;margin:auto;overflow:auto;background:#292522;border-radius:12px;min-height:80px;text-align:center}.viewer img{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;margin:auto}.viewer[data-view=detail] img{width:auto;max-width:none;max-height:none;object-fit:initial;margin:0}.viewer[data-view=detail]{max-height:68vh;text-align:left}.metrics{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #ded5c7;white-space:nowrap}th{font-weight:600}output{display:block;overflow-wrap:anywhere}a{color:#93472d}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<div class="muted">Matrundan · Tillfälligt komprimeringsprov</div>
+<h1>Jämför bildkvalitet</h1>
+<p>Välj ett kameraoriginal. Fem varianter skapas i din webbläsare. Inga bilder laddas upp eller sparas. Jämför först utan facit.</p>
+<section class="panel"><label for="photo"><strong>Välj originalbild</strong></label><input id="photo" type="file" accept="image/*"><output id="status" aria-live="polite">Ingen bild vald.</output><div class="muted" id="original"></div></section>
+<section id="comparison" class="panel" hidden>
+<div class="controls" id="choices" aria-label="Välj bildvariant"></div>
+<div class="controls"><button id="normal" aria-pressed="true">Normal visning</button><button id="detail" aria-pressed="false">Detalj (1:1)</button></div>
+<div class="viewer" id="viewer" data-view="normal" tabindex="0" aria-label="Bildjämförelse, rulla för detalj"><img id="image" alt="Vald bildvariant"></div>
+<p class="muted">Normal visning efterliknar bildvisarens storlek i appen. Detalj visar bildpixlar i CSS-pixlar; rulla i bilden för att granska olika delar. Byt variant med knapparna ovan.</p>
+<button id="reveal" aria-expanded="false" aria-controls="result">Visa facit</button>
+<div id="result" hidden><p>Jämför faktisk storlek, upplösning och tid. Målet är inte en garanterad filstorlek.</p><div class="metrics"><table><thead><tr><th>Variant</th><th>Mål</th><th>Faktiskt</th><th>Upplösning</th><th>Tid</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+</section>
+<p class="muted">JPEG, samma kvalitetssteg som Matrundan. Testet sparar inte dina val. Öppna på mobil och dator för att jämföra samma original.</p>
+</main>
+<script nonce="__PHOTO_TEST_NONCE__">
+"use strict";
+const profiles=[{edge:1600,target:700},{edge:1600,target:500},{edge:1600,target:350},{edge:1600,target:200},{edge:2048,target:350}];
+const MAX_INPUT=15*1024*1024,MAX_STORED=1500000;
+const $=id=>document.getElementById(id);
+const input=$("photo"),status=$("status"),original=$("original"),comparison=$("comparison"),viewer=$("viewer"),img=$("image"),choices=$("choices"),rows=$("rows"),reveal=$("reveal"),result=$("result");
+let variants=[],selected=0,busy=false;
+const kib=n=>(n/1024).toLocaleString("sv-SE",{maximumFractionDigits:1})+" KiB";
+function loadImage(file){return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),image=new Image();image.onload=()=>{URL.revokeObjectURL(url);resolve(image)};image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Bilden kunde inte läsas. Välj en annan bild."))};image.src=url})}
+function canvasBlob(canvas,quality){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Bilden kunde inte komprimeras.")),"image/jpeg",quality))}
+// Mirrors prepareVisitPhoto in visit-photo.ts: only edge and target vary.
+async function prepare(image,profile){const scale=Math.min(1,profile.edge/Math.max(image.naturalWidth,image.naturalHeight));let width=Math.max(1,Math.round(image.naturalWidth*scale)),height=Math.max(1,Math.round(image.naturalHeight*scale)),last=null;for(let attempt=0;attempt<4;attempt++){const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Bilden kunde inte bearbetas.");ctx.drawImage(image,0,0,width,height);for(const quality of [.86,.76,.66,.56]){const blob=await canvasBlob(canvas,quality);last={blob,width,height,quality};if(blob.size<=profile.target*1024){canvas.width=canvas.height=1;return last}}canvas.width=canvas.height=1;width=Math.max(1,Math.round(width*.82));height=Math.max(1,Math.round(height*.82))}if(!last||last.blob.size>MAX_STORED)throw new Error("Bilden kunde inte komprimeras tillräckligt.");return last}
+function clear(){img.removeAttribute("src");for(const v of variants)URL.revokeObjectURL(v.url);variants=[];choices.replaceChildren();rows.replaceChildren();comparison.hidden=true;result.hidden=true;reveal.textContent="Visa facit";reveal.setAttribute("aria-expanded","false");setView(false)}
+function show(i){selected=i;const v=variants[i];if(!v)return;img.src=v.url;img.alt="Bildvariant "+v.label;for(const [n,b] of Array.from(choices.children).entries())b.setAttribute("aria-pressed",String(n===selected))}
+function setView(detail){viewer.dataset.view=detail?"detail":"normal";$("normal").setAttribute("aria-pressed",String(!detail));$("detail").setAttribute("aria-pressed",String(detail));viewer.scrollTo(0,0)}
+$("normal").onclick=()=>setView(false);$("detail").onclick=()=>setView(true);reveal.onclick=()=>{result.hidden=!result.hidden;reveal.setAttribute("aria-expanded",String(!result.hidden));reveal.textContent=result.hidden?"Visa facit":"Dölj facit"};
+input.addEventListener("change",async()=>{if(busy)return;const file=input.files?.[0];clear();original.textContent="";if(!file){status.textContent="Ingen bild vald.";return}busy=true;input.disabled=true;const created=[];try{original.textContent="Mottagen fil: "+kib(file.size);if(!file.type.startsWith("image/"))throw new Error("Välj en bildfil.");if(file.size>MAX_INPUT)throw new Error("Bilden överskrider appens nuvarande gräns på 15 MiB. Testa en annan originalbild och notera att denna nekades.");status.textContent="Läser originalbilden…";const image=await loadImage(file);if(!image.naturalWidth||!image.naturalHeight)throw new Error("Bilden saknar giltiga dimensioner.");original.textContent="Original: "+image.naturalWidth+" × "+image.naturalHeight+" px · "+kib(file.size);for(const [i,p] of profiles.entries()){status.textContent="Komprimerar variant "+(i+1)+" av "+profiles.length+"…";const start=performance.now();const value=await prepare(image,p);created.push({...value,profile:p,ms:performance.now()-start,url:URL.createObjectURL(value.blob)})}for(let i=created.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[created[i],created[j]]=[created[j],created[i]]}variants=created.map((v,i)=>({...v,label:String.fromCharCode(65+i)}));for(const [i,v] of variants.entries()){const button=document.createElement("button");button.textContent=v.label;button.setAttribute("aria-label","Bildvariant "+v.label);button.onclick=()=>show(i);choices.append(button);const row=document.createElement("tr");for(const val of [v.label,v.profile.edge+" px / "+v.profile.target+" KiB"+(v.profile.target===700?" (idag)":""),kib(v.blob.size),v.width+" × "+v.height,Math.round(v.ms)+" ms"]){const td=document.createElement("td");td.textContent=val;row.append(td)}rows.append(row)}comparison.hidden=false;show(0);status.textContent="Fem varianter klara. Välj A–E och jämför."}catch(error){for(const v of created)URL.revokeObjectURL(v.url);status.textContent=error instanceof Error?error.message:"Testet misslyckades."}finally{busy=false;input.disabled=false;input.value=""}});
+</script></body></html>
