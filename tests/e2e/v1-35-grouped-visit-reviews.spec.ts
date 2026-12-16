@@ -123,7 +123,9 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
       exact: true,
     }),
   ).toBeVisible();
-  await expect(editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" })).toBeVisible();
+  await expect(
+    editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" }),
+  ).toBeVisible();
   await editReviewDialog.getByRole("button", { name: "Avbryt" }).click();
 
   await expect(visitDialog.getByAltText("Bild från Alex")).toBeVisible();
