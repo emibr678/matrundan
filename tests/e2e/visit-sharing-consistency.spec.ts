@@ -11,6 +11,8 @@ const TARGET_GROUP_ID = "44444444-4444-4444-8444-444444444444";
 const SECOND_TARGET_GROUP_ID = "77777777-7777-4777-8777-777777777777";
 const PLACE_ID = "55555555-5555-4555-8555-555555555555";
 const VISIT_ID = "66666666-6666-4666-8666-666666666666";
+const PHOTO_REVISION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const PHOTO_TOKEN = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const PNG_1PX = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGP4z8DAwMAAAAYAAeIhvDMAAAAASUVORK5CYII=",
   "base64",
@@ -318,6 +320,9 @@ async function mockLive(
             ownHasComment: true,
             ownCommentShared: false,
             ownHasPhoto,
+            ownPhotos: ownHasPhoto
+              ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
+              : [],
             ownPhotoShared: false,
             sharedVisitsCountForProgression: true,
           },
@@ -342,6 +347,9 @@ async function mockLive(
             ownHasComment: true,
             ownCommentShared: false,
             ownHasPhoto,
+            ownPhotos: ownHasPhoto
+              ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
+              : [],
             ownPhotoShared: false,
             sharedVisitsCountForProgression: false,
           },
@@ -482,6 +490,12 @@ test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, test
   const commentSwitch = shareDialog.getByRole("switch", { name: "Dela min kommentar" });
   await expect(photoSwitch).toBeVisible();
   await expect(photoSwitch).toBeChecked();
+  const photoChoice = shareDialog.getByRole("button", { name: "Dela bild 1", exact: true });
+  await expect(photoChoice).toHaveAttribute("aria-pressed", "true");
+  await photoChoice.click();
+  await expect(photoChoice).toHaveAttribute("aria-pressed", "false");
+  await photoChoice.click();
+  await expect(photoChoice).toHaveAttribute("aria-pressed", "true");
   await expect(commentSwitch).toBeChecked();
   await expect(shareDialog.getByText("Stället läggs till", { exact: true })).toBeVisible();
   await expect(
@@ -570,10 +584,12 @@ for (const saveExperience of [false, true]) {
       const body = route.request().postDataJSON();
       expect(body._visit_id).toBe(VISIT_ID);
       expect(body._confirmed_occasions).toEqual(
-        body._target_group_id === TARGET_GROUP_ID && saveExperience ? ["avslappnat"] : undefined,
+        body._target_group_id === TARGET_GROUP_ID && saveExperience ? ["avslappnat"] : null,
       );
       expect(body._share_own_comment).toBe(true);
-      expect(body._share_own_photo).toBe(true);
+      expect(new URL(route.request().url()).pathname).toContain("/share_visit_to_group_v7");
+      expect(body._revisions).toEqual([PHOTO_REVISION]);
+      expect(body._share_own_photo).toBeUndefined();
       writes.push(body._target_group_id);
       await route.fulfill({
         status: body._target_group_id === TARGET_GROUP_ID && fail ? 400 : 200,

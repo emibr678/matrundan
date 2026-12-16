@@ -70,17 +70,17 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
     await reviewDialog.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
   }
   await reviewDialog.getByLabel("Kommentar (frivilligt)").fill("Mitt eget minne från kvällen.");
-  await expect(reviewDialog.getByRole("button", { name: "Lägg till bild" })).toBeVisible();
+  await expect(reviewDialog.getByRole("button", { name: "Lägg till bilder", exact: true })).toBeVisible();
   await reviewDialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "taco-minne.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
   });
-  await expect(reviewDialog.getByText("Ny bild vald", { exact: true })).toBeVisible();
+  await expect(reviewDialog.getByAltText("Vald bild", { exact: true })).toBeVisible();
   await expectNoLocatorOverflow(reviewDialog, "Ditt omdöme med bildfält");
   await reviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
 
-  await expect(page.getByText("Ditt omdöme och din bild är tillagda.")).toBeVisible();
+  await expect(page.getByText("Ditt omdöme är tillagt.")).toBeVisible();
   await expect(
     reviewSection.getByText("4 av 4 deltagare i gruppen har lämnat omdöme"),
   ).toBeVisible();
@@ -113,34 +113,34 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   let editReviewDialog = page.getByRole("dialog", {
     name: "Redigera ditt omdöme",
   });
-  await expect(editReviewDialog.getByAltText("Din bild från besöket")).toBeVisible();
-  await expect(editReviewDialog.getByText("Din nuvarande bild", { exact: true })).toBeVisible();
+  await expect(editReviewDialog.getByAltText("Din bild 1", { exact: true })).toBeVisible();
+  await expect(editReviewDialog.getByRole("button", { name: "Byt bild 1" })).toBeVisible();
   await expectNoLocatorOverflow(editReviewDialog, "Redigera omdöme med befintlig bild");
 
-  await editReviewDialog.getByRole("button", { name: "Ta bort bild" }).click();
+  await editReviewDialog.getByRole("button", { name: "Ta bort bild 1", exact: true }).click();
   await expect(
-    editReviewDialog.getByText("Bilden tas bort när du sparar", {
+    editReviewDialog.getByText("När du sparar tas den markerade bilden bort överallt där den visas.", {
       exact: true,
     }),
   ).toBeVisible();
-  await expect(editReviewDialog.getByRole("button", { name: "Ångra" })).toBeVisible();
+  await expect(editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" })).toBeVisible();
   await editReviewDialog.getByRole("button", { name: "Avbryt" }).click();
 
   await expect(visitDialog.getByAltText("Bild från Alex")).toBeVisible();
 
   await editReviewButton.click();
   editReviewDialog = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
-  await editReviewDialog.getByRole("button", { name: "Ta bort bild" }).click();
-  await editReviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
+  await editReviewDialog.getByRole("button", { name: "Ta bort bild 1", exact: true }).click();
+  await editReviewDialog.getByRole("button", { name: "Spara bilder", exact: true }).click();
 
-  await expect(page.getByText("Ditt omdöme är uppdaterat och bilden borttagen.")).toBeVisible();
+  await expect(page.getByText("Bildändringarna är sparade.")).toBeVisible();
   await expect(visitDialog.getByAltText("Bild från Alex")).toHaveCount(0);
   const addPhotoButton = visitDialog.getByRole("button", {
-    name: "Lägg till din bild",
+    name: "Lägg till bild",
+    exact: true,
   });
   await expect(addPhotoButton).toBeVisible();
-  await expect(addPhotoButton).toHaveClass(/h-8/);
-  await expect(addPhotoButton).not.toHaveClass(/min-h-11/);
+  await expect(addPhotoButton).toHaveClass(/min-h-11/);
   await expect(addPhotoButton).not.toHaveClass(/border-dashed/);
 
   await expectNoLocatorOverflow(visitDialog, "kompletterat fleromdömesscenario");

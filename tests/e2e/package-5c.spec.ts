@@ -27,12 +27,12 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
   const visitDialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(visitDialog).toBeVisible();
-  await visitDialog.getByLabel("Välj foto från besöket").setInputFiles({
+  await visitDialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "fredagsfika.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
   });
-  await expect(visitDialog.getByAltText("Förhandsvisning av valt besöksfoto")).toBeVisible();
+  await expect(visitDialog.getByAltText("Vald bild")).toBeVisible();
   const save = visitDialog.getByRole("button", { name: "Spara besök" });
   await expect(save).toBeEnabled();
   const comment = visitDialog.getByLabel("Kommentar (frivilligt)");
@@ -45,7 +45,7 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await visitDialog.getByRole("button", { name: "Rensa betyg" }).click();
   await expect(save).toBeEnabled();
   await expect(comment).toHaveValue("En fin kväll");
-  await expect(visitDialog.getByAltText("Förhandsvisning av valt besöksfoto")).toBeVisible();
+  await expect(visitDialog.getByAltText("Vald bild")).toBeVisible();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
     await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
   }
@@ -76,5 +76,5 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await expect(confirmDelete.getByText(/Det går inte att ångra/)).toBeVisible();
   await confirmDelete.getByRole("button", { name: "Ta bort bild" }).click();
   await expect(page.getByAltText(/Bild från/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Lägg till din bild" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lägg till bild", exact: true })).toBeVisible();
 });
