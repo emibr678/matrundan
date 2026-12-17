@@ -26,7 +26,7 @@ function VisitThumbnail({
     return (
       <span
         aria-hidden="true"
-        className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-2xl"
+        className="grid size-14 shrink-0 place-items-center rounded-xl bg-secondary text-2xl"
       >
         {resolvePlaceSymbol(place)}
       </span>
@@ -34,7 +34,7 @@ function VisitThumbnail({
   }
   return (
     <span
-      className={featured ? "relative size-28 shrink-0 sm:size-36" : "relative size-12 shrink-0"}
+      className={featured ? "relative size-16 shrink-0 sm:size-20" : "relative size-14 shrink-0"}
     >
       <img
         alt=""
@@ -61,7 +61,7 @@ function VisitPeople({ visit }: { visit: Visit }) {
       });
   const external = visit.externalParticipantCount ?? 0;
   return people.length || external ? (
-    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs">
       {people.slice(0, 2).map((person) => (
         <span key={person.id} className="inline-flex max-w-full items-center gap-1 min-w-0">
           <MemberAvatar member={person} size={20} />
@@ -85,10 +85,11 @@ function VisitQuote({ visit, place }: { visit: Visit; place: Place }) {
       to="/besok"
       search={{ visit: visit.id, review: quote.id }}
       aria-label={`Öppna omdömet från ${author.name} om ${place.name}`}
-      className="relative mt-3 block border-l-2 border-primary/40 pl-3 text-sm [overflow-wrap:anywhere] hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative mt-2 block border-l-2 border-primary/40 pl-3 text-sm [overflow-wrap:anywhere] hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="block text-xs font-semibold text-muted-foreground">{author.name}</span>
-      <span className="line-clamp-3">{quote.text}</span>
+      <span className="line-clamp-2">
+        <strong className="font-medium">{author.name}</strong> · <span>{quote.text}</span>
+      </span>
     </Link>
   ) : quote ? (
     <p className="mt-2 line-clamp-2 text-sm [overflow-wrap:anywhere]">”{quote.text}”</p>
@@ -123,47 +124,35 @@ export function RecentVisits() {
           const date = formatRecentDate(visit.date);
           return (
             <article key={visit.id} className="relative px-4 py-3 hover:bg-accent/35">
-              <div
-                className={
-                  featured
-                    ? "grid grid-cols-[auto_minmax(0,1fr)_1rem] items-center gap-x-3 gap-y-2 [&>span]:row-start-2"
-                    : "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 [&>span]:row-span-2 [&>svg]:row-span-2"
-                }
-              >
-                <VisitThumbnail visit={visit} place={place} featured={featured} />
-                <h3
-                  className={
-                    featured
-                      ? "col-span-2 col-start-1 row-start-1 font-display text-xl font-semibold leading-tight [overflow-wrap:anywhere]"
-                      : "col-start-2 row-start-1 min-w-0 self-end line-clamp-2 font-medium [overflow-wrap:anywhere]"
-                  }
-                >
-                  <Link
-                    to="/besok"
-                    search={{ visit: visit.id }}
-                    aria-label={`Öppna besöket på ${place.name} · ${date}`}
-                    className="after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                  >
-                    {place.name}
-                  </Link>
-                </h3>
+              <div className="grid grid-cols-[4rem_minmax(0,1fr)_1rem] items-center gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)_1rem]">
                 <div
-                  className={
-                    featured
-                      ? "col-span-2 col-start-2 row-start-2 min-w-0"
-                      : "col-start-2 row-start-2 min-w-0 self-start"
-                  }
+                  className={featured ? "flex justify-center self-start" : "flex justify-center"}
                 >
-                  <p className="text-xs text-muted-foreground">
+                  <VisitThumbnail visit={visit} place={place} featured={featured} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-display font-semibold leading-tight [overflow-wrap:anywhere]">
+                    <Link
+                      to="/besok"
+                      search={{ visit: visit.id }}
+                      aria-label={`Öppna besöket på ${place.name} · ${date}`}
+                      className="after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    >
+                      {place.name}
+                    </Link>
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {date} <span className="inline-block">· {formatVisitContext(visit)}</span>
                   </p>
-                  {featured && visitHasScore(visit) && visit.overall > 0 && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-sm">
-                      <Star aria-hidden="true" className="size-3.5 fill-mustard" />
-                      {formatRating(visit.overall)} av 5
-                    </span>
-                  )}
-                  {featured && <VisitPeople visit={visit} />}
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+                    {featured && visitHasScore(visit) && visit.overall > 0 && (
+                      <span className="inline-flex items-center gap-1 text-xs">
+                        <Star aria-hidden="true" className="size-3.5 fill-mustard" />
+                        {formatRating(visit.overall)} av 5
+                      </span>
+                    )}
+                    {featured && <VisitPeople visit={visit} />}
+                  </div>
                 </div>
                 <ChevronRight
                   aria-hidden="true"
