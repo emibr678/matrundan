@@ -75,7 +75,7 @@ test("fånga nästa stopp och mjuk kö", async ({ page }, testInfo) => {
   await resetDemo(page);
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
-  await expect(selected.getByText("Nästa stopp", { exact: true })).toBeVisible();
+  await expect(selected.getByText("Nästa stopp", { exact: true })).toHaveClass("sr-only");
   await expect(page.getByText("2 på tur", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("1 av 3");
   await expect(page.getByRole("button", { name: /Nästa ställe:/ })).toBeVisible();
@@ -90,9 +90,7 @@ test("fånga nästa stopp och mjuk kö", async ({ page }, testInfo) => {
     .filter({ has: page.getByRole("heading", { name: "Rundans Bistro", exact: true }) });
   await expect(queued.getByText("På tur", { exact: true })).toBeVisible();
   await expect(queued.getByText("Efter Gröna Terrassen", { exact: true })).toBeVisible();
-  await expect(
-    queued.getByText("Rundans Bistro står näst på tur.", { exact: true }),
-  ).toBeVisible();
+  await expect(queued).not.toContainText("står näst på tur");
   await expect(queued.getByRole("button", { name: "Gör till nästa stopp" })).toBeVisible();
   await expect(queued.getByText(/Jag vill hit|Flest vill hit|Till stället/)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

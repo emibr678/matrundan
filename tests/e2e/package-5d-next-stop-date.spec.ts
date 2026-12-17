@@ -70,7 +70,7 @@ test("exempelgruppen visar ett nästa stopp och två ställen på tur", async ({
   await resetDemo(page);
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
-  await expect(selected.getByText("Nästa stopp", { exact: true })).toBeVisible();
+  await expect(selected.getByText("Nästa stopp", { exact: true })).toHaveClass("sr-only");
   await expect(selected.getByRole("heading", { name: "Gröna Terrassen" })).toBeVisible();
   await expect(page.getByText("2 på tur", { exact: true })).toBeVisible();
   await expect(

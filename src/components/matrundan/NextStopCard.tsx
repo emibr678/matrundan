@@ -521,21 +521,6 @@ export function NextStopCard({
           })}
         </div>
 
-        {activeCarouselIndex > 0 ? (
-          <CarouselArrow
-            direction="previous"
-            placeName={carouselItems[activeCarouselIndex - 1]?.place.name}
-            onClick={() => changeCarouselIndex(activeCarouselIndex - 1)}
-          />
-        ) : null}
-        {activeCarouselIndex < carouselItems.length - 1 ? (
-          <CarouselArrow
-            direction="next"
-            placeName={carouselItems[activeCarouselIndex + 1]?.place.name}
-            onClick={() => changeCarouselIndex(activeCarouselIndex + 1)}
-          />
-        ) : null}
-
         {carouselItems.length > 1 ? (
           <NextStopCarouselControls
             items={carouselItems}
@@ -651,10 +636,8 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
       className="bg-gradient-to-br from-primary/85 to-primary px-4 py-3 text-primary-foreground"
     >
       <div className="pr-9">
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="rounded-full bg-primary-foreground/15 px-2 py-1 font-medium">
-            Nästa stopp
-          </span>
+        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
+          <span className="sr-only">Nästa stopp</span>
           <span className="opacity-80">{CATEGORY_LABEL[item.place.category]}</span>
         </div>
         <Link
@@ -803,7 +786,7 @@ function AlternativeProposalCard({
     >
       <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-4 py-3">
         <div className="pr-9">
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-primary">
               På tur
             </span>
@@ -859,9 +842,8 @@ function AlternativeProposalCard({
           <CornerDownRight className="h-4 w-4" />
         </span>
         <span className="min-w-0">
-          <span className="block text-sm font-medium">Efter {previousPlaceName}</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-            {item.place.name} står näst på tur.
+          <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+            Efter {previousPlaceName}
           </span>
         </span>
       </div>
@@ -896,10 +878,7 @@ function CarouselArrow({
   return (
     <button
       type="button"
-      className={[
-        "absolute top-[7.25rem] z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border/60 bg-background/65 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        previous ? "left-2" : "right-2",
-      ].join(" ")}
+      className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={
         previous
           ? `Föregående ställe${placeName ? `: ${placeName}` : ""}`
@@ -926,7 +905,16 @@ function NextStopCarouselControls({
   onSelect: (index: number) => void;
 }) {
   return (
-    <div className="mt-2 flex min-h-9 items-center justify-center gap-2.5">
+    <div className="flex items-center justify-center gap-1">
+      <div className="size-11">
+        {activeIndex > 0 && (
+          <CarouselArrow
+            direction="previous"
+            placeName={items[activeIndex - 1]?.place.name}
+            onClick={() => onSelect(activeIndex - 1)}
+          />
+        )}
+      </div>
       <div className="flex items-center" aria-label="Välj mellan nästa stopp och ställen på tur">
         {items.map((item, index) => {
           const active = index === activeIndex;
@@ -938,7 +926,7 @@ function NextStopCarouselControls({
             <button
               key={item.proposal.id}
               type="button"
-              className="grid h-8 w-7 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid h-11 w-8 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={label}
               aria-current={active ? "true" : undefined}
               onClick={() => onSelect(index)}
@@ -954,11 +942,16 @@ function NextStopCarouselControls({
           );
         })}
       </div>
-      <span
-        data-testid="next-stop-carousel-position"
-        className="text-[11px] tabular-nums text-muted-foreground"
-        aria-live="polite"
-      >
+      <div className="size-11">
+        {activeIndex < items.length - 1 && (
+          <CarouselArrow
+            direction="next"
+            placeName={items[activeIndex + 1]?.place.name}
+            onClick={() => onSelect(activeIndex + 1)}
+          />
+        )}
+      </div>
+      <span data-testid="next-stop-carousel-position" className="sr-only" aria-live="polite">
         {activeIndex + 1} av {items.length}
       </span>
     </div>
