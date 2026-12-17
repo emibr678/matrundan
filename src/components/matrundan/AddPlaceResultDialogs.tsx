@@ -1,3 +1,4 @@
+import { PhotoChoices } from "./PhotoChoices";
 import { needsPlaceComparison, unambiguousPlaceCandidate } from "@/lib/matrundan/place-discovery";
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
@@ -219,6 +220,7 @@ export function AddPlaceResultDialogs({
   const [syncVisits, setSyncVisits] = React.useState<OwnVisitForPlace[]>([]);
   const [syncVisitIds, setSyncVisitIds] = React.useState<string[]>([]);
   const [syncShareComment, setSyncShareComment] = React.useState(true);
+  const [excluded, setExcluded] = React.useState<string[]>([]);
   const [syncSharePhoto, setSyncSharePhoto] = React.useState(true);
   const [syncError, setSyncError] = React.useState<string | null>(null);
   const syncBatch = useVisitShareBatch();
@@ -304,6 +306,7 @@ export function AddPlaceResultDialogs({
     setSyncVisitIds([]);
     setSyncShareComment(true);
     setSyncSharePhoto(true);
+    setExcluded([]);
     setSyncError(null);
   }
 
@@ -389,6 +392,7 @@ export function AddPlaceResultDialogs({
             setSyncVisitIds([]);
             setSyncShareComment(true);
             setSyncSharePhoto(true);
+            setExcluded([]);
             setSyncError(null);
             setSyncOpen(true);
           }
@@ -440,6 +444,9 @@ export function AddPlaceResultDialogs({
           label: state.group.name,
           shareComment: visit.ownHasComment && syncShareComment,
           sharePhoto: visit.ownHasPhoto && syncSharePhoto,
+          photoRevisions: visit.ownPhotos
+            .filter((p) => !excluded.includes(p.revision))
+            .map((p) => p.revision),
         })),
       );
       const successful = results.filter((result) => result.status === "success");
@@ -893,7 +900,7 @@ export function AddPlaceResultDialogs({
             ) ? (
               <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-secondary/40 px-3 py-2">
                 <Label htmlFor="sync-share-photo" className="text-sm font-normal">
-                  Dela min bild
+                  Dela mina bilder
                 </Label>
                 <Switch
                   id="sync-share-photo"
@@ -903,6 +910,29 @@ export function AddPlaceResultDialogs({
                 />
               </div>
             ) : null}
+            {syncSharePhoto &&
+              syncVisits
+                .filter((v) => syncVisitIds.includes(v.visitId) && v.ownPhotos.length)
+                .map((v) => (
+                  <div key={v.visitId}>
+                    <p className="text-xs">
+                      {formatOwnVisitDate(v.visitedOn)} · {v.groupName}
+                    </p>
+                    <PhotoChoices
+                      photos={v.ownPhotos}
+                      selected={v.ownPhotos
+                        .map((p) => p.revision)
+                        .filter((id) => !excluded.includes(id))}
+                      disabled={syncBusy}
+                      onChange={(ids) =>
+                        setExcluded((old) => [
+                          ...old.filter((id) => !v.ownPhotos.some((p) => p.revision === id)),
+                          ...v.ownPhotos.map((p) => p.revision).filter((id) => !ids.includes(id)),
+                        ])
+                      }
+                    />
+                  </div>
+                ))}
             {syncVisitIds.length > 1 ? (
               <p className="text-xs text-muted-foreground">Valen gäller alla markerade besök.</p>
             ) : null}

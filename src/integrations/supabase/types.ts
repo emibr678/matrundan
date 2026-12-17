@@ -1997,6 +1997,8 @@ export type Database = {
           height: number
           id: string
           mime_type: string
+          revision: string
+          slot: number
           storage_path: string
           updated_at: string
           uploaded_by: string
@@ -2010,6 +2012,8 @@ export type Database = {
           height: number
           id?: string
           mime_type: string
+          revision?: string
+          slot?: number
           storage_path: string
           updated_at?: string
           uploaded_by: string
@@ -2023,6 +2027,8 @@ export type Database = {
           height?: number
           id?: string
           mime_type?: string
+          revision?: string
+          slot?: number
           storage_path?: string
           updated_at?: string
           uploaded_by?: string
@@ -2628,6 +2634,10 @@ export type Database = {
         Args: { _group_id: string; _uploaded_by: string; _visit_id: string }
         Returns: string
       }
+      delete_visit_photo_v3: {
+        Args: { _group_id: string; _revision: string; _visit_id: string }
+        Returns: string
+      }
       derive_review_overall_v1: {
         Args: {
           _atmosphere?: number
@@ -2811,6 +2821,10 @@ export type Database = {
       }
       grant_own_visit_photo_visibility_v1: {
         Args: { _target_group_id: string; _visit_id: string }
+        Returns: string
+      }
+      grant_own_visit_photo_visibility_v2: {
+        Args: { _revision: string; _target_group_id: string; _visit_id: string }
         Returns: string
       }
       group_is_active: { Args: { _group_id: string }; Returns: boolean }
@@ -3148,6 +3162,10 @@ export type Database = {
         }
         Returns: Json
       }
+      own_visit_photo_choices: {
+        Args: { _target: string; _visit_id: string }
+        Returns: Json
+      }
       personal_journey_can_view_global_stats_v1: {
         Args: { _subject_id: string; _viewer_id: string }
         Returns: boolean
@@ -3345,6 +3363,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_visit_photo_v3: {
+        Args: {
+          _byte_size: number
+          _group_id: string
+          _height: number
+          _mime_type: string
+          _replace: string
+          _storage_path: string
+          _visit_id: string
+          _width: number
+        }
+        Returns: Json
+      }
       search_area_label_is_broad: { Args: { _label: string }; Returns: boolean }
       search_canonical_name_candidates_v1: {
         Args: { _centers: Json; _group_id: string; _text: string }
@@ -3476,6 +3507,17 @@ export type Database = {
           _confirmed_occasions?: string[]
           _share_own_comment?: boolean
           _share_own_photo?: boolean
+          _target_group_id: string
+          _visit_id: string
+        }
+        Returns: string
+      }
+      share_visit_to_group_v7: {
+        Args: {
+          _allow_strong_duplicate: boolean
+          _confirmed_occasions?: string[]
+          _revisions: string[]
+          _share_own_comment: boolean
           _target_group_id: string
           _visit_id: string
         }

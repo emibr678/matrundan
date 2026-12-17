@@ -68,7 +68,8 @@ import {
   getVisitPhotos,
   liveDeleteVisitPhoto,
   liveSaveVisitPhoto,
-  prepareVisitPhoto,
+  type PreparedVisitPhoto,
+  photoKey,
   representativeVisitPhoto,
 } from "./visit-photo";
 
@@ -243,8 +244,13 @@ interface StoreContextValue {
   toggleFavorite: (placeId: string) => Promise<void>;
   addVisit: (visit: VisitMutationInput) => Promise<Visit>;
   updateVisit: (visitId: string, input: VisitEditMutationInput) => Promise<void>;
-  saveVisitPhoto: (visitId: string, file: File, visitSnapshot?: Visit) => Promise<void>;
-  deleteVisitPhoto: (visitId: string, uploadedBy?: string) => Promise<void>;
+  saveVisitPhoto: (
+    visitId: string,
+    prepared: PreparedVisitPhoto,
+    visitSnapshot: Visit,
+    replace?: string,
+  ) => Promise<string>;
+  deleteVisitPhoto: (visitId: string, revision: string) => Promise<void>;
   deleteVisit: (visitId: string) => Promise<void>;
   setNext: (placeId: string | null) => Promise<void>;
   archiveGroup: () => Promise<void>;
@@ -796,7 +802,7 @@ export function StoreProvider({
         });
       },
 
-      saveVisitPhoto: async (visitId, file, visitSnapshot) => {
+      saveVisitPhoto: async (visitId, prepared, visitSnapshot, replace) => {
         const visit = visitSnapshot ?? state.visits.find((item) => item.id === visitId);
         if (!visit) throw new Error("Besöket finns inte.");
         const role = state.members.find((member) => member.id === state.currentUserId)?.role;
@@ -810,20 +816,41 @@ export function StoreProvider({
         ) {
           throw new Error("Endast faktiska deltagare kan lägga till eller byta sin bild.");
         }
-        const prepared = await prepareVisitPhoto(file);
+
         if (mode === "live") {
-          await runLive((groupId) => liveSaveVisitPhoto(groupId, visitId, prepared));
-          return;
+          if (activeGroupIdRef.current !== state.group.id) throw new Error("Du har bytt grupp.");
+          const revision = await liveSaveVisitPhoto(state.group.id, visitId, prepared, replace);
+          try {
+            await onLiveMutationRef.current?.();
+          } catch {
+            console.warn("Bilden sparades. Ladda om besöket.");
+          }
+          return revision;
         }
         assertDemoWritable(state, demoReadOnly);
         const url = await blobToDataUrl(prepared.blob);
-        setState((current) => applyPreparedVisitPhotoToDemoState(current, visitId, prepared, url));
+        const revision = crypto.randomUUID();
+        setState((current) =>
+          applyPreparedVisitPhotoToDemoState(
+            current,
+            visitId,
+            prepared,
+            url,
+            undefined,
+            replace,
+            revision,
+          ),
+        );
+        return revision;
       },
 
-      deleteVisitPhoto: async (visitId, uploadedBy) => {
+      deleteVisitPhoto: async (visitId, revision) => {
         const visit = state.visits.find((item) => item.id === visitId);
         if (!visit) throw new Error("Besöket finns inte.");
-        const targetUploadedBy = uploadedBy ?? state.currentUserId;
+        const targetUploadedBy = getVisitPhotos(visit).find(
+          (p) => photoKey(p) === revision,
+        )?.uploadedBy;
+        if (!targetUploadedBy) throw new Error("Bilden finns inte längre.");
         const role = state.members.find((member) => member.id === state.currentUserId)?.role;
         if (
           !canDeleteVisitPhoto(
@@ -837,7 +864,8 @@ export function StoreProvider({
           throw new Error("Du saknar behörighet att ta bort den här bilden.");
         }
         if (mode === "live") {
-          await runLive((groupId) => liveDeleteVisitPhoto(groupId, visitId, targetUploadedBy));
+          if (activeGroupIdRef.current !== state.group.id) throw new Error("Du har bytt grupp.");
+          await runLive((groupId) => liveDeleteVisitPhoto(groupId, visitId, revision));
           return;
         }
         assertDemoWritable(state, demoReadOnly);
@@ -859,7 +887,7 @@ export function StoreProvider({
             throw new Error("Du saknar behörighet att ta bort den här bilden.");
           }
           const photos = getVisitPhotos(currentVisit).filter(
-            (photo) => photo.uploadedBy !== targetUploadedBy,
+            (photo) => photoKey(photo) !== revision,
           );
           const photo = representativeVisitPhoto({ photos, photo: null });
           return {

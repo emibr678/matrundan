@@ -23,12 +23,12 @@ import type { Occasion, Place } from "@/lib/matrundan/types";
 import {
   applyPreparedVisitPhotoToDemoState,
   blobToDataUrl,
-  getOwnVisitPhoto,
-  prepareVisitPhoto,
+  savePhotoChanges,
 } from "@/lib/matrundan/visit-photo";
 import { OccasionClassificationChoices } from "./OccasionPicker";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, reportPhotoErrors } from "./usePhotoDraft";
 
 export function DemoAddVisitReviewDialog({
   visitId,
@@ -54,8 +54,9 @@ export function DemoAddVisitReviewDialog({
   const { state, updatePlaceMetadata } = useStore();
   const { exampleMode } = useSession();
   const visit = state.visits.find((item) => item.id === visitId);
-  const ownPhoto = visit ? getOwnVisitPhoto(visit, state.currentUserId) : undefined;
+
   const [open, setOpen] = React.useState(initialOpen);
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + visit?.id + String(open));
   const [saving, setSaving] = React.useState(false);
   const [taste, setTaste] = React.useState(0);
   const [value, setValue] = React.useState(0);
@@ -68,7 +69,6 @@ export function DemoAddVisitReviewDialog({
   )?.comment;
   const [draftComment, setComment] = React.useState<string | null>(null);
   const comment = draftComment ?? savedComment ?? "";
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
 
   React.useEffect(() => {
     if (open) return;
@@ -79,7 +79,6 @@ export function DemoAddVisitReviewDialog({
     setReviewOccasions([]);
     setClassificationSaved(false);
     setComment(null);
-    setPhotoFile(null);
   }, [open]);
 
   const needsInitialClassification = !scoreless && placeOccasions.length === 0;
@@ -130,57 +129,63 @@ export function DemoAddVisitReviewDialog({
     }
   }
 
+  const photosOnly =
+    !!draft.changes.length &&
+    !taste &&
+    !value &&
+    !service &&
+    !atmosphere &&
+    comment === (savedComment ?? "");
   async function save() {
-    if (scoreless) {
+    if (saving || draft.preparing) return;
+    if (!photosOnly && scoreless) {
       if (!comment.trim()) {
         toast.error("Skriv en kommentar först.");
         return;
       }
-    } else if (!model || !complete) {
+    } else if (!photosOnly && (!model || !complete)) {
       toast.error("Sätt alla relevanta betyg.");
       return;
     }
 
     setSaving(true);
     try {
-      let nextState = saveOwnDemoReviewForVisit(state, visitId, {
-        taste: scoreless ? null : taste,
-        value: scoreless ? null : value,
-        service: scoreless ? null : service,
-        atmosphere: scoreless ? null : atmosphere || null,
-        comment: comment.trim() || null,
-        reviewOccasions:
-          needsInitialClassification && reviewOccasions.length > 0 ? reviewOccasions : undefined,
+      let nextState = photosOnly
+        ? state
+        : saveOwnDemoReviewForVisit(state, visitId, {
+            taste: scoreless ? null : taste,
+            value: scoreless ? null : value,
+            service: scoreless ? null : service,
+            atmosphere: scoreless ? null : atmosphere || null,
+            comment: comment.trim() || null,
+            reviewOccasions:
+              needsInitialClassification && reviewOccasions.length > 0
+                ? reviewOccasions
+                : undefined,
+          });
+
+      const result = await savePhotoChanges(draft.changes, async (change) => {
+        if ("remove" in change) throw new Error("Ogiltigt val.");
+        const url = await blobToDataUrl(change.prepared.blob);
+        nextState = applyPreparedVisitPhotoToDemoState(
+          nextState,
+          visitId,
+          change.prepared,
+          url,
+          undefined,
+          change.replace,
+        );
+        return url;
       });
-
-      if (photoFile && visit) {
-        try {
-          const prepared = await prepareVisitPhoto(photoFile);
-          const url = await blobToDataUrl(prepared.blob);
-          nextState = applyPreparedVisitPhotoToDemoState(nextState, visitId, prepared, url);
-        } catch {
-          persistDemoState(nextState, exampleMode);
-          toast.warning(
-            scoreless
-              ? "Kommentaren sparades, men bilden kunde inte sparas."
-              : "Omdömet sparades, men bilden kunde inte sparas.",
-          );
-          setOpen(false);
-          onExit?.();
-          return;
-        }
-      }
-
       persistDemoState(nextState, exampleMode);
-      toast.success(
-        photoFile
-          ? scoreless
-            ? "Din kommentar och bild är tillagda."
-            : "Ditt omdöme och din bild är tillagda."
-          : scoreless
-            ? "Din kommentar är tillagd."
-            : "Ditt omdöme är tillagt.",
-      );
+      if (!reportPhotoErrors(result, photosOnly ? "" : "Omdömet sparades."))
+        toast.success(
+          photosOnly
+            ? "Dina bilder är sparade."
+            : scoreless
+              ? "Din kommentar är tillagd."
+              : "Ditt omdöme är tillagt.",
+        );
       setOpen(false);
       onExit?.();
     } catch (error) {
@@ -284,12 +289,10 @@ export function DemoAddVisitReviewDialog({
 
               {visit ? (
                 <VisitPhotoField
-                  file={photoFile}
-                  onFileChange={setPhotoFile}
-                  existingUrl={ownPhoto?.url}
+                  draft={draft}
+                  visit={visit}
+                  userId={state.currentUserId}
                   disabled={saving}
-                  showHelpText={false}
-                  compact
                 />
               ) : null}
             </div>
@@ -306,11 +309,15 @@ export function DemoAddVisitReviewDialog({
                 Avbryt
               </Button>
               <Button
-                disabled={saving || (scoreless ? !comment.trim() : !model || !complete)}
+                disabled={
+                  saving ||
+                  draft.preparing ||
+                  (!photosOnly && (scoreless ? !comment.trim() : !model || !complete))
+                }
                 onClick={() => void save()}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {scoreless ? "Spara kommentar" : "Spara omdöme"}
+                {photosOnly ? "Spara bilder" : scoreless ? "Spara kommentar" : "Spara omdöme"}
               </Button>
             </DialogFooter>
           </>

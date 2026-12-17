@@ -114,6 +114,7 @@ export interface VisitParticipant {
 }
 
 export interface VisitPhoto {
+  revision?: string | null;
   /** Kortlivad signerad/blob-URL i live-läge eller data-/asset-URL i demo. */
   url?: string;
   /** Finns endast för media i den aktiva gruppens egen Storage-kontext. */

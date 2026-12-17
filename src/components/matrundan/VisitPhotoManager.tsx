@@ -1,3 +1,5 @@
+import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import * as React from "react";
 import { ImagePlus, Loader2, MoreHorizontal, Save, Share2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +36,7 @@ import { ShareOwnVisitPhotoDialog } from "./ShareOwnVisitPhotoDialog";
 import {
   canAddOrReplaceVisitPhoto,
   canDeleteVisitPhoto,
-  getOwnVisitPhoto,
+  photoKey,
   getVisitPhotos,
 } from "@/lib/matrundan/visit-photo";
 
@@ -112,11 +114,13 @@ function GalleryImage({
 
 export function VisitPhotoManager({ visit }: { visit: Visit }) {
   const { state, mode, memberById, saveVisitPhoto, deleteVisitPhoto, submitting } = useStore();
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const draft = usePhotoDraft(state.group.id + visit.id + state.currentUserId);
+  const [replaceKey, setReplaceKey] = React.useState<string>();
+  const [selectedPhoto, setSelectedPhoto] = React.useState<VisitPhoto>();
   const galleryRef = React.useRef<HTMLDivElement>(null);
+  const stripRef = React.useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = React.useState(0);
   const viewerRef = React.useRef<HTMLDivElement>(null);
-  const [file, setFile] = React.useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [viewerOpen, setViewerOpen] = React.useState(false);
   const [viewerIndex, setViewerIndex] = React.useState(0);
@@ -124,21 +128,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
   const [shareOwnPhotoOpen, setShareOwnPhotoOpen] = React.useState(false);
 
   const photos = getVisitPhotos(visit);
-  const ownPhoto = getOwnVisitPhoto(visit, state.currentUserId);
-  const galleryPhotos: VisitPhoto[] = photos.map((photo) =>
-    photo.uploadedBy === state.currentUserId && previewUrl ? { ...photo, url: previewUrl } : photo,
-  );
-  if (previewUrl && !ownPhoto) {
-    galleryPhotos.push({
-      url: previewUrl,
-      uploadedBy: state.currentUserId,
-      mimeType: file?.type || "image/jpeg",
-      byteSize: file?.size ?? 0,
-      width: 0,
-      height: 0,
-      updatedAt: "preview",
-    });
-  }
+  const galleryPhotos = photos;
   const pendingDeleteOwner = pendingDeletePhoto
     ? photoOwner(visit, pendingDeletePhoto, memberById).name
     : "deltagaren";
@@ -150,44 +140,13 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
     currentRole,
     groupArchived,
   );
-  const editImpact = useVisitContentImpact(
-    mode === "live" && Boolean(file && ownPhoto),
-    visit.id,
-    state.group.id,
-  );
   const deleteImpact = useVisitContentImpact(
     mode === "live" && Boolean(pendingDeletePhoto),
     visit.id,
     state.group.id,
     pendingDeletePhoto?.uploadedBy,
   );
-  const disabled = busy || submitting;
-  const canAddOwnPhoto = canContribute && !ownPhoto && !file;
-
-  React.useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(file);
-    setPreviewUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
-
-  React.useEffect(() => {
-    if (!previewUrl || ownPhoto) return;
-    const frame = window.requestAnimationFrame(() => {
-      const container = galleryRef.current;
-      const target = container?.lastElementChild as HTMLElement | null;
-      if (!container || !target) return;
-      container.scrollTo({
-        left: target.offsetLeft - container.offsetLeft,
-        behavior: "smooth",
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [ownPhoto, previewUrl]);
-
+  const disabled = busy || submitting || draft.preparing;
   React.useEffect(() => {
     if (!viewerOpen) return;
     const frame = window.requestAnimationFrame(() => {
@@ -202,31 +161,44 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
     return () => window.cancelAnimationFrame(frame);
   }, [viewerIndex, viewerOpen]);
 
+  const showStrip = galleryPhotos.length > 3;
+  function syncGallery() {
+    const gallery = galleryRef.current;
+    const second = gallery?.children.item(1) as HTMLElement | null;
+    const first = gallery?.children.item(0) as HTMLElement | null;
+    if (!first || !second || !gallery) return;
+    const step = second.offsetLeft - first.offsetLeft;
+    if (step > 0)
+      setActiveIndex(
+        Math.max(0, Math.min(gallery.children.length - 1, Math.round(gallery.scrollLeft / step))),
+      );
+  }
+  React.useEffect(() => {
+    if (showStrip) syncGallery();
+  }, [showStrip, galleryPhotos.length, visit.id]);
+  React.useEffect(() => {
+    const strip = stripRef.current;
+    const item = strip?.children.item(activeIndex) as HTMLElement | null;
+    if (!strip || !item) return;
+    const left = item.offsetLeft;
+    const right = left + item.offsetWidth;
+    if (left < strip.scrollLeft) strip.scrollLeft = left;
+    else if (right > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = right - strip.clientWidth;
+  }, [activeIndex, showStrip]);
+
   if (photos.length === 0 && !canContribute) return null;
 
-  function choosePhoto() {
-    if (!disabled) inputRef.current?.click();
-  }
-
-  function clearSelection() {
-    setFile(null);
-    if (inputRef.current) inputRef.current.value = "";
-  }
-
   async function save() {
-    if (!file || disabled || !canContribute) return;
+    if (disabled || !canContribute) return;
     setBusy(true);
     try {
-      await saveVisitPhoto(visit.id, file, visit);
-      clearSelection();
-      toast.success(ownPhoto ? "Din bild är uppdaterad." : "Din bild är sparad.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kunde inte spara bilden.");
+      const result = await saveDraft(draft, visit, saveVisitPhoto);
+      if (!reportPhotoErrors(result, "")) toast.success("Dina bilder har sparats.");
     } finally {
       setBusy(false);
     }
   }
-
   async function remove(photo: VisitPhoto) {
     if (disabled) return;
     const allowed = canDeleteVisitPhoto(
@@ -240,8 +212,8 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
 
     setBusy(true);
     try {
-      await deleteVisitPhoto(visit.id, photo.uploadedBy);
-      if (photo.uploadedBy === state.currentUserId) clearSelection();
+      await deleteVisitPhoto(visit.id, photoKey(photo));
+
       toast.success(
         photo.uploadedBy === state.currentUserId
           ? "Din bild är borttagen."
@@ -258,27 +230,14 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
     <section aria-labelledby={`visit-photos-${visit.id}`} className="min-w-0">
       <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
         <h3 id={`visit-photos-${visit.id}`} className="text-sm font-medium">
-          {galleryPhotos.length <= 1 ? "Bild från besöket" : "Bilder från besöket"}
+          {galleryPhotos.length === 1 ? "Bild från besöket" : "Bilder från besöket"}
         </h3>
-        {canAddOwnPhoto ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 shrink-0 px-1.5 text-xs font-normal text-muted-foreground hover:text-foreground"
-            disabled={disabled}
-            onClick={choosePhoto}
-          >
-            <ImagePlus className="h-3.5 w-3.5" />
-            Lägg till din bild
-          </Button>
-        ) : null}
       </div>
-
       {galleryPhotos.length > 0 ? (
         <div className="min-w-0">
           <div
             ref={galleryRef}
+            onScroll={showStrip ? syncGallery : undefined}
             className={
               galleryPhotos.length > 1
                 ? "flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
@@ -289,7 +248,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
             {galleryPhotos.map((photo, index) => {
               const owner = photoOwner(visit, photo, memberById);
               const own = photo.uploadedBy === state.currentUserId;
-              const isEditingOwnPhoto = own && !!file && !!previewUrl;
+
               const canRemove = canDeleteVisitPhoto(
                 visit,
                 photo.uploadedBy,
@@ -297,10 +256,10 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
                 currentRole,
                 groupArchived,
               );
-              const canShareOwnPhoto = own && mode === "live" && !groupArchived;
+              const canShareOwnPhoto = own && mode === "live" && !groupArchived && !!photo.revision;
               return (
                 <div
-                  key={`${photo.uploadedBy}:${photo.storagePath ?? photo.deliveryToken ?? photo.updatedAt}`}
+                  key={photoKey(photo)}
                   role="group"
                   aria-label={`Bild från ${owner.name}${own ? ", din bild" : ""}`}
                   className={galleryPhotos.length > 1 ? "w-full shrink-0 snap-center" : "w-full"}
@@ -317,7 +276,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
                   />
                   <div className="mt-2 flex min-h-9 items-center justify-between gap-2 px-1">
                     <OwnerBadge {...owner} own={own} />
-                    {!isEditingOwnPhoto &&
+                    {!draft.changes.length &&
                     (canRemove || (own && canContribute) || canShareOwnPhoto) ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -338,13 +297,18 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {own && canContribute ? (
-                            <DropdownMenuItem onSelect={choosePhoto}>
+                            <DropdownMenuItem onSelect={() => setReplaceKey(photoKey(photo))}>
                               <ImagePlus className="h-4 w-4" />
                               Byt bild
                             </DropdownMenuItem>
                           ) : null}
                           {canShareOwnPhoto ? (
-                            <DropdownMenuItem onSelect={() => setShareOwnPhotoOpen(true)}>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setSelectedPhoto(photo);
+                                setShareOwnPhotoOpen(true);
+                              }}
+                            >
                               <Share2 className="h-4 w-4" />
                               Dela din bild
                             </DropdownMenuItem>
@@ -362,61 +326,71 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
                       </DropdownMenu>
                     ) : null}
                   </div>
-                  {isEditingOwnPhoto ? (
-                    <div className="mt-2 flex gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="min-h-11 flex-1"
-                        disabled={disabled}
-                        onClick={clearSelection}
-                      >
-                        <X className="h-4 w-4" />
-                        Avbryt
-                      </Button>
-                      <Button
-                        type="button"
-                        className="min-h-11 flex-1"
-                        disabled={disabled}
-                        onClick={() => void save()}
-                      >
-                        {disabled ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Save className="h-4 w-4" />
-                        )}
-                        {ownPhoto ? "Spara ny bild" : "Spara bild"}
-                      </Button>
-                    </div>
-                  ) : null}
                 </div>
               );
             })}
           </div>
+          {showStrip ? (
+            <div
+              ref={stripRef}
+              role="group"
+              aria-label="Välj bild från besöket"
+              className="relative flex gap-1 overflow-x-auto py-1"
+            >
+              {galleryPhotos.map((photo, index) => (
+                <button
+                  key={photoKey(photo)}
+                  type="button"
+                  aria-label={`Visa bild ${index + 1} från ${photoOwner(visit, photo, memberById).name}`}
+                  aria-current={activeIndex === index ? "true" : undefined}
+                  className="size-11 shrink-0 rounded-xl border-2 border-transparent p-0.5 aria-current:border-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => {
+                    const gallery = galleryRef.current;
+                    const first = gallery?.children.item(0) as HTMLElement | null;
+                    const item = gallery?.children.item(index) as HTMLElement | null;
+                    if (gallery && item && first)
+                      gallery.scrollLeft = item.offsetLeft - first.offsetLeft;
+                  }}
+                >
+                  {photo.url ? (
+                    <img alt="" src={photo.url} className="size-full rounded-lg object-cover" />
+                  ) : (
+                    <span className="grid size-full place-items-center rounded-lg bg-muted text-xs">
+                      {index + 1}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        aria-label={ownPhoto ? "Välj en ny bild från besöket" : "Välj bild från besöket"}
-        className="sr-only"
-        disabled={disabled || !canContribute}
-        onChange={(event) => {
-          setFile(event.target.files?.[0] ?? null);
-          event.currentTarget.value = "";
-        }}
-      />
-
-      {file &&
-      ownPhoto &&
-      (editImpact?.impact?.photoSharedElsewhere || (mode === "live" && !editImpact?.impact)) ? (
-        <p className="text-xs text-muted-foreground">
-          Den nya bilden visas i alla grupper där du har delat bilden.
-        </p>
+      {canContribute ? (
+        <div className="space-y-2">
+          <VisitPhotoField
+            detail
+            draft={draft}
+            visit={visit}
+            userId={state.currentUserId}
+            disabled={disabled}
+            replaceKey={replaceKey}
+            onReplaceDone={() => setReplaceKey(undefined)}
+          />
+          {draft.changes.length ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" disabled={disabled} onClick={draft.reset}>
+                <X />
+                Avbryt
+              </Button>
+              <Button disabled={disabled} onClick={() => void save()}>
+                {busy ? <Loader2 className="animate-spin" /> : <Save />}Spara{" "}
+                {draft.changes.length === 1 ? "bild" : "bilder"}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : null}
-
       <AlertDialog
         open={pendingDeletePhoto != null}
         onOpenChange={(open) => {
@@ -459,6 +433,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
       </AlertDialog>
 
       <ShareOwnVisitPhotoDialog
+        photo={selectedPhoto}
         visitId={visit.id}
         currentGroupId={state.group.id}
         open={shareOwnPhotoOpen}
@@ -476,7 +451,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
             <DialogTitle>Bilder från besöket</DialogTitle>
             <DialogDescription>
               {galleryPhotos.length > 1
-                ? "Flera deltagare har lagt till bilder."
+                ? galleryPhotos.length + " bilder från besöket."
                 : "Bild från det gemensamma besöket."}
             </DialogDescription>
           </DialogHeader>
@@ -484,10 +459,7 @@ export function VisitPhotoManager({ visit }: { visit: Visit }) {
             {galleryPhotos.map((photo, index) => {
               const owner = photoOwner(visit, photo, memberById);
               return (
-                <div
-                  key={`viewer:${photo.uploadedBy}:${photo.storagePath ?? photo.deliveryToken ?? photo.updatedAt}`}
-                  className="w-full shrink-0 snap-center"
-                >
+                <div key={photoKey(photo)} className="w-full shrink-0 snap-center">
                   <div className="overflow-hidden rounded-2xl bg-muted">
                     {photo.url ? (
                       <img

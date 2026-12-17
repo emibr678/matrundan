@@ -294,9 +294,14 @@ Produktionsvakten för `visit-photos` är:
 Klienten får komprimera och validera för UX, men Storage-reglerna är den
 säkerhetsmässiga sanningen.
 
+Nya besöksbilder komprimeras lokalt till JPEG, med högst 2 048 px på längsta
+sidan och ett adaptivt mål på 350 KiB per bild. Mindre original skalas inte upp.
+Målet är inte en hård gräns; den befintliga lagringsgränsen på 1,5 MB gäller
+fortsatt. Befintliga bilder komprimeras inte om.
+
 Ett kanoniskt besök kan bära flera privata mediaobjekt i sin **ursprungsgrupp**,
-men högst **en aktiv bild per faktisk identifierad deltagare**. Den databasmässiga
-unikheten är därför `(visit_id, group_id, uploaded_by)`. Varje mediaobjekt har
+men högst **tre aktiva bilder per faktisk identifierad deltagare**. Den databasmässiga
+unikheten är därför `(visit_id, group_id, uploaded_by, slot)`. Varje mediaobjekt har
 stabilt individuellt ägarskap genom `visit_media.uploaded_by`.
 
 Nya uppladdningar och ersättningar kräver att användaren:
@@ -318,8 +323,10 @@ radera ett besök när produktregeln tillåter det utan att få en fristående
 Skrivreglerna verkställs både i RPC/Storage-policy och i klientens presentation;
 klientkontrollen är endast UX.
 
-Upsert serialiseras per grupp, besök och uppladdare så samtidiga skrivningar till
-samma deltagares bildplats inte blir last-write-wins mellan två rader. En
+Skrivningar låser besöket. Den interna platsen (1–3) återanvänds efter radering.
+Klienten väljer i stället en opak bildversion. Byte behåller bildens id och
+synlighetsrelationer men byter version, så att inaktuella val avvisas.
+Äldre enbildsanrop avvisas vid flera egna bilder. En
 misslyckad uppladdning får kunna städa just sin egen orefererade Storage-fil utan
 rätt att radera någon annans media.
 

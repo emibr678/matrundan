@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(25);
+SELECT plan(34);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
 ('39800000-0000-4000-8000-000000000001','sharing-1@example.invalid','{"full_name":"Person 1"}'::jsonb),
@@ -53,6 +53,19 @@ SELECT is((SELECT count(*) FROM public.reviews WHERE visit_id='39830000-0000-400
 SELECT is((SELECT count(*) FROM public.review_group_visibility WHERE group_id='39810000-0000-4000-8000-000000000002' AND review_id IN ('39840000-0000-4000-8000-000000000001','39840000-0000-4000-8000-000000000002') AND comment_visible)::bigint,2::bigint,'False flags preserved first grant and second participant added theirs');
 SELECT is((SELECT count(*) FROM public.visit_media_group_visibility WHERE visit_id='39830000-0000-4000-8000-000000000001' AND group_id='39810000-0000-4000-8000-000000000002')::bigint,2::bigint,'Only each participant own photo granted');
 SELECT is((SELECT notes FROM public.group_places WHERE group_id='39810000-0000-4000-8000-000000000002' AND place_id='39820000-0000-4000-8000-000000000001'),'Målets anteckning','Target metadata preserved');
+-- A new sibling never inherits the first picture's grant.
+INSERT INTO public.visit_media(visit_id,group_id,storage_path,uploaded_by,mime_type,byte_size,width,height,slot,revision)
+SELECT visit_id,group_id,replace(storage_path,'.jpg','-second.jpg'),uploaded_by,mime_type,byte_size,width,height,2,'52200000-0000-4000-8000-000000000001'
+FROM public.visit_media WHERE id='39850000-0000-4000-8000-000000000001';
+SELECT is((SELECT count(*) FROM public.visit_media_group_visibility WHERE group_id='39810000-0000-4000-8000-000000000002'),2::bigint,'New photo stays private');
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='39800000-0000-4000-8000-000000000001';
+SELECT throws_ok($$SELECT public.delete_visit_photo('39810000-0000-4000-8000-000000000001','39830000-0000-4000-8000-000000000001')$$,'P0001','Flera bilder finns. Uppdatera appen och välj en bild.','Legacy delete rejects ambiguity');
+SELECT throws_ok($$SELECT public.grant_own_visit_photo_visibility_v1('39830000-0000-4000-8000-000000000001','39810000-0000-4000-8000-000000000002')$$,'P0001','Flera bilder finns. Uppdatera appen och välj en bild.','Legacy grant rejects ambiguity');
+SELECT lives_ok($$SELECT public.share_visit_to_group_v7('39830000-0000-4000-8000-000000000001','39810000-0000-4000-8000-000000000002',false,false,ARRAY['52200000-0000-4000-8000-000000000001']::uuid[])$$,'Explicit grant on existing link');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.visit_media_group_visibility WHERE group_id='39810000-0000-4000-8000-000000000002'),3::bigint,'Only selected sibling added');
+SELECT ok(NOT has_function_privilege('authenticated','public.own_visit_photo_choices(uuid,uuid)','EXECUTE'),'Owner choice helper is internal');
 UPDATE public.memberships SET status='left' WHERE group_id='39810000-0000-4000-8000-000000000003' AND user_id='39800000-0000-4000-8000-000000000001';
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claim.sub='39800000-0000-4000-8000-000000000001';
@@ -76,5 +89,25 @@ SELECT throws_ok($$SELECT public.get_visit_content_impact_v1('39830000-0000-4000
 RESET ROLE;
 SELECT ok(NOT has_function_privilege('anon','public.share_visit_to_group_v5(uuid,uuid,boolean,boolean,boolean)','EXECUTE'),'Anonymous mutation denied');
 SELECT ok(NOT has_function_privilege('anon','public.get_visit_content_impact_v1(uuid,uuid,uuid)','EXECUTE'),'Anonymous impact denied');
+-- Exercise the actual RLS predicates as a member without base-table access.
+-- All fixtures roll back. Never delete Storage rows directly.
+INSERT INTO storage.objects(bucket_id, name, owner)
+SELECT 'visit-photos', '39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/' || suffix,
+       uploader::uuid
+FROM (VALUES
+  ('cleanup-own.jpg','39800000-0000-4000-8000-000000000001'),
+  ('cleanup-other.jpg','39800000-0000-4000-8000-000000000002')
+) AS fixture(suffix, uploader);
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claim.sub='39800000-0000-4000-8000-000000000001';
+SET LOCAL storage.operation='storage.object.list';
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name LIKE '39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-%'),0::bigint,'Orphans remain invisible to ordinary reads');
+SET LOCAL storage.operation='storage.object.delete_many';
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name='39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-own.jpg'),1::bigint,'Storage remove can select own unlinked object');
+SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id='visit-photos'
+  AND name='39810000-0000-4000-8000-000000000001/39830000-0000-4000-8000-000000000001/cleanup-other.jpg'),0::bigint,'Ordinary member cannot clean a sibling uploader object');
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

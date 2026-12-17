@@ -7,6 +7,7 @@ export interface VisitShareJob {
   label: string;
   shareComment: boolean;
   sharePhoto: boolean;
+  photoRevisions?: string[];
   alreadyLinked?: boolean;
   confirmedExperience?: Occasion[];
 }

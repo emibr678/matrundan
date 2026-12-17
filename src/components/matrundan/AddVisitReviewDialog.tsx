@@ -19,11 +19,12 @@ import { reviewModelForContext, reviewRatingsComplete } from "@/lib/matrundan/re
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, Place } from "@/lib/matrundan/types";
-import { getOwnVisitPhoto } from "@/lib/matrundan/visit-photo";
+
 import { FirstReviewGuidance } from "./FirstReviewGuidance";
 import { OccasionClassificationChoices } from "./OccasionPicker";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import { useReviewContextGate } from "./useReviewContextGate";
 
 export function AddVisitReviewDialog({
@@ -52,8 +53,9 @@ export function AddVisitReviewDialog({
   const { activeGroupId } = useSession();
   const { state, saveVisitPhoto, updatePlaceMetadata } = useStore();
   const visit = state.visits.find((item) => item.id === visitId);
-  const ownPhoto = visit ? getOwnVisitPhoto(visit, state.currentUserId) : undefined;
+
   const [open, setOpen] = React.useState(initialOpen);
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + visit?.id + String(open));
   const [saving, setSaving] = React.useState(false);
   const [taste, setTaste] = React.useState(0);
   const [value, setValue] = React.useState(0);
@@ -66,7 +68,6 @@ export function AddVisitReviewDialog({
   )?.comment;
   const [draftComment, setComment] = React.useState<string | null>(null);
   const comment = draftComment ?? savedComment ?? "";
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
 
   React.useEffect(() => {
     if (open) return;
@@ -77,7 +78,6 @@ export function AddVisitReviewDialog({
     setReviewOccasions([]);
     setClassificationSaved(false);
     setComment(null);
-    setPhotoFile(null);
   }, [open]);
 
   const needsInitialClassification = !scoreless && placeOccasions.length === 0;
@@ -139,58 +139,53 @@ export function AddVisitReviewDialog({
     }
   }
 
+  const photosOnly =
+    !!draft.changes.length &&
+    !taste &&
+    !value &&
+    !service &&
+    !atmosphere &&
+    comment === (savedComment ?? "");
   async function save() {
+    if (saving || draft.preparing) return;
     if (!activeGroupId) {
       toast.error("Ingen aktiv grupp.");
       return;
     }
-    if (scoreless) {
+    if (!photosOnly && scoreless) {
       if (!comment.trim()) {
         toast.error("Skriv en kommentar först.");
         return;
       }
-    } else if (!model || !complete) {
+    } else if (!photosOnly && (!model || !complete)) {
       toast.error("Sätt alla relevanta betyg.");
       return;
     }
 
     setSaving(true);
     try {
-      await saveOwnReviewForVisit(activeGroupId, visitId, {
-        taste: scoreless ? null : taste,
-        value: scoreless ? null : value,
-        service: scoreless ? null : service,
-        atmosphere: scoreless ? null : atmosphere || null,
-        comment: comment.trim() || null,
-        reviewOccasions:
-          needsInitialClassification && reviewOccasions.length > 0 ? reviewOccasions : undefined,
-      });
+      if (!photosOnly)
+        await saveOwnReviewForVisit(activeGroupId, visitId, {
+          taste: scoreless ? null : taste,
+          value: scoreless ? null : value,
+          service: scoreless ? null : service,
+          atmosphere: scoreless ? null : atmosphere || null,
+          comment: comment.trim() || null,
+          reviewOccasions:
+            needsInitialClassification && reviewOccasions.length > 0 ? reviewOccasions : undefined,
+        });
 
-      if (photoFile && visit) {
-        try {
-          await saveVisitPhoto(visitId, photoFile, visit);
-        } catch (photoError) {
-          toast.warning(
-            scoreless
-              ? "Kommentaren sparades, men bilden kunde inte sparas."
-              : "Omdömet sparades, men bilden kunde inte sparas.",
-          );
-          setOpen(false);
-          await onSaved?.();
-          onExit?.();
-          return;
-        }
-      }
-
-      toast.success(
-        photoFile
-          ? scoreless
-            ? "Din kommentar och bild är tillagda."
-            : "Ditt omdöme och din bild är tillagda."
-          : scoreless
-            ? "Din kommentar är tillagd."
-            : "Ditt omdöme är tillagt.",
-      );
+      const result = visit
+        ? await saveDraft(draft, visit, saveVisitPhoto)
+        : { saved: [], failures: [] };
+      if (!reportPhotoErrors(result, photosOnly ? "" : "Omdömet sparades."))
+        toast.success(
+          photosOnly
+            ? "Dina bilder är sparade."
+            : scoreless
+              ? "Din kommentar är tillagd."
+              : "Ditt omdöme är tillagt.",
+        );
       setOpen(false);
       await onSaved?.();
       onExit?.();
@@ -328,12 +323,10 @@ export function AddVisitReviewDialog({
 
               {visit ? (
                 <VisitPhotoField
-                  file={photoFile}
-                  onFileChange={setPhotoFile}
-                  existingUrl={ownPhoto?.url}
+                  draft={draft}
+                  visit={visit}
+                  userId={state.currentUserId}
                   disabled={saving}
-                  showHelpText={false}
-                  compact
                 />
               ) : null}
             </div>
@@ -350,11 +343,15 @@ export function AddVisitReviewDialog({
                 Avbryt
               </Button>
               <Button
-                disabled={saving || (scoreless ? !comment.trim() : !model || !complete)}
+                disabled={
+                  saving ||
+                  draft.preparing ||
+                  (!photosOnly && (scoreless ? !comment.trim() : !model || !complete))
+                }
                 onClick={() => void save()}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {scoreless ? "Spara kommentar" : "Spara omdöme"}
+                {photosOnly ? "Spara bilder" : scoreless ? "Spara kommentar" : "Spara omdöme"}
               </Button>
             </DialogFooter>
           </>
