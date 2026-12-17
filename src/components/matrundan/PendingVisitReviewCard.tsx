@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HomeAttentionCard } from "@/components/matrundan/HomeAttentionCard";
+import { formatRecentDate } from "@/lib/matrundan/recent-visits";
 import { formatDate } from "@/lib/matrundan/store";
 
 export interface PendingVisitReviewItem {
@@ -35,10 +36,11 @@ export function PendingVisitReviewCard({
     visits.length === 1
       ? "Du har ett besök att tycka till om"
       : `Du har ${visits.length} besök att tycka till om`;
+  const displayDate = compact ? formatRecentDate : formatDate;
   const summary =
     visits.length === 1
-      ? `${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`
-      : `Senast: ${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`;
+      ? `${firstVisit.placeName} · ${displayDate(firstVisit.visitDate)}`
+      : `Senast: ${firstVisit.placeName} · ${displayDate(firstVisit.visitDate)}`;
 
   function renderCompact() {
     const content = (
@@ -46,7 +48,9 @@ export function PendingVisitReviewCard({
         <MessageCircle className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{summary}</span>
+          <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {summary}
+          </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
       </>
@@ -132,7 +136,7 @@ export function PendingVisitReviewCard({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{visit.placeName}</span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {formatDate(visit.visitDate)}
+                      {displayDate(visit.visitDate)}
                     </span>
                   </span>
                   <ChevronRight
