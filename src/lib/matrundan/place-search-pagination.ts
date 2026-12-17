@@ -166,20 +166,28 @@ export function actionableSliceIndex(
 
 /**
  * Map-only presentation: round-robin across actual search-area IDs.
+ * Show every visible, mappable list result before filling the extra map pool.
+ * The limits apply to optional candidates, never to already visible list rows.
  * Does not change canonical identity or reorder paginated list results.
  */
 export function selectMapCandidates(
   results: PlaceSuggestion[],
   areaIds: string[],
+  visibleIds: ReadonlySet<string> = new Set(),
   totalLimit = 200,
   perAreaLimit = 100,
 ): PlaceSuggestion[] {
-  const selected: PlaceSuggestion[] = [];
+  const selected = results.filter(
+    (result) => visibleIds.has(result.externalId) && result.lat != null && result.lng != null,
+  );
+  const required = new Set(selected);
+  const limit = Math.max(totalLimit, selected.length);
   const pools = new Map<string, PlaceSuggestion[]>();
   const known = new Set(areaIds);
   for (const id of areaIds) pools.set(id, []);
   const other: PlaceSuggestion[] = [];
   for (const result of results) {
+    if (required.has(result)) continue;
     if (result.nearestAreaId && known.has(result.nearestAreaId)) {
       pools.get(result.nearestAreaId)!.push(result);
     } else {
@@ -189,10 +197,10 @@ export function selectMapCandidates(
   const counts = new Map<string, number>();
   const indexes = new Map<string, number>();
   for (const id of areaIds) {
-    counts.set(id, 0);
+    counts.set(id, selected.filter((result) => result.nearestAreaId === id).length);
     indexes.set(id, 0);
   }
-  while (selected.length < totalLimit) {
+  while (selected.length < limit) {
     let added = false;
     for (const id of areaIds) {
       const pool = pools.get(id)!;
@@ -202,10 +210,10 @@ export function selectMapCandidates(
       indexes.set(id, index + 1);
       counts.set(id, counts.get(id)! + 1);
       added = true;
-      if (selected.length >= totalLimit) break;
+      if (selected.length >= limit) break;
     }
     if (!added) break;
   }
   // Older demo snapshots have no nearestAreaId: preserve those candidates too.
-  return [...selected, ...other].slice(0, totalLimit);
+  return [...selected, ...other].slice(0, limit);
 }

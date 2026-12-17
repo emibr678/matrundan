@@ -3,6 +3,7 @@ import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import type { ExpressionSpecification, MapLayerMouseEvent, StyleSpecification } from "maplibre-gl";
 import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { drawCategoryIcon } from "@/lib/matrundan/map-category-icons";
 import {
   waitForMapLibre,
   type MapLibreGeoJSONSource,
@@ -75,14 +76,6 @@ const PLACE_CATEGORIES = [
   "pub",
   "matvagn",
 ] as const satisfies readonly PlaceCategory[];
-const CATEGORY_INITIAL: Record<PlaceCategory, string> = {
-  restaurang: "R",
-  café: "C",
-  bageri: "B",
-  snabbmat: "S",
-  pub: "P",
-  matvagn: "M",
-};
 
 function themeColor(variable: string, fallback: string) {
   const value = window.getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
@@ -131,22 +124,6 @@ function supportsWebGl2() {
 
 function categoryIconName(category: PlaceCategory) {
   return `${CATEGORY_IMAGE_PREFIX}${category}`;
-}
-
-function drawCategoryIcon(category: PlaceCategory, color: string): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 48;
-  const context = canvas.getContext("2d");
-  if (!context) return new ImageData(48, 48);
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = color;
-  context.font = "700 28px system-ui, -apple-system, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(CATEGORY_INITIAL[category], 24, 25);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 function registerCategoryIcons(map: MapLibreMap, color: string) {
@@ -209,6 +186,7 @@ export function MultiAreaPlaceMap({
   const mapRef = React.useRef<MapLibreMap | null>(null);
   const lastFitContextRef = React.useRef<string | null>(null);
   const selectRef = React.useRef(onSelect);
+  const clusterRequestRef = React.useRef(0);
   const [status, setStatus] = React.useState<"loading" | "ready" | "error" | "webgl">("loading");
   const [renderedItemCount, setRenderedItemCount] = React.useState(0);
   const [externalTilesReady, setExternalTilesReady] = React.useState(false);
@@ -414,7 +392,7 @@ export function MultiAreaPlaceMap({
         filter: ["!", ["has", "point_count"]],
         layout: {
           "icon-image": CATEGORY_ICON_EXPRESSION,
-          "icon-size": 0.58,
+          "icon-size": 0.95,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -438,7 +416,7 @@ export function MultiAreaPlaceMap({
         source: SELECTED_SOURCE,
         layout: {
           "icon-image": CATEGORY_ICON_EXPRESSION,
-          "icon-size": 0.72,
+          "icon-size": 0.95,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -449,11 +427,21 @@ export function MultiAreaPlaceMap({
         if (typeof id === "string") selectRef.current?.(id);
       };
       const zoomCluster = (event: MapLayerMouseEvent) => {
-        map.easeTo({
-          center: event.lngLat,
-          zoom: Math.min(map.getZoom() + 2, 18),
-          duration: 250,
-        });
+        const feature = event.features?.[0];
+        const clusterId = feature?.properties?.cluster_id;
+        const source = map.getSource(SOURCE) as MapLibreGeoJSONSource | undefined;
+        if (typeof clusterId !== "number" || !source || feature?.geometry.type !== "Point") return;
+        const [lng, lat] = feature.geometry.coordinates;
+        const request = ++clusterRequestRef.current;
+        void source.getClusterExpansionZoom(clusterId).then(
+          (zoom) => {
+            if (request !== clusterRequestRef.current || mapRef.current !== map) return;
+            map.easeTo({ center: [lng, lat], zoom: Math.min(zoom, 18), duration: 250 });
+          },
+          () => {
+            // The source may have changed while the expansion zoom was resolving.
+          },
+        );
       };
       map.on("click", POINTS, selectPoint);
       map.on("click", POINT_ICONS, selectPoint);
@@ -475,6 +463,7 @@ export function MultiAreaPlaceMap({
   React.useEffect(() => {
     const map = mapRef.current;
     if (status !== "ready" || !layersReady || !map) return;
+    clusterRequestRef.current += 1;
     (map.getSource(SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaItemsCollection(mappedItems),
     );
