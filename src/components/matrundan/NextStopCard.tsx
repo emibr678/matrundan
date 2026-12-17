@@ -397,7 +397,7 @@ export function NextStopCard({
           />
           <Link
             to="/matstallen"
-            className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 font-medium text-primary shadow-sm hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary shadow-sm hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring"
           >
             {canWrite ? "Föreslå ett ställe" : "Visa matställen"}
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -496,7 +496,7 @@ export function NextStopCard({
                         <Button
                           type="button"
                           onClick={() => onRegisterVisit(focusedItem.place.id)}
-                          className="h-12 w-full text-base"
+                          className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
                           size="lg"
                         >
                           <Check className="h-4 w-4" /> Registrera besök
@@ -633,17 +633,17 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
     <div
       data-next-stop-proposal="selected"
       data-next-stop-place-id={item.place.id}
-      className="bg-gradient-to-br from-primary/85 to-primary px-4 py-3 text-primary-foreground"
+      className="bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
     >
       <div className="pr-9">
         <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
           <span className="sr-only">Nästa stopp</span>
-          <span className="opacity-80">{CATEGORY_LABEL[item.place.category]}</span>
+          <span>{CATEGORY_LABEL[item.place.category]}</span>
         </div>
         <Link
           to="/matstallen/$placeId"
           params={{ placeId: item.place.id }}
-          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/40"
+          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
           aria-label={`Öppna ${item.place.name}`}
         >
           <div className="pt-0.5 text-[2.75rem] leading-none" aria-hidden="true">
@@ -656,7 +656,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
               </h2>
               <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
             </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm opacity-90">
+            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {item.place.address}, {item.place.city}
@@ -664,9 +664,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
             </div>
           </div>
         </Link>
-        <div className="mt-2 pl-[3.5rem] text-xs opacity-85">
-          {proposerLabel(item.proposal, state)}
-        </div>
+        <div className="mt-2 pl-[3.5rem] text-xs">{proposerLabel(item.proposal, state)}</div>
       </div>
     </div>
   );
@@ -728,7 +726,9 @@ function DayRow({
       >
         <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 text-sm text-muted-foreground">Ingen dag vald</span>
-        <span className="text-sm font-medium text-primary">Välj dag</span>
+        <span className="text-sm font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
+          Välj dag
+        </span>
       </button>
     );
   }
@@ -747,7 +747,7 @@ function DayRow({
           {formatNextStopDate(plannedDate, null)}
         </span>
         <span
-          className={`mt-0.5 block text-xs ${own.answered ? "text-muted-foreground" : "font-medium text-primary"}`}
+          className={`mt-0.5 block text-xs ${own.answered ? "text-muted-foreground" : "font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"}`}
         >
           {own.text}
         </span>
@@ -787,7 +787,7 @@ function AlternativeProposalCard({
       <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-4 py-3">
         <div className="pr-9">
           <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-primary">
+            <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
               På tur
             </span>
             <span className="text-muted-foreground">{CATEGORY_LABEL[item.place.category]}</span>
@@ -852,7 +852,7 @@ function AlternativeProposalCard({
         <div className="border-t border-border/60 p-3">
           <Button
             type="button"
-            className="h-12 w-full text-base"
+            className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
             size="lg"
             onClick={onSwitch}
             disabled={busy !== null}

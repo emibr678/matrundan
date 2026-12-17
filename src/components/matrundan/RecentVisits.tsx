@@ -111,7 +111,7 @@ export function RecentVisits() {
         </h2>
         <Link
           to="/besok"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary hover:underline"
         >
           Alla besök <ChevronRight className="size-4" aria-hidden="true" />
         </Link>
