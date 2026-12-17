@@ -60,11 +60,13 @@ test("ställe utan besök tas bort från aktiva flöden och kan läggas tillbaka
   await expectNoHorizontalOverflow(page, "Borttaget matställe utan besök");
 
   await page.goto("/?demo=1");
-  await expect(page.getByRole("heading", { name: "Vart går rundan härnäst?" })).toBeVisible();
-  const activeTile = page.getByText("Ställen", { exact: true }).locator("..");
-  await expect(activeTile.getByText("8", { exact: true })).toBeVisible();
+  const suggest = page.getByRole("link", { name: "Föreslå ett ställe" });
+  await expect(suggest).toBeVisible();
+  await expect(suggest).toHaveAttribute("href", /^\/matstallen/);
+  await expect(page.getByText("Glöd & Grönska", { exact: true })).toHaveCount(0);
 
   await page.goto("/matstallen?demo=1");
+  await expect(page.getByText("8 ställen som gruppen vill prova eller har besökt")).toBeVisible();
   await expect(page.getByText("Glöd & Grönska", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Arkiverade ställen", { exact: true })).toHaveCount(0);
 

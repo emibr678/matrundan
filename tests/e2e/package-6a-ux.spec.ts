@@ -63,11 +63,14 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
       .getByText("Nästa stopp", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Senaste aktivitet" })).toHaveCount(0);
-  await expect(page.getByText(/^Ni har provat \d+ av \d+ ställen tillsammans$/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Senaste besöken" })).toBeVisible();
+  await expect(page.getByText(/^Ni har provat /)).toHaveCount(0);
   await expect(page.getByText(/^\d+%$/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Alla besök" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Hem");
-  const latestVisit = page.getByRole("link", { name: /^Öppna besöket på / });
+  const visits = page.getByRole("link", { name: /^Öppna besöket på / });
+  await expect(visits).toHaveCount(3);
+  const latestVisit = visits.first();
   await expect(latestVisit).toBeVisible();
   await latestVisit.click();
   await expect(page).toHaveURL(/\/besok\?visit=/);
@@ -77,6 +80,8 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   await page.goto("/gruppen?demo=1");
   await expect(page.getByRole("heading", { name: "Aktivitet" })).toBeVisible();
   await expect(page.getByText("Nästa stopp", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^\d+ besök totalt$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ besökta ställen$/)).toBeVisible();
   await expectNoHorizontalOverflow(page, "Gruppen");
   const visitActivity = page.locator('a[href^="/besok?visit="]').first();
   await expect(visitActivity).toBeVisible();
