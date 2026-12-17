@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star } from "lucide-react";
 import { MemberAvatar } from "./MemberAvatar";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
-import { previewComment, recentVisits } from "@/lib/matrundan/recent-visits";
-import { formatDate, useStore } from "@/lib/matrundan/store";
+import { formatRecentDate, previewComment, recentVisits } from "@/lib/matrundan/recent-visits";
+import { useStore } from "@/lib/matrundan/store";
 import type { Place, Visit } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
 import { formatVisitContext, visitHasScore } from "@/lib/matrundan/visit-context";
@@ -34,7 +34,7 @@ function VisitThumbnail({
   }
   return (
     <span
-      className={featured ? "relative size-24 shrink-0 sm:size-28" : "relative size-12 shrink-0"}
+      className={featured ? "relative size-28 shrink-0 sm:size-36" : "relative size-12 shrink-0"}
     >
       <img
         alt=""
@@ -61,17 +61,14 @@ function VisitPeople({ visit }: { visit: Visit }) {
       });
   const external = visit.externalParticipantCount ?? 0;
   return people.length || external ? (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-      {people.slice(0, 3).map((person) => (
-        <span
-          key={person.id}
-          className="inline-flex max-w-full items-center gap-1 rounded-full bg-secondary py-0.5 pl-0.5 pr-2"
-        >
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {people.slice(0, 2).map((person) => (
+        <span key={person.id} className="inline-flex max-w-full items-center gap-1 min-w-0">
           <MemberAvatar member={person} size={20} />
           <span className="truncate">{person.name}</span>
         </span>
       ))}
-      {people.length > 3 && <span>+{people.length - 3} till</span>}
+      {people.length > 2 && <span>+{people.length - 2} till</span>}
       {external > 0 && <span>+{external} utanför gruppen</span>}
     </div>
   ) : null;
@@ -91,7 +88,7 @@ function VisitQuote({ visit, place }: { visit: Visit; place: Place }) {
       className="relative mt-3 block border-l-2 border-primary/40 pl-3 text-sm [overflow-wrap:anywhere] hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="block text-xs font-semibold text-muted-foreground">{author.name}</span>
-      <span className="line-clamp-3">”{quote.text}”</span>
+      <span className="line-clamp-3">{quote.text}</span>
     </Link>
   ) : quote ? (
     <p className="mt-2 line-clamp-2 text-sm [overflow-wrap:anywhere]">”{quote.text}”</p>
@@ -123,6 +120,7 @@ export function RecentVisits() {
           const place = getPlace(visit.placeId);
           if (!place) return null;
           const featured = index === 0;
+          const date = formatRecentDate(visit.date);
           return (
             <article key={visit.id} className="relative px-4 py-3 hover:bg-accent/35">
               <div
@@ -143,7 +141,7 @@ export function RecentVisits() {
                   <Link
                     to="/besok"
                     search={{ visit: visit.id }}
-                    aria-label={`Öppna besöket på ${place.name} ${formatDate(visit.date)}`}
+                    aria-label={`Öppna besöket på ${place.name} · ${date}`}
                     className="after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
                   >
                     {place.name}
@@ -156,11 +154,11 @@ export function RecentVisits() {
                       : "col-start-2 row-start-2 min-w-0 self-start"
                   }
                 >
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(visit.date)} · {formatVisitContext(visit)}
+                  <p className="text-xs text-muted-foreground">
+                    {date} <span className="inline-block">· {formatVisitContext(visit)}</span>
                   </p>
                   {featured && visitHasScore(visit) && visit.overall > 0 && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-xs">
+                    <span className="mt-1 inline-flex items-center gap-1 text-sm">
                       <Star aria-hidden="true" className="size-3.5 fill-mustard" />
                       {formatRating(visit.overall)} av 5
                     </span>

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { previewComment, recentVisits } from "./recent-visits";
+import { formatRecentDate, previewComment, recentVisits } from "./recent-visits";
 import type { Visit, VisibleReview } from "./types";
 
 const visit: Visit = {
@@ -33,4 +33,14 @@ test("dolda kommentarer och korrigerat deltagande kan inte kringgås via gammal 
   for (const row of [{ ...review, commentVisible: false }, { ...review, userId: "c" }]) {
     expect(previewComment({ ...shared, visibleReviews: [row] }, "a")).toBeUndefined();
   }
+});
+
+test("Hem räknar kalenderdagar även på kvällen och skriver ut veckor", () => {
+  const now = new Date(2026, 11, 17, 23, 55);
+  expect(formatRecentDate("2026-12-17", now)).toBe("Idag");
+  expect(formatRecentDate("2026-12-16", now)).toBe("Igår");
+  expect(formatRecentDate("2026-12-11", now)).toBe("För 6 dagar sedan");
+  expect(formatRecentDate("2026-12-10", now)).toBe("För en vecka sedan");
+  expect(formatRecentDate("2026-12-03", now)).toBe("För 2 veckor sedan");
+  expect(formatRecentDate("2026-11-17", now)).toContain("2026");
 });
