@@ -19,7 +19,13 @@ export interface PendingVisitReviewItem {
   visitDate: string;
 }
 
-export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewItem[] }) {
+export function PendingVisitReviewCard({
+  visits,
+  compact = false,
+}: {
+  visits: PendingVisitReviewItem[];
+  compact?: boolean;
+}) {
   const [open, setOpen] = React.useState(false);
   const firstVisit = visits[0];
 
@@ -34,6 +40,39 @@ export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewI
       ? `${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`
       : `Senast: ${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`;
 
+  function renderCompact() {
+    const content = (
+      <>
+        <MessageCircle className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">{title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{summary}</span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </>
+    );
+    const style =
+      "flex w-full items-center gap-2 rounded-xl bg-card/70 px-3 py-2.5 text-left hover:bg-card focus-visible:ring-2 focus-visible:ring-ring";
+    return visits.length === 1 ? (
+      <Link
+        className={style}
+        to="/besok"
+        search={{ visit: firstVisit.visitId, from: "home" }}
+        aria-label={`Öppna ${firstVisit.placeName} och lämna omdöme`}
+      >
+        {content}
+      </Link>
+    ) : (
+      <button
+        className={style}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Välj besök att lämna omdöme på"
+      >
+        {content}
+      </button>
+    );
+  }
   const actions =
     visits.length === 1 ? (
       <Button asChild size="sm">
@@ -60,12 +99,16 @@ export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewI
 
   return (
     <>
-      <HomeAttentionCard
-        icon={MessageCircle}
-        title={title}
-        description={<span className="block truncate">{summary}</span>}
-        actions={actions}
-      />
+      {compact ? (
+        renderCompact()
+      ) : (
+        <HomeAttentionCard
+          icon={MessageCircle}
+          title={title}
+          description={<span className="block truncate">{summary}</span>}
+          actions={actions}
+        />
+      )}
 
       {visits.length > 1 ? (
         <Dialog open={open} onOpenChange={setOpen}>

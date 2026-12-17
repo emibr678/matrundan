@@ -90,7 +90,7 @@ export function Home() {
       : "Öppna för att välja vilka grupper du vill gå med i.";
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 pt-2 md:max-w-3xl">
+    <div className="mx-auto max-w-2xl space-y-4 pt-2 md:space-y-6 md:max-w-3xl">
       {attentionKind === "group-invitation" ? (
         <section aria-label="Gruppinbjudningar">
           <HomeAttentionCard
@@ -113,7 +113,7 @@ export function Home() {
         </section>
       ) : attentionKind === "pending-review" ? (
         <section aria-label="Omdömen att komplettera">
-          <PendingVisitReviewCard visits={pendingReviewItems} />
+          <PendingVisitReviewCard compact visits={pendingReviewItems} />
         </section>
       ) : attentionKind === "personal-journey-intro" ? (
         <section aria-label="Introduktion till Min matresa">

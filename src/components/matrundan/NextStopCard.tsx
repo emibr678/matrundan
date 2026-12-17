@@ -355,7 +355,7 @@ export function NextStopCard({
         <NextStopHeading showShuffle={false} queuedCount={otherProposals.length} />
         <Card className="overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
           <FocusedPlaceHero item={focusedItem} />
-          <div className="border-t border-border/60 p-4">
+          <div className="border-t border-border/60 p-3">
             <h2 className="font-display text-xl font-semibold">Blev det av?</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {formatNextStopDate(plannedDate, null)} var dagen ni hade tänkt gå hit.
@@ -409,11 +409,14 @@ export function NextStopCard({
       <section>
         <NextStopHeading showShuffle={false} />
         <Card className="rounded-3xl border-dashed border-border bg-card p-6 text-center shadow-sm">
-          <h2 className="font-display text-xl">{canWrite ? "Börja med ett ställe" : "Inga matställen ännu"}</h2>
+          <h2 className="font-display text-xl">
+            {canWrite ? "Börja med ett ställe" : "Inga matställen ännu"}
+          </h2>
           {canWrite ? (
             <>
               <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa stopp.
+                Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa
+                stopp.
               </p>
               <Button asChild className="mt-4">
                 <Link to="/matstallen" search={{ add: "place" }}>
@@ -462,7 +465,7 @@ export function NextStopCard({
                 inert={!active}
               >
                 {selected ? (
-                  <Card className="h-full min-h-[18rem] overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
+                  <Card className="h-full min-h-[16rem] overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
                     <div className="relative">
                       <FocusedPlaceHero item={focusedItem} />
                       {showFocusedActions ? (
@@ -489,7 +492,7 @@ export function NextStopCard({
                     />
 
                     {canWrite ? (
-                      <div className="border-t border-border/60 p-4">
+                      <div className="border-t border-border/60 p-3">
                         <Button
                           type="button"
                           onClick={() => onRegisterVisit(focusedItem.place.id)}
@@ -645,10 +648,10 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
     <div
       data-next-stop-proposal="selected"
       data-next-stop-place-id={item.place.id}
-      className="bg-gradient-to-br from-primary/85 to-primary px-5 py-4 text-primary-foreground"
+      className="bg-gradient-to-br from-primary/85 to-primary px-4 py-3 text-primary-foreground"
     >
       <div className="pr-9">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px]">
           <span className="rounded-full bg-primary-foreground/15 px-2 py-1 font-medium">
             Nästa stopp
           </span>
@@ -796,9 +799,9 @@ function AlternativeProposalCard({
     <Card
       data-next-stop-proposal="alternative"
       data-next-stop-place-id={item.place.id}
-      className="flex h-full min-h-[18rem] flex-col overflow-hidden rounded-3xl border-primary/15 bg-card p-0 shadow-sm"
+      className="flex h-full min-h-[16rem] flex-col overflow-hidden rounded-3xl border-primary/15 bg-card p-0 shadow-sm"
     >
-      <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-5 py-4">
+      <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-4 py-3">
         <div className="pr-9">
           <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-primary">
@@ -864,7 +867,7 @@ function AlternativeProposalCard({
       </div>
 
       {canInteract ? (
-        <div className="border-t border-border/60 p-4">
+        <div className="border-t border-border/60 p-3">
           <Button
             type="button"
             className="h-12 w-full text-base"
