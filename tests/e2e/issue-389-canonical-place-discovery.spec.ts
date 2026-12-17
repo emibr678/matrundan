@@ -1621,8 +1621,8 @@ async function captureDiscoveryMap(page: Page) {
     const original = Map.prototype.addSource;
     Map.prototype.addSource = function (id, source) {
       if (id === "multi-area-items") {
-        (window as Window & { discoveryMap?: MapLibreMap }).discoveryMap = this;
-        Map.prototype.addSource = original;
+        const state = window as Window & { discoveryMaps?: MapLibreMap[] };
+        (state.discoveryMaps ??= []).push(this);
       }
       return original.call(this, id, source);
     };
@@ -1631,8 +1631,14 @@ async function captureDiscoveryMap(page: Page) {
 
 async function discoveryTargets(page: Page, clusters: boolean) {
   return page.evaluate((clusters) => {
-    const map = (window as Window & { discoveryMap?: MapLibreMap }).discoveryMap;
-    if (!map || !map.getLayer("multi-area-points")) return [];
+    // Both responsive layouts mount a map; only the currently visible canvas is actionable.
+    const map = (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.find(
+      (candidate) => {
+        const canvas = candidate.getCanvas();
+        return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+      },
+    );
+    if (!map || map.isMoving() || !map.getLayer("multi-area-points")) return [];
     const layer = clusters ? "multi-area-clusters" : "multi-area-points";
     const canvas = map.getCanvas();
     const rect = canvas.getBoundingClientRect();
@@ -1644,9 +1650,10 @@ async function discoveryTargets(page: Page, clusters: boolean) {
       const x = rect.left + point.x;
       const y = rect.top + point.y;
       if (
-        point.y > rect.height * 0.58 ||
-        point.x < 20 ||
-        point.x > rect.width - 20 ||
+        point.y < 15 ||
+        point.y > rect.height - 15 ||
+        point.x < 15 ||
+        point.x > rect.width - 15 ||
         document.elementFromPoint(x, y) !== canvas
       )
         continue;
@@ -1656,7 +1663,7 @@ async function discoveryTargets(page: Page, clusters: boolean) {
       if (!clusters && targets.some((target) => target.name === name)) continue;
       targets.push({ name, x, y });
     }
-    return targets;
+    return targets.sort((a, b) => a.y - b.y);
   }, clusters);
 }
 
@@ -1688,7 +1695,13 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
   };
   const zoom = () =>
     page.evaluate(
-      () => (window as Window & { discoveryMap?: MapLibreMap }).discoveryMap?.getZoom() ?? 0,
+      () =>
+        (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps
+          ?.find((candidate) => {
+            const canvas = candidate.getCanvas();
+            return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+          })
+          ?.getZoom() ?? 0,
     );
   await expect.poll(async () => (await discoveryTargets(page, true)).length).toBeGreaterThan(0);
   const initialZoom = await zoom();
@@ -1703,17 +1716,41 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
     const before = await zoom();
     await map.getByRole("button", { name: "Zooma in kartan" }).click();
     await expect.poll(zoom).toBeGreaterThan(before);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.some(
+              (candidate) => candidate.getCanvas().clientWidth > 0 && candidate.isMoving(),
+            ) ?? false,
+        ),
+      )
+      .toBe(false);
   }
   await expect
     .poll(async () => (await discoveryTargets(page, false)).length)
     .toBeGreaterThanOrEqual(2);
-  const [first, second] = await discoveryTargets(page, false);
+  const [first] = await discoveryTargets(page, false);
   await tap(first);
   await expect(map.getByText(first.name, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
-  await tap(first);
+  await expect
+    .poll(async () =>
+      (await discoveryTargets(page, false)).some((target) => target.name === first.name),
+    )
+    .toBe(true);
+  await tap((await discoveryTargets(page, false)).find((target) => target.name === first.name)!);
   await expect(map.getByText(first.name, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await discoveryTargets(page, false)).filter((target) => target.name !== first.name).length,
+    )
+    .toBeGreaterThan(0);
+  const second = (await discoveryTargets(page, false)).find(
+    (target) => target.name !== first.name,
+  )!;
   await tap(second);
   await expect(map.getByText(second.name, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
