@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { MapLibreMap } from "../../src/lib/matrundan/maplibre-client";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { fromJSON } from "seroval";
 import * as osmSearch from "../../src/lib/matrundan/osm-search-v2";
 import {
@@ -1615,9 +1615,9 @@ test("byte av sökfilter under pågående Visa fler återställer paginering (#5
 async function captureDiscoveryMap(page: Page) {
   await page.evaluate(async () => {
     const modulePath = "/src/lib/matrundan/maplibre-client.ts";
-    const { waitForMapLibre } = (await import(
-      modulePath
-    )) as typeof import("../../src/lib/matrundan/maplibre-client");
+    const { waitForMapLibre } = (await import(modulePath)) as {
+      waitForMapLibre: () => Promise<typeof import("maplibre-gl")>;
+    };
     const { Map } = await waitForMapLibre();
     const original = Map.prototype.addSource;
     Map.prototype.addSource = function (id, source) {
@@ -1637,7 +1637,7 @@ async function discoveryTargets(page: Page, clusters: boolean) {
     const layer = clusters ? "multi-area-clusters" : "multi-area-points";
     const canvas = map.getCanvas();
     const rect = canvas.getBoundingClientRect();
-    const targets = [];
+    const targets: Array<{ name: string; x: number; y: number }> = [];
     for (const feature of map.queryRenderedFeatures(undefined, { layers: [layer] })) {
       if (feature.geometry.type !== "Point") continue;
       const [lng, lat] = feature.geometry.coordinates;
