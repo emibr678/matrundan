@@ -1609,7 +1609,6 @@ test("byte av sökfilter under pågående Visa fler återställer paginering (#5
   await noOverflow(page);
 });
 
-
 // Test-only access to the actual MapLibre instance, not a selection/action callback.
 // The test subsequently uses real pointer coordinates from rendered features.
 async function captureDiscoveryMap(page: Page) {
