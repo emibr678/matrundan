@@ -387,42 +387,40 @@ export function NextStopCard({
   }
 
   if (!focusedItem) {
-    const hasPlaces = activePlaces.length > 0;
+    if (activePlaces.length > 0) {
+      return (
+        <section>
+          <NextStopHeading
+            showShuffle={canInteract && proposals.length < 5}
+            busy={busy}
+            onShuffle={() => void randomProposal()}
+          />
+          <Link
+            to="/matstallen"
+            className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 font-medium text-primary shadow-sm hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {canWrite ? "Föreslå ett ställe" : "Visa matställen"}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </section>
+      );
+    }
     return (
       <section>
-        <NextStopHeading
-          showShuffle={hasPlaces && canInteract && proposals.length < 5}
-          busy={busy}
-          onShuffle={() => void randomProposal()}
-        />
+        <NextStopHeading showShuffle={false} />
         <Card className="rounded-3xl border-dashed border-border bg-card p-6 text-center shadow-sm">
-          <div className="text-5xl" aria-hidden="true">
-            {hasPlaces ? "🎯" : "🍽️"}
-          </div>
-          <h2 className="mt-3 font-display text-xl">
-            {hasPlaces ? "Vart går rundan härnäst?" : "Börja med ett ställe"}
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {hasPlaces
-              ? "Föreslå ett ställe. Det första blir nästa stopp och fler idéer läggs på tur."
-              : canWrite
-                ? "Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa stopp."
-                : "Gruppen har inte lagt till några ställen ännu."}
-          </p>
-          {hasPlaces || canWrite ? (
-            <div className="mt-4 flex justify-center">
-              {hasPlaces ? (
-                <Button asChild>
-                  <Link to="/matstallen">Föreslå ett ställe</Link>
-                </Button>
-              ) : (
-                <Button asChild>
-                  <Link to="/matstallen" search={{ add: "place" }}>
-                    Lägg till första stället
-                  </Link>
-                </Button>
-              )}
-            </div>
+          <h2 className="font-display text-xl">{canWrite ? "Börja med ett ställe" : "Inga matställen ännu"}</h2>
+          {canWrite ? (
+            <>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa stopp.
+              </p>
+              <Button asChild className="mt-4">
+                <Link to="/matstallen" search={{ add: "place" }}>
+                  Lägg till första stället
+                </Link>
+              </Button>
+            </>
           ) : null}
         </Card>
       </section>
