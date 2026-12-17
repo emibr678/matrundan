@@ -126,13 +126,17 @@ huvudsyfte.
 
 ### Hem — gruppens nuläge och nästa steg
 
-**Hem** svarar främst på: _Vad har gruppen på gång just nu?_
+**Hem** svarar främst på: _Vad har gruppen på gång och var har vi varit på sistone?_
 
 Ytan sammanfattar det som är mest relevant i den aktiva gruppen, framför allt:
 
 - Nästa stopp och sådant som står på tur;
-- hur gruppens samling faktiskt används;
-- senaste gemensamma besök och annan aktuell orientering.
+- gruppens senaste besök med det senaste i fokus och en väg till hela historiken;
+- aktuella inbjudningar och påminnelser när de behövs.
+
+Även besök utan bild, kommentar eller betyg får ta plats. Bara innehåll
+som är synligt i den aktiva gruppen visas. När nästa stopp saknas är vägen
+till ett nytt förslag kompakt så att besöken syns direkt.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.
