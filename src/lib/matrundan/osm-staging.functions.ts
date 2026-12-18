@@ -25,7 +25,7 @@ export const resolveOsmStagingSelection = createServerFn({ method: "POST" })
         osmId: z.string().regex(/^[1-9][0-9]{0,18}$/),
         lat: z.number().finite().min(-90).max(90),
         lng: z.number().finite().min(-180).max(180),
-        filterId: osmCatalogueFilterSchema,
+        filterId: z.union([osmCatalogueFilterSchema, z.literal("map:all")]),
         phase: z.enum(["direct", "related"]),
       })
       .parse(input),

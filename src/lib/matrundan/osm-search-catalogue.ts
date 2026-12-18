@@ -58,6 +58,26 @@ function criterion(concept: SearchConcept): OsmSearchCriterion | undefined {
  * for the actual matching concept rather than guessing a relation.
  */
 export function osmSearchCriteria(id: string, phase: "direct" | "related"): OsmSearchCriterion[] {
+  if (id === "map:all")
+    return phase === "related"
+      ? []
+      : [
+          {
+            conceptId: id,
+            cuisineTokens: [],
+            amenities: [
+              "restaurant",
+              "cafe",
+              "pub",
+              "bar",
+              "fast_food",
+              "biergarten",
+              "food_court",
+              "ice_cream",
+            ],
+            shops: ["bakery"],
+          },
+        ];
   const direct = searchConceptById(id);
   if (!direct) return [];
   const concepts = phase === "direct" ? [direct] : relatedSearchConcepts(id);

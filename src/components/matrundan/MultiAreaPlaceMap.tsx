@@ -161,6 +161,7 @@ export function MultiAreaPlaceMap({
   onAction,
   onToggleBulkSelection,
   onShowList,
+  onBounds,
   actionsDisabled = false,
   className,
 }: {
@@ -174,6 +175,7 @@ export function MultiAreaPlaceMap({
   onAction?: (item: MultiAreaMapItem) => void;
   onToggleBulkSelection?: (item: MultiAreaMapItem) => void;
   onShowList?: () => void;
+  onBounds?: (bounds: [number, number, number, number]) => void;
   actionsDisabled?: boolean;
   className?: string;
 }) {
@@ -182,6 +184,13 @@ export function MultiAreaPlaceMap({
     [items],
   );
   const selected = mappedItems.find((item) => item.id === selectedId) ?? null;
+  const coincident = React.useMemo(
+    () =>
+      selected
+        ? mappedItems.filter((item) => item.lat === selected.lat && item.lng === selected.lng)
+        : [],
+    [mappedItems, selected],
+  );
   const containerRef = React.useRef<HTMLDivElement>(null);
   const mapRef = React.useRef<MapLibreMap | null>(null);
   const lastFitContextRef = React.useRef<string | null>(null);
@@ -467,9 +476,17 @@ export function MultiAreaPlaceMap({
     (map.getSource(SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaItemsCollection(mappedItems),
     );
+  }, [layersReady, mappedItems, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(SELECTED_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaSelectedCollection(selected),
     );
+  }, [layersReady, selected, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(BOUNDARY_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaBoundariesCollection(centers),
     );
@@ -479,8 +496,29 @@ export function MultiAreaPlaceMap({
     (map.getSource(RADIUS_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaRadiiCollection(centers, radiusKm),
     );
-  }, [centers, layersReady, mappedItems, radiusKm, selected, status]);
+  }, [centers, layersReady, radiusKm, status]);
 
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!onBounds || !map || !layersReady) return;
+    const report = () => {
+      if (!map.getCanvas().clientWidth) return;
+      const b = map.getBounds();
+      onBounds([
+        Math.max(-180, b.getWest()),
+        b.getSouth(),
+        Math.min(180, b.getEast()),
+        b.getNorth(),
+      ]);
+    };
+    map.on("moveend", report);
+    map.on("resize", report);
+    report();
+    return () => {
+      map.off("moveend", report);
+      map.off("resize", report);
+    };
+  }, [layersReady, onBounds]);
   const fitContextKey =
     searchContextKey ??
     JSON.stringify([radiusKm, centers.map((center) => [center.id, center.lat, center.lng])]);
@@ -492,6 +530,11 @@ export function MultiAreaPlaceMap({
     const points: [number, number][] = [
       ...centers.map((center) => [center.lng, center.lat] as [number, number]),
       ...centers.flatMap(multiAreaBoundaryPositions),
+      ...(onBounds
+        ? multiAreaRadiiCollection(centers, radiusKm).features.flatMap((f) =>
+            f.geometry.coordinates[0].map(([lng, lat]): [number, number] => [lng, lat]),
+          )
+        : []),
       ...mappedItems.map((item) => [item.lng!, item.lat!] as [number, number]),
     ];
     if (points.length === 0) return;
@@ -517,7 +560,7 @@ export function MultiAreaPlaceMap({
     return () => {
       cancelled = true;
     };
-  }, [centers, fitContextKey, layersReady, mappedItems, selected, status]);
+  }, [centers, fitContextKey, layersReady, mappedItems, selected, status, onBounds, radiusKm]);
 
   if (mappedItems.length === 0 && centers.length === 0) {
     return (
@@ -530,7 +573,9 @@ export function MultiAreaPlaceMap({
   }
 
   const ready =
-    status === "ready" && layersReady && (mappedItems.length === 0 || renderedItemCount > 0);
+    status === "ready" &&
+    layersReady &&
+    (Boolean(onBounds) || mappedItems.length === 0 || renderedItemCount > 0);
   const unavailable = status === "error" || status === "webgl";
   const tileStatus = !mapsKey
     ? "missing"
@@ -632,6 +677,19 @@ export function MultiAreaPlaceMap({
               </div>
             ) : null}
             <div className="break-words font-medium">{selected.name}</div>
+            {coincident.length > 1 ? (
+              <Button
+                type="button"
+                className="min-h-11 max-w-full px-0"
+                variant="link"
+                disabled={actionsDisabled}
+                onClick={() =>
+                  onSelect?.(coincident[(coincident.indexOf(selected) + 1) % coincident.length].id)
+                }
+              >
+                Nästa på samma plats ({coincident.indexOf(selected) + 1} av {coincident.length})
+              </Button>
+            ) : null}
             {selected.description ? (
               <div className="break-words text-xs text-muted-foreground">
                 {selected.description}

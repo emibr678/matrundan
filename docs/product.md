@@ -176,7 +176,11 @@ alltid. Generiska sökningar respekterar valda områden och tom sökning öppnar
 global katalog. Listan visar 20 handlingsbara träffar åt gången med **Visa fler**,
 medan kartan kan visa ett större underlag från samma sökning. Synliga listträffar
 med koordinater ingår i kartunderlaget när samma synlighetsfilter gäller, även
-efter **Visa fler**. En tydlig specifik
+efter **Visa fler**. För katalogfilter och bläddring kan kartan läsa det svenska
+indexet oberoende av listans sidor. Punktval använder radie, verifierade områden
+hela sin gräns. Zoom ändrar detaljnivån inom sökningen. När hela underlaget är
+för stort för en hämtning visar kartan att användaren behöver zooma in. Vid fel
+behålls tillgängliga resultat och möjlighet till omförsök. En tydlig specifik
 namnsökning utan stark primärträff kan visa några relevanta ställen strax utanför
 ett valt punktområde i en separat sektion. Mindre stavfel får ge namnförslag,
 men aldrig automatiskt koppla ihop två verkliga ställen.

@@ -74,6 +74,7 @@ import {
 import { getPlacesProvider, type PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { APP_ENVIRONMENT, OSM_PRODUCTION_ENABLED } from "@/lib/app-environment";
 import { canUseOsmHybridSearch } from "@/lib/matrundan/osm-runtime-policy";
+import { useDiscoveryMap } from "@/lib/matrundan/use-discovery-map";
 import { useOsmHybridSearch } from "@/lib/matrundan/use-osm-hybrid-search";
 import { resolveOsmStagingSelection } from "@/lib/matrundan/osm-staging.functions";
 import { isOsmCatalogueFilter } from "@/lib/matrundan/osm-search-v2";
@@ -373,6 +374,20 @@ export function PlaceDiscovery({
     Boolean(groupId) &&
     activeAreas.length > 0 &&
     isOsmCatalogueFilter(selectedFilter?.id);
+  const mapFilter = osmPreviewEnabled
+    ? (selectedFilter?.id ?? null)
+    : !selectedFilter && !effectiveQuery
+      ? "map:all"
+      : null;
+  const geography = useDiscoveryMap({
+    key: currentSearchKey,
+    enabled: canUseOsm && searchOpen && !hiddenLoading,
+    groupId,
+    areas: activeAreas,
+    radiusKm,
+    filterId: mapFilter,
+    mobileMap: resultView === "karta",
+  });
   const osmSearch = useOsmHybridSearch({
     enabled: osmPreviewEnabled && searchOpen,
     groupId,
@@ -414,9 +429,9 @@ export function PlaceDiscovery({
       onBeginAdd(result);
       return;
     }
-    if (!searchOpen || !canUseOsm || !osmPreviewEnabled || !groupId || osmResolvingId) return;
+    if (!searchOpen || !canUseOsm || !mapFilter || !groupId || osmResolvingId) return;
     const parsed = /^(node|way|relation):([1-9][0-9]{0,18})$/.exec(result.externalId);
-    if (!parsed || result.lat == null || result.lng == null || !selectedFilter) {
+    if (!parsed || result.lat == null || result.lng == null || !mapFilter) {
       toast.error("Matstället kunde inte öppnas. Prova att söka efter namnet.");
       return;
     }
@@ -434,7 +449,7 @@ export function PlaceDiscovery({
               osmId: parsed[2],
               lat: result.lat!,
               lng: result.lng!,
-              filterId: selectedFilter.id,
+              filterId: mapFilter,
               phase: result.searchEvidence?.kind === "association" ? "related" : "direct",
             },
           }),
@@ -1247,6 +1262,7 @@ export function PlaceDiscovery({
       return;
     }
     if (
+      (geography.visible && mapFilter && !geography.failed) ||
       selectedFilter ||
       !isLive ||
       !groupId ||
@@ -1334,6 +1350,9 @@ export function PlaceDiscovery({
     loading,
     loadingMore,
     mapFilling,
+    geography.visible,
+    geography.failed,
+    mapFilter,
     queuedMore,
     nextOffset,
     query,
@@ -1406,15 +1425,44 @@ export function PlaceDiscovery({
 
   // Include visible list rows first, then fill the map from its larger, already fetched pool.
   // Never render an unverified cross-group match: status and visibility still apply.
-  const mapResults = React.useMemo(
-    () =>
-      selectMapCandidates(
-        filteredResults.filter((result) => existingOpen || statusForResult(result) !== "existing"),
+  const geographicRows = geography.current?.rows;
+  const geographicReady = Boolean(
+    geography.current && !geography.current.partial && !geography.failed,
+  );
+  const mapResults = React.useMemo(() => {
+    const allowed = filteredResults.filter(
+      (result) => existingOpen || statusForResult(result) !== "existing",
+    );
+    if (!geographicRows)
+      return selectMapCandidates(
+        allowed,
         activeAreas.map((area) => area.id),
         visibleResultIds,
+      );
+    // Suppress known aliases before merging to keep hidden or already linked rows out of cluster counts.
+    const known = new Set(
+      [...results, ...filteredResults].map((row) => row.searchIdentityKey).filter(Boolean),
+    );
+    return mergeHybridPreviewResults(
+      allowed,
+      geographicRows.filter(
+        (row) =>
+          !known.has(row.searchIdentityKey) &&
+          !isHiddenSuggestion(row) &&
+          (existingOpen || statusForResult(row) !== "existing"),
       ),
-    [activeAreas, existingOpen, filteredResults, statusForResult, visibleResultIds],
-  );
+      "",
+    );
+  }, [
+    activeAreas,
+    existingOpen,
+    filteredResults,
+    statusForResult,
+    visibleResultIds,
+    geographicRows,
+    isHiddenSuggestion,
+    results,
+  ]);
   React.useEffect(() => {
     if (selectedId && !mapResults.some((result) => result.externalId === selectedId)) {
       setSelectedId(null);
@@ -1435,55 +1483,60 @@ export function PlaceDiscovery({
     setSelectedId(id);
   }
 
-  const mapItems: MultiAreaMapItem[] = mapResults.map((result) => {
-    const nearestArea =
-      activeAreas.find((area) => area.id === result.nearestAreaId) ??
-      activeAreas.find((area) => shortSearchAreaLabel(area.label) === result.nearestAreaLabel);
-    const areaContext = nearestArea
-      ? searchAreaMode(nearestArea) === "boundary"
-        ? ` · i ${shortSearchAreaLabel(nearestArea.label)}`
-        : result.distanceKm != null
-          ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km från ${shortSearchAreaLabel(nearestArea.label)}`
-          : ` · nära ${shortSearchAreaLabel(nearestArea.label)}`
-      : result.distanceKm != null
-        ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km`
-        : "";
-    return {
-      id: result.externalId,
-      name: result.name,
-      lat: result.lat,
-      lng: result.lng,
-      category: result.category,
-      actionable: true,
-      bulkSelectable:
-        result.provider !== "openstreetmap" &&
-        statusForResult(result) === "available" &&
-        canBulkAddSuggestion(result),
-      actionLabel:
-        result.provider === "openstreetmap"
-          ? osmResolvingId === result.externalId
-            ? "Kontrollerar…"
-            : "Lägg till"
-          : statusForResult(result) === "existing"
-            ? "Öppna stället"
-            : statusForResult(result) === "linkable" || needsPlaceComparison(result)
-              ? "Granska matchning"
-              : (result.canonical ?? unambiguousPlaceCandidate(result))?.groupStatus === "archived"
-                ? "Återställ"
-                : "Lägg till",
-      bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
-      eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
-      description: [
-        result.cuisines?.join(", "),
-        result.address,
-        result.area,
-        result.city,
-        searchResultAssociationHint(result),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    };
-  });
+  const mapItems = React.useMemo<MultiAreaMapItem[]>(
+    () =>
+      mapResults.map((result) => {
+        const nearestArea =
+          activeAreas.find((area) => area.id === result.nearestAreaId) ??
+          activeAreas.find((area) => shortSearchAreaLabel(area.label) === result.nearestAreaLabel);
+        const areaContext = nearestArea
+          ? searchAreaMode(nearestArea) === "boundary"
+            ? ` · i ${shortSearchAreaLabel(nearestArea.label)}`
+            : result.distanceKm != null
+              ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km från ${shortSearchAreaLabel(nearestArea.label)}`
+              : ` · nära ${shortSearchAreaLabel(nearestArea.label)}`
+          : result.distanceKm != null
+            ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km`
+            : "";
+        return {
+          id: result.externalId,
+          name: result.name,
+          lat: result.lat,
+          lng: result.lng,
+          category: result.category,
+          actionable: true,
+          bulkSelectable:
+            result.provider !== "openstreetmap" &&
+            statusForResult(result) === "available" &&
+            canBulkAddSuggestion(result),
+          actionLabel:
+            result.provider === "openstreetmap"
+              ? osmResolvingId === result.externalId
+                ? "Kontrollerar…"
+                : "Lägg till"
+              : statusForResult(result) === "existing"
+                ? "Öppna stället"
+                : statusForResult(result) === "linkable" || needsPlaceComparison(result)
+                  ? "Granska matchning"
+                  : (result.canonical ?? unambiguousPlaceCandidate(result))?.groupStatus ===
+                      "archived"
+                    ? "Återställ"
+                    : "Lägg till",
+          bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
+          eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
+          description: [
+            result.cuisines?.join(", "),
+            result.address,
+            result.area,
+            result.city,
+            searchResultAssociationHint(result),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      }),
+    [mapResults, activeAreas, statusForResult, osmResolvingId, bulkMode, selectedResultIds],
+  );
   const unmappedCount = mapResults.filter(
     (result) => result.lat == null || result.lng == null,
   ).length;
@@ -1507,6 +1560,25 @@ export function PlaceDiscovery({
       )}
     </Button>
   ) : null;
+  const mapAvailable = Boolean(canUseOsm && groupId && mapFilter && !hiddenLoading);
+  const showEmptyMap = mapAvailable && geography.visible;
+  const mapStatus = geography.pending
+    ? "Uppdaterar kartan…"
+    : geography.failed || geography.current?.partial
+      ? "Ofullständig karta"
+      : geography.current?.overflow
+        ? "Zooma in för att se fler ställen"
+        : geography.current?.bounds
+          ? "Visar ställen i kartutsnittet"
+          : geography.current
+            ? `${mappableResultCount}${hasMore || searchFailed ? "+" : ""} träffar i sökområdet`
+            : `Visar ${mappableResultCount} ställen på kartan`;
+  const retryMap =
+    geography.failed || geography.current?.partial ? (
+      <Button type="button" variant="ghost" size="sm" onClick={geography.retry}>
+        Försök igen med kartan
+      </Button>
+    ) : null;
   const resultSections = (
     <SearchResultSections
       available={availableResults}
@@ -1531,19 +1603,27 @@ export function PlaceDiscovery({
       disabled={interactionsDisabled}
     />
   );
-  const map = (
-    <MultiAreaPlaceMap
-      items={mapItems}
-      centers={activeAreasWithGeometry.map((area) => ({
+  const mapCenters = React.useMemo(
+    () =>
+      activeAreasWithGeometry.map((area) => ({
         id: area.id,
         label: shortSearchAreaLabel(area.label),
         lat: area.lat,
         lng: area.lng,
         searchMode: searchAreaMode(area),
         boundary: area.boundary,
-      }))}
+      })),
+    [activeAreasWithGeometry],
+  );
+  const map = (
+    <MultiAreaPlaceMap
+      items={mapItems}
+      centers={mapCenters}
       radiusKm={radiusKm}
-      searchContextKey={JSON.stringify([query, radiusKm, activeAreas.map((area) => area.id)])}
+      searchContextKey={JSON.stringify([
+        currentSearchKey,
+        mapCenters.map((area) => Boolean(area.boundary)),
+      ])}
       selectedId={selectedId}
       onSelect={handleMapSelect}
       onAction={(item) => {
@@ -1579,6 +1659,7 @@ export function PlaceDiscovery({
           : undefined
       }
       actionsDisabled={interactionsDisabled}
+      onBounds={geography.visible && mapFilter ? geography.onBounds : undefined}
       onShowList={() => setResultView("lista")}
       className="h-[55vh] min-h-[340px] lg:h-[52vh] lg:min-h-[390px]"
     />
@@ -1922,7 +2003,7 @@ export function PlaceDiscovery({
                 Sökningen använder fortfarande det valda området.
               </div>
             ) : null}
-            {visibleResults.length === 0 ? (
+            {visibleResults.length === 0 && !showEmptyMap ? (
               <div className="space-y-3 rounded-xl border border-dashed border-border/70 bg-card/60 p-5 text-center">
                 <div>
                   <p className="text-sm font-medium">
@@ -1959,13 +2040,18 @@ export function PlaceDiscovery({
                     {loadingMore || osmLoadingMore ? "Söker…" : "Sök vidare i området"}
                   </Button>
                 ) : null}
+                {mapAvailable ? (
+                  <Button type="button" variant="outline" onClick={() => setResultView("karta")}>
+                    Visa karta
+                  </Button>
+                ) : null}
                 {!canOfferMissingInSuggestions ? (
                   <MissingPlaceButton disabled={interactionsDisabled} onActivate={openManualAdd} />
                 ) : null}
               </div>
             ) : (
               <>
-                {actionableResultCount > 0 ? (
+                {actionableResultCount > 0 || mapAvailable ? (
                   <>
                     <h3 className="text-sm font-medium lg:hidden">
                       {osmPreviewEnabled ? "Sökresultat" : "Ställen att lägga till"}
@@ -1975,7 +2061,7 @@ export function PlaceDiscovery({
                       <div className="mt-1 flex min-h-11 items-center justify-between gap-3">
                         <span className="text-xs text-muted-foreground">
                           {resultView === "karta"
-                            ? `Visar ${mappableResultCount} ställen på kartan`
+                            ? mapStatus
                             : `Visar ${actionableResultCount}${confirmedMore ? "+" : ""} ${actionableResultCount === 1 ? "träff" : "träffar"}${!confirmedMore && hasMore ? " hittills" : " i listan"}`}
                         </span>
                         {availableResults.some((result) => result.provider !== "openstreetmap") ? (
@@ -1997,7 +2083,8 @@ export function PlaceDiscovery({
                         ) : (
                           <div className="space-y-3">
                             {map}
-                            {paginationButton}
+                            {retryMap}
+                            {!geographicReady && !geography.pending ? paginationButton : null}
                           </div>
                         )}
                       </div>
@@ -2021,7 +2108,15 @@ export function PlaceDiscovery({
                     </div>
                     <div className="hidden gap-4 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
                       <div className="max-h-[52vh] overflow-y-auto pr-1">{resultSections}</div>
-                      {map}
+                      <div>
+                        {geography.visible && mapFilter ? (
+                          <p className="text-xs text-muted-foreground" role="status">
+                            {mapStatus}
+                          </p>
+                        ) : null}
+                        {map}
+                        {retryMap}
+                      </div>
                     </div>
                   </>
                 ) : (
