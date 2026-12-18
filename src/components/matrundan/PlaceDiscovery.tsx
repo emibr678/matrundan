@@ -1560,6 +1560,8 @@ export function PlaceDiscovery({
       )}
     </Button>
   ) : null;
+  const mapAvailable = Boolean(canUseOsm && groupId && mapFilter && !hiddenLoading);
+  const showEmptyMap = mapAvailable && geography.visible;
   const mapStatus = geography.pending
     ? "Uppdaterar kartan…"
     : geography.failed || geography.current?.partial
@@ -1618,7 +1620,10 @@ export function PlaceDiscovery({
       items={mapItems}
       centers={mapCenters}
       radiusKm={radiusKm}
-      searchContextKey={JSON.stringify([query, radiusKm, activeAreas.map((area) => area.id)])}
+      searchContextKey={JSON.stringify([
+        currentSearchKey,
+        mapCenters.map((area) => Boolean(area.boundary)),
+      ])}
       selectedId={selectedId}
       onSelect={handleMapSelect}
       onAction={(item) => {
@@ -1998,7 +2003,7 @@ export function PlaceDiscovery({
                 Sökningen använder fortfarande det valda området.
               </div>
             ) : null}
-            {visibleResults.length === 0 && !mapResults.length ? (
+            {visibleResults.length === 0 && !showEmptyMap ? (
               <div className="space-y-3 rounded-xl border border-dashed border-border/70 bg-card/60 p-5 text-center">
                 <div>
                   <p className="text-sm font-medium">
@@ -2035,13 +2040,18 @@ export function PlaceDiscovery({
                     {loadingMore || osmLoadingMore ? "Söker…" : "Sök vidare i området"}
                   </Button>
                 ) : null}
+                {mapAvailable ? (
+                  <Button type="button" variant="outline" onClick={() => setResultView("karta")}>
+                    Visa karta
+                  </Button>
+                ) : null}
                 {!canOfferMissingInSuggestions ? (
                   <MissingPlaceButton disabled={interactionsDisabled} onActivate={openManualAdd} />
                 ) : null}
               </div>
             ) : (
               <>
-                {actionableResultCount > 0 || Boolean(geographicRows && mapResults.length) ? (
+                {actionableResultCount > 0 || mapAvailable ? (
                   <>
                     <h3 className="text-sm font-medium lg:hidden">
                       {osmPreviewEnabled ? "Sökresultat" : "Ställen att lägga till"}
