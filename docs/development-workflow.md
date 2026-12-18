@@ -156,9 +156,12 @@ sina egna commitmeddelanden; där trailern inte kan sättas räcker PR-mallens r
 
 **Leveransstatus i PR:n.** PR-mallens avsnitt **Utförare och godkännanden** anger
 för varje tillämpligt steg — implementation, verifiering, granskning, merge,
-databasdriftsättning och publicering — **vem som faktiskt utförde steget** och
-**vem som godkände det**, tillsammans med var godkännandet gavs (chatt eller
-GitHub). Utförare och godkännare är olika fält. När användaren godkänner merge,
+databasdriftsättning och publicering — **vem som faktiskt utförde steget**. För de
+steg där en befintlig grind kräver användarens godkännande (implementation, merge,
+databasdriftsättning, publicering) anges även **vem som godkände** och var
+(chatt eller GitHub). Utförare och godkännare är olika fält, och fälten inför inga
+nya grindar: verifiering och kodgranskning är normalt agentägt arbete utan separat
+användargodkännande. När användaren godkänner merge,
 databasdriftsättning eller publicering i chatten och agenten genomför steget är
 det agenten som är utförare och användaren som är godkännare; PR:n uppdateras när
 steget är genomfört.

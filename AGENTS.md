@@ -75,10 +75,8 @@ approves implementation.
 
 Development is agent-independent: one agent may start an Issue, another continue
 the implementation and a third review the delivery without access to each other's
-chat history. Durable state therefore lives in the Issue, branch, commits, PR and
-delivery receipt. Who implemented, verified, reviewed, merged, deployed or
-published, and who approved each step, is self-reported in the PR and in an
-`Agent:` commit trailer; GitHub's authenticated identity is a separate layer. See
+chat history, so durable state lives in the Issue, branch, commits, PR and
+delivery receipt. Traceability conventions are owned by
 `docs/development-workflow.md` ("Agentoberoende arbete och spårbarhet").
 
 Implementation approval is separate from approval to merge, deploy database
