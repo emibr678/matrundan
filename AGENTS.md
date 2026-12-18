@@ -73,6 +73,12 @@ produce a concrete plan covering edge cases, privacy/security, migration/tests
 and the example group when relevant. Do not implement until the user explicitly
 approves implementation.
 
+Development is agent-independent: one agent may start an Issue, another continue
+the implementation and a third review the delivery without access to each other's
+chat history, so durable state lives in the Issue, branch, commits, PR and
+delivery receipt. Traceability conventions are owned by
+`docs/development-workflow.md` ("Agentoberoende arbete och spårbarhet").
+
 Implementation approval is separate from approval to merge, deploy database
 changes or publish. Do not broaden approved scope silently. Corrective docs and
 small maintenance may be changed inside an explicit review task only when they

@@ -113,6 +113,63 @@ PR-mallen är ett evidenskvitto. Den ska beskriva vad som faktiskt ändrades,
 vilken riskprofil som gäller, vad som verifierats och vad som återstår; den ska
 inte återberätta hela detta dokument.
 
+### Agentoberoende arbete och spårbarhet
+
+Utvecklingen ska vara agentoberoende: en agent ska kunna påbörja ett Issue, en
+annan fortsätta implementationen och en tredje granska leveransen utan tillgång
+till varandras chatthistorik. Allt som en efterträdare behöver finns därför i
+Issue, branch, commits, PR-beskrivning, PR-kommentarer och leveranskvitto, inte i
+en chatt. Avsluta ett pass med att uppdatera PR:ns verifierings- och
+leveransstatus så att nästa agent kan återanvända tidigare verifiering mot samma
+head-SHA och miljö, med angivet ursprung, och bara komplettera det som saknas.
+
+Spårbarheten har två skilda lager som inte får blandas ihop:
+
+- **GitHubs autentiserade identitet** — PR-öppnare, `merged_by`, workflowns
+  `actor`, kommentarsförfattare. Agenterna använder i dag repoägarens konto, så
+  detta lager visar vilket konto som agerade och skiljer inte mellan människa och
+  agent.
+- **Självrapporterad agentidentitet och chattgodkännanden** — vilken agent eller
+  människa som faktiskt gjorde respektive steg, och att användaren godkände något i
+  chatten. Det är agentens egen uppgift och ingen kryptografisk eller
+  GitHub-verifierad identitet. Committen är osignerad och en e-postadress i en
+  trailer bevisar ingenting.
+
+**Commits.** En commit som en agent skrivit eller väsentligt ändrat får den
+maskinläsbara trailern `Agent:` med verktygsnamnet, utan modellversion och utan
+sessions-URL:
+
+```text
+Agent: Claude Code
+```
+
+Använd verktygsnamnen `ChatGPT`, `Codex`, `Claude Code` och `Lovable`. En
+människas commits får ingen trailer. `Co-authored-by:` är valfri och används bara
+när verktyget själv lägger till den, med verktygets egen standardadress; hitta
+inte på adresser. `Agent:` är den standard som gäller. Sammanställ historiken med
+till exempel `git log --format='%h %(trailers:key=Agent,valueonly)'` eller
+`git log --grep='^Agent: Codex'`. Eftersom PR:er mergas med mergecommit följer
+trailers på PR-branchens commits med in i `main`. Om en plattform lägger till
+extra metadata automatiskt är det inte värt arbete att ta bort den. Lovable styr
+sina egna commitmeddelanden; där trailern inte kan sättas räcker PR-mallens rad
+**Implementation** (se nedan). Publicerad historik skrivs inte om i efterhand.
+
+**Leveransstatus i PR:n.** PR-mallens avsnitt **Utförare och godkännanden** anger
+för varje tillämpligt steg — implementation, verifiering, granskning, merge,
+databasdriftsättning och publicering — **vem som faktiskt utförde steget**. För de
+steg där en befintlig grind kräver användarens godkännande (implementation, merge,
+databasdriftsättning, publicering) anges även **vem som godkände** och var
+(chatt eller GitHub). Utförare och godkännare är olika fält, och fälten inför inga
+nya grindar: verifiering och kodgranskning är normalt agentägt arbete utan separat
+användargodkännande. När användaren godkänner merge,
+databasdriftsättning eller publicering i chatten och agenten genomför steget är
+det agenten som är utförare och användaren som är godkännare; PR:n uppdateras när
+steget är genomfört.
+
+Användarvänd historik påverkas inte. Agent- och godkännandeinformation hör hemma i
+commits och PR:er, aldrig i `CHANGELOG.md`, appens versionshistorik eller
+releaseunderlaget.
+
 ### Releaseunderlag och staging-first
 
 En normal feature-PR med användarsynlig kod eller migration ska bära kort svensk
