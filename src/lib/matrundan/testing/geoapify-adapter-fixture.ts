@@ -31,6 +31,11 @@ export type SearchInput = {
  * by its own middleware tests, not by this provider contract suite.
  */
 export type FixtureContext = {
+  userId?: string;
+  adminRpc?: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: null }>;
   supabase: {
     rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: null }>;
   };
@@ -90,6 +95,8 @@ export function adapter(
           if (specifier === "@tanstack/react-start/server") {
             return { getRequest: () => ({ url: requestUrl }) };
           }
+          if (specifier === "@/integrations/supabase/client.server")
+            return { supabaseAdmin: { rpc: context?.adminRpc } };
           if (specifier === "@/integrations/supabase/auth-middleware")
             return { requireSupabaseAuth: {} };
           if (specifier === "@tanstack/react-start")
@@ -132,6 +139,12 @@ export function adapter(
     });
   return {
     calls,
+    saveFirst: (data: Record<string, unknown>) =>
+      (
+        functions.saveFirstSearchArea as (args: {
+          data: typeof data;
+        }) => Promise<{ status: string }>
+      )({ data }),
     hintsResponse,
     hints: async (input: Parameters<typeof hintsResponse>[0]) => (await hintsResponse(input)).hints,
     resolveHint: (input: { placeId: string; name: string; lat: number; lng: number }) =>
