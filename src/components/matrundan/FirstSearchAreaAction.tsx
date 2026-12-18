@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useSession } from "@/lib/matrundan/session";
 import { saveFirstSearchArea } from "@/lib/matrundan/geoapify.functions";
+import { shortSearchAreaLabel, type SavedFirstSearchArea } from "@/lib/matrundan/search-areas";
 import type { SearchArea, SearchRadiusKm } from "@/lib/matrundan/types";
 
 const SAVE_FAILED = "Det gick inte att spara just nu. Försök igen – din sökning är kvar.";
+const RESELECT = "Platsen kunde inte bekräftas. Välj den igen i sökfältet och spara sedan.";
 
 export function FirstSearchAreaSaved() {
   return (
@@ -31,7 +33,7 @@ export function FirstSearchAreaAction({
   areas: SearchArea[];
   radius: SearchRadiusKm;
   expectedRadius: SearchRadiusKm;
-  onSaved: () => void;
+  onSaved: (saved: SavedFirstSearchArea) => void;
 }) {
   const { refreshGroups } = useSession();
   const [selected, setSelected] = React.useState("");
@@ -40,6 +42,9 @@ export function FirstSearchAreaAction({
   const [error, setError] = React.useState("");
   const current = React.useRef(false);
   const saving = React.useRef(false);
+  // A repeated "changed" for the same choice will not pass on retry (the provider
+  // answer is cached), so the second one asks for a fresh choice instead.
+  const changedFor = React.useRef<string | null>(null);
   React.useLayoutEffect(() => {
     current.current = true;
     return () => {
@@ -51,6 +56,9 @@ export function FirstSearchAreaAction({
   async function save() {
     if (!area?.lookup || saving.current) return;
     saving.current = true;
+    // Captured at click: the saved choice, even if the selection changes meanwhile.
+    const saved: SavedFirstSearchArea = { placeId: area.placeId, radius: point ? radius : null };
+    const choice = `${area.id}|${saved.radius}`;
     setBusy(true);
     setError("");
     try {
@@ -60,16 +68,19 @@ export function FirstSearchAreaAction({
           ...area.lookup,
           placeId: area.placeId,
           mode: area.searchMode ?? "point",
-          radius: point ? radius : null,
+          radius: saved.radius,
           expectedRadius,
         },
       });
       if (result.status === "changed") {
-        if (current.current) setError(SAVE_FAILED);
+        const repeated = changedFor.current === choice;
+        changedFor.current = choice;
+        if (current.current) setError(repeated ? RESELECT : SAVE_FAILED);
         return;
       }
+      changedFor.current = null;
       if (result.status === "saved") {
-        onSaved();
+        onSaved(saved);
       } else if (current.current) {
         setDone(true);
         toast.message("Gruppens förval har ändrats. Din sökning är kvar.");
@@ -79,6 +90,7 @@ export function FirstSearchAreaAction({
         if (current.current) toast.message("Öppna gruppen igen för att se aktuella sökområden.");
       });
     } catch {
+      changedFor.current = null;
       if (current.current) setError(SAVE_FAILED);
     } finally {
       saving.current = false;
@@ -109,9 +121,11 @@ export function FirstSearchAreaAction({
       {area?.lookup ? (
         <>
           <p className="break-words text-xs leading-relaxed text-muted-foreground">
-            Spara som gruppens förval, så är{" "}
-            {point ? `${area.label} (inom ${radius} km)` : `hela ${area.label}`} valt nästa gång
-            någon söker.
+            Nästa gång någon i gruppen söker är{" "}
+            {point
+              ? `${shortSearchAreaLabel(area.label)} (${radius} km)`
+              : `hela ${shortSearchAreaLabel(area.label)}`}{" "}
+            redan valt.
           </p>
           <Button
             type="button"

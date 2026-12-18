@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { fromJSON } from "seroval";
 import * as osmSearch from "../../src/lib/matrundan/osm-search-v2";
@@ -50,7 +50,10 @@ async function setup(
   options: {
     member?: boolean;
     emptyAreas?: boolean;
-    firstSaveChangedOnce?: boolean;
+    /** Number of "changed" replies before the first save succeeds. */
+    firstSaveChanged?: number;
+    /** Hold the save reply until releaseFirstSave() is called. */
+    holdFirstSave?: boolean;
     conflict?: boolean;
     competitor?: boolean;
     unconfirmed?: boolean;
@@ -133,6 +136,8 @@ async function setup(
     },
   ];
   let firstSaved = false;
+  let releaseFirstSave = () => {};
+  const firstSaveGate = new Promise<void>((resolve) => (releaseFirstSave = resolve));
   const firstSaves: unknown[] = [];
   const appState = () => ({
     currentUserId: actor,
@@ -603,7 +608,8 @@ async function setup(
     }
     if (name.startsWith("saveFirstSearchArea")) {
       firstSaves.push(fromJSON(route.request().postDataJSON()));
-      if (options.firstSaveChangedOnce && firstSaves.length === 1) {
+      if (options.holdFirstSave) await firstSaveGate;
+      if (firstSaves.length <= (options.firstSaveChanged ?? 0)) {
         reply = { status: "changed" };
       } else {
         firstSaved = true;
@@ -637,13 +643,14 @@ async function setup(
     getMapSearchCalls: () => [...mapSearchCalls],
     getMoreBudgets: () => [...moreBudgets],
     releaseFirstMore,
+    releaseFirstSave: () => releaseFirstSave(),
   };
 }
 
 test("första sökområdet sparas frivilligt med vald radie för en medlem (#507)", async ({
   page,
 }) => {
-  const mock = await setup(page, { member: true, emptyAreas: true, firstSaveChangedOnce: true });
+  const mock = await setup(page, { member: true, emptyAreas: true, firstSaveChanged: 1 });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/matstallen");
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -658,7 +665,7 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
   expect(mock.firstSaves).toHaveLength(0);
   await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
   await expect(
-    dialog.getByText(/gruppens förval, så är Stationsgatan 2.*\(inom 3 km\) valt nästa gång/),
+    dialog.getByText("Nästa gång någon i gruppen söker är Stationsgatan 2 (3 km) redan valt."),
   ).toBeVisible();
   await noOverflow(page);
   const save = dialog.getByRole("button", { name: "Spara för gruppen", exact: true });
@@ -682,6 +689,67 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
     dialog.getByRole("list", { name: "Valda sökområden" }).getByRole("listitem"),
   ).toHaveCount(1);
   await noOverflow(page);
+  // The confirmation only describes the saved choice: another radius hides it,
+  // going back to the saved radius shows it again.
+  const confirmation = dialog.getByRole("status").filter({ hasText: "Sparat som gruppens förval" });
+  await pickRadius(page, dialog, "5 km");
+  await expect(confirmation).toHaveCount(0);
+  await pickRadius(page, dialog, "3 km");
+  await expect(confirmation).toBeVisible();
+});
+
+async function openFirstAreaOffer(page: Page) {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await dialog.getByPlaceholder("Sök ort, område eller adress").fill("Stationsgatan");
+  await dialog.getByRole("button", { name: /Stationsgatan 2\. Teststad/ }).click();
+  await dialog.getByRole("button", { name: "Visa resultat", exact: true }).click();
+  await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
+  return dialog;
+}
+
+async function pickRadius(page: Page, dialog: Locator, radius: string) {
+  await dialog
+    .getByRole("combobox", { name: /sökradie|Avstånd runt/i })
+    .first()
+    .click();
+  await page.getByRole("option", { name: radius, exact: true }).click();
+}
+
+test("två changed i följd ber om nytt platsval och behåller sökningen (#507)", async ({ page }) => {
+  const mock = await setup(page, { member: true, emptyAreas: true, firstSaveChanged: 2 });
+  const dialog = await openFirstAreaOffer(page);
+  const save = dialog.getByRole("button", { name: "Spara för gruppen", exact: true });
+  await save.click();
+  await expect(
+    dialog.getByText("Det gick inte att spara just nu. Försök igen – din sökning är kvar."),
+  ).toBeVisible();
+  await save.click();
+  await expect.poll(() => mock.firstSaves.length).toBe(2);
+  await expect(
+    dialog.getByText("Platsen kunde inte bekräftas. Välj den igen i sökfältet och spara sedan."),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("list", { name: "Valda sökområden" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  await noOverflow(page);
+});
+
+test("ändrat val under sparandet ger tillfällig bekräftelse (#507)", async ({ page }) => {
+  const mock = await setup(page, { member: true, emptyAreas: true, holdFirstSave: true });
+  const dialog = await openFirstAreaOffer(page);
+  await dialog.getByRole("button", { name: "Spara för gruppen", exact: true }).click();
+  await expect.poll(() => mock.firstSaves.length).toBe(1);
+  await pickRadius(page, dialog, "5 km");
+  mock.releaseFirstSave();
+  await expect(page.getByText("Sökområdet har sparats för gruppen.")).toBeVisible();
+  const confirmation = dialog.getByRole("status").filter({ hasText: "Sparat som gruppens förval" });
+  await expect(confirmation).toHaveCount(0);
+  expect(mock.firstSaves[0]).toMatchObject({ data: { radius: 1 } });
+  await pickRadius(page, dialog, "1 km");
+  await expect(confirmation).toBeVisible();
 });
 
 async function noOverflow(page: Page) {

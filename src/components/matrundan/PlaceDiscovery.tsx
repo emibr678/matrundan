@@ -92,6 +92,8 @@ import {
   mergeAreaSearchResults,
   searchAreaMode,
   shortSearchAreaLabel,
+  matchesSavedFirstSearchArea,
+  type SavedFirstSearchArea,
 } from "@/lib/matrundan/search-areas";
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
@@ -232,8 +234,11 @@ export function PlaceDiscovery({
   const [selectedAreaIds, setSelectedAreaIds] = React.useState<string[]>(
     snapshot?.selectedAreaIds ?? savedAreas.map((area) => area.id),
   );
-  // Kept for this dialog session so the confirmation stays where the user saved.
-  const [firstAreaSavedFor, setFirstAreaSavedFor] = React.useState<string | null>(null);
+  // What this dialog session saved as the group's first area; the confirmation is
+  // shown only while the selection still is exactly that choice.
+  const [savedFirstArea, setSavedFirstArea] = React.useState<
+    (SavedFirstSearchArea & { groupId: string }) | null
+  >(null);
   const [temporaryAreas, setTemporaryAreas] = React.useState<SearchArea[]>(
     snapshot?.temporaryAreas ?? [],
   );
@@ -370,6 +375,21 @@ export function PlaceDiscovery({
     const selected = savedAreas.filter((area) => selectedAreaIds.includes(area.id));
     return [...selected, ...temporaryAreas].slice(0, 5);
   }, [savedAreas, selectedAreaIds, temporaryAreas]);
+  const latestSelection = React.useRef({ areas: activeAreas, radiusKm });
+  React.useLayoutEffect(() => {
+    latestSelection.current = { areas: activeAreas, radiusKm };
+  }, [activeAreas, radiusKm]);
+  const handleFirstAreaSaved = React.useCallback(
+    (saved: SavedFirstSearchArea) => {
+      if (!groupId) return;
+      setSavedFirstArea({ ...saved, groupId });
+      const { areas, radiusKm: currentRadius } = latestSelection.current;
+      // The user already moved on: there is no matching view to confirm in.
+      if (!matchesSavedFirstSearchArea(areas, currentRadius, saved))
+        toast.message("Sökområdet har sparats för gruppen.");
+    },
+    [groupId],
+  );
 
   // All main catalogue filters use the isolated index in authenticated staging.
   const osmPreviewEnabled =
@@ -1821,7 +1841,9 @@ export function PlaceDiscovery({
           fallbackCity={state.group.city}
           mobileEditorOpen={editingMobileAreas}
         />
-        {firstAreaSavedFor !== null && firstAreaSavedFor === groupId ? (
+        {savedFirstArea !== null &&
+        savedFirstArea.groupId === groupId &&
+        matchesSavedFirstSearchArea(activeAreas, radiusKm, savedFirstArea) ? (
           <FirstSearchAreaSaved />
         ) : isLive &&
           !exampleMode &&
@@ -1837,7 +1859,7 @@ export function PlaceDiscovery({
             areas={temporaryAreas}
             radius={radiusKm}
             expectedRadius={state.group.defaultSearchRadiusKm ?? 1}
-            onSaved={() => setFirstAreaSavedFor(groupId)}
+            onSaved={handleFirstAreaSaved}
           />
         ) : null}
         {editingMobileAreas ? (

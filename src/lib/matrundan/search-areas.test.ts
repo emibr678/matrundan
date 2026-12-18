@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PlaceSuggestion } from "./places-provider";
 import {
+  matchesSavedFirstSearchArea,
   isBoundaryEligibleResultType,
   isBroadAdministrativeSearchArea,
   isSearchRadiusKm,
@@ -117,5 +118,22 @@ describe("flera sökområden", () => {
 
   test("långa Geoapify-etiketter får ett kort pillnamn", () => {
     expect(shortSearchAreaLabel("Gamla Enskede, Stockholm, Sverige")).toBe("Gamla Enskede");
+  });
+});
+
+describe("matchesSavedFirstSearchArea", () => {
+  const point = { placeId: "a", radius: 3 as const };
+  test("matches only the exact saved choice", () => {
+    expect(matchesSavedFirstSearchArea([{ placeId: "a" }], 3, point)).toBe(true);
+    expect(matchesSavedFirstSearchArea([{ placeId: "a" }], 10, point)).toBe(false);
+    expect(matchesSavedFirstSearchArea([{ placeId: "b" }], 3, point)).toBe(false);
+    expect(matchesSavedFirstSearchArea([{ placeId: "a" }, { placeId: "b" }], 3, point)).toBe(false);
+    expect(matchesSavedFirstSearchArea([], 3, point)).toBe(false);
+    expect(matchesSavedFirstSearchArea([{ placeId: "a" }], 3, null)).toBe(false);
+  });
+  test("ignores radius for a saved boundary", () => {
+    expect(
+      matchesSavedFirstSearchArea([{ placeId: "k" }], 25, { placeId: "k", radius: null }),
+    ).toBe(true);
   });
 });
