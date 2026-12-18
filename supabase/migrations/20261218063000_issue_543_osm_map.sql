@@ -153,7 +153,7 @@ END;
 $$;
 REVOKE ALL ON FUNCTION osm_search_api.map_v1(jsonb,double precision,jsonb,jsonb,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION osm_search_api.map_v1(jsonb,double precision,jsonb,jsonb,jsonb) TO authenticated;
-CREATE FUNCTION public.osm_map_v1(_areas jsonb, _radius_km double precision, _direct jsonb, _related jsonb, _bounds jsonb DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.osm_map_v1(_areas jsonb, _radius_km double precision, _direct jsonb, _related jsonb, _bounds jsonb DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
   SELECT osm_search_api.map_v1(_areas,_radius_km,_direct,_related,_bounds);
 $$;
