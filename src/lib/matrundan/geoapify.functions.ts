@@ -39,7 +39,9 @@ import {
 } from "./place-search-intent";
 import { createGeoapifyNameSearchAnchorResolver } from "./geoapify-name-search.server";
 import { distanceKm } from "./manual-place-source-linking";
-import { isBoundaryEligibleResultType } from "./search-areas";
+import { isBoundaryEligibleResultType, isBroadAdministrativeSearchArea } from "./search-areas";
+import { resolveSearchAreaBoundary as verifyBoundary } from "./geoapify-boundaries.functions";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { expandedNameRadiusKm } from "./place-search-expansion";
 import { matchesTypoPlaceName, typoProviderSearchSeed } from "./place-search-typo";
 import { createShortLivedRequestCache } from "./short-lived-request-cache";
@@ -436,8 +438,8 @@ export const geoapifyResolveSearchAreaBoundary = createServerFn({ method: "POST"
       })
       .parse(input),
   )
-  .handler(
-    async ({ data }): Promise<SearchAreaBoundaryResponse> => resolveSearchAreaBoundary(data),
+  .handler(async ({ data }): Promise<SearchAreaBoundaryResponse> =>
+    resolveSearchAreaBoundary(data),
   );
 
 export const geoapifyLoadSearchAreaBoundaries = createServerFn({ method: "POST" })
@@ -1779,9 +1781,6 @@ export const saveFirstSearchArea = createServerFn({ method: "POST" })
       (x) => x.placeId === data.sourceId,
     );
     if (!row) return { status: "changed" as const };
-    const { resolveSearchAreaBoundary: verifyBoundary } =
-      await import("./geoapify-boundaries.functions");
-    const { isBroadAdministrativeSearchArea } = await import("./search-areas");
     const resolved = await verifyBoundary({
       placeId: row.placeId,
       label: row.primaryLabel || row.label,
@@ -1804,7 +1803,6 @@ export const saveFirstSearchArea = createServerFn({ method: "POST" })
       searchMode: resolved.searchMode,
       resultType: row.resultType ?? null,
     };
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: id, error } = await supabaseAdmin.rpc("save_first_search_area_v1", {
       _group_id: data.groupId,
       _actor: context.userId,

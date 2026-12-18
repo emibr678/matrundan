@@ -659,7 +659,12 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
   await expect(dialog.getByRole("button", { name: "Spara för gruppen", exact: true })).toHaveCount(
     0,
   );
-  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  expect(mock.firstSaves[0]).toMatchObject({
+    data: { radius: 3, expectedRadius: 1, mode: "point", placeId: "verified-address-2" },
+  });
+  await expect(
+    dialog.getByRole("list", { name: "Valda sökområden" }).getByRole("listitem"),
+  ).toHaveCount(1);
   await noOverflow(page);
 });
 

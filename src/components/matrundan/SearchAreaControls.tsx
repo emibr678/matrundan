@@ -343,9 +343,11 @@ export function SearchAreaControls({
             </Button>
           ) : null}
           <div className={showAddButton ? "hidden lg:block" : ""}>
-            <Label htmlFor="search-area-query" className="sr-only">
-              {addAreaActionLabel}
-            </Label>
+            {activeAreas.length || savedAreas.length ? (
+              <Label htmlFor="search-area-query" className="sr-only">
+                {addAreaActionLabel}
+              </Label>
+            ) : null}
             <SearchAreaField
               isLive={isLive}
               query={areaQuery}

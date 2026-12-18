@@ -322,7 +322,10 @@ egen katalogprodukt.
 
 **Sparade sökområden** är förvalda sökcentrum. De är aldrig geografiska
 begränsningar och inget område är primärt framför de andra. Alla sparade områden
-är valda när sökningen öppnas.
+är valda när sökningen öppnas. När gruppen saknar sökområde kan en medlem
+uttryckligen spara ett valt område för alla direkt i sökningen. För en punkt
+sparas även radien. Övriga val och senare radieändringar är tillfälliga.
+Ägare och administratörer hanterar befintliga förval i gruppinställningarna.
 
 Externa källor som Geoapify och OpenStreetMap hjälper platsidentifiering och
 datakvalitet, men deras tekniska modell ska inte bli användarens produktmodell.
