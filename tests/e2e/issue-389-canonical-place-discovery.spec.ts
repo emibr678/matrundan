@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { fromJSON } from "seroval";
 import * as osmSearch from "../../src/lib/matrundan/osm-search-v2";
 import {
@@ -67,6 +68,7 @@ async function setup(
     mapPaging?: boolean;
     mixedSearchPresentation?: boolean;
     mapPagingExtra?: boolean;
+    mapDense?: boolean;
     mapFailOnce?: boolean;
     morePartialOnce?: boolean;
     holdFirstMore?: boolean;
@@ -421,9 +423,15 @@ async function setup(
               resultKey: `provider:geoapify:${id}`,
               name: `Matställe ${offset + index}`,
               provider: "geoapify",
-              category: "restaurang",
-              lat: 59 + (offset + index) * 0.00001,
-              lng: 18,
+              category: options.mapDense
+                ? ["restaurang", "café", "bageri", "snabbmat", "pub", "matvagn"][
+                    (offset + index) % 6
+                  ]
+                : "restaurang",
+              lat: options.mapDense
+                ? 59 + Math.floor((offset + index) / 14) * 0.0006 - 0.0027
+                : 59 + (offset + index) * 0.00001,
+              lng: options.mapDense ? 18 + ((offset + index) % 14) * 0.0009 - 0.00585 : 18,
               nearestAreaId: "area-1",
               nearestAreaLabel: "Teststad",
               matchingAreaIds: ["area-1"],
@@ -442,10 +450,10 @@ async function setup(
         reply = {
           ...(reply as Record<string, unknown>),
           results,
-          hasMore: offset < 40,
+          hasMore: offset < (options.mapDense ? 120 : 40),
           nextOffset: offset + 20,
           areaOffsets: { "area-1": offset + 20 },
-          exhaustedAreaIds: offset >= 40 ? ["area-1"] : [],
+          exhaustedAreaIds: offset >= (options.mapDense ? 120 : 40) ? ["area-1"] : [],
           budgetUsage: { requests: 1, reservedCredits: 1, limited: false },
           failedAreaLabels: options.morePartialOnce && offset === 20 ? ["Teststad"] : [],
           failedAreaIds: options.morePartialOnce && offset === 20 ? ["area-1"] : [],
@@ -1213,6 +1221,163 @@ test("Sök längre bort kräver eget val och går att återställa vid 360 px (#
   await noOverflow(page);
 });
 
+// Test-only access to the actual MapLibre instance, not a selection/action callback.
+// The test subsequently uses real pointer coordinates from rendered features.
+async function captureDiscoveryMap(page: Page) {
+  await page.evaluate(async () => {
+    const modulePath = "/src/lib/matrundan/maplibre-client.ts";
+    const { waitForMapLibre } = (await import(modulePath)) as {
+      waitForMapLibre: () => Promise<typeof import("maplibre-gl")>;
+    };
+    const { Map } = await waitForMapLibre();
+    const original = Map.prototype.addSource;
+    Map.prototype.addSource = function (id, source) {
+      if (id === "multi-area-items") {
+        const state = window as Window & { discoveryMaps?: MapLibreMap[] };
+        (state.discoveryMaps ??= []).push(this);
+      }
+      return original.call(this, id, source);
+    };
+  });
+}
+
+async function discoveryTargets(page: Page, clusters: boolean) {
+  return page.evaluate((clusters) => {
+    // Both responsive layouts mount a map; only the currently visible canvas is actionable.
+    const map = (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.find(
+      (candidate) => {
+        const canvas = candidate.getCanvas();
+        return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+      },
+    );
+    if (!map || map.isMoving() || !map.getLayer("multi-area-points")) return [];
+    const layer = clusters ? "multi-area-clusters" : "multi-area-points";
+    const canvas = map.getCanvas();
+    const rect = canvas.getBoundingClientRect();
+    const targets: Array<{ name: string; x: number; y: number }> = [];
+    for (const feature of map.queryRenderedFeatures(undefined, { layers: [layer] })) {
+      if (feature.geometry.type !== "Point") continue;
+      const [lng, lat] = feature.geometry.coordinates;
+      const point = map.project([lng, lat]);
+      const x = rect.left + point.x;
+      const y = rect.top + point.y;
+      if (
+        point.y < 15 ||
+        point.y > rect.height - 15 ||
+        point.x < 15 ||
+        point.x > rect.width - 15 ||
+        document.elementFromPoint(x, y) !== canvas
+      )
+        continue;
+      const top = map.queryRenderedFeatures(point, { layers: [layer] })[0];
+      if (!top || top.properties.id !== feature.properties.id) continue;
+      const name = String(feature.properties.name ?? "");
+      if (!clusters && targets.some((target) => target.name === name)) continue;
+      targets.push({ name, x, y });
+    }
+    return targets.sort((a, b) => a.y - b.y);
+  }, clusters);
+}
+
+test("täta sökträffar behåller listans kandidater och kräver en uttrycklig karthandling (#470)", async ({
+  page,
+}, testInfo) => {
+  await setup(page, { mapPaging: true, mapDense: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/matstallen");
+  await captureDiscoveryMap(page);
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await search.getByRole("button", { name: "Karta", exact: true }).click();
+  const map = search.getByRole("region", { name: "Karta över sökresultat och valda sökområden" });
+  await expect(map).toHaveAttribute("data-map-ready", "true");
+  await expect(search.getByText("Visar 100 ställen på kartan")).toBeVisible();
+  await expect(map.getByRole("button", { name: "Lägg till", exact: true })).toHaveCount(0);
+
+  const more = search.getByRole("button", { name: "Visa fler", exact: true });
+  for (let i = 0; i < 5; i++) {
+    await expect(more).toBeEnabled();
+    await more.click();
+  }
+  await expect(search.getByText("Visar 120 ställen på kartan")).toBeVisible();
+  await map.scrollIntoViewIfNeeded();
+  const tap = async ({ x, y }: { x: number; y: number }) => {
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  };
+  const zoom = () =>
+    page.evaluate(
+      () =>
+        (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps
+          ?.find((candidate) => {
+            const canvas = candidate.getCanvas();
+            return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+          })
+          ?.getZoom() ?? 0,
+    );
+  await expect.poll(async () => (await discoveryTargets(page, true)).length).toBeGreaterThan(0);
+  const initialZoom = await zoom();
+  await tap((await discoveryTargets(page, true))[0]);
+  await expect.poll(zoom).toBeGreaterThan(initialZoom);
+  await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
+  await expect(map.getByRole("button", { name: "Lägg till", exact: true })).toHaveCount(0);
+
+  // Zoom until there are independently selectable symbols in the viewport.
+  for (let i = 0; i < 4; i++) {
+    if ((await discoveryTargets(page, false)).length >= 2) break;
+    const before = await zoom();
+    await map.getByRole("button", { name: "Zooma in kartan" }).click();
+    await expect.poll(zoom).toBeGreaterThan(before);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.some(
+              (candidate) => candidate.getCanvas().clientWidth > 0 && candidate.isMoving(),
+            ) ?? false,
+        ),
+      )
+      .toBe(false);
+  }
+  await expect
+    .poll(async () => (await discoveryTargets(page, false)).length)
+    .toBeGreaterThanOrEqual(2);
+  const [first] = await discoveryTargets(page, false);
+  await tap(first);
+  await expect(map.getByText(first.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
+  await expect
+    .poll(async () =>
+      (await discoveryTargets(page, false)).some((target) => target.name === first.name),
+    )
+    .toBe(true);
+  await tap((await discoveryTargets(page, false)).find((target) => target.name === first.name)!);
+  await expect(map.getByText(first.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await discoveryTargets(page, false)).filter((target) => target.name !== first.name).length,
+    )
+    .toBeGreaterThan(0);
+  const second = (await discoveryTargets(page, false)).find(
+    (target) => target.name !== first.name,
+  )!;
+  await tap(second);
+  await expect(map.getByText(second.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
+  await noOverflow(page);
+  await testInfo.attach("kartmarkörer-470", {
+    body: await map.screenshot(),
+    contentType: "image/png",
+  });
+
+  await map.getByRole("button", { name: "Lägg till", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Lägg till i gruppen" });
+  await expect(details).toBeVisible();
+  await expect(details.getByText(second.name, { exact: true })).toBeVisible();
+});
+
 test("resultaträkningen skiljer kända fler träffar från möjliga nästa sidor (#491)", async ({
   page,
 }) => {
@@ -1393,6 +1558,7 @@ test("partiellt fel visar fungerande förslag, berört område och tillåter omf
     search.getByRole("listbox").getByText(/Kunde inte hämta sökförslag för Nacka/),
   ).toBeVisible();
   await search.getByRole("listbox").getByRole("button", { name: "Försök igen" }).click();
+  await expect.poll(mocked.getHintSearchCount).toBe(2);
   await expect(search.getByRole("listbox").getByText("Ox Lan i närheten")).toBeVisible();
   await expect(
     search.getByRole("listbox").getByText(/Kunde inte hämta sökförslag för Nacka/),

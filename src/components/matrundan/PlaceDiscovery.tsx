@@ -1404,15 +1404,16 @@ export function PlaceDiscovery({
     [statusForResult, visibleResults],
   );
 
-  // Listpagination is independent of the map's larger, already fetched candidate pool.
+  // Include visible list rows first, then fill the map from its larger, already fetched pool.
   // Never render an unverified cross-group match: status and visibility still apply.
   const mapResults = React.useMemo(
     () =>
       selectMapCandidates(
         filteredResults.filter((result) => existingOpen || statusForResult(result) !== "existing"),
         activeAreas.map((area) => area.id),
+        visibleResultIds,
       ),
-    [activeAreas, existingOpen, filteredResults, statusForResult],
+    [activeAreas, existingOpen, filteredResults, statusForResult, visibleResultIds],
   );
   React.useEffect(() => {
     if (selectedId && !mapResults.some((result) => result.externalId === selectedId)) {

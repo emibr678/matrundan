@@ -268,4 +268,46 @@ describe("kartpool per sökområde", () => {
   test("legacy results without area IDs are retained", () => {
     expect(selectMapCandidates([suggestion({ externalId: "legacy" })], ["a"])).toHaveLength(1);
   });
+  test("synliga listträffar bevaras efter paginering över områdesgränsen", () => {
+    const source = Array.from({ length: 140 }, (_, i) =>
+      suggestion({ externalId: "a-" + i, nearestAreaId: "a", lat: 59.33, lng: 18.06 }),
+    );
+    const firstPage = new Set(source.slice(0, 20).map((row) => row.externalId));
+    expect(selectMapCandidates(source, ["a"], firstPage)).toHaveLength(100);
+    const laterPage = new Set(source.slice(0, 120).map((row) => row.externalId));
+    const selected = selectMapCandidates(source, ["a"], laterPage);
+    expect(selected).toHaveLength(120);
+    expect(new Set(selected.map((row) => row.externalId))).toEqual(laterPage);
+  });
+
+  test("synliga träffar har företräde över totalgränsen, utan att återinföra filtrerade rader", () => {
+    const source = Array.from({ length: 240 }, (_, i) =>
+      suggestion({ externalId: "a-" + i, nearestAreaId: "a", lat: 59.33, lng: 18.06 }),
+    );
+    const visible = new Set([...source.slice(0, 220).map((row) => row.externalId), "filtered"]);
+    const selected = selectMapCandidates(source, ["a"], visible);
+    expect(selected).toHaveLength(220);
+    expect(selected.map((row) => row.externalId)).toEqual(
+      source.slice(0, 220).map((row) => row.externalId),
+    );
+  });
+
+  test("områdesbalans och legacy-träffar bevaras när listans första sida prioriteras", () => {
+    const source = [
+      ...Array.from({ length: 140 }, (_, i) =>
+        suggestion({ externalId: "a-" + i, nearestAreaId: "a", lat: 59.33, lng: 18.06 }),
+      ),
+      ...Array.from({ length: 140 }, (_, i) =>
+        suggestion({ externalId: "b-" + i, nearestAreaId: "b", lat: 59.34, lng: 18.07 }),
+      ),
+      suggestion({ externalId: "legacy", lat: 59.35, lng: 18.08 }),
+    ];
+    const visible = new Set(["a-139", "legacy", "b-139"]);
+    const selected = selectMapCandidates(source, ["a", "b"], visible);
+    const ids = selected.map((row) => row.externalId);
+    expect(ids).toEqual(expect.arrayContaining([...visible]));
+    expect(new Set(ids).size).toBe(200);
+    expect(selected.filter((row) => row.nearestAreaId === "a")).toHaveLength(100);
+    expect(selected.filter((row) => row.nearestAreaId === "b")).toHaveLength(99);
+  });
 });
