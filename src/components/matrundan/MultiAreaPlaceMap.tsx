@@ -184,6 +184,13 @@ export function MultiAreaPlaceMap({
     [items],
   );
   const selected = mappedItems.find((item) => item.id === selectedId) ?? null;
+  const coincident = React.useMemo(
+    () =>
+      selected
+        ? mappedItems.filter((item) => item.lat === selected.lat && item.lng === selected.lng)
+        : [],
+    [mappedItems, selected],
+  );
   const containerRef = React.useRef<HTMLDivElement>(null);
   const mapRef = React.useRef<MapLibreMap | null>(null);
   const lastFitContextRef = React.useRef<string | null>(null);
@@ -469,9 +476,17 @@ export function MultiAreaPlaceMap({
     (map.getSource(SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaItemsCollection(mappedItems),
     );
+  }, [layersReady, mappedItems, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(SELECTED_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaSelectedCollection(selected),
     );
+  }, [layersReady, selected, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(BOUNDARY_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaBoundariesCollection(centers),
     );
@@ -481,7 +496,7 @@ export function MultiAreaPlaceMap({
     (map.getSource(RADIUS_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaRadiiCollection(centers, radiusKm),
     );
-  }, [centers, layersReady, mappedItems, radiusKm, selected, status]);
+  }, [centers, layersReady, radiusKm, status]);
 
   React.useEffect(() => {
     const map = mapRef.current;
@@ -662,6 +677,19 @@ export function MultiAreaPlaceMap({
               </div>
             ) : null}
             <div className="break-words font-medium">{selected.name}</div>
+            {coincident.length > 1 ? (
+              <Button
+                type="button"
+                className="min-h-11 max-w-full px-0"
+                variant="link"
+                disabled={actionsDisabled}
+                onClick={() =>
+                  onSelect?.(coincident[(coincident.indexOf(selected) + 1) % coincident.length].id)
+                }
+              >
+                Nästa på samma plats ({coincident.indexOf(selected) + 1} av {coincident.length})
+              </Button>
+            ) : null}
             {selected.description ? (
               <div className="break-words text-xs text-muted-foreground">
                 {selected.description}

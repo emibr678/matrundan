@@ -1483,55 +1483,60 @@ export function PlaceDiscovery({
     setSelectedId(id);
   }
 
-  const mapItems: MultiAreaMapItem[] = mapResults.map((result) => {
-    const nearestArea =
-      activeAreas.find((area) => area.id === result.nearestAreaId) ??
-      activeAreas.find((area) => shortSearchAreaLabel(area.label) === result.nearestAreaLabel);
-    const areaContext = nearestArea
-      ? searchAreaMode(nearestArea) === "boundary"
-        ? ` · i ${shortSearchAreaLabel(nearestArea.label)}`
-        : result.distanceKm != null
-          ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km från ${shortSearchAreaLabel(nearestArea.label)}`
-          : ` · nära ${shortSearchAreaLabel(nearestArea.label)}`
-      : result.distanceKm != null
-        ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km`
-        : "";
-    return {
-      id: result.externalId,
-      name: result.name,
-      lat: result.lat,
-      lng: result.lng,
-      category: result.category,
-      actionable: true,
-      bulkSelectable:
-        result.provider !== "openstreetmap" &&
-        statusForResult(result) === "available" &&
-        canBulkAddSuggestion(result),
-      actionLabel:
-        result.provider === "openstreetmap"
-          ? osmResolvingId === result.externalId
-            ? "Kontrollerar…"
-            : "Lägg till"
-          : statusForResult(result) === "existing"
-            ? "Öppna stället"
-            : statusForResult(result) === "linkable" || needsPlaceComparison(result)
-              ? "Granska matchning"
-              : (result.canonical ?? unambiguousPlaceCandidate(result))?.groupStatus === "archived"
-                ? "Återställ"
-                : "Lägg till",
-      bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
-      eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
-      description: [
-        result.cuisines?.join(", "),
-        result.address,
-        result.area,
-        result.city,
-        searchResultAssociationHint(result),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    };
-  });
+  const mapItems = React.useMemo<MultiAreaMapItem[]>(
+    () =>
+      mapResults.map((result) => {
+        const nearestArea =
+          activeAreas.find((area) => area.id === result.nearestAreaId) ??
+          activeAreas.find((area) => shortSearchAreaLabel(area.label) === result.nearestAreaLabel);
+        const areaContext = nearestArea
+          ? searchAreaMode(nearestArea) === "boundary"
+            ? ` · i ${shortSearchAreaLabel(nearestArea.label)}`
+            : result.distanceKm != null
+              ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km från ${shortSearchAreaLabel(nearestArea.label)}`
+              : ` · nära ${shortSearchAreaLabel(nearestArea.label)}`
+          : result.distanceKm != null
+            ? ` · ~${formatSearchDistanceKm(result.distanceKm)} km`
+            : "";
+        return {
+          id: result.externalId,
+          name: result.name,
+          lat: result.lat,
+          lng: result.lng,
+          category: result.category,
+          actionable: true,
+          bulkSelectable:
+            result.provider !== "openstreetmap" &&
+            statusForResult(result) === "available" &&
+            canBulkAddSuggestion(result),
+          actionLabel:
+            result.provider === "openstreetmap"
+              ? osmResolvingId === result.externalId
+                ? "Kontrollerar…"
+                : "Lägg till"
+              : statusForResult(result) === "existing"
+                ? "Öppna stället"
+                : statusForResult(result) === "linkable" || needsPlaceComparison(result)
+                  ? "Granska matchning"
+                  : (result.canonical ?? unambiguousPlaceCandidate(result))?.groupStatus ===
+                      "archived"
+                    ? "Återställ"
+                    : "Lägg till",
+          bulkSelected: bulkMode && selectedResultIds.has(result.externalId),
+          eyebrow: `${CATEGORY_LABEL[result.category]}${areaContext}${result.searchAreaGroup === "nearby" ? " · utanför vald radie" : ""}`,
+          description: [
+            result.cuisines?.join(", "),
+            result.address,
+            result.area,
+            result.city,
+            searchResultAssociationHint(result),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      }),
+    [mapResults, activeAreas, statusForResult, osmResolvingId, bulkMode, selectedResultIds],
+  );
   const unmappedCount = mapResults.filter(
     (result) => result.lat == null || result.lng == null,
   ).length;
@@ -1596,17 +1601,22 @@ export function PlaceDiscovery({
       disabled={interactionsDisabled}
     />
   );
-  const map = (
-    <MultiAreaPlaceMap
-      items={mapItems}
-      centers={activeAreasWithGeometry.map((area) => ({
+  const mapCenters = React.useMemo(
+    () =>
+      activeAreasWithGeometry.map((area) => ({
         id: area.id,
         label: shortSearchAreaLabel(area.label),
         lat: area.lat,
         lng: area.lng,
         searchMode: searchAreaMode(area),
         boundary: area.boundary,
-      }))}
+      })),
+    [activeAreasWithGeometry],
+  );
+  const map = (
+    <MultiAreaPlaceMap
+      items={mapItems}
+      centers={mapCenters}
       radiusKm={radiusKm}
       searchContextKey={JSON.stringify([query, radiusKm, activeAreas.map((area) => area.id)])}
       selectedId={selectedId}
@@ -1644,7 +1654,7 @@ export function PlaceDiscovery({
           : undefined
       }
       actionsDisabled={interactionsDisabled}
-      onBounds={geography.visible ? geography.onBounds : undefined}
+      onBounds={geography.visible && mapFilter ? geography.onBounds : undefined}
       onShowList={() => setResultView("lista")}
       className="h-[55vh] min-h-[340px] lg:h-[52vh] lg:min-h-[390px]"
     />
