@@ -130,6 +130,29 @@ Första rökprovet i en ny Codex-miljö ska vara en läs- och verifieringsuppgif
 Kör bun run doctor och bun run verify:changed. Ändra inga filer. Redovisa exakta kommandon och resultat.
 ```
 
+## Claude Code (molnsession)
+
+Claude Code i molnet arbetar i checkout-läge och följer samma process, samma
+kommandon och samma godkännandegrindar som övriga agenter. `CLAUDE.md` importerar
+bara `AGENTS.md`, som fortsatt är enda källan för agentinstruktioner.
+
+Skapa en personlig miljö för `emibr678/matrundan` med följande setup script. Det
+återanvänder bootstrap-scriptet och därmed den Bun-version som `package.json`
+låser. Claude-miljön har Chromium och Playwright förinstallerade, så
+`--with-chromium` behövs inte.
+
+```bash
+if [ -d matrundan ]; then (cd matrundan && bash scripts/bootstrap-agent.sh); fi
+```
+
+Första rökprovet är detsamma som för Codex: `bun run doctor` och
+`bun run verify:changed` utan filändringar.
+
+Sessionen tilldelas en egen `claude/…`-branch. Branchnamnet är inget krav i
+Matrundans CI eller workflows. Om arbetet ska fortsätta på en befintlig, namngiven
+branch (till exempel `feature/NNN-…`) anger uppdraget uttryckligen att Claude Code
+får pusha dit.
+
 ## Exekveringslägen
 
 Repot ska fungera i två agentlägen:
