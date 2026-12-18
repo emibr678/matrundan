@@ -50,6 +50,7 @@ async function setup(
   options: {
     member?: boolean;
     emptyAreas?: boolean;
+    firstSaveChangedOnce?: boolean;
     conflict?: boolean;
     competitor?: boolean;
     unconfirmed?: boolean;
@@ -602,8 +603,12 @@ async function setup(
     }
     if (name.startsWith("saveFirstSearchArea")) {
       firstSaves.push(fromJSON(route.request().postDataJSON()));
-      firstSaved = true;
-      reply = { status: "saved", id: "saved-first" };
+      if (options.firstSaveChangedOnce && firstSaves.length === 1) {
+        reply = { status: "changed" };
+      } else {
+        firstSaved = true;
+        reply = { status: "saved", id: "saved-first" };
+      }
     }
     if (name.startsWith("geoapifyAutocompleteLocation"))
       reply = [
@@ -638,7 +643,7 @@ async function setup(
 test("första sökområdet sparas frivilligt med vald radie för en medlem (#507)", async ({
   page,
 }) => {
-  const mock = await setup(page, { member: true, emptyAreas: true });
+  const mock = await setup(page, { member: true, emptyAreas: true, firstSaveChangedOnce: true });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/matstallen");
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -652,14 +657,25 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
   await expect(dialog.getByRole("combobox", { name: "Ändra sökradie, 3 km" })).toBeVisible();
   expect(mock.firstSaves).toHaveLength(0);
   await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
-  await expect(dialog.getByText(/Inom 3 km från Stationsgatan 2/)).toBeVisible();
+  await expect(
+    dialog.getByText(/gruppens förval, så är Stationsgatan 2.*\(inom 3 km\) valt nästa gång/),
+  ).toBeVisible();
   await noOverflow(page);
-  await dialog.getByRole("button", { name: "Spara för gruppen", exact: true }).click();
+  const save = dialog.getByRole("button", { name: "Spara för gruppen", exact: true });
+  await save.click();
   await expect.poll(() => mock.firstSaves.length).toBe(1);
-  await expect(dialog.getByRole("button", { name: "Spara för gruppen", exact: true })).toHaveCount(
-    0,
-  );
-  expect(mock.firstSaves[0]).toMatchObject({
+  // A provider re-check that no longer matches keeps the choice and offers a plain retry.
+  await expect(
+    dialog.getByText("Det gick inte att spara just nu. Försök igen – din sökning är kvar."),
+  ).toBeVisible();
+  await save.click();
+  await expect.poll(() => mock.firstSaves.length).toBe(2);
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "Sparat som gruppens förval" }),
+  ).toBeVisible();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByText("Sökområdet har sparats för gruppen.")).toHaveCount(0);
+  expect(mock.firstSaves[1]).toMatchObject({
     data: { radius: 3, expectedRadius: 1, mode: "point", placeId: "verified-address-2" },
   });
   await expect(

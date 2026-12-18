@@ -1,20 +1,37 @@
 import * as React from "react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useSession } from "@/lib/matrundan/session";
 import { saveFirstSearchArea } from "@/lib/matrundan/geoapify.functions";
 import type { SearchArea, SearchRadiusKm } from "@/lib/matrundan/types";
 
+const SAVE_FAILED = "Det gick inte att spara just nu. Försök igen – din sökning är kvar.";
+
+export function FirstSearchAreaSaved() {
+  return (
+    <p
+      role="status"
+      className="flex min-w-0 items-center gap-1.5 border-t border-border/60 pt-2 text-sm text-muted-foreground"
+    >
+      <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      Sparat som gruppens förval
+    </p>
+  );
+}
+
 export function FirstSearchAreaAction({
   groupId,
   areas,
   radius,
   expectedRadius,
+  onSaved,
 }: {
   groupId: string;
   areas: SearchArea[];
   radius: SearchRadiusKm;
   expectedRadius: SearchRadiusKm;
+  onSaved: () => void;
 }) {
   const { refreshGroups } = useSession();
   const [selected, setSelected] = React.useState("");
@@ -48,24 +65,21 @@ export function FirstSearchAreaAction({
         },
       });
       if (result.status === "changed") {
-        if (current.current)
-          setError("Välj platsen på nytt för att spara den. Du kan fortsätta söka.");
+        if (current.current) setError(SAVE_FAILED);
         return;
       }
-      if (current.current) {
+      if (result.status === "saved") {
+        onSaved();
+      } else if (current.current) {
         setDone(true);
-        toast.message(
-          result.status === "saved"
-            ? "Sökområdet har sparats för gruppen."
-            : "Gruppens förval har ändrats. Din sökning är kvar.",
-        );
+        toast.message("Gruppens förval har ändrats. Din sökning är kvar.");
       }
       window.dispatchEvent(new CustomEvent("matrundan:reload"));
       void refreshGroups().catch(() => {
         if (current.current) toast.message("Öppna gruppen igen för att se aktuella sökområden.");
       });
     } catch {
-      if (current.current) setError("Kunde inte spara. Försök igen eller fortsätt söka.");
+      if (current.current) setError(SAVE_FAILED);
     } finally {
       saving.current = false;
       if (current.current) setBusy(false);
@@ -95,8 +109,9 @@ export function FirstSearchAreaAction({
       {area?.lookup ? (
         <>
           <p className="break-words text-xs leading-relaxed text-muted-foreground">
-            {point ? `Inom ${radius} km från ${area.label}` : `Hela ${area.label}`} blir förvalt för
-            alla i gruppen nästa gång ni söker.
+            Spara som gruppens förval, så är{" "}
+            {point ? `${area.label} (inom ${radius} km)` : `hela ${area.label}`} valt nästa gång
+            någon söker.
           </p>
           <Button
             type="button"

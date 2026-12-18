@@ -24,7 +24,7 @@ import { toast } from "sonner";
 
 import { MatrundanBrand } from "./MatrundanBrand";
 import { MultiAreaPlaceMap, type MultiAreaMapItem } from "./MultiAreaPlaceMap";
-import { FirstSearchAreaAction } from "./FirstSearchAreaAction";
+import { FirstSearchAreaAction, FirstSearchAreaSaved } from "./FirstSearchAreaAction";
 import { InlineSearchRadius, SearchAreaControls } from "./SearchAreaControls";
 import {
   SearchResultSections,
@@ -232,6 +232,8 @@ export function PlaceDiscovery({
   const [selectedAreaIds, setSelectedAreaIds] = React.useState<string[]>(
     snapshot?.selectedAreaIds ?? savedAreas.map((area) => area.id),
   );
+  // Kept for this dialog session so the confirmation stays where the user saved.
+  const [firstAreaSavedFor, setFirstAreaSavedFor] = React.useState<string | null>(null);
   const [temporaryAreas, setTemporaryAreas] = React.useState<SearchArea[]>(
     snapshot?.temporaryAreas ?? [],
   );
@@ -1819,20 +1821,23 @@ export function PlaceDiscovery({
           fallbackCity={state.group.city}
           mobileEditorOpen={editingMobileAreas}
         />
-        {isLive &&
-        !exampleMode &&
-        groupId &&
-        groupId === state.group.id &&
-        !savedAreas.length &&
-        !state.group.homeLocation &&
-        state.group.lifecycleStatus !== "archived" &&
-        temporaryAreas.length > 0 ? (
+        {firstAreaSavedFor !== null && firstAreaSavedFor === groupId ? (
+          <FirstSearchAreaSaved />
+        ) : isLive &&
+          !exampleMode &&
+          groupId &&
+          groupId === state.group.id &&
+          !savedAreas.length &&
+          !state.group.homeLocation &&
+          state.group.lifecycleStatus !== "archived" &&
+          temporaryAreas.length > 0 ? (
           <FirstSearchAreaAction
             key={groupId}
             groupId={groupId}
             areas={temporaryAreas}
             radius={radiusKm}
             expectedRadius={state.group.defaultSearchRadiusKm ?? 1}
+            onSaved={() => setFirstAreaSavedFor(groupId)}
           />
         ) : null}
         {editingMobileAreas ? (
