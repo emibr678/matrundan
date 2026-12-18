@@ -3151,6 +3151,16 @@ export type Database = {
         }
         Returns: Json
       }
+      osm_map_v1: {
+        Args: {
+          _areas: Json
+          _bounds?: Json
+          _direct: Json
+          _radius_km: number
+          _related: Json
+        }
+        Returns: Json
+      }
       osm_staging_search_v2: {
         Args: {
           _areas: Json

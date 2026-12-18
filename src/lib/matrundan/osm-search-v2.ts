@@ -67,7 +67,7 @@ export function osmCatalogueSuggestion(
 ): PlaceSuggestion {
   const concept = searchConceptById(filterId);
   if (
-    !concept ||
+    (!concept && filterId !== "map:all") ||
     !osmSearchCriteria(filterId, row.matchPhase).some(
       (criterion) => criterion.conceptId === row.matchConceptId,
     )
@@ -105,11 +105,11 @@ export function osmCatalogueSuggestion(
         ? { intentId: filterId, kind: "association", relatedId: row.matchConceptId }
         : {
             intentId: filterId,
-            kind: concept.profile
+            kind: concept?.profile
               ? "profile"
-              : concept.family
+              : concept?.family
                 ? "family"
-                : concept.kind === "category"
+                : concept?.kind === "category"
                   ? "category"
                   : "metadata",
           },

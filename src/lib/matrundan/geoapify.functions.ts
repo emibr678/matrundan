@@ -528,6 +528,96 @@ const multiAreaInputSchema = z.object({
 /** H3: one bounded read of the isolated OSM index across all selected areas.
  * Boundary geometries are resolved by the same server provider/cache as ordinary search.
  */
+export const searchOsmMap = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) =>
+    z
+      .object({
+        groupId: z.string().uuid(),
+        centers: multiAreaInputSchema.shape.centers,
+        radiusKm: radiusSchema,
+        filterId: z.union([osmCatalogueFilterSchema, z.literal("map:all")]),
+        bounds: z
+          .tuple([
+            z.number().min(-180).max(180),
+            z.number().min(-90).max(90),
+            z.number().min(-180).max(180),
+            z.number().min(-90).max(90),
+          ])
+          .optional(),
+      })
+      .parse(input),
+  )
+  .handler(({ data, context }) =>
+    withPlaceSearchBudget({ requests: 10, credits: 20, timeoutMs: 9_000 }, async () => {
+      if (
+        !isOsmEnvironmentEnabled(
+          osmRequestEnvironment({
+            environment: APP_ENVIRONMENT,
+            requestUrl: getRequest()?.url,
+            issuer: context.claims.iss,
+          }),
+          OSM_PRODUCTION_ENABLED,
+        )
+      ) {
+        throw new Error("Den kompletterande sökkällan är inte tillgänglig.");
+      }
+      const access = await context.supabase.rpc("get_place_discovery_context_v1", {
+        _group_id: data.groupId,
+      });
+      if (access.error) throw new Error("Gruppen kunde inte verifieras.");
+      const resolved = await Promise.allSettled(
+        data.centers.map(async (center) => {
+          const mode = center.searchMode ?? "point";
+          const area = { id: center.id, mode, lat: center.lat, lng: center.lng };
+          if (mode === "point") return area;
+          const geometry = center.placeId ? await loadBoundary(center.placeId) : null;
+          if (!geometry) throw new Error("Sökområdets gräns kunde inte verifieras.");
+          return { ...area, geometry };
+        }),
+      );
+      const areas = resolved.flatMap((item) => (item.status === "fulfilled" ? [item.value] : []));
+      const failedAreaIds = data.centers
+        .filter((_, index) => resolved[index].status === "rejected")
+        .map((center) => center.id);
+      if (!areas.length) throw new Error("Sökområdena kunde inte verifieras.");
+      const result = await context.supabase.rpc("osm_map_v1", {
+        _areas: JSON.parse(JSON.stringify(areas)),
+        _radius_km: data.radiusKm ?? WIDE_AREA_RADIUS_KM,
+        _direct: JSON.parse(JSON.stringify(osmSearchCriteria(data.filterId, "direct"))),
+        _related: JSON.parse(JSON.stringify(osmSearchCriteria(data.filterId, "related"))),
+        _bounds: data.bounds ?? null,
+      });
+      if (result.error) throw new Error("Kartunderlaget kunde inte hämtas.");
+      const page = z
+        .object({
+          generation: z.number().int().positive(),
+          overflow: z.boolean(),
+          points: z
+            .array(
+              z.tuple([
+                z.enum(["node", "way", "relation"]),
+                z.number().int().positive().safe(),
+                z.string(),
+                z.string().nullable(),
+                z.string().nullable(),
+                z.string().nullable(),
+                z.number().min(-90).max(90),
+                z.number().min(-180).max(180),
+                z.number().nonnegative().nullable(),
+                z.string(),
+                z.array(z.string()).min(1).max(5),
+                z.string(),
+                z.union([z.literal(0), z.literal(1)]),
+              ]),
+            )
+            .max(6500),
+        })
+        .parse(result.data);
+      return { ...page, failedAreaIds };
+    }),
+  );
+
 export const searchOsmCatalogue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input) =>

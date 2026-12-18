@@ -161,6 +161,7 @@ export function MultiAreaPlaceMap({
   onAction,
   onToggleBulkSelection,
   onShowList,
+  onBounds,
   actionsDisabled = false,
   className,
 }: {
@@ -174,6 +175,7 @@ export function MultiAreaPlaceMap({
   onAction?: (item: MultiAreaMapItem) => void;
   onToggleBulkSelection?: (item: MultiAreaMapItem) => void;
   onShowList?: () => void;
+  onBounds?: (bounds: [number, number, number, number]) => void;
   actionsDisabled?: boolean;
   className?: string;
 }) {
@@ -481,6 +483,27 @@ export function MultiAreaPlaceMap({
     );
   }, [centers, layersReady, mappedItems, radiusKm, selected, status]);
 
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (!onBounds || !map || !layersReady) return;
+    const report = () => {
+      if (!map.getCanvas().clientWidth) return;
+      const b = map.getBounds();
+      onBounds([
+        Math.max(-180, b.getWest()),
+        b.getSouth(),
+        Math.min(180, b.getEast()),
+        b.getNorth(),
+      ]);
+    };
+    map.on("moveend", report);
+    map.on("resize", report);
+    report();
+    return () => {
+      map.off("moveend", report);
+      map.off("resize", report);
+    };
+  }, [layersReady, onBounds]);
   const fitContextKey =
     searchContextKey ??
     JSON.stringify([radiusKm, centers.map((center) => [center.id, center.lat, center.lng])]);
@@ -492,6 +515,11 @@ export function MultiAreaPlaceMap({
     const points: [number, number][] = [
       ...centers.map((center) => [center.lng, center.lat] as [number, number]),
       ...centers.flatMap(multiAreaBoundaryPositions),
+      ...(onBounds
+        ? multiAreaRadiiCollection(centers, radiusKm).features.flatMap((f) =>
+            f.geometry.coordinates[0].map(([lng, lat]): [number, number] => [lng, lat]),
+          )
+        : []),
       ...mappedItems.map((item) => [item.lng!, item.lat!] as [number, number]),
     ];
     if (points.length === 0) return;
@@ -517,7 +545,7 @@ export function MultiAreaPlaceMap({
     return () => {
       cancelled = true;
     };
-  }, [centers, fitContextKey, layersReady, mappedItems, selected, status]);
+  }, [centers, fitContextKey, layersReady, mappedItems, selected, status, onBounds, radiusKm]);
 
   if (mappedItems.length === 0 && centers.length === 0) {
     return (
@@ -530,7 +558,9 @@ export function MultiAreaPlaceMap({
   }
 
   const ready =
-    status === "ready" && layersReady && (mappedItems.length === 0 || renderedItemCount > 0);
+    status === "ready" &&
+    layersReady &&
+    (Boolean(onBounds) || mappedItems.length === 0 || renderedItemCount > 0);
   const unavailable = status === "error" || status === "webgl";
   const tileStatus = !mapsKey
     ? "missing"
