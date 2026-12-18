@@ -4,7 +4,11 @@ export type PlaceCategory = "restaurang" | "café" | "bageri" | "snabbmat" | "pu
 
 export type Occasion = "snabbt" | "avslappnat" | "middag";
 export type ReviewModel =
-  "food_v0_overall" | "food_v0_3d" | "food_v1_takeaway" | "food_v1_quick" | "food_v1_atmosphere";
+  | "food_v0_overall"
+  | "food_v0_3d"
+  | "food_v1_takeaway"
+  | "food_v1_quick"
+  | "food_v1_atmosphere";
 
 export type Role = "ägare" | "admin" | "medlem";
 export type GroupLifecycleStatus = "active" | "archived";
@@ -195,6 +199,8 @@ export interface HomeLocation {
  * point så att punkt + radie-semantiken aldrig ändras tyst.
  */
 export interface SearchArea {
+  /** Tillfälligt underlag för serverns kontroll vid första sparandet. */
+  lookup?: { text: string; sourceId: string };
   id: string;
   label: string;
   lat: number;

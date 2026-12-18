@@ -3249,6 +3249,16 @@ export type Database = {
         Args: { _areas: Json; _default_radius_km: number; _group_id: string }
         Returns: undefined
       }
+      replace_group_search_settings_checked: {
+        Args: {
+          _areas: Json
+          _default_radius_km: number
+          _expected_ids: string[]
+          _expected_radius: number
+          _group_id: string
+        }
+        Returns: undefined
+      }
       resolve_new_review_model_v1: {
         Args: {
           _group_id: string
@@ -3316,6 +3326,16 @@ export type Database = {
       safe_cross_group_website_v1: {
         Args: { _value: string }
         Returns: boolean
+      }
+      save_first_search_area_v1: {
+        Args: {
+          _actor: string
+          _area: Json
+          _expected_radius: number
+          _group_id: string
+          _radius: number
+        }
+        Returns: string
       }
       save_own_review_for_visit_v1: {
         Args: {
@@ -3860,4 +3880,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

@@ -182,6 +182,7 @@ export function GroupSearchAreasSettingsSection({
   const [busy, setBusy] = React.useState(false);
   const [saved, setSaved] = React.useState(() => ({
     areas: areasKey(initialAreas),
+    ids: initialAreas.map((a) => a.placeId),
     radius: initialRadius,
   }));
   const { refreshGroups } = useSession();
@@ -219,9 +220,9 @@ export function GroupSearchAreasSettingsSection({
   async function save() {
     setBusy(true);
     try {
-      await replaceGroupSearchSettings(groupId, areas, radius);
+      await replaceGroupSearchSettings(groupId, areas, radius, saved.ids, saved.radius);
       await refreshGroups();
-      setSaved({ areas: areasKey(areas), radius });
+      setSaved({ areas: areasKey(areas), radius, ids: areas.map((a) => a.placeId) });
       window.dispatchEvent(new CustomEvent("matrundan:reload"));
       toast.success("Sökområdena är uppdaterade.");
     } catch (error) {

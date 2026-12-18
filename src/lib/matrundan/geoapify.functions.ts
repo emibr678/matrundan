@@ -391,33 +391,40 @@ export const geoapifyAutocompleteLocation = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<NormalizedLocationSuggestion[]> => {
-    const url = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
-    url.searchParams.set("text", data.text);
-    url.searchParams.set("filter", "countrycode:se");
-    url.searchParams.set("lang", "sv");
-    url.searchParams.set("format", "geojson");
-    url.searchParams.set("limit", String(data.limit ?? 6));
-    if (data.biasLat != null && data.biasLng != null) {
-      url.searchParams.set("bias", `proximity:${data.biasLng},${data.biasLat}`);
-    } else {
-      url.searchParams.set("bias", "countrycode:se");
-    }
-    url.searchParams.set("apiKey", readKey());
+  .handler(async ({ data }) => lookupAreaSuggestions(data));
 
-    const json = await callGeoapify(url);
-    const seen = new Set<string>();
-    const result: NormalizedLocationSuggestion[] = [];
-    for (const feature of json.features ?? []) {
-      const normalized = normalizeLocationFeature(
-        feature as Parameters<typeof normalizeLocationFeature>[0],
-      );
-      if (!normalized || seen.has(normalized.placeId)) continue;
-      seen.add(normalized.placeId);
-      result.push(normalized);
-    }
-    return result.slice(0, data.limit ?? 6);
-  });
+async function lookupAreaSuggestions(data: {
+  text: string;
+  limit?: number;
+  biasLat?: number;
+  biasLng?: number;
+}): Promise<NormalizedLocationSuggestion[]> {
+  const url = new URL("https://api.geoapify.com/v1/geocode/autocomplete");
+  url.searchParams.set("text", data.text);
+  url.searchParams.set("filter", "countrycode:se");
+  url.searchParams.set("lang", "sv");
+  url.searchParams.set("format", "geojson");
+  url.searchParams.set("limit", String(data.limit ?? 6));
+  if (data.biasLat != null && data.biasLng != null) {
+    url.searchParams.set("bias", `proximity:${data.biasLng},${data.biasLat}`);
+  } else {
+    url.searchParams.set("bias", "countrycode:se");
+  }
+  url.searchParams.set("apiKey", readKey());
+
+  const json = await callGeoapify(url);
+  const seen = new Set<string>();
+  const result: NormalizedLocationSuggestion[] = [];
+  for (const feature of json.features ?? []) {
+    const normalized = normalizeLocationFeature(
+      feature as Parameters<typeof normalizeLocationFeature>[0],
+    );
+    if (!normalized || seen.has(normalized.placeId)) continue;
+    seen.add(normalized.placeId);
+    result.push(normalized);
+  }
+  return result.slice(0, data.limit ?? 6);
+}
 
 export const geoapifyResolveSearchAreaBoundary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -429,8 +436,8 @@ export const geoapifyResolveSearchAreaBoundary = createServerFn({ method: "POST"
       })
       .parse(input),
   )
-  .handler(async ({ data }): Promise<SearchAreaBoundaryResponse> =>
-    resolveSearchAreaBoundary(data),
+  .handler(
+    async ({ data }): Promise<SearchAreaBoundaryResponse> => resolveSearchAreaBoundary(data),
   );
 
 export const geoapifyLoadSearchAreaBoundaries = createServerFn({ method: "POST" })
@@ -1745,4 +1752,66 @@ export const findNearbyPlacesForManualFallback = createServerFn({ method: "POST"
     } catch {
       return [];
     }
+  });
+
+export const saveFirstSearchArea = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) =>
+    z
+      .object({
+        groupId: z.string().uuid(),
+        text: z.string().trim().min(2).max(120),
+        sourceId: z.string().min(1).max(240),
+        placeId: z.string().min(1).max(240),
+        mode: searchModeSchema,
+        radius: radiusSchema,
+        expectedRadius: z.number().int().min(1).max(50),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const access = await context.supabase.rpc("get_place_discovery_context_v1", {
+      _group_id: data.groupId,
+    });
+    if (access.error || !access.data) throw new Error("Gruppen kunde inte verifieras.");
+    // Re-run the original provider query. A resolved boundary may have a different ID.
+    const row = (await lookupAreaSuggestions({ text: data.text, limit: 6 })).find(
+      (x) => x.placeId === data.sourceId,
+    );
+    if (!row) return { status: "changed" as const };
+    const { resolveSearchAreaBoundary: verifyBoundary } =
+      await import("./geoapify-boundaries.functions");
+    const { isBroadAdministrativeSearchArea } = await import("./search-areas");
+    const resolved = await verifyBoundary({
+      placeId: row.placeId,
+      label: row.primaryLabel || row.label,
+      resultType: row.resultType,
+    });
+    const placeId = resolved.boundaryPlaceId ?? row.placeId;
+    if (
+      placeId !== data.placeId ||
+      resolved.searchMode !== data.mode ||
+      (data.mode === "point" &&
+        (data.radius === null || isBroadAdministrativeSearchArea(row.resultType, row.label))) ||
+      (data.mode === "boundary" && (!resolved.boundary || data.radius !== null))
+    )
+      return { status: "changed" as const };
+    const area = {
+      label: row.label,
+      lat: row.lat,
+      lng: row.lng,
+      placeId,
+      searchMode: resolved.searchMode,
+      resultType: row.resultType ?? null,
+    };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: id, error } = await supabaseAdmin.rpc("save_first_search_area_v1", {
+      _group_id: data.groupId,
+      _actor: context.userId,
+      _area: area,
+      _radius: data.radius as number,
+      _expected_radius: data.expectedRadius,
+    });
+    if (error) throw new Error("Kunde inte spara sökområdet.");
+    return id ? { status: "saved" as const, id } : { status: "conflict" as const };
   });

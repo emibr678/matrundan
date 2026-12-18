@@ -49,6 +49,7 @@ async function setup(
   page: Page,
   options: {
     member?: boolean;
+    emptyAreas?: boolean;
     conflict?: boolean;
     competitor?: boolean;
     unconfirmed?: boolean;
@@ -130,6 +131,8 @@ async function setup(
       canConfirmSource: false,
     },
   ];
+  let firstSaved = false;
+  const firstSaves: unknown[] = [];
   const appState = () => ({
     currentUserId: actor,
     group: {
@@ -141,18 +144,32 @@ async function setup(
       ownerId: actor,
       lifecycleStatus: "active",
       sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [
-        {
-          id: "area-1",
-          label: "Teststad",
-          lat: 59,
-          lng: 18,
-          provider: "geoapify",
-          placeId: "area-provider",
-          searchMode: "point",
-        },
-      ],
+      defaultSearchRadiusKm: firstSaved ? 3 : 1,
+      searchAreas: options.emptyAreas
+        ? firstSaved
+          ? [
+              {
+                id: "saved-first",
+                label: "Stationsgatan 2",
+                lat: 59.0105,
+                lng: 18,
+                provider: "geoapify",
+                placeId: "verified-address-2",
+                searchMode: "point",
+              },
+            ]
+          : []
+        : [
+            {
+              id: "area-1",
+              label: "Teststad",
+              lat: 59,
+              lng: 18,
+              provider: "geoapify",
+              placeId: "area-provider",
+              searchMode: "point",
+            },
+          ],
       homeLocation: null,
     },
     members: [
@@ -583,6 +600,11 @@ async function setup(
           }
         : { status: "linked", placeId };
     }
+    if (name.startsWith("saveFirstSearchArea")) {
+      firstSaves.push(fromJSON(route.request().postDataJSON()));
+      firstSaved = true;
+      reply = { status: "saved", id: "saved-first" };
+    }
     if (name.startsWith("geoapifyAutocompleteLocation"))
       reply = [
         {
@@ -604,6 +626,7 @@ async function setup(
   });
   return {
     confirmations,
+    firstSaves,
     manualRequests,
     getHintSearchCount: () => hintSearches,
     getMapSearchCalls: () => [...mapSearchCalls],
@@ -611,6 +634,34 @@ async function setup(
     releaseFirstMore,
   };
 }
+
+test("första sökområdet sparas frivilligt med vald radie för en medlem (#507)", async ({
+  page,
+}) => {
+  const mock = await setup(page, { member: true, emptyAreas: true });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/matstallen");
+  await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await expect(dialog.getByText("Var vill ni leta?")).toBeVisible();
+  await dialog.getByPlaceholder("Sök ort, område eller adress").fill("Stationsgatan");
+  await dialog.getByRole("button", { name: /Stationsgatan 2\. Teststad/ }).click();
+  await dialog.getByRole("button", { name: "Visa resultat", exact: true }).click();
+  await dialog.getByRole("combobox", { name: "Ändra sökradie, 1 km" }).click();
+  await page.getByRole("option", { name: "3 km", exact: true }).click();
+  await expect(dialog.getByRole("combobox", { name: "Ändra sökradie, 3 km" })).toBeVisible();
+  expect(mock.firstSaves).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
+  await expect(dialog.getByText(/Inom 3 km från Stationsgatan 2/)).toBeVisible();
+  await noOverflow(page);
+  await dialog.getByRole("button", { name: "Spara för gruppen", exact: true }).click();
+  await expect.poll(() => mock.firstSaves.length).toBe(1);
+  await expect(dialog.getByRole("button", { name: "Spara för gruppen", exact: true })).toHaveCount(
+    0,
+  );
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await noOverflow(page);
+});
 
 async function noOverflow(page: Page) {
   expect(
