@@ -14,6 +14,21 @@ Tidigare historik är bevarad i:
 
 Inga ändringar ännu.
 
+## [1.47.0] – 2026-12-18
+
+### Nytt
+
+- Spara besöket direkt, med eller utan kommentar och bild. Du kan sätta betyg senare utan att förlora din kommentar.
+- Spara upp till tre bilder per person och besök, med individuellt bildbyte, borttagning och uttrycklig delning.
+
+### Förbättrat
+
+- Nya besök sparas som standard bara i aktuell grupp. Du väljer själv om besöket, din kommentar eller din bild också ska delas med andra grupper.
+- Nya besöksbilder får högre maximal upplösning med effektivare adaptiv komprimering.
+- Hem visar gruppens senaste besök med bilder och kommentarer och ger mer plats åt upplevelserna när nästa stopp är öppet.
+- Sökkartan visar kategoriikoner, zoomar in på kluster och behåller listans ställen med kartposition även efter Visa fler.
+- Sökkartan kan visa fler matställen i hela sökområdet utan att du behöver bläddra i listan. Vid stora sökningar kan du zooma in för att se fler ställen.
+
 ## [1.46.0] – 2026-12-13
 
 ### Nytt

@@ -3,6 +3,31 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_47_0_CHANGELOG: ChangelogEntry = {
+  version: "1.47.0",
+  date: "2026-12-18",
+  summary: "Enklare besöksregistrering, fler bilder och en bättre överblick över gruppens matresa.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Spara besöket direkt, med eller utan kommentar och bild. Du kan sätta betyg senare utan att förlora din kommentar.",
+        "Spara upp till tre bilder per person och besök, med individuellt bildbyte, borttagning och uttrycklig delning.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Nya besök sparas som standard bara i aktuell grupp. Du väljer själv om besöket, din kommentar eller din bild också ska delas med andra grupper.",
+        "Nya besöksbilder får högre maximal upplösning med effektivare adaptiv komprimering.",
+        "Hem visar gruppens senaste besök med bilder och kommentarer och ger mer plats åt upplevelserna när nästa stopp är öppet.",
+        "Sökkartan visar kategoriikoner, zoomar in på kluster och behåller listans ställen med kartposition även efter Visa fler.",
+        "Sökkartan kan visa fler matställen i hela sökområdet utan att du behöver bläddra i listan. Vid stora sökningar kan du zooma in för att se fler ställen.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_46_0_CHANGELOG: ChangelogEntry = {
   version: "1.46.0",
   date: "2026-12-13",
@@ -613,6 +638,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_47_0_CHANGELOG,
   VERSION_1_46_0_CHANGELOG,
   VERSION_1_45_2_CHANGELOG,
   VERSION_1_45_1_CHANGELOG,
