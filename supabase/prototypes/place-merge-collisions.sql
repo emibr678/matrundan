@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(18);
+SELECT plan(21);
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','collision-owner@example.invalid','{}'),
  ('15800000-0000-4000-8000-000000000002','collision-member@example.invalid','{}');
@@ -61,17 +61,28 @@ SELECT throws_ok($$UPDATE public.place_data_reports SET place_id='15820000-0000-
 SELECT throws_ok($$UPDATE public.place_data_signal_confirmations SET place_id='15820000-0000-4000-8000-000000000002' WHERE id='15891000-0000-4000-8000-000000000001'$$,'23505',NULL,'naive signal repoint would duplicate one user vote');
 SELECT throws_ok($$UPDATE public.place_improvement_candidates SET place_id='15820000-0000-4000-8000-000000000002' WHERE id='15892000-0000-4000-8000-000000000001'$$,'23505',NULL,'naive improvement repoint violates unresolved uniqueness');
 
--- Simulates a reviewed consolidation: both report IDs/texts survive; originals
--- and prior statuses stay in group-private audit. It never submits an OSM note.
-UPDATE public.place_data_reports SET status='resolved',resolution_note='Prototype: consolidated into report 15890000-0000-4000-8000-000000000001'
- WHERE id='15890000-0000-4000-8000-000000000002';
+SELECT ok(private.place_merge_reports_pending_v1('15820000-0000-4000-8000-000000000001',
+ '15820000-0000-4000-8000-000000000002'),'open reports require group review');
+SELECT is((SELECT count(*) FROM public.place_data_reports WHERE id::text LIKE '15890000%' AND status='open'),
+ 2::bigint,'checking leaves both reports open');
+-- Separate, explicit group review via the existing RPC, never a merge side effect.
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+SELECT public.review_place_data_report_v1('15810000-0000-4000-8000-000000000001',
+ '15890000-0000-4000-8000-000000000002','dismissed','Reviewed duplicate');
+RESET ROLE;
+SELECT ok(NOT private.place_merge_reports_pending_v1('15820000-0000-4000-8000-000000000001',
+ '15820000-0000-4000-8000-000000000002'),'review clears collision');
+CREATE TEMP TABLE reviewed_reports ON COMMIT DROP AS
+ SELECT id,to_jsonb(r) AS snapshot FROM public.place_data_reports r WHERE id::text LIKE '15890000%';
 UPDATE public.place_data_reports SET place_id='15820000-0000-4000-8000-000000000002'
  WHERE id='15890000-0000-4000-8000-000000000001';
 SELECT is((SELECT count(*) FROM public.place_data_reports WHERE id::text LIKE '15890000%'),2::bigint,'both independent report IDs remain present');
 SELECT ok(NOT EXISTS(SELECT before_row->>'description' FROM private.prototype_collision_audit WHERE kind='report' EXCEPT SELECT description FROM public.place_data_reports),'report text is never silently overwritten');
 SELECT is((SELECT count(*) FROM public.place_data_reports WHERE id::text LIKE '15890000%' AND status IN ('open','ready_for_osm')),1::bigint,'one reviewed active case remains without a unique collision');
-SELECT ok(NOT EXISTS(SELECT 1 FROM public.place_data_reports r JOIN private.prototype_collision_audit a ON a.kind='report' AND a.before_row->>'id'=r.id::text WHERE
- (to_jsonb(r)-ARRAY['place_id','status','resolution_note']) IS DISTINCT FROM (a.before_row-ARRAY['place_id','status','resolution_note'])),'publication fields, observation provenance and report timestamps are unchanged');
+SELECT ok(NOT EXISTS(SELECT 1 FROM public.place_data_reports r JOIN reviewed_reports a USING(id)
+ WHERE (to_jsonb(r)-'place_id') IS DISTINCT FROM (a.snapshot-'place_id')),
+ 'review, publication fields, provenance and timestamps remain unchanged');
 SELECT is((SELECT count(*) FROM private.prototype_collision_audit WHERE kind='report' AND before_row->>'status'='open'),2::bigint,'original report statuses remain in private audit');
 -- Latest observation wins one user's neutral signal; each group's full original
 -- is retained in its own audit rather than shown to the other group.
