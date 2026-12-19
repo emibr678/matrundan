@@ -24,7 +24,6 @@ const decisions = z
     symbol: side.optional(),
     website: side.optional(),
     openingHours: side.optional(),
-    nextStop: side.optional(),
     collectionStatus: side.optional(),
   })
   .strict();

@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(9);
+SELECT plan(10);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','merge-prototype@example.invalid','{}'),
@@ -46,5 +46,8 @@ SELECT throws_ok($$SELECT pg_temp.eligible(jsonb_build_object('fetchedAt',now()-
 INSERT INTO public.places(id,name,category,address,city,lat,lng,added_by) VALUES
  ('15820000-0000-4000-8000-000000000003','Mergecafé','café','Testgatan 1','Teststad',59,18,'15800000-0000-4000-8000-000000000001');
 SELECT ok(NOT pg_temp.eligible(),'ambiguous candidates stay separate');
+SELECT private.attach_verified_place_source_v1('15820000-0000-4000-8000-000000000003',
+ pg_temp.verified_fixture()||'{"externalId":"other","osmId":"159"}'::jsonb);
+SELECT ok(NOT pg_temp.eligible(),'second external match invalidates a previously eligible pair');
 SELECT * FROM finish();
 ROLLBACK;

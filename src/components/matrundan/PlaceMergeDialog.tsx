@@ -13,7 +13,6 @@ const labels = {
   website: "Webbplats",
   openingHours: "Öppettider",
   collectionStatus: "I gruppens lista",
-  nextStop: "Nästa stopp",
 };
 function label(value: unknown): string {
   if (typeof value === "string")
@@ -161,7 +160,6 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
         {!outcome &&
           step === "choices" &&
           conflicts.map((key) => {
-            if (key === "nextStop") return null;
             const pair = review.choices[key]!;
             return (
               <fieldset key={key} className="grid min-w-0 gap-2">

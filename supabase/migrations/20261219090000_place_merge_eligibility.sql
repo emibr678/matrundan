@@ -41,6 +41,18 @@ BEGIN
       AND private.place_distance_km_v1(p.lat,p.lng,(_verified->>'lat')::float8,(_verified->>'lng')::float8)<=0.15
   ) THEN RETURN false; END IF;
 
+  -- Recheck ambiguity on the server, including for previously issued reviews.
+  IF EXISTS (
+    SELECT 1 FROM public.places a
+    JOIN public.places b ON b.id<>_external AND b.lat BETWEEN a.lat-0.002 AND a.lat+0.002
+    JOIN public.place_sources s ON s.place_id=b.id AND s.status='active' AND s.provider='geoapify'
+    WHERE a.id=_manual
+      AND private.normalize_place_identity_v1(a.name)=private.normalize_place_identity_v1(b.name)
+      AND private.normalize_place_identity_v1(a.city)=private.normalize_place_identity_v1(b.city)
+      AND private.place_address_relation_v1(a.address,b.address)='equal'
+      AND private.place_distance_km_v1(a.lat,a.lng,b.lat,b.lng)<=0.15
+  ) THEN RETURN false; END IF;
+
   RETURN EXISTS(
     SELECT 1 FROM private.place_identity_candidates_v1(_group,_verified) c
     JOIN public.places p ON p.id=c.place_id
