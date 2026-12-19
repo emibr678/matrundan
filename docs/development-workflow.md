@@ -182,21 +182,31 @@ releaseunderlaget.
 
 ### Överlämning mellan agenter
 
-En agent i taget ansvarar för att skriva på PR-branchen. Ange ansvarig i PR:n.
-En granskare tar inte över skrivansvaret. Vid byte, bekräfta i PR:n vem som tar
-över och att den tidigare utföraren har slutat skriva innan nästa push.
+Ange ansvarig överst i PR-beskrivningen. Bara en agent i taget skriver på
+branchen. Ett granskningsuppdrag överför inte ansvaret. Vid beslutat byte
+uppdaterar den nya agenten ansvarig och anger när, varför och på vems beslut
+bytet skedde i en märkt kommentar. Den tidigare agenten behöver inte svara.
+
+Vid återkomst, kontrollera ansvarig, senaste byte, head och giltiga beslut
+innan du skriver, mergar eller utför en driftåtgärd. Har ansvaret gått vidare,
+avstå även om du tidigare fått ett godkännande. Vid oklart ansvar eller tecken
+på samtidiga skrivningar, pausa skrivandet och red ut läget. Vid avvisad push,
+läs om läget utan att skriva över historiken.
 
 Vid en granskbar checkpoint, ett byte eller ett stopp, lämna en kort märkt
-lägesrapport i PR-tråden. Återanvänd en befintlig kommentar om den räcker.
+lägesrapport i PR-tråden. Uppdatera bara den senaste egna rapporten om
+samma agent och head fortfarande gäller. Skriv annars en ny rapport.
 Ange head-SHA, vad som är klart med länkar till belägg, kvarvarande risker,
 granskningsläge och nästa handling eller beslut. En testbar preview innebär
 inte att slutgranskningen är klar. Fortsätt själv när inget beslut behövs.
 
 Vid återstart, jämför senaste lägesrapport från ansvarig med faktisk head,
-aktuella instruktioner på `main` och branchen samt Issue, diff och CI. Om en
-rapport saknas eller är äldre, rekonstruera vad som kan styrkas. Redovisa
+Issue, diff och CI. Jämför instruktioner på `main` och branchen. Vid skillnad
+styr aktuell `main` det gemensamma arbetsflödet, med fortsatt respekt för
+närmare `AGENTS.md` och uppdragets uttryckliga villkor. Om rapporten saknas
+eller är äldre, rekonstruera vad som kan styrkas. Redovisa
 utförarbyten och vilka granskningar och godkännanden som gäller aktuell version.
-Återanvänd giltiga resultat enligt §6. Be bara om uppgifter som saknas och
+Återanvänd giltiga resultat enligt §3. Be bara om uppgifter som saknas och
 påverkar nästa steg. Vid avslut, stäm av PR-kvittot och följ §7 vid merge.
 
 ### Releaseunderlag och staging-first
