@@ -22,3 +22,4 @@
 \ir production-preflight-visit-photo.sql
 
 \ir production-preflight-place-discovery.sql
+\ir production-preflight-place-merge.sql

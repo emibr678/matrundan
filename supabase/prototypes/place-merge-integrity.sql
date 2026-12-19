@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(53);
+SELECT plan(57);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','merge-prototype@example.invalid','{}'),
@@ -52,6 +52,10 @@ INSERT INTO public.group_next_place(group_id,place_id,selected_by) VALUES
  ('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001','15800000-0000-4000-8000-000000000001');
 INSERT INTO public.next_stop_date_proposals(id,group_id,place_id,proposed_date,created_by) VALUES
  ('15860000-0000-4000-8000-000000000001','15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001','2026-10-20','15800000-0000-4000-8000-000000000001');
+-- archiving a place via the real RPC leaves its existing favorite in place.
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
+SELECT public.archive_group_place('15810000-0000-4000-8000-000000000002','15820000-0000-4000-8000-000000000001');
+SELECT set_config('request.jwt.claim.sub','',true);
 UPDATE public.groups SET lifecycle_status='archived',archived_at=now(),archived_by=created_by WHERE id='15810000-0000-4000-8000-000000000002';
 
 CREATE TEMP TABLE prototype_originals AS SELECT 'review' AS kind,to_jsonb(r) AS row FROM public.reviews r WHERE id::text LIKE '15840000%'
@@ -126,10 +130,35 @@ SELECT is((SELECT to_jsonb(r) FROM public.reviews r WHERE id='15840000-0000-4000
 SELECT ok(NOT EXISTS(SELECT row FROM prototype_originals WHERE kind='participant' EXCEPT SELECT to_jsonb(p) FROM public.visit_participants p),'participants remain unchanged');
 SELECT ok(NOT EXISTS(SELECT row FROM prototype_originals WHERE kind='link' EXCEPT SELECT to_jsonb(l) FROM public.visit_group_links l),'sharing and source-group links remain unchanged');
 
+SELECT throws_ok($$UPDATE public.favorites SET place_id='15820000-0000-4000-8000-000000000002'
+ WHERE group_id='15810000-0000-4000-8000-000000000002'$$,'P0001','Matstället finns inte längre i gruppens lista',
+ 'ordinary favorite moves to an archived place are blocked');
+CREATE OR REPLACE FUNCTION public.enforce_active_group_place() RETURNS trigger
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ IF TG_TABLE_NAME='favorites' AND TG_OP='UPDATE'
+    AND OLD.place_id IS DISTINCT FROM NEW.place_id
+    AND (to_jsonb(OLD)-'place_id')=(to_jsonb(NEW)-'place_id')
+    AND private.prototype_allowed_write(TG_TABLE_NAME,TG_OP,to_jsonb(OLD),to_jsonb(NEW))
+    AND EXISTS(SELECT 1 FROM public.group_places gp WHERE gp.group_id=NEW.group_id
+      AND gp.place_id=NEW.place_id AND gp.collection_status='archived') THEN
+   RETURN NEW;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.group_places gp WHERE gp.group_id=NEW.group_id
+    AND gp.place_id=NEW.place_id AND gp.collection_status='active') THEN
+   RAISE EXCEPTION 'Matstället finns inte längre i gruppens lista';
+ END IF;
+ RETURN NEW;
+END $$;
 INSERT INTO private.prototype_merge_caps SELECT txid_current(),'favorites','UPDATE',to_jsonb(f),to_jsonb(f)||jsonb_build_object('place_id','15820000-0000-4000-8000-000000000002') FROM public.favorites f WHERE group_id='15810000-0000-4000-8000-000000000002';
 UPDATE public.favorites SET place_id='15820000-0000-4000-8000-000000000002' WHERE group_id='15810000-0000-4000-8000-000000000002';
 DELETE FROM public.favorites WHERE group_id='15810000-0000-4000-8000-000000000001' AND place_id='15820000-0000-4000-8000-000000000001';
 SELECT is((SELECT count(*) FROM public.favorites WHERE user_id='15800000-0000-4000-8000-000000000001' AND place_id='15820000-0000-4000-8000-000000000002'),2::bigint,'favorites union retains each group, including archived group');
+
+SELECT is((SELECT collection_status FROM public.group_places
+ WHERE group_id='15810000-0000-4000-8000-000000000002' AND place_id='15820000-0000-4000-8000-000000000002'),
+ 'archived','favorite transfer does not restore an archived place');
 
 -- Keep earliest queue proposal and union supporters before deleting the duplicate.
 INSERT INTO public.next_stop_place_supports(proposal_id,member_id) SELECT '15850000-0000-4000-8000-000000000001',member_id FROM public.next_stop_place_supports WHERE proposal_id='15850000-0000-4000-8000-000000000002' ON CONFLICT DO NOTHING;
@@ -215,6 +244,16 @@ SELECT throws_ok($$INSERT INTO private.prototype_place_redirects VALUES('1582000
 
 CREATE FUNCTION private.prototype_reject_retired_write() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN
+ -- RLS WITH CHECK runs after BEFORE triggers. For a direct favorite write
+ -- never expose the graph through different errors on guessed IDs.
+ IF TG_TABLE_NAME='favorites' AND auth.uid() IS NOT NULL THEN
+   IF NEW.user_id IS DISTINCT FROM auth.uid()
+      OR NOT coalesce(public.has_membership(NEW.group_id,auth.uid()),false)
+      OR NOT EXISTS(SELECT 1 FROM public.group_places gp WHERE gp.group_id=NEW.group_id
+          AND gp.place_id=NEW.place_id AND gp.collection_status='active') THEN
+     RAISE EXCEPTION 'Matstället finns inte längre i gruppens lista';
+   END IF;
+ END IF;
  IF EXISTS(SELECT 1 FROM private.prototype_place_redirects WHERE from_id=NEW.place_id) THEN RAISE EXCEPTION 'PLACE_IDENTITY_RETIRED'; END IF;
  RETURN NEW;
 END $$;
@@ -374,6 +413,12 @@ SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-00000000
  '15820000-0000-4000-8000-000000000002'),'15820000-0000-4000-8000-000000000002'::uuid,'B is visible to its group');
 SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-000000000003',
  '15820000-0000-4000-8000-000000000001'),NULL::uuid,'B-only group cannot discover foreign A');
+SELECT throws_ok($$INSERT INTO public.favorites(group_id,user_id,place_id)
+ VALUES('15810000-0000-4000-8000-000000000003',auth.uid(),'15820000-0000-4000-8000-000000000001')$$,
+ 'P0001','Matstället finns inte längre i gruppens lista','favorite write hides foreign retired identity');
+SELECT throws_ok($$INSERT INTO public.favorites(group_id,user_id,place_id)
+ VALUES('15810000-0000-4000-8000-000000000003',auth.uid(),'15820000-0000-4000-8000-000000000099')$$,
+ 'P0001','Matstället finns inte längre i gruppens lista','unknown and foreign favorite errors agree');
 RESET ROLE;
 
 INSERT INTO public.places(id,name,category,added_by) VALUES('15820000-0000-4000-8000-000000000003','Third canonical','café','15800000-0000-4000-8000-000000000001');
