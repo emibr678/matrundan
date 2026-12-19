@@ -64,7 +64,7 @@ export function CreateGroupDialog({
         emoji,
         description.trim() || null,
         locMatchesVerified && verified ? [verified] : [],
-        radius,
+        locMatchesVerified && verified?.searchMode !== "boundary" ? radius : 1,
       );
       await refreshGroups();
       if (gid) selectGroup(gid);
@@ -152,30 +152,33 @@ export function CreateGroupDialog({
               </p>
             ) : null}
             <p className="text-xs text-muted-foreground">
-              Området blir förvalt i sökningen. Fler områden läggs till i gruppinställningarna.
+              {verified
+                ? verified.searchMode === "boundary"
+                  ? "Ni söker i hela området."
+                  : "Platsen och avståndet blir förvalda för gruppen."
+                : "Ni kan också välja och spara ett område när ni söker efter matställen."}
             </p>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="cg-radius">Avstånd runt adresser och platser</Label>
-            <Select
-              value={String(radius)}
-              onValueChange={(value) => setRadius(Number(value) as SearchRadiusKm)}
-            >
-              <SelectTrigger id="cg-radius" className="min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SEARCH_RADIUS_OPTIONS.map((value) => (
-                  <SelectItem key={value} value={String(value)}>
-                    {value === 50 ? "Större avstånd · inom 50 km" : `Inom ${value} km`}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Gäller punktval som adresser. Områden med verifierad gräns söks inom hela området.
-            </p>
-          </div>
+          {verified && verified.searchMode !== "boundary" ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="cg-radius">Sökradie</Label>
+              <Select
+                value={String(radius)}
+                onValueChange={(value) => setRadius(Number(value) as SearchRadiusKm)}
+              >
+                <SelectTrigger id="cg-radius" className="min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SEARCH_RADIUS_OPTIONS.map((value) => (
+                    <SelectItem key={value} value={String(value)}>
+                      {value === 50 ? "Större avstånd · inom 50 km" : `Inom ${value} km`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Avbryt

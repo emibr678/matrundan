@@ -144,8 +144,11 @@ export function OnboardingScreen() {
                   </p>
                 ) : null}
                 <p className="text-xs text-muted-foreground">
-                  Områden med verifierad gräns söks inom hela området. Adresser och andra punktval
-                  använder gruppens sökavstånd.
+                  {verified
+                    ? verified.searchMode === "boundary"
+                      ? "Ni söker i hela området."
+                      : "Ni söker inom 1 km från platsen. Avståndet kan ändras när ni söker."
+                    : "Ni kan också välja och spara ett område när ni söker efter matställen."}
                 </p>
               </div>
             </CollapsibleContent>

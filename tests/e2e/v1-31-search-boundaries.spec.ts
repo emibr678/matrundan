@@ -23,7 +23,7 @@ test.describe("v1.31 sökområdesgränser", () => {
     await expect(addArea).toHaveCSS("min-height", "44px");
     await expect(dialog.getByText("Värmdö kommun", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Skärgårdsvägen 8", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("Avstånd", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("Sökradie", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Runt Skärgårdsvägen 8")).toBeVisible();
     await expect(dialog.getByText("Vi söker också i hela Värmdö kommun.")).toBeVisible();
     const selectedAreas = dialog.getByRole("list", { name: "Valda sökområden" });

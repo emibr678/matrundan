@@ -24,7 +24,8 @@ import { toast } from "sonner";
 
 import { MatrundanBrand } from "./MatrundanBrand";
 import { MultiAreaPlaceMap, type MultiAreaMapItem } from "./MultiAreaPlaceMap";
-import { SearchAreaControls } from "./SearchAreaControls";
+import { FirstSearchAreaAction, FirstSearchAreaSaved } from "./FirstSearchAreaAction";
+import { InlineSearchRadius, SearchAreaControls } from "./SearchAreaControls";
 import {
   SearchResultSections,
   searchResultAssociationHint,
@@ -91,6 +92,8 @@ import {
   mergeAreaSearchResults,
   searchAreaMode,
   shortSearchAreaLabel,
+  matchesSavedFirstSearchArea,
+  type SavedFirstSearchArea,
 } from "@/lib/matrundan/search-areas";
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
@@ -231,6 +234,11 @@ export function PlaceDiscovery({
   const [selectedAreaIds, setSelectedAreaIds] = React.useState<string[]>(
     snapshot?.selectedAreaIds ?? savedAreas.map((area) => area.id),
   );
+  // What this dialog session saved as the group's first area; the confirmation is
+  // shown only while the selection still is exactly that choice.
+  const [savedFirstArea, setSavedFirstArea] = React.useState<
+    (SavedFirstSearchArea & { groupId: string }) | null
+  >(null);
   const [temporaryAreas, setTemporaryAreas] = React.useState<SearchArea[]>(
     snapshot?.temporaryAreas ?? [],
   );
@@ -367,6 +375,21 @@ export function PlaceDiscovery({
     const selected = savedAreas.filter((area) => selectedAreaIds.includes(area.id));
     return [...selected, ...temporaryAreas].slice(0, 5);
   }, [savedAreas, selectedAreaIds, temporaryAreas]);
+  const latestSelection = React.useRef({ areas: activeAreas, radiusKm });
+  React.useLayoutEffect(() => {
+    latestSelection.current = { areas: activeAreas, radiusKm };
+  }, [activeAreas, radiusKm]);
+  const handleFirstAreaSaved = React.useCallback(
+    (saved: SavedFirstSearchArea) => {
+      if (!groupId) return;
+      setSavedFirstArea({ ...saved, groupId });
+      const { areas, radiusKm: currentRadius } = latestSelection.current;
+      // The user already moved on: there is no matching view to confirm in.
+      if (!matchesSavedFirstSearchArea(areas, currentRadius, saved))
+        toast.message("Sökområdet har sparats för gruppen.");
+    },
+    [groupId],
+  );
 
   // All main catalogue filters use the isolated index in authenticated staging.
   const osmPreviewEnabled =
@@ -1683,7 +1706,26 @@ export function PlaceDiscovery({
       : `${activeAreas.length} sökområden`;
   const showRadiusInSummary =
     activeAreas.length > 0 && activeAreas.every((area) => searchAreaMode(area) === "point");
-  const editingMobileAreas = mobileMode === "areas";
+  const firstChoice = !savedAreas.length && !activeAreas.length;
+  const editingMobileAreas = mobileMode === "areas" || firstChoice;
+  function changeRadius(radius: SearchRadiusKm) {
+    if (radius !== radiusKm) onSearchAreaCriteriaChange();
+    setRadiusKm(radius);
+    setIncludeDistantNameHints(false);
+  }
+  // Promote a temporary area only if it is still selected when the read model catches up.
+  React.useEffect(() => {
+    const promoted = savedAreas.filter((a) =>
+      temporaryAreas.some((t) => t.provider === a.provider && t.placeId === a.placeId),
+    );
+    if (!promoted.length) return;
+    setSelectedAreaIds((ids) => Array.from(new Set([...ids, ...promoted.map((a) => a.id)])));
+    setTemporaryAreas((rows) =>
+      rows.filter(
+        (t) => !promoted.some((a) => a.provider === t.provider && a.placeId === t.placeId),
+      ),
+    );
+  }, [savedAreas, temporaryAreas]);
   const showingMobileSuggestions = mobileMode === "search";
   // Only the shortcut is intent-sensitive. Typed searches remain literal, and
   // manual registration is still available from the full result view.
@@ -1730,30 +1772,43 @@ export function PlaceDiscovery({
       data-mobile-place-mode={mobileMode}
       data-search-area-editing={editingMobileAreas ? "true" : "false"}
     >
-      <button
-        type="button"
-        aria-label={editingMobileAreas ? "Dölj sökområden" : "Ändra sökområden"}
-        aria-expanded={editingMobileAreas}
-        aria-controls="mobile-search-area-editor"
-        className="flex min-h-11 w-full min-w-0 shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 lg:hidden"
-        onClick={() => {
-          document.getElementById("place-query")?.blur();
-          document.getElementById("search-area-query")?.blur();
-          onMobileModeChange(editingMobileAreas ? "browse" : "areas");
-        }}
-      >
-        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate font-medium">
-          {editingMobileAreas ? "Sökområden" : searchAreaSummary}
-        </span>
-        {showRadiusInSummary && !editingMobileAreas ? (
-          <span className="shrink-0 text-xs text-muted-foreground">{radiusKm ?? 50} km</span>
-        ) : null}
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${editingMobileAreas ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        />
-      </button>
+      {!firstChoice ? (
+        <div className="flex min-w-0 shrink-0 items-center rounded-xl border border-border/70 bg-muted/30 lg:hidden">
+          <button
+            type="button"
+            aria-label={editingMobileAreas ? "Dölj sökområden" : "Ändra sökområden"}
+            aria-expanded={editingMobileAreas}
+            aria-controls="mobile-search-area-editor"
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 lg:hidden"
+            onClick={() => {
+              document.getElementById("place-query")?.blur();
+              document.getElementById("search-area-query")?.blur();
+              onMobileModeChange(editingMobileAreas ? "browse" : "areas");
+            }}
+          >
+            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {editingMobileAreas
+                ? "Sökområden"
+                : activeAreas.length
+                  ? searchAreaSummary
+                  : "Välj sökområde"}
+            </span>
+
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${editingMobileAreas ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+          {showRadiusInSummary && !editingMobileAreas ? (
+            <InlineSearchRadius
+              id="quick-radius"
+              radiusKm={radiusKm}
+              onRadiusChange={changeRadius}
+            />
+          ) : null}
+        </div>
+      ) : null}
       <div
         id="mobile-search-area-editor"
         className={
@@ -1775,19 +1830,38 @@ export function PlaceDiscovery({
           temporaryAreas={temporaryAreas}
           onTemporaryAreasChange={(areas) => {
             onSearchAreaCriteriaChange();
+            if (firstChoice && areas.length && window.matchMedia("(max-width: 1023px)").matches)
+              onMobileModeChange("areas");
             setTemporaryAreas(areas);
             setIncludeDistantNameHints(false);
           }}
           radiusKm={radiusKm}
-          onRadiusChange={(radius) => {
-            if (radius !== radiusKm) onSearchAreaCriteriaChange();
-            setRadiusKm(radius);
-            setIncludeDistantNameHints(false);
-          }}
+          onRadiusChange={changeRadius}
           isLive={isLive}
           fallbackCity={state.group.city}
           mobileEditorOpen={editingMobileAreas}
         />
+        {savedFirstArea !== null &&
+        savedFirstArea.groupId === groupId &&
+        matchesSavedFirstSearchArea(activeAreas, radiusKm, savedFirstArea) ? (
+          <FirstSearchAreaSaved />
+        ) : isLive &&
+          !exampleMode &&
+          groupId &&
+          groupId === state.group.id &&
+          !savedAreas.length &&
+          !state.group.homeLocation &&
+          state.group.lifecycleStatus !== "archived" &&
+          temporaryAreas.length > 0 ? (
+          <FirstSearchAreaAction
+            key={groupId}
+            groupId={groupId}
+            areas={temporaryAreas}
+            radius={radiusKm}
+            expectedRadius={state.group.defaultSearchRadiusKm ?? 1}
+            onSaved={handleFirstAreaSaved}
+          />
+        ) : null}
         {editingMobileAreas ? (
           <div className="space-y-3 border-t border-border/60 pt-3 lg:hidden">
             {selectedFilter ? (
@@ -1941,7 +2015,7 @@ export function PlaceDiscovery({
       <div
         data-testid="place-discovery-results"
         className={
-          mobileMode !== "browse"
+          editingMobileAreas || mobileMode !== "browse"
             ? "hidden lg:block"
             : "max-lg:min-h-[min(40dvh,16rem)] lg:overflow-visible"
         }
@@ -1964,7 +2038,9 @@ export function PlaceDiscovery({
           ) : null}
         </div>
         {activeAreas.length === 0 ? (
-          <Empty text="Sök och välj minst ett sökområde." />
+          firstChoice ? null : (
+            <Empty text="Sök och välj minst ett sökområde." />
+          )
         ) : isInitialSearchLoading ? null : (
           <>
             {osmResolvingId ? (

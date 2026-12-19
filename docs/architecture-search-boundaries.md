@@ -6,6 +6,10 @@ Detta dokument beskriver arkitekturbeslutet för Issue #149 – **Stöd geografi
 
 Gruppens sparade sökområden är fortfarande bara förval för en ny söksession. De är aldrig behörighetsgränser, alla är valda när sökningen öppnas och inget område är primärt.
 
+Vid första sparandet kontrollerar servern medlemskap före en ny Geoapify-uppslagning och verifierar platsens identitet och söksätt. Bara servern får anropa `save_first_search_area_v1`. Söktext och polygon sparas inte i gruppens förval. Funktionen låser gruppraden, kontrollerar medlemskap, gruppstatus, äldre hemuppgifter, sparade områden och förväntad radie. En punkt sätter gruppens radie medan en gräns lämnar den orörd.
+
+Adminvyn använder `replace_group_search_settings_checked` med samma grupplås och jämför sparade plats-ID:n i ordning samt radien innan befintliga förval ersätts. Den äldre ersättningsfunktionen är intern för dessa skrivningar och gruppskapande.
+
 En söksession får kombinera upp till fem områden av två uttryckliga slag:
 
 - `point`: ett verifierat punktcentrum som använder gruppens/den aktuella sökningens avstånd;

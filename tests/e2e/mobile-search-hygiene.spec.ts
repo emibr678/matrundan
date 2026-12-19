@@ -762,7 +762,7 @@ test("sökområden är ett direktverkande filter med synlig återgång på 360 p
   await expect(dialog.getByPlaceholder("Sök ort, område eller adress")).toBeHidden();
   await expect(dialog.getByRole("button", { name: "Klar", exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("region", { name: "Valda områden" })).toBeVisible();
-  await expect(dialog.getByText("Avstånd", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Sökradie", { exact: true })).toBeVisible();
   await expect(dialog.getByText(/^Runt /)).toBeVisible();
 
   await dialog.getByRole("combobox", { name: "Avstånd runt adresser och platser" }).click();
@@ -781,7 +781,9 @@ test("sökområden är ett direktverkande filter med synlig återgång på 360 p
     "data-search-area-editing",
     "false",
   );
-  await expect(dialog.getByRole("button", { name: "Ändra sökområden" })).toContainText("2 km");
+  await expect(dialog.getByRole("combobox", { name: "Ändra sökradie, 2 km" })).toContainText(
+    "2 km",
+  );
   await expect(input).toHaveValue("Pelikan");
 
   await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
@@ -843,7 +845,9 @@ test("Pizza och valt kartläge behålls när område och radie justeras (#491)",
     "data-search-area-editing",
     "false",
   );
-  await expect(dialog.getByRole("button", { name: "Ändra sökområden" })).toContainText("2 km");
+  await expect(dialog.getByRole("combobox", { name: "Ändra sökradie, 2 km" })).toContainText(
+    "2 km",
+  );
   await expect(dialog.getByTestId("active-place-search-filter")).toContainText("Pizza");
   await expect(dialog.getByText(/Visar .* ställen på kartan/)).toBeVisible();
   await expectNoHorizontalOverflow(page, "Pizza och karta efter ändrat sökområde");

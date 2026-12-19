@@ -66,6 +66,22 @@ export function shortSearchAreaLabel(label: string): string {
   return first || label.trim() || "Område";
 }
 
+export interface SavedFirstSearchArea {
+  placeId: string;
+  /** null for a boundary area, which is saved without radius. */
+  radius: SearchRadiusKm | null;
+}
+
+/** True while the current selection is exactly the first area the user saved. */
+export function matchesSavedFirstSearchArea(
+  activeAreas: Pick<SearchArea, "placeId">[],
+  radiusKm: SearchRadiusKm,
+  saved: SavedFirstSearchArea | null,
+): boolean {
+  if (!saved || activeAreas.length !== 1 || activeAreas[0].placeId !== saved.placeId) return false;
+  return saved.radius === null || saved.radius === radiusKm;
+}
+
 export function verifiedSearchAreas(areas: SearchArea[] | undefined): SearchArea[] {
   return (areas ?? []).filter(
     (area) =>

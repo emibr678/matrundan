@@ -122,10 +122,12 @@ function SelectedAreas({
   );
 }
 
-function InlineSearchRadius({
+export function InlineSearchRadius({
+  id = "place-radius",
   radiusKm,
   onRadiusChange,
 }: {
+  id?: string;
   radiusKm: SearchRadiusKm;
   onRadiusChange: (radius: SearchRadiusKm) => void;
 }) {
@@ -135,15 +137,23 @@ function InlineSearchRadius({
       onValueChange={(value) => onRadiusChange(Number(value) as SearchRadiusKm)}
     >
       <SelectTrigger
-        id="place-radius"
-        aria-label="Avstånd runt adresser och platser"
-        className="h-9 w-auto shrink-0 gap-1 rounded-lg border-border/60 bg-muted/50 px-3 text-sm font-normal"
+        id={id}
+        aria-label={
+          id === "place-radius"
+            ? "Avstånd runt adresser och platser"
+            : "Ändra sökradie, " + radiusKm + " km"
+        }
+        className={
+          id === "quick-radius"
+            ? "min-h-11 w-auto shrink-0 gap-1 rounded-none border-0 border-l bg-transparent px-3 text-sm shadow-none focus:ring-inset"
+            : "min-h-11 w-auto shrink-0 gap-1 rounded-lg border-border/60 bg-muted/50 px-3 text-sm font-normal"
+        }
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-[min(38dvh,13rem)]">
         {SEARCH_RADIUS_OPTIONS.map((value) => (
-          <SelectItem key={value} value={String(value)}>
+          <SelectItem className="min-h-11" key={value} value={String(value)}>
             {`${value} km`}
           </SelectItem>
         ))}
@@ -178,6 +188,8 @@ export function SearchAreaControls({
   }, [mobileEditorOpen]);
   const selectedSavedAreas = savedAreas.filter((area) => selectedAreaIds.includes(area.id));
   const activeAreas = [...selectedSavedAreas, ...temporaryAreas];
+  const showAddButton =
+    mobileEditorOpen && !addingArea && (savedAreas.length > 0 || activeAreas.length > 0);
   const atLimit = activeAreas.length >= MAX_SEARCH_CENTERS;
   const selectedAreaPlaceIds = activeAreas.map((area) => area.placeId).filter(Boolean);
   const boundaryAreas = activeAreas.filter((area) => searchAreaMode(area) === "boundary");
@@ -225,6 +237,7 @@ export function SearchAreaControls({
   function addVerifiedArea(value: VerifiedLocationSelection) {
     addArea({
       id: transientSearchAreaId("temporary", value.lat, value.lng),
+      lookup: value.lookup,
       label: value.label,
       lat: value.lat,
       lng: value.lng,
@@ -250,57 +263,20 @@ export function SearchAreaControls({
       className={mobileEditorOpen ? "space-y-2 lg:space-y-3" : "space-y-3"}
       aria-label={heading}
     >
-      <h3 className="sr-only lg:not-sr-only lg:text-sm lg:font-medium">{heading}</h3>
-      <SelectedAreas
-        savedAreas={selectedSavedAreas}
-        temporaryAreas={temporaryAreas}
-        onRemoveSaved={removeSavedArea}
-        onRemoveTemporary={removeTemporaryArea}
-      />
-
-      {atLimit ? (
-        <div
-          role="status"
-          className="flex min-h-10 items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-sm text-muted-foreground"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>
-            <span className="font-medium text-foreground">5 av 5 områden valda.</span> Ta bort ett
-            område för att söka efter ett annat.
-          </span>
-        </div>
+      {!activeAreas.length && !savedAreas.length ? (
+        <Label htmlFor="search-area-query" className="block text-sm font-medium">
+          Var vill ni leta?
+        </Label>
       ) : (
-        <div className="space-y-2">
-          {mobileEditorOpen && !addingArea ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11 w-full touch-manipulation justify-start gap-2 rounded-lg px-2 text-foreground hover:bg-transparent active:bg-accent lg:hidden lg:hover:bg-accent"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setAddingArea(true)}
-              aria-controls="search-area-query"
-              aria-expanded={false}
-            >
-              <Plus className="h-4 w-4" />
-              Lägg till sökområde
-            </Button>
-          ) : null}
-          <div className={mobileEditorOpen && !addingArea ? "hidden lg:block" : ""}>
-            <Label htmlFor="search-area-query" className="sr-only">
-              {addAreaActionLabel}
-            </Label>
-            <SearchAreaField
-              isLive={isLive}
-              query={areaQuery}
-              placeholder={SEARCH_PLACEHOLDER}
-              disabled={false}
-              fallbackCity={fallbackCity}
-              selectedAreaPlaceIds={selectedAreaPlaceIds}
-              onQueryChange={setAreaQuery}
-              onSelect={addVerifiedArea}
-            />
-          </div>
-        </div>
+        <>
+          <h3 className="sr-only lg:not-sr-only lg:text-sm lg:font-medium">{heading}</h3>
+          <SelectedAreas
+            savedAreas={selectedSavedAreas}
+            temporaryAreas={temporaryAreas}
+            onRemoveSaved={removeSavedArea}
+            onRemoveTemporary={removeTemporaryArea}
+          />
+        </>
       )}
 
       {pointCount > 0 ? (
@@ -315,12 +291,12 @@ export function SearchAreaControls({
         >
           <div className="min-w-0 space-y-0.5">
             <Label htmlFor="place-radius" className="block text-sm font-medium">
-              Avstånd
+              Sökradie
             </Label>
             <p className="text-xs text-muted-foreground">
               {pointCount === 1
                 ? `Runt ${shortSearchAreaLabel(pointAreas[0].label)}`
-                : "Runt valda platser"}
+                : "Runt varje vald plats"}
             </p>
           </div>
           <InlineSearchRadius radiusKm={radiusKm} onRadiusChange={onRadiusChange} />
@@ -339,6 +315,52 @@ export function SearchAreaControls({
             : "Vi söker också i hela de andra valda områdena."}
         </p>
       ) : null}
+      {atLimit ? (
+        <div
+          role="status"
+          className="flex min-h-10 items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-3 py-2 text-sm text-muted-foreground"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>
+            <span className="font-medium text-foreground">5 av 5 områden valda.</span> Ta bort ett
+            område för att söka efter ett annat.
+          </span>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {showAddButton ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-11 w-full touch-manipulation justify-start gap-2 rounded-lg px-2 text-foreground hover:bg-transparent active:bg-accent lg:hidden lg:hover:bg-accent"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setAddingArea(true)}
+              aria-controls="search-area-query"
+              aria-expanded={false}
+            >
+              <Plus className="h-4 w-4" />
+              Lägg till sökområde
+            </Button>
+          ) : null}
+          <div className={showAddButton ? "hidden lg:block" : ""}>
+            {activeAreas.length || savedAreas.length ? (
+              <Label htmlFor="search-area-query" className="sr-only">
+                {addAreaActionLabel}
+              </Label>
+            ) : null}
+            <SearchAreaField
+              isLive={isLive}
+              query={areaQuery}
+              placeholder={SEARCH_PLACEHOLDER}
+              disabled={false}
+              fallbackCity={fallbackCity}
+              selectedAreaPlaceIds={selectedAreaPlaceIds}
+              onQueryChange={setAreaQuery}
+              onSelect={addVerifiedArea}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

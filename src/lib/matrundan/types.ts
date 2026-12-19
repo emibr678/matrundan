@@ -195,6 +195,8 @@ export interface HomeLocation {
  * point så att punkt + radie-semantiken aldrig ändras tyst.
  */
 export interface SearchArea {
+  /** Tillfälligt underlag för serverns kontroll vid första sparandet. */
+  lookup?: { text: string; sourceId: string };
   id: string;
   label: string;
   lat: number;

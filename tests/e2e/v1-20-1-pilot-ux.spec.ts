@@ -186,7 +186,7 @@ async function installOwnerSession(
     if (
       rpc === "update_group_identity_v1" ||
       rpc === "update_group_settings" ||
-      rpc === "replace_group_search_settings"
+      rpc === "replace_group_search_settings_checked"
     ) {
       mutations.push({
         rpc,
@@ -348,9 +348,13 @@ test("grupp och sökområden sparas separat i nya inställningsmenyn", async ({ 
   await expect(page.getByText("Sökområdena är uppdaterade.", { exact: true })).toBeVisible();
   expect(mutations.map(({ rpc }) => rpc)).toEqual([
     "update_group_identity_v1",
-    "replace_group_search_settings",
+    "replace_group_search_settings_checked",
   ]);
-  expect(mutations[1]?.payload._default_radius_km).toBe(2);
+  expect(mutations[1]?.payload).toMatchObject({
+    _default_radius_km: 2,
+    _expected_radius: 1,
+    _expected_ids: [],
+  });
   await expectNoHorizontalOverflow(page, "navigerade gruppinställningar");
 });
 

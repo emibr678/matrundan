@@ -15,6 +15,7 @@ import {
 import type { SearchAreaBoundaryGeometry, SearchAreaMode } from "@/lib/matrundan/types";
 
 export type VerifiedLocationSelection = VerifiedHomeLocation & {
+  lookup?: { text: string; sourceId: string };
   city: string;
   area?: string;
   resultType?: string;
@@ -211,6 +212,7 @@ export function GeoapifyLocationInput({
       lng: suggestion.lng,
       provider: "geoapify",
       placeId: selectedPlaceId,
+      lookup: { text: value.trim(), sourceId: suggestion.placeId },
       city: suggestion.city,
       area: suggestion.area,
       resultType: suggestion.resultType,
