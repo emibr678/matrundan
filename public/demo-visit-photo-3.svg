@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">Fiktiv besöksbild med middag</title>
+  <desc id="desc">Illustration av en gryta och två tallrikar med husmanskost på ett dukat bord.</desc>
+  <rect width="1200" height="800" fill="#e9d6bd"/>
+  <rect y="500" width="1200" height="300" fill="#b9825a"/>
+  <rect x="120" y="300" width="360" height="40" rx="20" fill="#6e4a35"/>
+  <path d="M150 340h300v70c0 95-65 150-150 150s-150-55-150-150Z" fill="#c4562f"/>
+  <ellipse cx="300" cy="340" rx="150" ry="34" fill="#e5a35a"/>
+  <circle cx="255" cy="338" r="14" fill="#7a9b45"/><circle cx="310" cy="345" r="12" fill="#d9532e"/><circle cx="350" cy="334" r="13" fill="#7a9b45"/>
+  <circle cx="690" cy="420" r="170" fill="#f7efe3"/>
+  <circle cx="690" cy="420" r="118" fill="#f1e1c6"/>
+  <ellipse cx="650" cy="415" rx="62" ry="40" fill="#a8683f"/>
+  <circle cx="735" cy="385" r="34" fill="#e2b550"/><circle cx="745" cy="455" r="28" fill="#7a9b45"/>
+  <circle cx="1010" cy="400" r="130" fill="#f7efe3"/>
+  <circle cx="1010" cy="400" r="86" fill="#f1e1c6"/>
+  <ellipse cx="1000" cy="398" rx="46" ry="30" fill="#a8683f"/>
+  <text x="58" y="700" font-family="system-ui, sans-serif" font-size="32" font-weight="600" fill="#4f3828">Middag tillsammans</text>
+  <text x="58" y="748" font-family="system-ui, sans-serif" font-size="24" fill="#4f3828">Fiktiv exempelbild · privata minnen stannar i gruppen</text>
+</svg>

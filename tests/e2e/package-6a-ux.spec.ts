@@ -70,6 +70,9 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   await expectNoHorizontalOverflow(page, "Hem");
   const visits = page.getByRole("link", { name: /^Öppna besöket på / });
   await expect(visits).toHaveCount(3);
+  // Kompakt metarad: faktiska deltagare (och befintligt betyg) syns på alla tre besök.
+  await expect(page.getByText(/^Deltagare: /)).toHaveCount(3);
+  await expect(page.getByText(/^Betyg \d,\d av 5$/).first()).toBeAttached();
   const latestVisit = visits.first();
   await expect(latestVisit).toBeVisible();
   await latestVisit.click();
