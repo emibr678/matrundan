@@ -10,18 +10,17 @@ const { strict: assert } = require("node:assert");
 const template = process.argv[2];
 assert.match(template ?? "", /^[a-z][a-z0-9_]{0,62}$/);
 const copy = "prototype_158_" + randomUUID().replaceAll("-", "");
-const connect = (database) =>
-  new Client({ host: "127.0.0.1", database, statement_timeout: 8000 });
+const connect = (database) => new Client({ host: "127.0.0.1", database, statement_timeout: 8000 });
 const oldId = "15820000-0000-4000-8000-000000000001";
 const target = "15820000-0000-4000-8000-000000000002";
 const actor = "15800000-0000-4000-8000-000000000001";
 
 async function race(merge, writer, isolation, expected) {
   await merge.query("BEGIN");
-  await merge.query(
-    "INSERT INTO private.prototype_place_redirects VALUES ($1,$2)",
-    [oldId, target],
-  );
+  await merge.query("INSERT INTO private.prototype_place_redirects VALUES ($1,$2)", [
+    oldId,
+    target,
+  ]);
   await writer.query("BEGIN ISOLATION LEVEL " + isolation);
   const write = writer
     .query(
@@ -44,10 +43,7 @@ async function race(merge, writer, isolation, expected) {
     rows.map((row) => row.place_id),
     [target, target, target],
   );
-  await merge.query(
-    "DELETE FROM private.prototype_place_redirects WHERE from_id=$1",
-    [oldId],
-  );
+  await merge.query("DELETE FROM private.prototype_place_redirects WHERE from_id=$1", [oldId]);
   console.log(isolation, expected);
 }
 
@@ -69,29 +65,23 @@ async function blockedByMerge(merge, writer) {
 // guard. The merge must yield instead of waiting for that row in reverse.
 async function editFirst(merge, writer) {
   await writer.query("SET ROLE authenticated");
-  await writer.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
-    actor,
-  ]);
+  await writer.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [actor]);
   await merge.query("BEGIN; SELECT private.lock_place_identity_v1()");
   const edit = writer
-    .query(
-      "SELECT public.update_visit_v1($1,$2,'2026-09-01','fika',$3::uuid[])",
-      [
-        "15810000-0000-4000-8000-000000000001",
-        "15830000-0000-4000-8000-000000000001",
-        [actor, "15800000-0000-4000-8000-000000000002"],
-      ],
-    )
+    .query("SELECT public.update_visit_v1($1,$2,'2026-09-01','fika',$3::uuid[])", [
+      "15810000-0000-4000-8000-000000000001",
+      "15830000-0000-4000-8000-000000000001",
+      [actor, "15800000-0000-4000-8000-000000000002"],
+    ])
     .then(
       () => "ok",
       (e) => e.code,
     );
   await blockedByMerge(merge, writer);
   await assert.rejects(
-    merge.query(
-      "SELECT id FROM public.visits WHERE place_id=$1 ORDER BY id FOR UPDATE NOWAIT",
-      [target],
-    ),
+    merge.query("SELECT id FROM public.visits WHERE place_id=$1 ORDER BY id FOR UPDATE NOWAIT", [
+      target,
+    ]),
     { code: "55P03" },
   );
   await merge.query("ROLLBACK");
@@ -111,14 +101,9 @@ async function compete(merge, writer, from, to, expected) {
   await blockedByMerge(merge, writer);
   await merge.query("COMMIT");
   assert.equal(await attempt, expected);
-  const { rows } = await merge.query(
-    "SELECT from_id,to_id FROM private.prototype_place_redirects",
-  );
+  const { rows } = await merge.query("SELECT from_id,to_id FROM private.prototype_place_redirects");
   assert.deepEqual(rows, [{ from_id: oldId, to_id: target }]);
-  await merge.query(
-    "DELETE FROM private.prototype_place_redirects WHERE from_id=$1",
-    [oldId],
-  );
+  await merge.query("DELETE FROM private.prototype_place_redirects WHERE from_id=$1", [oldId]);
   console.log("competing redirect", expected);
 }
 
@@ -129,9 +114,7 @@ async function main() {
   const admin = connect("postgres");
   await admin.connect();
   try {
-    await admin.query(
-      "CREATE DATABASE " + copy + ' TEMPLATE "' + template + '"',
-    );
+    await admin.query("CREATE DATABASE " + copy + ' TEMPLATE "' + template + '"');
     const merge = connect(copy);
     const writer = connect(copy);
     try {
@@ -142,23 +125,14 @@ async function main() {
         for (const row of result.rows)
           assert.doesNotMatch(String(Object.values(row)[0]), /^not ok/);
       }
-      await merge.query(
-        "DELETE FROM private.prototype_place_redirects WHERE from_id=$1",
-        [oldId],
-      );
+      await merge.query("DELETE FROM private.prototype_place_redirects WHERE from_id=$1", [oldId]);
       await editFirst(merge, writer);
       await compete(merge, writer, target, oldId, "PLACE_IDENTITY_CYCLE");
       await writer.query(
         "INSERT INTO public.places(id,name,category,added_by) VALUES ($1,'Other','café',$2)",
         ["15820000-0000-4000-8000-000000000003", actor],
       );
-      await compete(
-        merge,
-        writer,
-        oldId,
-        "15820000-0000-4000-8000-000000000003",
-        "23505",
-      );
+      await compete(merge, writer, oldId, "15820000-0000-4000-8000-000000000003", "23505");
       await race(merge, writer, "READ COMMITTED", "PLACE_IDENTITY_RETIRED");
       await race(merge, writer, "REPEATABLE READ", "40001");
       await race(merge, writer, "SERIALIZABLE", "40001");

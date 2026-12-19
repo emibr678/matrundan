@@ -12,18 +12,9 @@ const root = process.cwd();
 const base = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? null;
 const migrationRoot = resolve(root, "supabase/migrations");
 const preflightPath = resolve(root, "supabase/production-preflight.sql");
-const preflightReadModelPath = resolve(
-  root,
-  "supabase/production-preflight-read-model.sql",
-);
-const preflightLocationPath = resolve(
-  root,
-  "supabase/production-preflight-place-location.sql",
-);
-const preflightBoundaryPath = resolve(
-  root,
-  "supabase/production-preflight-search-boundaries.sql",
-);
+const preflightReadModelPath = resolve(root, "supabase/production-preflight-read-model.sql");
+const preflightLocationPath = resolve(root, "supabase/production-preflight-place-location.sql");
+const preflightBoundaryPath = resolve(root, "supabase/production-preflight-search-boundaries.sql");
 const preflightVisitParticipationPath = resolve(
   root,
   "supabase/production-preflight-visit-participation.sql",
@@ -60,26 +51,16 @@ function walk(directory) {
 
 function changedFiles(baseSha) {
   if (!baseSha) return [];
-  const output = git(
-    ["diff", "--name-only", "--diff-filter=ACMR", baseSha, "HEAD"],
-    true,
-  );
+  const output = git(["diff", "--name-only", "--diff-filter=ACMR", baseSha, "HEAD"], true);
   return output ? output.split("\n").filter(Boolean) : [];
 }
 
 function functionPattern(name) {
-  return new RegExp(
-    `CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.${name}\\s*\\(`,
-    "i",
-  );
+  return new RegExp(`CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.${name}\\s*\\(`, "i");
 }
 
-const migrationFiles = walk(migrationRoot).filter(
-  (file) => extname(file) === ".sql",
-);
-const sql = migrationFiles
-  .map((file) => readFileSync(file, "utf8"))
-  .join("\n\n");
+const migrationFiles = walk(migrationRoot).filter((file) => extname(file) === ".sql");
+const sql = migrationFiles.map((file) => readFileSync(file, "utf8")).join("\n\n");
 const requiredFunctions = [
   PREVIOUS_GROUP_STATE_RPC,
   CURRENT_GROUP_STATE_RPC,
@@ -163,12 +144,7 @@ for (const table of [
   "place_external_info_snapshots",
   "visit_participation_self_corrections",
 ]) {
-  if (
-    !new RegExp(
-      `CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+public\\.${table}`,
-      "i",
-    ).test(sql)
-  ) {
+  if (!new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+public\\.${table}`, "i").test(sql)) {
     errors.push(`Migrationerna saknar tabellen public.${table}.`);
   }
 }
@@ -209,11 +185,7 @@ for (const column of [
   "osm_type",
   "osm_id",
 ]) {
-  if (
-    !new RegExp(`ADD\\s+COLUMN\\s+IF\\s+NOT\\s+EXISTS\\s+${column}`, "i").test(
-      sql,
-    )
-  ) {
+  if (!new RegExp(`ADD\\s+COLUMN\\s+IF\\s+NOT\\s+EXISTS\\s+${column}`, "i").test(sql)) {
     errors.push(`Migrationerna saknar den additiva kolumnen ${column}.`);
   }
 }
@@ -227,12 +199,7 @@ for (const index of [
   "place_data_signal_confirmations_user_place_uidx",
   "place_data_signal_confirmations_user_provider_uidx",
 ]) {
-  if (
-    !new RegExp(
-      `CREATE\\s+UNIQUE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+${index}`,
-      "i",
-    ).test(sql)
-  ) {
+  if (!new RegExp(`CREATE\\s+UNIQUE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+${index}`, "i").test(sql)) {
     errors.push(`Migrationerna saknar det partiella unika indexet ${index}.`);
   }
 }
@@ -246,11 +213,7 @@ for (const index of [
   "place_external_info_snapshots_provider_idx",
   "group_places_cross_group_practical_info_idx",
 ]) {
-  if (
-    !new RegExp(`CREATE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+${index}`, "i").test(
-      sql,
-    )
-  ) {
+  if (!new RegExp(`CREATE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+${index}`, "i").test(sql)) {
     errors.push(`Migrationerna saknar indexet ${index}.`);
   }
 }
@@ -394,9 +357,7 @@ if (base) {
   }
   for (const name of rpcNames) {
     if (!functionPattern(name).test(sql)) {
-      errors.push(
-        `Ändrad kod anropar RPC:n ${name}, men ingen migration definierar den.`,
-      );
+      errors.push(`Ändrad kod anropar RPC:n ${name}, men ingen migration definierar den.`);
     }
   }
 
@@ -406,9 +367,7 @@ if (base) {
   for (const file of changedMigrations) {
     const source = readFileSync(resolve(root, file), "utf8");
     const definitions = [
-      ...source.matchAll(
-        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.([a-zA-Z0-9_]+)/gi,
-      ),
+      ...source.matchAll(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.([a-zA-Z0-9_]+)/gi),
     ];
     if (
       definitions.length > 0 &&
@@ -424,9 +383,7 @@ if (base) {
         "i",
       ).test(source);
       if (!revokesPublic) {
-        errors.push(
-          `${file}: public.${name} saknar explicit REVOKE från PUBLIC.`,
-        );
+        errors.push(`${file}: public.${name} saknar explicit REVOKE från PUBLIC.`);
       }
       const grantsAuthenticated = new RegExp(
         `GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${name}[^;]*TO\\s+authenticated`,
@@ -451,15 +408,9 @@ const mergePreflight = readFileSync(
   resolve(root, "supabase/production-preflight-place-merge.sql"),
   "utf8",
 );
-for (const name of [
-  "place_merge_eligible_v1",
-  "place_merge_reports_pending_v1",
-]) {
+for (const name of ["place_merge_eligible_v1", "place_merge_reports_pending_v1"]) {
   const definition = sql.match(
-    new RegExp(
-      `CREATE(?: OR REPLACE)? FUNCTION private[.]${name}[(][^;]+?AS [$][$]`,
-      "i",
-    ),
+    new RegExp(`CREATE(?: OR REPLACE)? FUNCTION private[.]${name}[(][^;]+?AS [$][$]`, "i"),
   )?.[0];
   const revoked = new RegExp(
     `REVOKE ALL ON FUNCTION private[.]${name}[(][^;]+FROM PUBLIC, *anon, *authenticated, *service_role;`,
@@ -472,9 +423,7 @@ for (const name of [
     !revoked.test(sql) ||
     !mergePreflight.includes(`private.${name}(`)
   ) {
-    errors.push(
-      `private.${name} saknar avgränsat anrop, behörighetsskydd eller preflight.`,
-    );
+    errors.push(`private.${name} saknar avgränsat anrop, behörighetsskydd eller preflight.`);
   }
 }
 

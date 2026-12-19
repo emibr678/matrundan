@@ -7,10 +7,7 @@ function distinctPlaces(value: z.infer<typeof pair>) {
 }
 
 // Only the session and a fresh server lookup may supply actor, role and source.
-export const placeMergeRequestSchema = pair
-  .extend({ groupId: id })
-  .strict()
-  .refine(distinctPlaces);
+export const placeMergeRequestSchema = pair.extend({ groupId: id }).strict().refine(distinctPlaces);
 
 const side = z.enum(["manual", "external"]);
 const decisions = z
@@ -52,6 +49,38 @@ const place = z
   })
   .strict();
 const conflict = decisions.keyof();
+const comparison = <T extends z.ZodTypeAny>(value: T) =>
+  z.object({ manual: value, external: value }).strict();
+const schedule = z
+  .object({
+    days: z
+      .array(
+        z
+          .object({
+            code: z.enum(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]),
+            closed: z.boolean(),
+            known: z.boolean(),
+            intervals: z.array(z.string().max(40)),
+          })
+          .strict(),
+      )
+      .length(7),
+  })
+  .strict();
+const choices = z
+  .object({
+    notes: comparison(z.string()),
+    occasions: comparison(z.array(z.string())),
+    category: comparison(z.string()),
+    cuisines: comparison(z.array(z.string())),
+    symbol: comparison(z.string()),
+    website: comparison(z.string()),
+    openingHours: comparison(schedule),
+    collectionStatus: comparison(z.enum(["active", "archived"])),
+  })
+  .partial()
+  .strict();
+
 const ready = z
   .object({
     status: z.literal("ready"),
@@ -61,6 +90,7 @@ const ready = z
     external: place,
     action: z.enum(["suggest", "confirm"]),
     conflicts: z.array(conflict),
+    choices,
   })
   .strict();
 const done = z.object({ placeId: id }).strict();
@@ -80,6 +110,8 @@ export const placeMergeResultSchema = z
     (value) =>
       value.status !== "ready" ||
       (value.manual.placeId !== value.external.placeId &&
+        Object.keys(value.choices).length === value.conflicts.length &&
+        value.conflicts.every((key) => Object.hasOwn(value.choices, key)) &&
         new Set(value.conflicts).size === value.conflicts.length &&
         (value.action === "confirm" || value.conflicts.length === 0)),
   );
