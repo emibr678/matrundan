@@ -404,6 +404,29 @@ if (base) {
   }
 }
 
+const mergePreflight = readFileSync(
+  resolve(root, "supabase/production-preflight-place-merge.sql"),
+  "utf8",
+);
+for (const name of ["place_merge_eligible_v1", "place_merge_reports_pending_v1"]) {
+  const definition = sql.match(
+    new RegExp(`CREATE(?: OR REPLACE)? FUNCTION private[.]${name}[(][^;]+?AS [$][$]`, "i"),
+  )?.[0];
+  const revoked = new RegExp(
+    `REVOKE ALL ON FUNCTION private[.]${name}[(][^;]+FROM PUBLIC, *anon, *authenticated, *service_role;`,
+    "i",
+  );
+  if (
+    !definition ||
+    !/SECURITY INVOKER/i.test(definition) ||
+    !/SET search_path *= *''/i.test(definition) ||
+    !revoked.test(sql) ||
+    !mergePreflight.includes(`private.${name}(`)
+  ) {
+    errors.push(`private.${name} saknar avgränsat anrop, behörighetsskydd eller preflight.`);
+  }
+}
+
 if (errors.length > 0) {
   errors.forEach((error) => console.error(`Fel: ${error}`));
   process.exit(1);

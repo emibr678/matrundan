@@ -286,7 +286,8 @@ export interface NextStopState {
   proposals: NextStopPlaceProposal[];
 }
 
-export type ActivityKind = "added" | "visited" | "favorited" | "next-picked" | "member-joined";
+export type ActivityKind =
+  "added" | "visited" | "favorited" | "next-picked" | "member-joined" | "place-merged";
 
 export type ActivityTarget =
   | { kind: "place"; placeId: string }
@@ -355,7 +356,13 @@ export function resolveActivityTarget(a: Activity): ActivityTarget | null {
   if (a.kind === "visited" && a.placeId && a.visitId) {
     return { kind: "visit", placeId: a.placeId, visitId: a.visitId };
   }
-  if ((a.kind === "added" || a.kind === "favorited" || a.kind === "next-picked") && a.placeId) {
+  if (
+    (a.kind === "added" ||
+      a.kind === "favorited" ||
+      a.kind === "next-picked" ||
+      a.kind === "place-merged") &&
+    a.placeId
+  ) {
     return { kind: "place", placeId: a.placeId };
   }
   if (a.kind === "member-joined" && a.memberId) {

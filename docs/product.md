@@ -317,6 +317,16 @@ orörda. Att avstå hindrar inte delningen och historiska omdömen ändras inte.
 
 ## Sökning, geografi och platsdata
 
+Om ett manuellt ställe i gruppen har en entydig motsvarighet med kartkälla
+kan en medlem jämföra ställena i sökningen eller på detaljsidan och lämna
+ett förslag. En ägare eller administratör måste bekräfta att det är samma
+verksamhet. Varje grupp avgör själv vilka av sina motstridiga uppgifter den
+vill behålla. Övriga grupper får bara veta att förslaget behöver granskas.
+
+Två verkliga besök förblir två besök även när platsen blir gemensam.
+Deltagare kan rättas vid en befintlig kollision från sammanföringen.
+Nya kollisioner blockeras. Exempelgruppen visar stegen utan att spara.
+
 Sökning och karta ska hjälpa gruppen att hitta verkliga ställen utan att bli en
 egen katalogprodukt.
 

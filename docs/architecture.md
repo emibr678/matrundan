@@ -1083,6 +1083,28 @@ omdömen och privata gruppuppgifter. Om två olika plats-ID:n redan finns behöv
 en separat sammanföring med skydd för alla relationer; detta är inte en bieffekt
 av att bekräfta en kartkälla. Ingen automatisk fuzzy merge sker.
 
+### Sammanföring av två befintliga plats-ID:n
+
+Förslaget gäller en manuell plats och en unik befintlig kartplats. Servern
+hämtar aktören från sessionen och verifierar den lagrade kartkällan på nytt.
+Endast serverrollen får anropa gransknings-, besluts- och slutförandefunktionerna.
+Databasen prövar medlemskap, roll, identitet och versionsbundet underlag igen.
+En grupp kan bara besluta om sina egna värden. Överlappande aktiva rapporter
+för samma person, grupp och kategori lämnas öppna och hindrar slutförande.
+
+Slutförandet låser identiteten och sparar original per grupp i privat historik.
+Kartplatsens ID behålls. En gammal länk får bara följa omdirigeringen om
+gruppen hade den manuella platsen och har kvar målplatsen. En historikpost
+för exempelvis en tidigare observation på enbart målplatsen ger ingen sådan
+rättighet. Besöks-ID:n, deltagare, omdömen och bildbehörigheter ligger kvar.
+Undantaget vid besöksredigering är bundet till dokumenterade besökspar och
+oförändrad kollisionsnyckel.
+
+En appåterställning ska lämna databasskydden kvar. Före en separat godkänd
+dataåterställning måste operatören jämföra privata original med senare
+ändringar per grupp, kontrollera nya beroenden och prova återställningen på
+en isolerad kopia. Avbryt vid oförklarade skillnader.
+
 ## Delning mellan grupper
 
 Delning får aldrig bli cross-group-läsning av privat källdata.
