@@ -120,6 +120,19 @@ function exampleVisit(input: ExampleVisitInput): Visit {
   };
 }
 
+function exampleVisitPhoto(url: string, uploadedBy: string, at: string, byteSize: number) {
+  return {
+    url,
+    uploadedBy,
+    mimeType: "image/svg+xml",
+    byteSize,
+    width: 1200,
+    height: 800,
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
 function activeParticipant(
   id: string,
   name: string,
@@ -415,6 +428,10 @@ export function buildExampleState(nowInput: Date): AppState {
       service: 4,
       comment: "Tacos runt bordet och lagom stökig fredagskänsla.",
       createdBy: members.sam,
+      photos: [
+        exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1592),
+      ],
+      photo: exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1592),
       visibleReviews: [
         historicalReview(
           "review-v2-alex",
@@ -530,6 +547,10 @@ export function buildExampleState(nowInput: Date): AppState {
       service: 4,
       comment: "Återbesöket bekräftade att bistron fungerar för en större middag.",
       createdBy: members.alex,
+      photos: [
+        exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1475),
+      ],
+      photo: exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1475),
       visibleReviews: [
         {
           id: "review-v8-alex",
