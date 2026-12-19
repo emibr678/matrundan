@@ -156,7 +156,7 @@ REVOKE ALL ON FUNCTION private.valid_place_merge_choices_v1(jsonb,jsonb) FROM PU
 -- Store only the actor's own group's decision. The eventual transaction
 -- rechecks the complete set of affected groups under the same identity lock.
 CREATE OR REPLACE FUNCTION public.decide_place_merge_v1(
- _actor uuid,_group uuid,_review_id uuid,_version uuid,_verified jsonb,_action text,_decisions jsonb
+ _actor uuid,_group uuid,_review_id uuid,_version uuid,_verified jsonb,_action text,_decisions jsonb DEFAULT NULL
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  _r private.place_merge_reviews%ROWTYPE;
@@ -181,10 +181,11 @@ BEGIN
  THEN RETURN _stale; END IF;
  IF _r.confirmed_at IS NOT NULL THEN
    IF _r.decisions IS DISTINCT FROM _decisions THEN RETURN _stale; END IF;
-   RETURN _pending;
+ ELSE
+   UPDATE private.place_merge_reviews SET suggested=true,decided_by=_actor,
+     confirmed_at=now(),decisions=_decisions WHERE id=_r.id;
  END IF;
- UPDATE private.place_merge_reviews SET suggested=true,decided_by=_actor,
-   confirmed_at=now(),decisions=_decisions WHERE id=_r.id;
+ -- Re-scan on retry: visit sharing may have introduced a local conflict.
  IF private.place_merge_eligible_v1(_group,_r.manual_id,_r.external_id,_verified) THEN
    INSERT INTO private.place_merge_reviews(group_id,manual_id,external_id,basis,suggested)
      SELECT gp.group_id,_r.manual_id,_r.external_id,

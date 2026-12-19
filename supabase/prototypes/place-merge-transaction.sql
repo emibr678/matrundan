@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(32);
+SELECT plan(40);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','merge-prototype@example.invalid','{}'),
@@ -74,6 +74,28 @@ $$;
 SELECT private.attach_verified_place_source_v1('15820000-0000-4000-8000-000000000002',pg_temp.verified_fixture());
 INSERT INTO public.place_improvement_candidates(group_id,place_id,status,created_by) VALUES
  ('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001','needs_osm','15800000-0000-4000-8000-000000000001');
+-- A third group has only B. Its older observation by the same member
+-- must remain in that group's protected history without granting an A link.
+INSERT INTO public.groups(id,name,created_by) VALUES
+ ('15810000-0000-4000-8000-000000000003','B only','15800000-0000-4000-8000-000000000001');
+INSERT INTO public.memberships(group_id,user_id,role,status) VALUES
+ ('15810000-0000-4000-8000-000000000003','15800000-0000-4000-8000-000000000001','owner','active');
+INSERT INTO public.group_places(group_id,place_id,added_by) VALUES
+ ('15810000-0000-4000-8000-000000000003','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000001');
+INSERT INTO public.place_data_signal_confirmations(group_id,place_id,user_id,verdict,created_at,updated_at) VALUES
+ ('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001','15800000-0000-4000-8000-000000000001','appears_open','2026-09-02','2026-09-02'),
+ ('15810000-0000-4000-8000-000000000003','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000001','closed_permanently','2026-09-01','2026-09-01');
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.place_merge_options_v1('15810000-0000-4000-8000-000000000001',ARRAY['15820000-0000-4000-8000-000000000001'::uuid])->0->>'externalPlaceId','15820000-0000-4000-8000-000000000002','own manual place has one option');
+SELECT is(public.place_merge_options_v1('15810000-0000-4000-8000-000000000003',ARRAY['15820000-0000-4000-8000-000000000001'::uuid]),'[]'::jsonb,'guessing A does not give a B-only group a match');
+SELECT ok(NOT has_function_privilege('authenticated','public.place_merge_source_v1(uuid,uuid,uuid,uuid,uuid)','EXECUTE'),'lookup is server only');
+RESET ROLE;
+SET LOCAL ROLE service_role;
+SELECT is(public.place_merge_source_v1('15800000-0000-4000-8000-000000000001','15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000002')->>'providerPlaceId','test-external','server gets stored source');
+SELECT is(public.place_merge_source_v1('15800000-0000-4000-8000-000000000001','15810000-0000-4000-8000-000000000003','15820000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000002'),NULL::jsonb,'no source for B-only group');
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',true);
 CREATE TEMP TABLE proposal AS SELECT public.review_place_merge_v1(
  '15800000-0000-4000-8000-000000000001','15810000-0000-4000-8000-000000000001',
  '15820000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000002',pg_temp.verified_fixture()) AS card;
@@ -91,7 +113,11 @@ SELECT is(pg_temp.complete158()->>'status','merged','actual service transaction 
 SELECT is(pg_temp.complete158()->>'status','already_merged','idempotent retry');
 SELECT ok(NOT has_function_privilege('authenticated','public.complete_place_merge_v1(uuid,uuid,uuid,uuid,jsonb)','EXECUTE'),'no direct merge');
 SELECT is((SELECT count(*) FROM public.group_places WHERE place_id='15820000-0000-4000-8000-000000000001'),0::bigint,'retired row absent from all lists');
-SELECT is((SELECT count(*) FROM private.place_merge_history WHERE manual_id='15820000-0000-4000-8000-000000000001'),2::bigint,'private evidence per group');
+SELECT is((SELECT original#>>'{signals,0,verdict}' FROM private.place_merge_history
+ WHERE group_id='15810000-0000-4000-8000-000000000003'),'closed_permanently','B-only group retains its original vote');
+SELECT is((SELECT count(*) FROM public.place_data_signal_confirmations WHERE place_id='15820000-0000-4000-8000-000000000002'
+ AND verdict='appears_open'),1::bigint,'latest neutral vote survives');
+SELECT is((SELECT count(*) FROM private.place_merge_history WHERE original->'relations' @> '[{"place_id":"15820000-0000-4000-8000-000000000001"}]' AND manual_id='15820000-0000-4000-8000-000000000001'),2::bigint,'private evidence per group');
 SELECT ok(NOT EXISTS(SELECT 1 FROM private.place_merge_writes),'no reusable capability');
 SELECT is((SELECT count(*) FROM public.visits WHERE id::text LIKE '15830000%' AND place_id='15820000-0000-4000-8000-000000000002'),2::bigint,'two real same-day visits retain separate IDs');
 SELECT is((SELECT to_jsonb(r) FROM public.reviews r WHERE id='15840000-0000-4000-8000-000000000001'),(SELECT row FROM prototype_originals WHERE kind='review'),'review remains exactly unchanged');
@@ -138,6 +164,8 @@ RESET ROLE;
 
 SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
 SET LOCAL ROLE authenticated;
+SELECT is(public.resolve_group_place_v1('15810000-0000-4000-8000-000000000003',
+ '15820000-0000-4000-8000-000000000001'),NULL::uuid,'B-only audit gives no old A link');
 SELECT is(public.resolve_group_place_v1('15810000-0000-4000-8000-000000000001',
  '15820000-0000-4000-8000-000000000001'),'15820000-0000-4000-8000-000000000002'::uuid,'old link resolves');
 SELECT is(public.resolve_group_place_v1('15810000-0000-4000-8000-000000000002',

@@ -65,16 +65,17 @@ SELECT is(pg_temp.decide158(2,'confirm','{"notes":"both"}'),'{"status":"review_r
 SELECT is(pg_temp.decide158(2,'confirm','{"notes":{"combined":"Overwritten"}}')->>'status','stale','different decision cannot replace first approval');
 UPDATE public.memberships SET role='member' WHERE user_id='15800000-0000-4000-8000-000000000002';
 SELECT ok(NOT EXISTS(SELECT 1 FROM private.place_merge_reviews WHERE confirmed_at IS NOT NULL),'role loss invalidates decision');
-INSERT INTO public.group_places(group_id,place_id,added_by,notes) VALUES
- ('15810000-0000-4000-8000-000000000002','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000001','Other secret');
 UPDATE saved SET card=pg_temp.preview158(1);
 SELECT pg_temp.decide158(1,'confirm','{"notes":"both"}');
+INSERT INTO public.group_places(group_id,place_id,added_by,notes) VALUES
+ ('15810000-0000-4000-8000-000000000002','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000001','Other secret');
 CREATE FUNCTION pg_temp.try_complete() RETURNS jsonb LANGUAGE sql AS $$
  SELECT public.complete_place_merge_v1('15800000-0000-4000-8000-000000000001',
  '15810000-0000-4000-8000-000000000001',(card->>'reviewId')::uuid,(card->>'version')::uuid,
  pg_temp.verified_fixture()) FROM saved;
 $$;
 SELECT is(pg_temp.try_complete(),'{"status":"review_required"}'::jsonb,'neutral response before second decision');
+SELECT pg_temp.decide158(1,'confirm','{"notes":"both"}');
 SELECT ok(NOT EXISTS(SELECT 1 FROM private.place_merges),'pending does not move data');
 SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
 SELECT is((SELECT count(*) FROM public.list_place_merge_reviews_v1('15810000-0000-4000-8000-000000000002')),1::bigint,'system suggestion only in concerned group');

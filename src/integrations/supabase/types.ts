@@ -2303,6 +2303,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      complete_place_merge_v1: {
+        Args: {
+          _actor: string
+          _group: string
+          _review_id: string
+          _verified: Json
+          _version: string
+        }
+        Returns: Json
+      }
       confirm_place_data_signal_v1: {
         Args: {
           _group_id: string
@@ -2617,6 +2627,18 @@ export type Database = {
       current_user_shares_group: {
         Args: { _other_user_id: string }
         Returns: boolean
+      }
+      decide_place_merge_v1: {
+        Args: {
+          _action: string
+          _actor: string
+          _decisions?: Json
+          _group: string
+          _review_id: string
+          _verified: Json
+          _version: string
+        }
+        Returns: Json
       }
       decline_group_member_invitation: {
         Args: { _invitation_id: string }
@@ -3077,6 +3099,13 @@ export type Database = {
         }
         Returns: Json
       }
+      list_place_merge_reviews_v1: {
+        Args: { _group: string }
+        Returns: {
+          external_id: string
+          manual_id: string
+        }[]
+      }
       list_place_share_targets_v4b: {
         Args: { _place_id: string }
         Returns: Json
@@ -3184,6 +3213,20 @@ export type Database = {
         Args: { _review_id: string }
         Returns: number
       }
+      place_merge_options_v1: {
+        Args: { _group: string; _places: string[] }
+        Returns: Json
+      }
+      place_merge_source_v1: {
+        Args: {
+          _actor: string
+          _external?: string
+          _group: string
+          _manual?: string
+          _review?: string
+        }
+        Returns: Json
+      }
       prepare_own_account_deletion: {
         Args: { _confirm_solo_group_deletion?: boolean; _successors?: Json }
         Returns: Json
@@ -3259,6 +3302,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      resolve_group_place_v1: {
+        Args: { _group: string; _place: string }
+        Returns: string
+      }
       resolve_new_review_model_v1: {
         Args: {
           _group_id: string
@@ -3318,6 +3365,16 @@ export type Database = {
           _status: string
         }
         Returns: undefined
+      }
+      review_place_merge_v1: {
+        Args: {
+          _actor: string
+          _external: string
+          _group: string
+          _manual: string
+          _verified: Json
+        }
+        Returns: Json
       }
       revoke_group_invitation: {
         Args: { _invitation_id: string }

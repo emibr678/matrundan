@@ -11,6 +11,7 @@ CREATE TABLE private.place_merges (
 CREATE TABLE private.place_merge_history (
  manual_id uuid NOT NULL REFERENCES private.place_merges,
  group_id uuid NOT NULL REFERENCES public.groups ON DELETE CASCADE,
+ had_manual boolean NOT NULL,
  original jsonb NOT NULL,
  PRIMARY KEY (group_id,manual_id)
 );
@@ -58,7 +59,7 @@ BEGIN
  IF auth.uid() IS NULL OR NOT coalesce(public.has_membership(_group,auth.uid()),false) THEN RETURN NULL; END IF;
  FOR i IN 1..32 LOOP
    SELECT m.external_id INTO _next FROM private.place_merges m
-     JOIN private.place_merge_history h ON h.manual_id=m.manual_id AND h.group_id=_group
+     JOIN private.place_merge_history h ON h.manual_id=m.manual_id AND h.group_id=_group AND h.had_manual
      WHERE m.manual_id=_id;
    IF NOT FOUND THEN
      IF EXISTS(SELECT 1 FROM public.group_places gp WHERE gp.group_id=_group AND gp.place_id=_id)

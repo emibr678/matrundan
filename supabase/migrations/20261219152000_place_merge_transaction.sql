@@ -179,7 +179,7 @@ BEGIN
  IF NOT FOUND OR _version IS DISTINCT FROM _r.version OR _r.confirmed_at IS NULL THEN RETURN _stale; END IF;
  _a:=_r.manual_id; _b:=_r.external_id;
  IF EXISTS(SELECT 1 FROM private.place_merges WHERE manual_id=_a AND external_id=_b)
-    AND EXISTS(SELECT 1 FROM private.place_merge_history WHERE manual_id=_a AND group_id=_group)
+    AND EXISTS(SELECT 1 FROM private.place_merge_history WHERE manual_id=_a AND group_id=_group AND had_manual)
     AND EXISTS(SELECT 1 FROM public.group_places WHERE place_id=_b AND group_id=_group)
  THEN RETURN jsonb_build_object('status','already_merged','placeId',_b); END IF;
  IF EXISTS(SELECT 1 FROM private.place_merges WHERE manual_id IN (_a,_b)) THEN RETURN _stale; END IF;
@@ -233,10 +233,19 @@ BEGIN
  VALUES(_a,_b,_actor,jsonb_build_object(
    'sources',(SELECT jsonb_agg(to_jsonb(s)) FROM public.place_sources s WHERE s.place_id IN (_a,_b)),
    'snapshots',(SELECT jsonb_agg(to_jsonb(s)) FROM public.place_external_info_snapshots s WHERE s.place_id IN (_a,_b))));
- INSERT INTO private.place_merge_history(manual_id,group_id,original)
-   SELECT _a,g.group_id,private.capture_place_merge_v1(g.group_id,_a,_b)
-   FROM public.group_places g WHERE g.place_id=_a;
- FOR _g IN SELECT group_id FROM private.place_merge_history WHERE manual_id=_a ORDER BY group_id LOOP
+ -- B-only groups can lose an older vote or have a report resolved. Capture
+ -- them separately without creating a redirect entitlement or a group event.
+ INSERT INTO private.place_merge_history(manual_id,group_id,had_manual,original)
+   SELECT _a,g.group_id,EXISTS(SELECT 1 FROM public.group_places gp WHERE gp.group_id=g.group_id AND gp.place_id=_a),
+     private.capture_place_merge_v1(g.group_id,_a,_b)
+   FROM (
+     SELECT group_id FROM public.group_places WHERE place_id=_a
+     UNION SELECT group_id FROM public.place_data_signal_confirmations WHERE place_id IN (_a,_b)
+     UNION SELECT group_id FROM public.place_data_reports WHERE place_id IN (_a,_b)
+     UNION SELECT group_id FROM public.place_improvement_candidates WHERE place_id IN (_a,_b)
+     UNION SELECT group_id FROM public.group_place_practical_info_history WHERE place_id=_a
+   ) g WHERE g.group_id IS NOT NULL;
+ FOR _g IN SELECT group_id FROM private.place_merge_history WHERE manual_id=_a AND had_manual ORDER BY group_id LOOP
    SELECT decisions INTO _local.decisions FROM private.place_merge_reviews
      WHERE group_id=_g AND manual_id=_a AND external_id=_b;
    PERFORM private.repoint_group_place_v1(_g,_a,_b,
@@ -246,7 +255,7 @@ BEGIN
  DELETE FROM private.place_merge_writes WHERE tx=txid_current();
  INSERT INTO public.activity(group_id,kind,place_id,payload)
    SELECT h.group_id,'place-merged',_b,jsonb_build_object('text','Två ställen har slagits ihop.')
-   FROM private.place_merge_history h WHERE h.manual_id=_a AND public.group_is_active(h.group_id);
+   FROM private.place_merge_history h WHERE h.manual_id=_a AND h.had_manual AND public.group_is_active(h.group_id);
  RETURN jsonb_build_object('status','merged','placeId',_b);
 EXCEPTION
  WHEN lock_not_available OR serialization_failure OR deadlock_detected THEN RETURN _stale;

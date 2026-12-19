@@ -53,11 +53,13 @@ const comparison = <T extends z.ZodTypeAny>(value: T) =>
   z.object({ manual: value, external: value }).strict();
 const schedule = z
   .object({
+    partiallyParsed: z.boolean().optional(),
     days: z
       .array(
         z
           .object({
             code: z.enum(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]),
+            label: z.string().optional(),
             closed: z.boolean(),
             known: z.boolean(),
             intervals: z.array(z.string().max(40)),
@@ -115,3 +117,14 @@ export const placeMergeResultSchema = z
         new Set(value.conflicts).size === value.conflicts.length &&
         (value.action === "confirm" || value.conflicts.length === 0)),
   );
+
+export const placeMergeOptionsSchema = z.array(
+  pair
+    .extend({ name: z.string().min(1) })
+    .strict()
+    .refine(distinctPlaces),
+);
+export type MergeOption = z.infer<typeof placeMergeOptionsSchema>[number];
+export type MergeResult = z.infer<typeof placeMergeResultSchema>;
+export type MergeReview = Extract<MergeResult, { status: "ready" }>;
+export type MergeDecisions = z.infer<typeof decisions>;

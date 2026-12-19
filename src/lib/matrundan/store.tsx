@@ -225,6 +225,7 @@ function assertDemoWritable(state: AppState, demoReadOnly: boolean) {
 }
 
 interface StoreContextValue {
+  refreshAfterPlaceMerge: (groupId: string) => Promise<void>;
   state: AppState;
   mode: "demo" | "live";
   demoReadOnly: boolean;
@@ -366,6 +367,12 @@ export function StoreProvider({
       mode,
       demoReadOnly,
       submitting,
+
+      refreshAfterPlaceMerge: async (groupId) => {
+        if (mode === "live" && groupId === activeGroupIdRef.current) {
+          await onLiveMutationRef.current?.();
+        }
+      },
 
       addPlace: async (input) => {
         const normalizedInput = {

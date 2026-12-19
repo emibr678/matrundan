@@ -3,6 +3,7 @@ WITH helpers(signature) AS (VALUES
  ('private.place_merge_eligible_v1(uuid,uuid,uuid,jsonb)'),
  ('private.place_merge_reports_pending_v1(uuid,uuid)')
 ), server_functions(signature) AS (VALUES
+ ('public.place_merge_source_v1(uuid,uuid,uuid,uuid,uuid)'),
  ('public.review_place_merge_v1(uuid,uuid,uuid,uuid,jsonb)'),
  ('public.complete_place_merge_v1(uuid,uuid,uuid,uuid,jsonb)'),
  ('public.decide_place_merge_v1(uuid,uuid,uuid,uuid,jsonb,text,jsonb)')

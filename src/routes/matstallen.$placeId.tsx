@@ -1,3 +1,5 @@
+import { PlaceMergeAction } from "@/components/matrundan/PlaceMergeAction";
+import { supabase } from "@/integrations/supabase/client";
 import * as React from "react";
 import {
   createFileRoute,
@@ -95,6 +97,7 @@ function PlaceDetail() {
   const router = useRouter();
   const {
     getPlace,
+    mode,
     visitsFor,
     avgRating,
     isFavorite,
@@ -156,6 +159,34 @@ function PlaceDetail() {
     };
   }, [visits]);
 
+  const [unresolved, setUnresolved] = React.useState("");
+  const linkKey = JSON.stringify([state.group.id, placeId, state.currentUserId]);
+  React.useEffect(() => {
+    if (place || mode !== "live" || !z.string().uuid().safeParse(placeId).success) return;
+    let active = true;
+    void supabase
+      .rpc("resolve_group_place_v1", { _group: state.group.id, _place: placeId })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error && data && data !== placeId) {
+          void navigate({ params: { placeId: data }, search, replace: true });
+        } else setUnresolved(linkKey);
+      });
+    return () => {
+      active = false;
+    };
+  }, [linkKey, mode, navigate, place, placeId, search, state.group.id]);
+  if (
+    !place &&
+    mode === "live" &&
+    unresolved !== linkKey &&
+    z.string().uuid().safeParse(placeId).success
+  )
+    return (
+      <p className="p-5 text-sm" role="status">
+        Hämtar stället…
+      </p>
+    );
   if (!place) return <NotFound />;
 
   const rating = avgRating(place.id);
@@ -291,6 +322,7 @@ function PlaceDetail() {
             ) : null}
 
             <PlacePracticalInfoPanel />
+            {!groupArchived && <PlaceMergeAction placeIds={[place.id]} />}
           </div>
 
           {latestVisit ? (
