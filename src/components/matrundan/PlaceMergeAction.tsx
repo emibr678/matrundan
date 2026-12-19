@@ -2,12 +2,11 @@ import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { CopyCheck } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { listPlaceMergeOptions } from "@/lib/matrundan/place-merge.repository";
 import { useStore } from "@/lib/matrundan/store";
 import { useSession } from "@/lib/matrundan/session";
 import { handlePlaceMerge } from "@/lib/matrundan/place-merge.functions";
 import {
-  placeMergeOptionsSchema,
   type MergeOption,
   type MergeReview,
   type MergeResult,
@@ -68,12 +67,9 @@ function ScopedAction({
       if (fixture)
         setOptions([{ manualPlaceId: fixture.id, externalPlaceId: "example", name: fixture.name }]);
     } else {
-      void supabase
-        .rpc("place_merge_options_v1", { _group: groupId, _places: ids.split(",") })
-        .then(({ data, error }) => {
-          const parsed = placeMergeOptionsSchema.safeParse(data);
-          if (active && !error && parsed.success) setOptions(parsed.data);
-        });
+      void listPlaceMergeOptions(groupId, ids.split(",")).then((matches) => {
+        if (active) setOptions(matches);
+      });
     }
     return () => {
       mounted.current = false;

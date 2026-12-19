@@ -1,5 +1,5 @@
 import { PlaceMergeAction } from "@/components/matrundan/PlaceMergeAction";
-import { supabase } from "@/integrations/supabase/client";
+import { resolveGroupPlace } from "@/lib/matrundan/place-merge.repository";
 import * as React from "react";
 import {
   createFileRoute,
@@ -164,14 +164,12 @@ function PlaceDetail() {
   React.useEffect(() => {
     if (place || mode !== "live" || !z.string().uuid().safeParse(placeId).success) return;
     let active = true;
-    void supabase
-      .rpc("resolve_group_place_v1", { _group: state.group.id, _place: placeId })
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (!error && data && data !== placeId) {
-          void navigate({ params: { placeId: data }, search, replace: true });
-        } else setUnresolved(linkKey);
-      });
+    void resolveGroupPlace(state.group.id, placeId).then((data) => {
+      if (!active) return;
+      if (data && data !== placeId) {
+        void navigate({ params: { placeId: data }, search, replace: true });
+      } else setUnresolved(linkKey);
+    });
     return () => {
       active = false;
     };
