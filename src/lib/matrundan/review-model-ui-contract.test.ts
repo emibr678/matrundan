@@ -11,10 +11,6 @@ const visitDialogCore = readFileSync(
   resolve(root, "src/components/matrundan/VisitDialogCore.tsx"),
   "utf8",
 );
-const visitPlaceOccasionDialog = readFileSync(
-  resolve(root, "src/components/matrundan/VisitPlaceOccasionDialog.tsx"),
-  "utf8",
-);
 const firstReviewGuidance = readFileSync(
   resolve(root, "src/components/matrundan/FirstReviewGuidance.tsx"),
   "utf8",
@@ -61,29 +57,16 @@ function normalizedSourceText(source: string): string {
 }
 
 describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
-  test("saknat Typ av upplevelse löses som platsmetadata före registreringsdialogen", () => {
-    expect(visitDialogFlow).toContain("needsOccasionClassification");
-    expect(visitDialogFlow).toContain("<VisitPlaceOccasionDialog");
-    expect(visitDialogFlow).toContain("open={open && !needsOccasionClassification}");
+  test("registrering öppnas direkt även när Typ av upplevelse saknas", () => {
+    expect(visitDialogFlow).not.toContain("needsOccasionClassification");
     expect(visitDialogCore).toContain("<ReviewScoreFields");
-
-    expect(visitPlaceOccasionDialog).toContain("Hur skulle ni beskriva matupplevelsen?");
-    expect(visitPlaceOccasionDialog).toContain(
-      "Välj den typ av upplevelse som bäst beskriver stället",
-    );
-    expect(visitPlaceOccasionDialog).toContain("Valet sparas för gruppen.");
-    expect(visitPlaceOccasionDialog).toContain("Innan du sätter betyg");
-    expect(visitPlaceOccasionDialog).toContain("<FirstReviewGuidance");
-    expect(visitPlaceOccasionDialog).toContain("useReviewContextGate");
-    expect(visitPlaceOccasionDialog).toContain("OccasionClassificationChoices");
-    expect(visitPlaceOccasionDialog).not.toContain('occasion === "snabbt"');
+    expect(visitDialogCore).toContain("<OccasionClassificationChoices");
+    expect(visitDialogCore).toContain("hasReview && placeNeedsOccasionClassification");
+    expect(visitDialogCore).toContain("Valet sparas för gruppen när du lämnar betyg.");
     expect(occasionPicker).toContain("OCCASION_LABEL[occasion]");
     expect(occasionPicker).toContain("whitespace-nowrap");
     expect(occasionPicker).toContain("grid grid-cols-3");
     expect(occasionPicker).toContain("Så fungerar det");
-    expect(visitPlaceOccasionDialog).toContain("Spara och fortsätt");
-    expect(visitPlaceOccasionDialog).not.toContain("saknar Typ av upplevelse");
-    expect(visitPlaceOccasionDialog).not.toContain("Atmosfär");
   });
 
   test("komplettering av äldre omdöme löser saknad Typ av upplevelse före betyget", () => {
@@ -115,7 +98,6 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
     expect(reviewContextGate).toContain("USER_GUIDANCE.reviewContext");
     expect(reviewContextGate).toContain('ReviewContextGateState = "ready" | "loading" | "guide"');
     expect(addReviewDialog).toContain("useReviewContextGate");
-    expect(visitPlaceOccasionDialog).toContain("useReviewContextGate");
     expect(visitDialogCore).toContain("useReviewContextGate");
     expect(addReviewDialog).toContain("firstGuidanceActive");
     expect(addReviewDialog).toContain("classificationActive");
@@ -162,9 +144,12 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
   test("Typ av upplevelse-hjälpen förklarar olika matupplevelser", () => {
     const copy = normalizedSourceText(occasionPicker);
 
-    expect(copy).toContain("Typ av upplevelse gäller matstället");
-    expect(copy).toContain("vilken sorts matupplevelse gruppen förknippar det med");
+    expect(copy).toContain("Typ av upplevelse beskriver vilken sorts matupplevelse");
+    expect(copy).toContain("gruppen förknippar med ett ställe");
+    expect(copy).toContain("Olika grupper kan välja olika typer för samma ställe");
     expect(copy).toContain("Båda kan få lika");
+    expect(occasionPicker).toContain("{OCCASION_GUIDE_INTRO}");
+    expect(copy.match(/Olika grupper kan välja olika typer för samma ställe/g)).toHaveLength(1);
     expect(occasionPicker).toContain("OCCASION_DESCRIPTION");
     expect(occasionPicker).toContain("Typ av upplevelse");
     expect(occasionPicker).toContain("Så fungerar det");
@@ -202,7 +187,7 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
   });
 
   test("omdömesdialogerna visar bildvalet utan teknisk komprimeringscopy", () => {
-    expect(addReviewDialog).toContain("showHelpText={false}");
-    expect(demoAddReviewDialog).toContain("showHelpText={false}");
+    expect(addReviewDialog).toContain("<VisitPhotoField");
+    expect(demoAddReviewDialog).toContain("<VisitPhotoField");
   });
 });

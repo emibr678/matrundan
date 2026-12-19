@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { ChevronDown, Clock3, Globe2, Loader2, MapPin, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -27,6 +28,7 @@ import {
 } from "@/lib/matrundan/opening-hours";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
 import { googleMapsUrl } from "@/lib/matrundan/store";
+import { useSession } from "@/lib/matrundan/session";
 import { cn } from "@/lib/utils";
 
 export { PlacePracticalInfoProvider };
@@ -303,6 +305,12 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
 
 export function PlacePracticalInfoPanel() {
   const { effectivePlace, hasExternalSource } = usePlacePracticalInfo();
+  const { mode } = useSession();
+  const unverifiedLocation =
+    effectivePlace.origin === "manual" &&
+    (!Number.isFinite(effectivePlace.lat) || !Number.isFinite(effectivePlace.lng));
+  const locationLabel =
+    [effectivePlace.address, effectivePlace.city].filter(Boolean).join(", ") || "Plats saknas";
 
   return (
     <div
@@ -316,16 +324,28 @@ export function PlacePracticalInfoPanel() {
           hasExternalSource ? "pr-14" : "pr-3",
         )}
       >
-        <PlaceExternalLink
-          href={googleMapsUrl(effectivePlace)}
-          target="_blank"
-          rel="noreferrer"
-          icon={MapPin}
-          prefix={`${effectivePlace.address}, `}
-          tail={effectivePlace.city}
-          className="min-w-0 flex-1"
-          aria-label={`Öppna ${effectivePlace.name} i Google Maps`}
-        />
+        {unverifiedLocation ? (
+          <div className="flex min-w-0 flex-1 items-start gap-2 py-2 text-sm">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block truncate">{locationLabel}</span>
+              <span className="block text-[11px] leading-tight text-muted-foreground">
+                Plats ej verifierad
+              </span>
+            </span>
+          </div>
+        ) : (
+          <PlaceExternalLink
+            href={googleMapsUrl(effectivePlace)}
+            target="_blank"
+            rel="noreferrer"
+            icon={MapPin}
+            prefix={`${effectivePlace.address}, `}
+            tail={effectivePlace.city}
+            className="min-w-0 flex-1"
+            aria-label={`Öppna ${effectivePlace.name} i Google Maps`}
+          />
+        )}
         {hasExternalSource ? (
           <div className="absolute inset-y-0 right-1 flex items-center">
             <PlaceLocationRefresh />
@@ -342,6 +362,11 @@ export function PlacePracticalInfoPanel() {
         </div>
         <PlaceOpeningHoursInfo compact />
       </div>
+      {mode === "live" && hasExternalSource ? (
+        <p className="border-t border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+          Platsdata: <PlaceDataAttribution />
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -162,7 +162,7 @@ function boundaryResponse(resolved: {
   };
 }
 
-async function resolveSearchAreaBoundary(input: {
+export async function resolveSearchAreaBoundary(input: {
   placeId: string;
   label: string;
   resultType?: string;

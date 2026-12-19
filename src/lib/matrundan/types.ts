@@ -114,6 +114,7 @@ export interface VisitParticipant {
 }
 
 export interface VisitPhoto {
+  revision?: string | null;
   /** Kortlivad signerad/blob-URL i live-läge eller data-/asset-URL i demo. */
   url?: string;
   /** Finns endast för media i den aktiva gruppens egen Storage-kontext. */
@@ -194,6 +195,8 @@ export interface HomeLocation {
  * point så att punkt + radie-semantiken aldrig ändras tyst.
  */
 export interface SearchArea {
+  /** Tillfälligt underlag för serverns kontroll vid första sparandet. */
+  lookup?: { text: string; sourceId: string };
   id: string;
   label: string;
   lat: number;

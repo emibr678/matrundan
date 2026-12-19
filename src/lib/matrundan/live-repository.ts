@@ -87,6 +87,7 @@ type VisitRow = {
   }[];
   reviews: ReviewRow[];
   photos?: {
+    revision?: string | null;
     storagePath?: string;
     deliveryToken?: string;
     uploadedBy: string;
@@ -98,6 +99,7 @@ type VisitRow = {
     updatedAt: string;
   }[];
   photo: {
+    revision?: string | null;
     storagePath?: string;
     deliveryToken?: string;
     uploadedBy: string;

@@ -113,6 +113,102 @@ PR-mallen är ett evidenskvitto. Den ska beskriva vad som faktiskt ändrades,
 vilken riskprofil som gäller, vad som verifierats och vad som återstår; den ska
 inte återberätta hela detta dokument.
 
+### Agentoberoende arbete och spårbarhet
+
+Utvecklingen ska vara agentoberoende: en agent ska kunna påbörja ett Issue, en
+annan fortsätta implementationen och en tredje granska leveransen utan tillgång
+till varandras chatthistorik. Allt som en efterträdare behöver finns därför i
+Issue, branch, commits, PR-beskrivning, PR-kommentarer och leveranskvitto, inte i
+en chatt. Avsluta ett pass med att uppdatera PR:ns verifierings- och
+leveransstatus så att nästa agent kan återanvända tidigare verifiering mot samma
+head-SHA och miljö, med angivet ursprung, och bara komplettera det som saknas.
+
+Spårbarheten har två skilda lager som inte får blandas ihop:
+
+- **GitHubs autentiserade identitet** — PR-öppnare, `merged_by`, workflowns
+  `actor`, kommentarsförfattare. Agenterna använder i dag repoägarens konto, så
+  detta lager visar vilket konto som agerade och skiljer inte mellan människa och
+  agent.
+- **Självrapporterad agentidentitet och chattgodkännanden** — vilken agent eller
+  människa som faktiskt gjorde respektive steg, och att användaren godkände något i
+  chatten. Det är agentens egen uppgift och ingen kryptografisk eller
+  GitHub-verifierad identitet. Committen är osignerad och en e-postadress i en
+  trailer bevisar ingenting.
+
+**Commits.** En commit som en agent skrivit eller väsentligt ändrat får den
+maskinläsbara trailern `Agent:` med verktygsnamnet, utan modellversion och utan
+sessions-URL:
+
+```text
+Agent: Claude Code
+```
+
+Använd verktygsnamnen `ChatGPT`, `Codex`, `Claude Code` och `Lovable`. En
+människas commits får ingen trailer. `Co-authored-by:` är valfri och används bara
+när verktyget själv lägger till den, med verktygets egen standardadress; hitta
+inte på adresser. `Agent:` är den standard som gäller. Sammanställ historiken med
+till exempel `git log --format='%h %(trailers:key=Agent,valueonly)'` eller
+`git log --grep='^Agent: Codex'`. Eftersom PR:er mergas med mergecommit följer
+trailers på PR-branchens commits med in i `main`. Om en plattform lägger till
+extra metadata automatiskt är det inte värt arbete att ta bort den. Lovable styr
+sina egna commitmeddelanden; där trailern inte kan sättas räcker PR-mallens rad
+**Implementation** (se nedan). Publicerad historik skrivs inte om i efterhand.
+
+**Vem gjorde vad?** Märk egna Issue- och PR-kommentarer med verktygsnamnet.
+Ange utförare även för push och merge i PR:ns befintliga utföraravsnitt när
+de skiljer sig från kodförfattaren. Använd samma trailer på agentens mergecommit
+när verktyget tillåter det. Om verktyget styr meddelandet räcker PR-kvittot.
+Vid oklarhet skriv ”okänt”. En commit visar inte vem som pushade den.
+
+Dokumentera godkännandets datum och omfattning tillsammans med kanal och
+godkännare, utan privata chattutdrag. Ett driftkommando från repoägarens
+konto är inte i sig ett godkännande.
+
+**Leveransstatus i PR:n.** PR-mallens avsnitt **Utförare och godkännanden** anger
+för varje tillämpligt steg — implementation, verifiering, granskning, merge,
+databasdriftsättning och publicering — **vem som faktiskt utförde steget**. För de
+steg där en befintlig grind kräver användarens godkännande (implementation, merge,
+databasdriftsättning, publicering) anges även **vem som godkände** och var
+(chatt eller GitHub). Utförare och godkännare är olika fält, och fälten inför inga
+nya grindar: verifiering och kodgranskning är normalt agentägt arbete utan separat
+användargodkännande. När användaren godkänner merge,
+databasdriftsättning eller publicering i chatten och agenten genomför steget är
+det agenten som är utförare och användaren som är godkännare; PR:n uppdateras när
+steget är genomfört.
+
+Användarvänd historik påverkas inte. Agent- och godkännandeinformation hör hemma i
+commits och PR:er, aldrig i `CHANGELOG.md`, appens versionshistorik eller
+releaseunderlaget.
+
+### Överlämning mellan agenter
+
+Ange ansvarig överst i PR-beskrivningen. Bara en agent i taget skriver på
+branchen. Ett granskningsuppdrag överför inte ansvaret. Vid beslutat byte
+uppdaterar den nya agenten ansvarig och anger när, varför och på vems beslut
+bytet skedde i en märkt kommentar. Den tidigare agenten behöver inte svara.
+
+Vid återkomst, kontrollera ansvarig, senaste byte, head och giltiga beslut
+innan du skriver, mergar eller utför en driftåtgärd. Har ansvaret gått vidare,
+avstå även om du tidigare fått ett godkännande. Vid oklart ansvar eller tecken
+på samtidiga skrivningar, pausa skrivandet och red ut läget. Vid avvisad push,
+läs om läget utan att skriva över historiken.
+
+Vid en granskbar checkpoint, ett byte eller ett stopp, lämna en kort märkt
+lägesrapport i PR-tråden. Uppdatera bara den senaste egna rapporten om
+samma agent och head fortfarande gäller. Skriv annars en ny rapport.
+Ange head-SHA, vad som är klart med länkar till belägg, kvarvarande risker,
+granskningsläge och nästa handling eller beslut. En testbar preview innebär
+inte att slutgranskningen är klar. Fortsätt själv när inget beslut behövs.
+
+Vid återstart, jämför senaste lägesrapport från ansvarig med faktisk head,
+Issue, diff och CI. Jämför instruktioner på `main` och branchen. Vid skillnad
+styr aktuell `main` det gemensamma arbetsflödet, med fortsatt respekt för
+närmare `AGENTS.md` och uppdragets uttryckliga villkor. Om rapporten saknas
+eller är äldre, rekonstruera vad som kan styrkas. Redovisa
+utförarbyten och vilka granskningar och godkännanden som gäller aktuell version.
+Återanvänd giltiga resultat enligt §3. Be bara om uppgifter som saknas och
+påverkar nästa steg. Vid avslut, stäm av PR-kvittot och följ §7 vid merge.
+
 ### Releaseunderlag och staging-first
 
 En normal feature-PR med användarsynlig kod eller migration ska bära kort svensk
@@ -187,6 +283,33 @@ miljömodellen i `docs/platform-migration-plan.md`:
 
 Exakta Wrangler-/Cloudflare-kommandon och dashboardinställningar hör hemma i
 `DEVELOPMENT.md`, inte här.
+
+### Stabil previewadress under iteration
+
+Använd Cloudflares stabila **Branch Preview URL** på rotadressen (`/`)
+för interaktiv browserverifiering och användartest. Återanvänd adressen och den
+inloggade sessionen mellan pushar i samma branch.
+
+Efter varje nytt branchbygge kontrolleras `/api/health` **separat** som teknisk
+versions- och beroendekontroll. För verifiering av exakt kandidat krävs att
+svaret är friskt och att `release` matchar aktuell PR-head-SHA. Endpointen testar
+inte gränssnittet och ersätter aldrig ett faktiskt webbläsar-/användartest.
+
+Om health misslyckas eller är oåtkomlig ska agenten undersöka felet **och**
+försöka öppna appens rotadress separat. Ett healthfel bevisar inte att GUI är
+otillgängligt. Fungerar rotadressen får agenten göra en utforskande UX-kontroll:
+navigera i appen, logga in via dess ordinarie säkra flöde vid behov, interagera
+med berörda flöden och redovisa vad som faktiskt fungerade. Märk då uttryckligen
+**versionskontroll ej verifierad** och påstå inte att testet gäller aktuell
+PR-head eller att kandidaten är mergeklar. Om health visar en äldre `release`
+är tester på den äldre versionen inte evidens för den nya pushen. Om även
+rotadressen misslyckas redovisas det som en separat browserblockerare.
+
+Använd den immutabla **Commit Preview URL** endast för slutlig exact-SHA-
+verifiering. Läs den verifierade commitadressen från bygg-/handoffkvittot och
+behåll den som spårbar evidens i PR/Actions. Interaktiva tester och chattens
+previewlänk använder den stabila branchadressen. En formell testhandoff kräver
+fortfarande verifierad health/head-SHA och de ordinarie kandidatgrindarna.
 
 ## 6. Verifiering och CI
 
@@ -301,10 +424,12 @@ ett leveranskvitto medan inget krävs från användaren och agentägt arbete kan
 fortsätta.
 
 Under draft-/UX-iteration får en användartestpunkt komma tidigare: ange då
-**Preview:** med branch-/commit-previewn och märk den uttryckligen
-**iterationspreview – full CI ej körd**. Det kan användas för feedback men får
-inte beskrivas som verifierad kandidat. Det kanoniska `Mobile PR handoff`-
-kvittot skapas först efter grön **CI / required** för aktuell head-SHA.
+**Preview:** med den stabila branchpreviewn och redovisa health-/versionsstatus.
+Märk den **iterationspreview – full CI ej körd** och, om health inte kunnat
+verifieras mot aktuell head, även **versionskontroll ej verifierad**. Det får
+användas för utforskande feedback men inte beskrivas som verifierad kandidat.
+Det kanoniska `Mobile PR handoff`-kvittot skapas först efter grön
+**CI / required** för aktuell head-SHA.
 
 När en verklig handoff nås:
 
@@ -313,8 +438,9 @@ När en verklig handoff nås:
 - börja med läget i användarspråk och om användaren behöver göra något;
 - visa högst den aktuella blockeraren eller beslutspunkten, inte flera interna
   delsteg som likvärdiga problem;
-- visa alltid fältet **Preview:**. För en GUI-kandidat ska det vara en klickbar,
-  verifierad länk för exakt kandidat. För en kandidat utan relevant renderad yta
+- visa alltid fältet **Preview:**. För en GUI-kandidat ska det vara den klickbara,
+  stabila branchpreviewn vars health verifierats mot exakt kandidat. För en
+  kandidat utan relevant renderad yta
   skrivs i stället **Inte relevant** med ett kort skäl;
 - gruppera verifiering på en kort rad, exempelvis **CI + mobil browser: ✅**, och
   skilj väntande från godkänt visuellt i stället för att gömma läget i brödtext;
@@ -350,6 +476,9 @@ head-SHA. Kandidater utan GUI-diff får ett uttryckligt **Preview: Inte relevant
 Agenten ska läsa det aktuella kvittot före handoff i chatten och anpassa
 **Testa främst** och **Nästa från dig** till uppgiften; den automatiska kommentaren
 är verifierat underlag, inte en ersättning för relevant mänsklig sammanfattning.
+Slutlig exact-SHA-verifiering använder kvittots commitpreview; chattens
+**Preview:** länkar den stabila branchpreviewn efter en separat health-kontroll
+mot samma head enligt previewregeln ovan.
 
 PR-mallen är fortsatt GitHubs fullständigare evidenskvitto. Chattens handoff ska
 vara den minsta status användaren behöver för att tryggt granska och fatta nästa

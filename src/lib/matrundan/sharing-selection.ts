@@ -1,10 +1,5 @@
 import { visitMealLabel } from "./visit-context";
 
-export interface PlaceShareTargetLike {
-  groupId: string;
-  placeExistsInGroup: boolean;
-}
-
 export interface OwnVisitForPlaceLike {
   visitId: string;
   visitedOn: string;
@@ -26,15 +21,6 @@ const MONTH_NAMES = [
   "november",
   "december",
 ] as const;
-
-export function defaultShareGroupIds(
-  targets: PlaceShareTargetLike[],
-  currentGroupId: string | null,
-): string[] {
-  return targets
-    .filter((target) => target.groupId !== currentGroupId && target.placeExistsInGroup)
-    .map((target) => target.groupId);
-}
 
 export function toggleAllSelection(allIds: string[], selectedIds: string[]): string[] {
   const uniqueIds = [...new Set(allIds)];

@@ -1,4 +1,5 @@
 import type { StrongVisitDuplicateCandidate } from "./visit-duplicates";
+import type { Occasion } from "./types";
 
 export interface VisitShareJob {
   visitId: string;
@@ -6,7 +7,9 @@ export interface VisitShareJob {
   label: string;
   shareComment: boolean;
   sharePhoto: boolean;
+  photoRevisions?: string[];
   alreadyLinked?: boolean;
+  confirmedExperience?: Occasion[];
 }
 export type DuplicateDecision = "share" | "skip" | "cancel";
 export interface VisitShareResult {

@@ -185,7 +185,7 @@ minst en aktiv grupp.
 
 Den globala personstatistiken:
 
-- härleds server-side från faktiska kanoniska deltaganden över personens grupper;
+- härleds server-side från faktiska kanoniska deltaganden i personens **aktiva** grupper; arkiverade grupper bidrar inte förrän de återaktiveras;
 - räknar samma kanoniska besök högst en gång men räknar verkliga återbesök;
 - får omfatta totalsiffror som besök, unika ställen, köksbredd, nivå och hur
   många grupper som faktiskt bidrar med deltagna besök;
@@ -294,9 +294,14 @@ Produktionsvakten för `visit-photos` är:
 Klienten får komprimera och validera för UX, men Storage-reglerna är den
 säkerhetsmässiga sanningen.
 
+Nya besöksbilder komprimeras lokalt till JPEG, med högst 2 048 px på längsta
+sidan och ett adaptivt mål på 350 KiB per bild. Mindre original skalas inte upp.
+Målet är inte en hård gräns; den befintliga lagringsgränsen på 1,5 MB gäller
+fortsatt. Befintliga bilder komprimeras inte om.
+
 Ett kanoniskt besök kan bära flera privata mediaobjekt i sin **ursprungsgrupp**,
-men högst **en aktiv bild per faktisk identifierad deltagare**. Den databasmässiga
-unikheten är därför `(visit_id, group_id, uploaded_by)`. Varje mediaobjekt har
+men högst **tre aktiva bilder per faktisk identifierad deltagare**. Den databasmässiga
+unikheten är därför `(visit_id, group_id, uploaded_by, slot)`. Varje mediaobjekt har
 stabilt individuellt ägarskap genom `visit_media.uploaded_by`.
 
 Nya uppladdningar och ersättningar kräver att användaren:
@@ -318,8 +323,10 @@ radera ett besök när produktregeln tillåter det utan att få en fristående
 Skrivreglerna verkställs både i RPC/Storage-policy och i klientens presentation;
 klientkontrollen är endast UX.
 
-Upsert serialiseras per grupp, besök och uppladdare så samtidiga skrivningar till
-samma deltagares bildplats inte blir last-write-wins mellan två rader. En
+Skrivningar låser besöket. Den interna platsen (1–3) återanvänds efter radering.
+Klienten väljer i stället en opak bildversion. Byte behåller bildens id och
+synlighetsrelationer men byter version, så att inaktuella val avvisas.
+Äldre enbildsanrop avvisas vid flera egna bilder. En
 misslyckad uppladdning får kunna städa just sin egen orefererade Storage-fil utan
 rätt att radera någon annans media.
 
@@ -724,8 +731,13 @@ nya regeln införs.
 
 Regler:
 
-- registreraren är låst som faktisk deltagare vid nya besök och lämnar sitt eget
-  omdöme i registreringsflödet för scorebara matbesök;
+- registreraren är låst som faktisk deltagare vid nya besök och kan betygsätta
+  direkt eller senare. Enbart en kommentar lagras på samma unika reviewrad
+  för besök och deltagare, med null i modell och betyg samt rating_visible=false.
+  Utan kommentar eller betyg behövs ingen rad. Endast ett fullständigt betyg
+  enligt lagrad modell avslutar deltagarens påminnelse och räknas i betygsunderlaget.
+  Det första betyget återanvänder raden utan att ändra kommentaren eller dess
+  gruppspecifika synlighet;
 - scorelösa dryckesbesök räknas som verkliga besök men skapar ingen rating eller
   omdömesbacklog;
 - registreraren får ingen extra progression eller belöning för själva
@@ -777,6 +789,15 @@ klientbundle eller klientlagring.
 
 Provideranrop kan kortlivat cacheas server-side för att minska onödiga anrop,
 men cache-nycklar ska inte innehålla gruppmedlemskap eller privat gruppdata.
+
+Sökrelevans hålls separat från leverantörens platsfakta. Ett litet deklarativt
+register av riktade associationer får komplettera exakta sökträffar, men aldrig
+skriva cuisines eller historisk klassificering. Exakta kandidater hämtas skyddat
+från ett begränsat samlat OR-anrop för relaterade kandidater. Direkt, relaterat
+och råmetadata har oberoende versionsbundna cursors och rättvis fortsättning
+inom samma anrops-/kreditbudget. Uppskjuten metadata är inte uttömd.
+För sökningar där råmetadata är enda exakta hämtvägen bevaras första råsidan;
+annars kan ett tillräckligt första urval skjuta råmetadata till Visa fler.
 
 Providerresultat normaliseras till produktdomänen. Rå payload används som
 server-side bevis eller underlag när det behövs, men ska inte spridas genom
@@ -903,6 +924,24 @@ och skapa samma rimliga kandidat samtidigt. Kandidater som användaren redan
 uttryckligen avböjt får passera; nya eller förändrade kandidater måste visas på
 nytt.
 
+### Kanoniska träffar i platssökningen
+
+En explicit namn-, kategori- eller köksökning får också söka i manuella platser
+som har giltig position, saknar aktiv källa och har ett aktuellt
+`unmatched_verified_manual`-ärende (`open`/`needs_osm`). Tom bläddring öppnar ingen
+intern katalog. Legacy- och avfärdade kandidater exponeras inte här, men en sådan
+rimlig identitet kan fortfarande stoppa ett nytt skapande utan att läcka metadata.
+
+RPC:erna projicerar bara neutral platsidentitet och relationens status i den
+aktuella gruppen. Klienten använder den auktoritativa identiteten, inte en lokal
+namn-/adressjämförelse, för redan tillagt och återställning. Manuell återanvändning
+kan behålla sin snäva äldre kandidatpool.
+
+Servern verifierar Polygon/MultiPolygon när interna kandidater söks inom ett
+område; en bounding box är endast för urval före kontroll av hål, öar och den
+faktiska gränsen. Delvis misslyckad intern sökning och providerfel redovisas
+oberoende så att ett tomt eller ofullständigt svar inte tolkas som bevis på frånvaro.
+
 ### Neutralt förbättringsunderlag
 
 Ett verifierat manuellt ställe utan aktiv extern källa kan skapa en intern
@@ -990,24 +1029,59 @@ rapporterat fel, en förbättringskandidat, en providerträff, OSM-åtgärd och 
 avslutat ärende. Den ska vara tydligt märkt som fiktiv utvecklingsdata och får
 inte göra provider-, databas- eller OSM-skrivningar.
 
+Platssökningens presentation förenar en intern sökrad med en kartträff endast när
+serverprojektionen bevisar en entydig stark kandidat (`canConfirmSource`) eller
+redan etablerad identitet. Den förenade raden behåller provider-ID och serverns
+verifierade mutationsväg. Vanlig medlem använder återanvändnings-RPC:n utan
+källskrivning. En ny konkurrent efter sökningen returnerar färsk granskning under
+identitetslåset.
+
+Adressrelationen skiljer saknad information, lika adress, kompatibel gatunivå
+utan husnummer och verklig motsägelse. Samma namn och högst 50 meters avstånd kan
+stödja en gatunivåadress; olika kända husnummer eller gatunamn ger aldrig en stark
+match. Manuella dubblettvakten använder samma adressrelation. Specifik namnsökning
+kan utöka en punktgeografi till högst 50 km; polygoner inklusive hål behåller sin
+geometri. Generiska kategorier och kök får ingen sådan utökning.
+
+Manuell fallback kontrollerar externa träffar inom 150 meter från den verifierade
+positionen genom en autentiserad serverläsning. Ingen klientbeskrivning blir
+skrivauktoritet: en vald träff hämtas åter server-side av det befintliga
+resolverflödet. Providerfel släpper vidare till den låsta interna kandidat- och
+raceguarden.
+
 ### Senare extern källkoppling
 
-I gruppens befintliga detaljflöde får ägare/admin länka en senare providerträff
-till ett manuellt ställe endast om:
+I sökningens tilläggsflöde kan gruppens ägare/admin bekräfta en aktuell entydig
+stark match med en verifierad manuell kandidat. Servern måste under identitetslåset
+bevisa att ingen annan rimlig kandidat finns, även bland icke-exponerade äldre
+eller avfärdade ställen. En stark match är inte i sig en entydig match; osäkra
+kandidater kan återanvändas i gruppen utan global källkoppling. En vanlig medlem kan återanvända
+kandidaten utan att ändra den externa identiteten. Källkoppling är en egen
+bekräftad identitetsåtgärd; liknande namn eller en lokal klientjämförelse räcker
+aldrig som skrivbehörighet.
 
-- målplatsen är aktiv i gruppen;
-- målplatsen saknar aktiv extern källa;
-- exakt en konservativ match finns;
-- den externa identiteten inte redan används av en annan aktiv plats;
-- namn, adress och kartposition uppfyller servervaliderade kontrakt.
+Nya providerplatser, senare källkoppling och global maintainer-länkning hämtar
+provideruppgifter på servern. Service-RPC:er får den autentiserade aktören från
+servermiddleware och revaliderar medlemskap, roll, aktuell kandidat och externa
+identiteter i transaktionen. Browsern kan inte etablera en källa med egna
+koordinater eller `raw`. Äldre RPC:er tillåter bara återanvändning av redan
+etablerade exakta provider-ID:n; nya identiteter kräver verifiering.
 
-Det globala Platsunderhållets maintainer-länkning följer motsvarande kanoniska
-identitetsvakter men är inte beroende av en viss grupprelation.
+Bekräftelse och avstående binds till den kandidat- och providerversion som
+visades. Nya eller förändrade rimliga kandidater kräver ny granskning. Dubblettvakten för
+manuella tillägg behandlar kända olika adresser eller orter som motbevis även
+vid samma namn inom 150 meter; saknad adress/ort är däremot inget motbevis. Den korta
+kontroll-/skrivfasen delar ett transaktionslås med manuella tillägg, batch,
+källskrivningar och kartuppdatering; inga HTTP-anrop sker med låset hållet.
 
-Tvetydighet innebär alltid ingen åtgärd. Fuzzy auto-merge ingår inte.
+Geoapify och OSM får inte peka på olika kanoniska ställen. Ett nytt Geoapify-ID för
+samma etablerade OSM-identitet kan ersätta den tidigare aktiva Geoapify-kopplingen
+med bevarad källhistorik. En annan aktiv OSM-identitet innebär ingen skrivning.
 
-Källkopplingen bevarar samma `places.id`, `group_places`, besök, omdömen och
-privata gruppuppgifter. Den får inte skriva över eller exponera gruppmetadata.
+Källkopplingen behåller samma `places.id`, befintliga `group_places`, besök,
+omdömen och privata gruppuppgifter. Om två olika plats-ID:n redan finns behövs
+en separat sammanföring med skydd för alla relationer; detta är inte en bieffekt
+av att bekräfta en kartkälla. Ingen automatisk fuzzy merge sker.
 
 ## Delning mellan grupper
 
@@ -1054,6 +1128,14 @@ skrivningen. En redan existerande länk kan endast kompletteras med aktörens eg
 innehåll; återförsök skapar ingen ny aktivitet eller omdömesversion. Avstängda
 innehållsval återkallar inte tidigare synlighet. Andra målgruppers lyckade
 transaktioner består om ett mål misslyckas.
+
+Typ av upplevelse överförs endast som ett uttryckligt användarval. Klienten
+föreslår den aktiva gruppkontextens typer; målprojektionen returnerar endast en
+boolean om klassificering redan finns. `share_visit_to_group_v6` omsluter den
+befintliga delningstransaktionen och fyller enbart en fortfarande tom
+`group_places.occasions`. UPDATE-predikatet revalideras efter eventuell låsväntan,
+så ett nyare val i målgruppen inte skrivs över. Ingen källgrupp läses implicit,
+ingen annan metadata kopieras och historiska reviewmodeller ändras inte.
 
 Konsekvensläsningen för egna kanoniska innehållsändringar returnerar endast
 booleaner om annan gruppsynlighet. Den kräver legitim aktuell gruppkontext;

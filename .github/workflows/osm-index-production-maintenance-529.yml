@@ -1,0 +1,230 @@
+name: OSM production index maintenance
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Explicit approved operation
+        type: choice
+        options: [plan, disable, bootstrap, enable, refresh, rollback, prune, discard, discard-bootstrap]
+        required: true
+      expected_sha:
+        description: Exact reviewed current main SHA
+        type: string
+        required: true
+      expected_active:
+        description: Observed active generation (0 before first import)
+        type: string
+        default: ''
+      expected_hash:
+        description: Exact source hash for enable or discard-bootstrap
+        type: string
+        default: ''
+      target:
+        description: Explicit rollback/prune/discard generation
+        type: string
+        default: ''
+      confirmation:
+        description: Exact separately approved production operation; empty for read-only plan
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: osm-index-production-maintenance-529
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'emibr678/matrundan' && github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && vars.OSM_PROD_REFRESH_ENABLED == 'true') || (github.event_name == 'workflow_dispatch' && (inputs.action == 'plan' || inputs.action == 'bootstrap' || inputs.action == 'refresh')))
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      due: ${{ steps.plan.outputs.due }}
+      active: ${{ steps.plan.outputs.active }}
+      action: ${{ steps.plan.outputs.action }}
+    env:
+      EXPECTED_SHA: ${{ github.event_name == 'schedule' && github.sha || inputs.expected_sha }}
+      EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+      ACTION: ${{ github.event_name == 'schedule' && 'refresh' || inputs.action }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+      PROD_SUPABASE_PROJECT_ID: ${{ vars.PROD_SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Validate exact main and operation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$EXPECTED_SHA" == "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" ]]
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            case "$ACTION" in
+              plan) [[ -z "$CONFIRMATION" ]] ;;
+              bootstrap) [[ "$EXPECTED_ACTIVE" == 0 && "$CONFIRMATION" == BOOTSTRAP_OSM_PROD_529 ]] ;;
+              refresh) [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ && "$CONFIRMATION" == REFRESH_OSM_PROD_529 ]] ;;
+              *) exit 1 ;;
+            esac
+          fi
+      - name: Read current OSM index and access gate
+        id: plan
+        env:
+          OSM_INDEX_CONFIRMATION: PLAN_OSM_PROD_529
+          OSM_PROD_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_PROD_IMPORT_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          plan="$(python3 scripts/osm-index-production-529.py plan)"
+          PLAN="$plan" python3 - <<'PY'
+          import json,os
+          p=json.loads(os.environ["PLAN"])
+          action=os.environ["ACTION"]
+          scheduled=os.environ["GITHUB_EVENT_NAME"]=="schedule"
+          if scheduled and (p["gate"]!="enabled" or int(p["active"])<=0):
+              raise RuntimeError("Scheduled production refresh requires explicit prior activation")
+          if not scheduled and action!="plan" and int(p["active"])!=int(os.environ["EXPECTED_ACTIVE"]):
+              raise RuntimeError("Active generation changed")
+          due=action!="plan" and (not scheduled or p["due"])
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              for k,v in {"plan":json.dumps(p,separators=(",",":")),"due":str(due).lower(),
+                          "active":p["active"],"action":action}.items():
+                  print(f"{k}={v}",file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as out:
+              print(f"Production OSM generation {p['active']}; gate={p['gate']}; "
+                    f"due={due}; freshness={p['freshness']}; source hash={p['active_hash']}",file=out)
+          if p["freshness"] in ("warning","critical"):
+              print(f"::warning::Production OSM source freshness {p['freshness']}")
+          PY
+
+  prepare:
+    needs: plan
+    if: needs.plan.outputs.due == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.validate.outputs.name }}
+    env:
+      OSM_PLAN: ${{ needs.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Locate matching prepared snapshot in trusted production run
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/osm-index-snapshot-512.py find --production
+      - name: Reuse prepared artifact
+        if: steps.find.outputs.run != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ steps.find.outputs.name }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/osm-bundle
+      - name: Download and prepare public source
+        if: steps.find.outputs.run == ''
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y osmium-tool
+          python3 scripts/osm-index-snapshot-512.py prepare --pbf "$RUNNER_TEMP/sweden.osm.pbf" --folder "$RUNNER_TEMP/osm-bundle"
+      - name: Validate prepared snapshot
+        id: validate
+        run: python3 scripts/osm-index-snapshot-512.py validate --folder "$RUNNER_TEMP/osm-bundle"
+      - name: Preserve private OSM-only retry artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ steps.validate.outputs.name }}
+          path: ${{ runner.temp }}/osm-bundle
+          if-no-files-found: error
+          retention-days: 14
+
+  import:
+    needs: [plan, prepare]
+    if: needs.plan.outputs.due == 'true'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      ACTION: ${{ needs.plan.outputs.action }}
+      EXPECTED_ACTIVE: ${{ needs.plan.outputs.active }}
+      EXPECTED_SHA: ${{ github.sha }}
+      PROD_SUPABASE_PROJECT_ID: ${{ vars.PROD_SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ needs.prepare.outputs.artifact }}
+          path: ${{ runner.temp }}/osm-bundle
+      - name: Verify current main and import exact prepared snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OSM_PROD_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_PROD_IMPORT_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" == "$(git rev-parse HEAD)" ]]
+          [[ "$EXPECTED_SHA" == "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" ]]
+          case "$ACTION" in bootstrap|refresh) ;; *) exit 1 ;; esac
+          export OSM_INDEX_CONFIRMATION="${ACTION^^}_OSM_PROD_529"
+          python3 scripts/osm-index-production-529.py "$ACTION" --expected-active "$EXPECTED_ACTIVE" --bundle "$RUNNER_TEMP/osm-bundle" --apply
+
+  operator:
+    if: github.repository == 'emibr678/matrundan' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.action != 'plan' && inputs.action != 'bootstrap' && inputs.action != 'refresh'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ACTION: ${{ inputs.action }}
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      EXPECTED_ACTIVE: ${{ inputs.expected_active }}
+      EXPECTED_HASH: ${{ inputs.expected_hash }}
+      TARGET: ${{ inputs.target }}
+      OSM_INDEX_CONFIRMATION: ${{ inputs.confirmation }}
+      PROD_SUPABASE_PROJECT_ID: ${{ vars.PROD_SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          persist-credentials: false
+      - name: Explicit production operator action only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OSM_PROD_IMPORT_ACCESS_TOKEN: ${{ secrets.OSM_PROD_IMPORT_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$EXPECTED_SHA" == "$GITHUB_SHA" && "$(git rev-parse HEAD)" == "$EXPECTED_SHA" ]]
+          [[ "$EXPECTED_SHA" == "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" ]]
+          expected_confirmation="${ACTION^^}"
+          expected_confirmation="${expected_confirmation//-/_}_OSM_PROD_529"
+          [[ "$OSM_INDEX_CONFIRMATION" == "$expected_confirmation" ]]
+          args=("$ACTION" --apply)
+          case "$ACTION" in
+            disable) [[ -z "$EXPECTED_ACTIVE" && -z "$EXPECTED_HASH" && -z "$TARGET" ]] ;;
+            enable)
+              [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ && "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ && -z "$TARGET" ]]
+              args+=(--expected-active "$EXPECTED_ACTIVE" --expected-hash "$EXPECTED_HASH") ;;
+            rollback|prune|discard)
+              [[ "$EXPECTED_ACTIVE" =~ ^[1-9][0-9]*$ && "$TARGET" =~ ^[1-9][0-9]*$ && -z "$EXPECTED_HASH" ]]
+              args+=(--expected-active "$EXPECTED_ACTIVE" --target "$TARGET") ;;
+            discard-bootstrap)
+              [[ "$EXPECTED_ACTIVE" == 0 && "$TARGET" =~ ^[1-9][0-9]*$ && "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ ]]
+              args+=(--expected-active 0 --target "$TARGET" --expected-hash "$EXPECTED_HASH") ;;
+            *) exit 1 ;;
+          esac
+          python3 scripts/osm-index-production-529.py "${args[@]}"

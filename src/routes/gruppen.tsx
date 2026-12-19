@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { appPageTitle } from "@/lib/app-environment";
-import { computeMemberProgression } from "@/lib/matrundan/gamification";
+import { computeMemberProgression, dedupeVisits } from "@/lib/matrundan/gamification";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { useSession } from "@/lib/matrundan/session";
 import { formatDate, useStore } from "@/lib/matrundan/store";
@@ -61,6 +61,8 @@ function GroupPage() {
   );
 
   const closeMember = () => navigate({ search: { member: "" } });
+  const groupVisits = dedupeVisits(state.visits);
+  const placeCount = new Set(groupVisits.map((visit) => visit.placeId)).size;
   const activity = state.activity.slice(0, 10);
 
   const memberActivity = state.members.map((member) => {
@@ -107,6 +109,18 @@ function GroupPage() {
               <GroupSettingsSheet />
             </div>
           </div>
+          {groupVisits.length > 0 && (
+            <div className="flex flex-wrap justify-evenly gap-x-4 gap-y-1 border-t border-border/60 px-4 py-3 text-sm text-muted-foreground">
+              <span>
+                <strong className="font-semibold text-foreground">{groupVisits.length}</strong>{" "}
+                besök totalt
+              </span>
+              <span>
+                <strong className="font-semibold text-foreground">{placeCount}</strong>{" "}
+                {placeCount === 1 ? "besökt ställe" : "besökta ställen"}
+              </span>
+            </div>
+          )}
         </Card>
       </section>
 

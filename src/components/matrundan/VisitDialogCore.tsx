@@ -43,7 +43,7 @@ import {
 } from "@/lib/matrundan/review-model";
 import { NEXT_STOP_COMPLETED_EVENT } from "@/lib/matrundan/next-stop-v2";
 import { useSession } from "@/lib/matrundan/session";
-import { defaultShareGroupIds, toggleAllSelection } from "@/lib/matrundan/sharing-selection";
+import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
 import { VISIT_MEALS, VISIT_MEAL_LABEL, visitMealHasScore } from "@/lib/matrundan/visit-context";
@@ -54,13 +54,15 @@ import {
 } from "@/lib/matrundan/visit-duplicates";
 import { FirstReviewGuidance } from "./FirstReviewGuidance";
 import { useVisitShareBatch } from "./useVisitShareBatch";
+import { VisitShareExperience } from "./VisitShareExperience";
 import { shareVisitToGroup } from "@/lib/matrundan/live-sharing";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
-import { OccasionPicker } from "./OccasionPicker";
+import { OccasionClassificationChoices } from "./OccasionPicker";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitDuplicatePrompt } from "./VisitDuplicatePrompt";
 import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import { useReviewContextGate } from "./useReviewContextGate";
 
 interface DraftGuest {
@@ -87,17 +89,25 @@ export function VisitDialog({
   const { addVisit, saveVisitPhoto, state, getPlace, submitting, mode } = useStore();
   const { activeGroupId } = useSession();
   const shareBatch = useVisitShareBatch();
+  const shareContext = JSON.stringify([mode, activeGroupId, placeId]);
+  const [shareTargetsContext, setShareTargetsContext] = React.useState<string | null>(null);
   const [shareTargets, setShareTargets] = React.useState<PlaceShareTarget[]>([]);
   const [shareTargetsLoading, setShareTargetsLoading] = React.useState(false);
   const [shareTargetsError, setShareTargetsError] = React.useState<string | null>(null);
   const shareableGroups = React.useMemo(
-    () => shareTargets.filter((group) => group.groupId !== activeGroupId),
-    [shareTargets, activeGroupId],
+    () =>
+      open && shareTargetsContext === shareContext
+        ? shareTargets.filter((group) => group.groupId !== activeGroupId)
+        : [],
+    [open, shareTargets, shareTargetsContext, shareContext, activeGroupId],
   );
   const showShareSection =
     mode === "live" && state.group.lifecycleStatus !== "archived" && !!activeGroupId;
   const [busy, setBusy] = React.useState(false);
   const [confirmGroups, setConfirmGroups] = React.useState(false);
+  const [shareExperience, setShareExperience] = React.useState<Occasion[] | null>(null);
+  // null follows the visible suggestion; false is a persistent opt-out.
+  const [shareExperienceSave, setShareExperienceConfirmed] = React.useState<boolean | null>(null);
   const savingRegistration = React.useRef(false);
   const [duplicateBusy, setDuplicateBusy] = React.useState(false);
   const [duplicateCandidate, setDuplicateCandidate] =
@@ -109,13 +119,19 @@ export function VisitDialog({
       groupIds: string[];
       shareComment: boolean;
       sharePhoto: boolean;
+      photoRevisions?: string[];
+      experience?: Occasion[];
+      experienceConfirmed?: boolean;
     };
   } | null>(null);
   const [guestLinkPayload, setGuestLinkPayload] = React.useState<{
     visitId: string;
     sourceGroupId: string;
   } | null>(null);
-  const isBusy = busy || duplicateBusy || submitting;
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + String(open) + placeId);
+  const photoCount = draft.changes.length;
+  const hasPhotos = photoCount > 0;
+  const isBusy = draft.preparing || busy || duplicateBusy || submitting;
   const place = placeId ? getPlace(placeId) : undefined;
 
   const [meal, setMeal] = React.useState<(typeof VISIT_MEALS)[number]>("middag");
@@ -131,7 +147,7 @@ export function VisitDialog({
   const [atmosphere, setAtmosphere] = React.useState(0);
   const [reviewOccasions, setReviewOccasions] = React.useState<Occasion[]>([]);
   const [comment, setComment] = React.useState("");
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
+
   const [shareGroupIds, setShareGroupIds] = React.useState<string[]>([]);
   const [sharePhoto, setSharePhoto] = React.useState(false);
   const [shareComment, setShareComment] = React.useState(false);
@@ -142,7 +158,7 @@ export function VisitDialog({
   });
   const reviewGuidanceActive = reviewGuidance.state === "guide";
   const reviewGuidanceLoading = reviewGuidance.state === "loading";
-  const reviewGuidanceBlocking = reviewGuidanceActive || reviewGuidanceLoading;
+
   const currentUserParticipates = participants.includes(state.currentUserId);
   const canShare = showShareSection && currentUserParticipates && shareableGroups.length > 0;
   const hasComment = currentUserParticipates && comment.trim().length > 0;
@@ -165,13 +181,16 @@ export function VisitDialog({
       setAtmosphere(0);
       setReviewOccasions([]);
       setComment("");
-      setPhotoFile(null);
+
       setSharePhoto(false);
       setShareComment(false);
       setShareTargets([]);
+      setShareTargetsContext(null);
       setShareTargetsError(null);
       setShareGroupIds([]);
       setConfirmGroups(false);
+      setShareExperience(null);
+      setShareExperienceConfirmed(null);
       setDuplicateCandidate(null);
       setDuplicateBusy(false);
     }
@@ -190,6 +209,11 @@ export function VisitDialog({
   }, [meal]);
 
   React.useEffect(() => {
+    // A new registration context always starts with no extra groups selected.
+    setShareTargetsContext(null);
+    setShareTargets([]);
+    setShareGroupIds([]);
+    setConfirmGroups(false);
     if (!open || mode !== "live" || !placeId) return;
     let cancelled = false;
     setShareTargetsLoading(true);
@@ -198,7 +222,7 @@ export function VisitDialog({
       .then((targets) => {
         if (cancelled) return;
         setShareTargets(targets);
-        setShareGroupIds(defaultShareGroupIds(targets, activeGroupId));
+        setShareTargetsContext(shareContext);
       })
       .catch(() => {
         if (cancelled) return;
@@ -212,11 +236,11 @@ export function VisitDialog({
     return () => {
       cancelled = true;
     };
-  }, [activeGroupId, open, mode, placeId]);
+  }, [shareContext, open, mode, placeId]);
 
   React.useEffect(() => {
-    setSharePhoto(photoFile != null);
-  }, [photoFile]);
+    setSharePhoto(hasPhotos);
+  }, [hasPhotos]);
 
   React.useEffect(() => {
     setShareComment(hasComment);
@@ -225,10 +249,18 @@ export function VisitDialog({
   if (!place) return null;
   const currentPlace = place;
   const placeNeedsOccasionClassification = scoredVisit && currentPlace.occasions.length === 0;
-  const needsOccasionForReview = placeNeedsOccasionClassification && !isTakeaway;
+
   const applicableOccasions = placeNeedsOccasionClassification
     ? reviewOccasions
     : currentPlace.occasions;
+  const shareExperienceValue = shareExperience ?? applicableOccasions;
+  const shareExperienceConfirmed =
+    (shareExperienceSave ?? true) &&
+    shareExperienceValue.length > 0 &&
+    shareExperienceValue.length <= 2;
+  const unclassifiedTargets = shareableGroups.filter(
+    (group) => shareGroupIds.includes(group.groupId) && !group.hasExperienceClassification,
+  );
   const reviewModel = scoredVisit
     ? reviewModelForContext({ isTakeaway, occasions: applicableOccasions })
     : null;
@@ -240,7 +272,19 @@ export function VisitDialog({
   });
   const derivedOverall =
     deriveReviewOverall(reviewModel, { taste, service, value, atmosphere }) ?? 0;
-  const savingVisitWithoutReview = scoredVisit && reviewModel == null;
+  const partialRating =
+    scoredVisit &&
+    !reviewComplete &&
+    (taste > 0 ||
+      service > 0 ||
+      value > 0 ||
+      (atmosphere > 0 && (reviewModel == null || reviewModelIncludesAtmosphere(reviewModel))));
+  const clearRating = () => {
+    setTaste(0);
+    setService(0);
+    setValue(0);
+    setAtmosphere(0);
+  };
 
   const toggleParticipant = (id: string) => {
     if (id === state.currentUserId) return;
@@ -297,7 +341,7 @@ export function VisitDialog({
   }
 
   async function persistNewVisit() {
-    const hasReview = scoredVisit && reviewModel != null;
+    const hasReview = reviewComplete;
     const created = await addVisit({
       placeId: currentPlace.id,
       date: new Date(date).toISOString(),
@@ -311,7 +355,7 @@ export function VisitDialog({
       value: hasReview ? value : undefined,
       service: hasReview ? service : undefined,
       atmosphere: hasReview && reviewModelIncludesAtmosphere(reviewModel) ? atmosphere : undefined,
-      comment: scoredVisit && !hasReview ? undefined : comment.trim() || undefined,
+      comment: comment.trim() || undefined,
       reviewOccasions:
         hasReview && placeNeedsOccasionClassification && reviewOccasions.length > 0
           ? reviewOccasions
@@ -328,15 +372,10 @@ export function VisitDialog({
       );
     }
 
-    let photoError: Error | null = null;
-    if (photoFile && created?.id) {
-      try {
-        await saveVisitPhoto(created.id, photoFile, created);
-      } catch (error) {
-        photoError = error instanceof Error ? error : new Error("Fotot kunde inte sparas.");
-      }
-    }
-
+    const outcome = created?.id
+      ? await saveDraft(draft, created, saveVisitPhoto)
+      : { saved: [], failures: [] };
+    const photoRevisions = sharePhoto ? outcome.saved : [];
     const targets = canShare && created?.id ? shareGroupIds : [];
     const results = await shareBatch.run(
       targets.map((groupId) => ({
@@ -344,7 +383,13 @@ export function VisitDialog({
         groupId,
         label: shareableGroups.find((group) => group.groupId === groupId)?.name ?? "Gruppen",
         shareComment: hasComment && shareComment,
-        sharePhoto: photoFile != null && photoError == null && sharePhoto,
+        sharePhoto: photoRevisions.length > 0,
+        photoRevisions,
+        confirmedExperience:
+          shareExperienceConfirmed &&
+          !shareableGroups.find((group) => group.groupId === groupId)?.hasExperienceClassification
+            ? shareExperienceValue
+            : undefined,
       })),
     );
     const remaining = results.filter(
@@ -394,16 +439,23 @@ export function VisitDialog({
                     initialSelection: {
                       groupIds: remaining.map((result) => result.job.groupId),
                       shareComment: hasComment && shareComment,
-                      sharePhoto: photoFile != null && photoError == null && sharePhoto,
+                      sharePhoto: photoRevisions.length > 0,
+                      photoRevisions,
+                      experience: [...shareExperienceValue],
+                      experienceConfirmed: shareExperienceConfirmed,
                     },
                   }),
               }
             : undefined,
       });
     }
-    if (photoError) {
-      toast.warning("Besöket sparades utan foto.", { description: photoError.message });
-    }
+    reportPhotoErrors(
+      outcome,
+      "Besöket är sparat." +
+        (sharedCount && sharePhoto
+          ? " " + photoRevisions.length + " bilder följde med till " + sharedCount + " grupper."
+          : ""),
+    );
   }
 
   function validateVisitDraft(): boolean {
@@ -411,7 +463,7 @@ export function VisitDialog({
       toast.error("Den som registrerar besöket måste vara deltagare.");
       return false;
     }
-    if (scoredVisit && reviewModel && !reviewComplete) {
+    if (partialRating) {
       toast.error("Sätt alla relevanta betyg.");
       return false;
     }
@@ -513,7 +565,12 @@ export function VisitDialog({
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">Registrera besök</DialogTitle>
             <DialogDescription>
-              {currentPlace.name} · {currentPlace.address}
+              <span className="block [overflow-wrap:anywhere]">
+                {currentPlace.name} · {currentPlace.address}
+              </span>
+              <span className="mt-1 block [overflow-wrap:anywhere]">
+                Sparas i <span className="font-medium text-foreground">{state.group.name}</span>
+              </span>
             </DialogDescription>
           </DialogHeader>
 
@@ -690,18 +747,33 @@ export function VisitDialog({
 
             {scoredVisit ? (
               <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Betyg (frivilligt)</Label>
+                  {reviewComplete ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={clearRating}
+                    >
+                      Rensa betyg
+                    </Button>
+                  ) : null}
+                </div>
                 {placeNeedsOccasionClassification ? (
-                  <div className="rounded-2xl bg-secondary/40 p-4">
-                    <OccasionPicker
-                      id="visit-review-occasions"
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">Typ av upplevelse</p>
+                    <p className="text-sm text-muted-foreground">
+                      {isTakeaway
+                        ? "Valfritt för hämtmat."
+                        : "Välj en eller två typer om du vill sätta betyg nu."}{" "}
+                      Valet sparas för gruppen när du lämnar betyg.
+                    </p>
+                    <OccasionClassificationChoices
                       value={reviewOccasions}
                       onChange={setReviewOccasions}
                       disabled={isBusy}
-                      description={
-                        isTakeaway
-                          ? "Valfritt – välj typ av upplevelse. Det hjälper gruppen att välja rätt matställe nästa gång."
-                          : "Välj typ av upplevelse om du vill lämna omdömet direkt. Det avgör om Atmosfär är relevant."
-                      }
                     />
                   </div>
                 ) : null}
@@ -731,15 +803,29 @@ export function VisitDialog({
                     onValueChange={setValue}
                     onAtmosphereChange={setAtmosphere}
                   />
-                ) : (
-                  <div className="rounded-2xl border border-border/70 bg-secondary/40 p-4">
-                    <p className="text-sm font-medium">Spara besöket nu, omdömet kan vänta</p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Besöket sparas även utan omdöme. Välj Typ av upplevelse ovan om du vill
-                      betygsätta direkt, eller komplettera ditt omdöme senare.
+                ) : null}
+                {partialRating ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary/50 px-3 py-2">
+                    <p
+                      role="status"
+                      id="visit-rating-help"
+                      className="min-w-0 flex-1 basis-40 text-sm"
+                    >
+                      {reviewModel
+                        ? "Fyll i alla betyg eller rensa för att spara utan betyg."
+                        : "Välj typ av upplevelse för att fortsätta eller rensa betygen."}
                     </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={clearRating}
+                    >
+                      Rensa betyg
+                    </Button>
                   </div>
-                )}
+                ) : null}
               </div>
             ) : (
               <div className="rounded-2xl border border-border/70 bg-secondary/40 p-4">
@@ -750,26 +836,18 @@ export function VisitDialog({
               </div>
             )}
 
-            {!reviewGuidanceBlocking && (!scoredVisit || reviewModel) ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="comment">Kommentar (frivilligt)</Label>
-                <Textarea
-                  id="comment"
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                  rows={2}
-                  placeholder="En liten minnesnotering…"
-                />
-              </div>
-            ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="comment">Kommentar (frivilligt)</Label>
+              <Textarea
+                id="comment"
+                value={comment}
+                onChange={(event) => setComment(event.target.value)}
+                rows={2}
+                placeholder="En liten minnesnotering…"
+              />
+            </div>
 
-            <VisitPhotoField
-              file={photoFile}
-              onFileChange={setPhotoFile}
-              disabled={isBusy}
-              showHelpText={false}
-            />
-
+            <VisitPhotoField draft={draft} userId={state.currentUserId} disabled={isBusy} />
             {showShareSection && shareTargetsLoading ? (
               <div
                 role="status"
@@ -805,7 +883,7 @@ export function VisitDialog({
                       </summary>
                       <ul className="mt-1.5 list-disc space-y-1 pl-4 leading-relaxed">
                         <li>Besöket och stället läggs till i valda grupper.</li>
-                        <li>Din bild och kommentar följer med om valen nedan är på.</li>
+                        <li>Dina bilder och din kommentar följer med om valen nedan är på.</li>
                         <li>Ursprungsgrupp och privata gästuppgifter delas inte.</li>
                       </ul>
                     </details>
@@ -852,10 +930,10 @@ export function VisitDialog({
                     );
                   })}
                 </div>
-                {photoFile && shareGroupIds.length > 0 ? (
+                {photoCount > 0 && shareGroupIds.length > 0 ? (
                   <div className="flex items-center justify-between gap-3 rounded-xl bg-background px-3 py-2">
                     <Label htmlFor="share-photo" className="text-sm font-normal">
-                      Dela min bild
+                      {photoCount === 1 ? "Dela min bild" : "Dela mina bilder"}
                     </Label>
                     <Switch
                       id="share-photo"
@@ -902,54 +980,76 @@ export function VisitDialog({
             </Button>
             <Button
               onClick={submit}
-              disabled={isBusy || (scoredVisit && reviewModel != null && !reviewComplete)}
+              disabled={isBusy || partialRating}
+              aria-describedby={partialRating ? "visit-rating-help" : undefined}
               className="w-full sm:w-auto"
             >
               {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {savingVisitWithoutReview ? "Spara besök utan omdöme" : "Spara besök"}
+              Spara besök
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={open && confirmGroups} onOpenChange={setConfirmGroups}>
-        <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
-          <AlertDialogHeader className="text-left">
-            <AlertDialogTitle>Spara besöket i {shareGroupIds.length + 1} grupper?</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-3">
-                <p>Besöket sparas i:</p>
-                <ul role="list" className="list-none space-y-2 p-0">
-                  <li className="flex items-start gap-3">
-                    <span aria-hidden="true" className="shrink-0">
-                      {state.group.emoji}
-                    </span>
-                    <span className="min-w-0 break-words">{state.group.name}</span>
-                  </li>
-                  {shareableGroups
-                    .filter((group) => shareGroupIds.includes(group.groupId))
-                    .map((group) => (
-                      <li key={group.groupId} className="flex items-start gap-3">
-                        <span aria-hidden="true" className="shrink-0">
-                          {group.emoji}
-                        </span>
-                        <span className="min-w-0 break-words">{group.name}</span>
-                      </li>
-                    ))}
-                </ul>
-                {hasComment && shareComment && photoFile && sharePhoto ? (
-                  <p>Din kommentar och bild delas också.</p>
-                ) : hasComment && shareComment ? (
-                  <p>Din kommentar delas också.</p>
-                ) : photoFile && sharePhoto ? (
-                  <p>Din bild delas också.</p>
-                ) : null}
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isBusy}>Ändra grupper</AlertDialogCancel>
+      <AlertDialog open={open && canShare && confirmGroups} onOpenChange={setConfirmGroups}>
+        <AlertDialogContent className="flex max-h-[90dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[16px] p-0 sm:rounded-lg">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-6">
+            <AlertDialogHeader className="text-left">
+              <AlertDialogTitle>
+                Spara besöket i {shareGroupIds.length + 1} grupper?
+              </AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-3">
+                  <p>Besöket sparas i:</p>
+                  <ul role="list" className="list-none space-y-2 p-0">
+                    <li className="flex items-start gap-3">
+                      <span aria-hidden="true" className="shrink-0">
+                        {state.group.emoji}
+                      </span>
+                      <span className="min-w-0 break-words">{state.group.name}</span>
+                    </li>
+                    {shareableGroups
+                      .filter((group) => shareGroupIds.includes(group.groupId))
+                      .map((group) => (
+                        <li key={group.groupId} className="flex items-start gap-3">
+                          <span aria-hidden="true" className="shrink-0">
+                            {group.emoji}
+                          </span>
+                          <span className="min-w-0 break-words">{group.name}</span>
+                        </li>
+                      ))}
+                  </ul>
+                  {hasComment && shareComment && photoCount > 0 && sharePhoto ? (
+                    <p>
+                      Din kommentar och {photoCount} {photoCount === 1 ? "bild" : "bilder"} delas
+                      också.
+                    </p>
+                  ) : hasComment && shareComment ? (
+                    <p>Din kommentar delas också.</p>
+                  ) : photoCount > 0 && sharePhoto ? (
+                    <p>
+                      {photoCount} {photoCount === 1 ? "bild delas" : "bilder delas"} också.
+                    </p>
+                  ) : null}
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <VisitShareExperience
+              id="register-share-experience"
+              groups={unclassifiedTargets.map((group) => group.name)}
+              value={shareExperienceValue}
+              onChange={setShareExperience}
+              confirmed={shareExperienceConfirmed}
+              onConfirmedChange={setShareExperienceConfirmed}
+              disabled={isBusy}
+            />
+          </div>
+          <AlertDialogFooter className="shrink-0 gap-2 border-t border-border/70 bg-background px-6 py-3">
+            <AlertDialogCancel className="min-h-11" disabled={isBusy}>
+              Tillbaka
+            </AlertDialogCancel>
             <AlertDialogAction
+              className="min-h-11"
               disabled={isBusy}
               onClick={(event) => {
                 event.preventDefault();
@@ -957,7 +1057,7 @@ export function VisitDialog({
                 void saveRegistration();
               }}
             >
-              Spara i {shareGroupIds.length + 1} grupper
+              Spara besöket i {shareGroupIds.length + 1} grupper
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

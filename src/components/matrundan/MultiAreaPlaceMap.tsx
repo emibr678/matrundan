@@ -1,7 +1,9 @@
 import * as React from "react";
+import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import type { ExpressionSpecification, MapLayerMouseEvent, StyleSpecification } from "maplibre-gl";
 import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { drawCategoryIcon } from "@/lib/matrundan/map-category-icons";
 import {
   waitForMapLibre,
   type MapLibreGeoJSONSource,
@@ -34,7 +36,9 @@ export interface MultiAreaMapItem {
   eyebrow?: string;
   description?: string;
   actionable?: boolean;
+  actionLabel?: string;
   bulkSelected?: boolean;
+  bulkSelectable?: boolean;
 }
 
 export interface MultiAreaMapCenter {
@@ -72,14 +76,6 @@ const PLACE_CATEGORIES = [
   "pub",
   "matvagn",
 ] as const satisfies readonly PlaceCategory[];
-const CATEGORY_INITIAL: Record<PlaceCategory, string> = {
-  restaurang: "R",
-  café: "C",
-  bageri: "B",
-  snabbmat: "S",
-  pub: "P",
-  matvagn: "M",
-};
 
 function themeColor(variable: string, fallback: string) {
   const value = window.getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
@@ -116,24 +112,18 @@ function fallbackStyle(background: string): StyleSpecification {
   };
 }
 
-function categoryIconName(category: PlaceCategory) {
-  return `${CATEGORY_IMAGE_PREFIX}${category}`;
+function supportsWebGl2() {
+  try {
+    const context = document.createElement("canvas").getContext("webgl2");
+    context?.getExtension("WEBGL_lose_context")?.loseContext();
+    return context !== null;
+  } catch {
+    return false;
+  }
 }
 
-function drawCategoryIcon(category: PlaceCategory, color: string): ImageData {
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 48;
-  const context = canvas.getContext("2d");
-  if (!context) return new ImageData(48, 48);
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = color;
-  context.font = "700 28px system-ui, -apple-system, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(CATEGORY_INITIAL[category], 24, 25);
-  return context.getImageData(0, 0, canvas.width, canvas.height);
+function categoryIconName(category: PlaceCategory) {
+  return `${CATEGORY_IMAGE_PREFIX}${category}`;
 }
 
 function registerCategoryIcons(map: MapLibreMap, color: string) {
@@ -165,20 +155,27 @@ export function MultiAreaPlaceMap({
   items,
   centers,
   radiusKm,
+  searchContextKey,
   selectedId,
   onSelect,
   onAction,
   onToggleBulkSelection,
+  onShowList,
+  onBounds,
   actionsDisabled = false,
   className,
 }: {
   items: MultiAreaMapItem[];
   centers: MultiAreaMapCenter[];
   radiusKm: number;
+  /** Resets the initial fit only when the search context changes, not on map refill. */
+  searchContextKey?: string;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   onAction?: (item: MultiAreaMapItem) => void;
   onToggleBulkSelection?: (item: MultiAreaMapItem) => void;
+  onShowList?: () => void;
+  onBounds?: (bounds: [number, number, number, number]) => void;
   actionsDisabled?: boolean;
   className?: string;
 }) {
@@ -186,11 +183,22 @@ export function MultiAreaPlaceMap({
     () => items.filter((item) => item.lat != null && item.lng != null),
     [items],
   );
-  const selected = mappedItems.find((item) => item.id === selectedId) ?? mappedItems[0] ?? null;
+  const selected = mappedItems.find((item) => item.id === selectedId) ?? null;
+  const coincident = React.useMemo(
+    () =>
+      selected
+        ? mappedItems.filter((item) => item.lat === selected.lat && item.lng === selected.lng)
+        : [],
+    [mappedItems, selected],
+  );
   const containerRef = React.useRef<HTMLDivElement>(null);
   const mapRef = React.useRef<MapLibreMap | null>(null);
+  const lastFitContextRef = React.useRef<string | null>(null);
   const selectRef = React.useRef(onSelect);
-  const [status, setStatus] = React.useState<"loading" | "ready" | "error">("loading");
+  const clusterRequestRef = React.useRef(0);
+  const [status, setStatus] = React.useState<"loading" | "ready" | "error" | "webgl">("loading");
+  const [renderedItemCount, setRenderedItemCount] = React.useState(0);
+  const [externalTilesReady, setExternalTilesReady] = React.useState(false);
   const [layersReady, setLayersReady] = React.useState(false);
   const mapsKey = (import.meta as ImportMeta & { env?: { VITE_GEOAPIFY_MAPS_KEY?: string } }).env
     ?.VITE_GEOAPIFY_MAPS_KEY;
@@ -204,7 +212,15 @@ export function MultiAreaPlaceMap({
     if (!element) return;
     let cancelled = false;
     setLayersReady(false);
+    lastFitContextRef.current = null;
     setStatus("loading");
+    setExternalTilesReady(false);
+    setRenderedItemCount(0);
+
+    if (!supportsWebGl2()) {
+      setStatus("webgl");
+      return;
+    }
 
     void waitForMapLibre()
       .then((mapLibre) => {
@@ -228,11 +244,33 @@ export function MultiAreaPlaceMap({
         map.on("load", () => {
           if (!cancelled) setStatus("ready");
         });
+        map.on("idle", () => {
+          if (!cancelled && map.getLayer(POINTS) && map.getLayer(CLUSTERS)) {
+            setRenderedItemCount(
+              map.queryRenderedFeatures(undefined, { layers: [POINTS, CLUSTERS] }).length,
+            );
+          }
+          // A loaded overlay or empty style is not evidence of a base map.
+          if (mapsKey && !cancelled && map.isStyleLoaded() && map.areTilesLoaded()) {
+            const baseLayers = map
+              .getStyle()
+              .layers.filter(
+                (layer) => !layer.id.startsWith("multi-area-") && layer.type !== "background",
+              );
+            setExternalTilesReady(
+              baseLayers.length > 0 &&
+                map.queryRenderedFeatures(undefined, {
+                  layers: baseLayers.map((layer) => layer.id),
+                }).length > 0,
+            );
+          }
+        });
         map.on("error", (event) => {
           console.error("[Matrundan] Flerområdeskartan kunde inte laddas:", event.error ?? event);
           if (!cancelled) {
             setLayersReady(false);
             setStatus("error");
+            setExternalTilesReady(false);
           }
         });
         mapRef.current = map;
@@ -363,7 +401,7 @@ export function MultiAreaPlaceMap({
         filter: ["!", ["has", "point_count"]],
         layout: {
           "icon-image": CATEGORY_ICON_EXPRESSION,
-          "icon-size": 0.58,
+          "icon-size": 0.95,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -387,7 +425,7 @@ export function MultiAreaPlaceMap({
         source: SELECTED_SOURCE,
         layout: {
           "icon-image": CATEGORY_ICON_EXPRESSION,
-          "icon-size": 0.72,
+          "icon-size": 0.95,
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -398,11 +436,21 @@ export function MultiAreaPlaceMap({
         if (typeof id === "string") selectRef.current?.(id);
       };
       const zoomCluster = (event: MapLayerMouseEvent) => {
-        map.easeTo({
-          center: event.lngLat,
-          zoom: Math.min(map.getZoom() + 2, 18),
-          duration: 250,
-        });
+        const feature = event.features?.[0];
+        const clusterId = feature?.properties?.cluster_id;
+        const source = map.getSource(SOURCE) as MapLibreGeoJSONSource | undefined;
+        if (typeof clusterId !== "number" || !source || feature?.geometry.type !== "Point") return;
+        const [lng, lat] = feature.geometry.coordinates;
+        const request = ++clusterRequestRef.current;
+        void source.getClusterExpansionZoom(clusterId).then(
+          (zoom) => {
+            if (request !== clusterRequestRef.current || mapRef.current !== map) return;
+            map.easeTo({ center: [lng, lat], zoom: Math.min(zoom, 18), duration: 250 });
+          },
+          () => {
+            // The source may have changed while the expansion zoom was resolving.
+          },
+        );
       };
       map.on("click", POINTS, selectPoint);
       map.on("click", POINT_ICONS, selectPoint);
@@ -424,12 +472,21 @@ export function MultiAreaPlaceMap({
   React.useEffect(() => {
     const map = mapRef.current;
     if (status !== "ready" || !layersReady || !map) return;
+    clusterRequestRef.current += 1;
     (map.getSource(SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaItemsCollection(mappedItems),
     );
+  }, [layersReady, mappedItems, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(SELECTED_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaSelectedCollection(selected),
     );
+  }, [layersReady, selected, status]);
+  React.useEffect(() => {
+    const map = mapRef.current;
+    if (status !== "ready" || !layersReady || !map) return;
     (map.getSource(BOUNDARY_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaBoundariesCollection(centers),
     );
@@ -439,18 +496,52 @@ export function MultiAreaPlaceMap({
     (map.getSource(RADIUS_SOURCE) as MapLibreGeoJSONSource)?.setData(
       multiAreaRadiiCollection(centers, radiusKm),
     );
-  }, [centers, layersReady, mappedItems, radiusKm, selected, status]);
+  }, [centers, layersReady, radiusKm, status]);
 
   React.useEffect(() => {
     const map = mapRef.current;
+    if (!onBounds || !map || !layersReady) return;
+    const report = () => {
+      if (!map.getCanvas().clientWidth) return;
+      const b = map.getBounds();
+      onBounds([
+        Math.max(-180, b.getWest()),
+        b.getSouth(),
+        Math.min(180, b.getEast()),
+        b.getNorth(),
+      ]);
+    };
+    map.on("moveend", report);
+    map.on("resize", report);
+    report();
+    return () => {
+      map.off("moveend", report);
+      map.off("resize", report);
+    };
+  }, [layersReady, onBounds]);
+  const fitContextKey =
+    searchContextKey ??
+    JSON.stringify([radiusKm, centers.map((center) => [center.id, center.lat, center.lng])]);
+  React.useEffect(() => {
+    const map = mapRef.current;
     if (status !== "ready" || !layersReady || !map) return;
+    // Map refill, point selection and user pan/zoom must not reset the viewport.
+    if (lastFitContextRef.current === fitContextKey) return;
     const points: [number, number][] = [
       ...centers.map((center) => [center.lng, center.lat] as [number, number]),
       ...centers.flatMap(multiAreaBoundaryPositions),
+      ...(onBounds
+        ? multiAreaRadiiCollection(centers, radiusKm).features.flatMap((f) =>
+            f.geometry.coordinates[0].map(([lng, lat]): [number, number] => [lng, lat]),
+          )
+        : []),
       ...mappedItems.map((item) => [item.lng!, item.lat!] as [number, number]),
     ];
     if (points.length === 0) return;
+    let cancelled = false;
     void waitForMapLibre().then((mapLibre) => {
+      if (cancelled || mapRef.current !== map) return;
+      lastFitContextRef.current = fitContextKey;
       map.resize();
       if (points.length === 1) {
         map.jumpTo({ center: points[0], zoom: 14 });
@@ -466,7 +557,10 @@ export function MultiAreaPlaceMap({
         duration: 0,
       });
     });
-  }, [centers, layersReady, mappedItems, selected, status]);
+    return () => {
+      cancelled = true;
+    };
+  }, [centers, fitContextKey, layersReady, mappedItems, selected, status, onBounds, radiusKm]);
 
   if (mappedItems.length === 0 && centers.length === 0) {
     return (
@@ -478,8 +572,18 @@ export function MultiAreaPlaceMap({
     );
   }
 
-  const ready = status === "ready" && layersReady;
-  const tileStatus = mapsKey ? (status === "ready" ? "ready" : status) : "missing";
+  const ready =
+    status === "ready" &&
+    layersReady &&
+    (Boolean(onBounds) || mappedItems.length === 0 || renderedItemCount > 0);
+  const unavailable = status === "error" || status === "webgl";
+  const tileStatus = !mapsKey
+    ? "missing"
+    : unavailable
+      ? "error"
+      : externalTilesReady
+        ? "ready"
+        : "loading";
   const bulkSelectedCount = mappedItems.filter((item) => item.bulkSelected).length;
   const boundaryCount = centers.filter(
     (center) => center.searchMode === "boundary" && center.boundary,
@@ -492,9 +596,10 @@ export function MultiAreaPlaceMap({
       role="region"
       aria-label="Karta över sökresultat och valda sökområden"
       data-map-ready={ready}
+      data-map-rendered-items={renderedItemCount}
       data-map-renderer="maplibre-vector"
       data-map-tile-status={tileStatus}
-      data-map-error-code={status === "error" ? "runtime" : ""}
+      data-map-error-code={status === "webgl" ? "webgl" : status === "error" ? "runtime" : ""}
       data-map-cluster-profile="discovery"
       data-map-cluster-radius="38"
       data-clustering-disabled-at="15"
@@ -511,36 +616,58 @@ export function MultiAreaPlaceMap({
       data-bulk-selected-count={bulkSelectedCount}
     >
       <div ref={containerRef} className="absolute inset-0" />
-      {!ready ? (
+      {unavailable ? (
+        <div className="absolute inset-x-3 top-3 z-20 space-y-2 rounded-xl border bg-background/95 p-3 text-sm shadow-sm">
+          <p>
+            {status === "webgl"
+              ? "Kartan fungerar inte i den här webbläsaren."
+              : "Kartan kunde inte laddas."}
+          </p>
+          <p className="text-muted-foreground">Du kan fortfarande välja ett ställe i listan.</p>
+          {onShowList ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="min-h-11 lg:hidden"
+              onClick={onShowList}
+            >
+              Visa listan
+            </Button>
+          ) : null}
+        </div>
+      ) : !ready ? (
         <div className="pointer-events-none absolute left-3 top-3 z-20 rounded-xl border bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow-sm">
-          {status === "error" ? "Kartan kunde inte laddas." : "Laddar kartan…"}
+          Laddar kartan…
         </div>
       ) : null}
-      <div className="absolute right-3 top-3 z-20 flex flex-col gap-1 rounded-xl border bg-background/90 p-1 shadow-sm">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-9 w-9"
-          onClick={() => mapRef.current?.zoomIn({ duration: 200 })}
-          disabled={!ready}
-          aria-label="Zooma in kartan"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-9 w-9"
-          onClick={() => mapRef.current?.zoomOut({ duration: 200 })}
-          disabled={!ready}
-          aria-label="Zooma ut kartan"
-        >
-          <Minus className="h-4 w-4" />
-        </Button>
-      </div>
-      {selected ? (
+      {!unavailable ? (
+        <div className="absolute right-3 top-3 z-20 flex flex-col gap-1 rounded-xl border bg-background/90 p-1 shadow-sm">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9"
+            onClick={() => mapRef.current?.zoomIn({ duration: 200 })}
+            disabled={!ready}
+            aria-label="Zooma in kartan"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-9 w-9"
+            onClick={() => mapRef.current?.zoomOut({ duration: 200 })}
+            disabled={!ready}
+            aria-label="Zooma ut kartan"
+          >
+            <Minus className="h-4 w-4" />
+          </Button>
+        </div>
+      ) : null}
+      {selected && !unavailable ? (
         <div className="absolute inset-x-3 bottom-8 z-20 rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur">
           <div className="min-w-0">
             {selected.eyebrow ? (
@@ -549,14 +676,31 @@ export function MultiAreaPlaceMap({
                 {selected.eyebrow}
               </div>
             ) : null}
-            <div className="truncate font-medium">{selected.name}</div>
+            <div className="break-words font-medium">{selected.name}</div>
+            {coincident.length > 1 ? (
+              <Button
+                type="button"
+                className="min-h-11 max-w-full px-0"
+                variant="link"
+                disabled={actionsDisabled}
+                onClick={() =>
+                  onSelect?.(coincident[(coincident.indexOf(selected) + 1) % coincident.length].id)
+                }
+              >
+                Nästa på samma plats ({coincident.indexOf(selected) + 1} av {coincident.length})
+              </Button>
+            ) : null}
             {selected.description ? (
-              <div className="truncate text-xs text-muted-foreground">{selected.description}</div>
+              <div className="break-words text-xs text-muted-foreground">
+                {selected.description}
+              </div>
             ) : null}
           </div>
           {selected.actionable !== false ? (
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {onToggleBulkSelection ? (
+            <div
+              className={`mt-3 grid gap-2 ${onToggleBulkSelection && selected.bulkSelectable !== false && onAction ? "grid-cols-2" : "grid-cols-1"}`}
+            >
+              {onToggleBulkSelection && selected.bulkSelectable !== false ? (
                 <Button
                   type="button"
                   size="sm"
@@ -577,7 +721,7 @@ export function MultiAreaPlaceMap({
                   disabled={actionsDisabled}
                   onClick={() => onAction(selected)}
                 >
-                  Granska <ArrowRight className="h-4 w-4" />
+                  {selected.actionLabel ?? "Granska"} <ArrowRight className="h-4 w-4" />
                 </Button>
               ) : null}
             </div>
@@ -585,9 +729,7 @@ export function MultiAreaPlaceMap({
         </div>
       ) : null}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-background/85 px-2 py-1 text-center text-[10px] text-muted-foreground backdrop-blur-sm">
-        {mapsKey
-          ? "Kartbilder © Geoapify · Kartdata © OpenStreetMap-bidragsgivare"
-          : "Kartpositioner visas utan extern kartbakgrund"}
+        {mapsKey ? <PlaceDataAttribution map /> : "Kartpositioner visas utan extern kartbakgrund"}
       </div>
     </div>
   );

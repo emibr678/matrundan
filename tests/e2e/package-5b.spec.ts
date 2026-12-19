@@ -20,10 +20,6 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
   ).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
-function suggestionRow(dialog: Locator, name: string) {
-  return dialog.locator("[data-bulk-selected]:visible").filter({ hasText: name }).first();
-}
-
 function existingSection(dialog: Locator, count: number) {
   return dialog.getByRole("button", {
     name: `Redan i gruppen (${count})`,
@@ -55,16 +51,25 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
   const dialog = page.getByRole("dialog", { name: "Lägg till matställe" });
   await expect(dialog).toBeVisible();
 
+  await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
   const radius = dialog.getByRole("combobox", {
     name: "Avstånd runt adresser och platser",
     exact: true,
   });
   await radius.click();
-  await page.getByRole("option", { name: "Inom 10 km från punktval" }).click();
-  await expect(radius).toContainText("Inom 10 km från punktval");
-  const firstRow = suggestionRow(dialog, "Päronträdets Trattoria");
+  await page.getByRole("option", { name: "10 km" }).click();
+  await expect(radius).toContainText("10 km");
+  await dialog.getByRole("button", { name: "Dölj sökområden" }).click();
+  const firstRow = dialog
+    .locator("[data-bulk-selected]:visible")
+    .filter({ has: page.getByText("Päronträdets Trattoria", { exact: true }) });
   await expect(firstRow).toBeVisible();
-  await expect(firstRow.getByRole("button", { name: "Lägg till", exact: true })).toBeVisible();
+  const firstPlaceAction = firstRow.getByRole("button", {
+    name: "Visa information om Päronträdets Trattoria",
+    exact: true,
+  });
+  await expect(firstPlaceAction).toBeVisible();
+  await expect(firstRow.getByRole("button")).toHaveCount(1);
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   const initialExistingCount = await readExistingCount(dialog);
 
@@ -89,7 +94,7 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
 
   await bulkToggle.click();
   await expect(dialog.getByRole("button", { name: "Avbryt", exact: true })).toBeVisible();
-  await expect(firstRow.getByRole("button", { name: "Lägg till", exact: true })).toHaveCount(0);
+  await expect(firstPlaceAction).toHaveCount(0);
   await selectForBulk(dialog, "Päronträdets Trattoria");
   await expect(dialog.getByText("1 ställe valt", { exact: true })).toBeVisible();
   await expect(
@@ -102,7 +107,7 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
   await dialog.getByRole("button", { name: "Avbryt", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Välj flera", exact: true })).toBeVisible();
   await expect(dialog.getByText("1 ställe valt", { exact: true })).toHaveCount(0);
-  await expect(firstRow.getByRole("button", { name: "Lägg till", exact: true })).toBeVisible();
+  await expect(firstPlaceAction).toBeVisible();
 
   await dialog.getByRole("button", { name: "Välj flera", exact: true }).click();
   await selectForBulk(dialog, "Päronträdets Trattoria");
@@ -123,7 +128,9 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
   await expect(dialog.getByText(/ställen valda/)).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Välj flera", exact: true })).toBeVisible();
   await expect(mapToggle).toHaveAttribute("aria-pressed", "true");
-  await expect(radius).toContainText("Inom 10 km från punktval");
+  await expect(dialog.getByRole("combobox", { name: "Ändra sökradie, 10 km" })).toContainText(
+    "10 km",
+  );
 
   await dialog.getByRole("button", { name: "Lista", exact: true }).click();
   const existing = existingSection(dialog, initialExistingCount + 2);
@@ -144,10 +151,12 @@ test("normalläget är enkelt och flera sökträffar kan väljas i ett separat l
 
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
   const reopened = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await reopened.getByRole("button", { name: "Ändra sökområden" }).click();
   await reopened
     .getByRole("combobox", { name: "Avstånd runt adresser och platser", exact: true })
     .click();
-  await page.getByRole("option", { name: "Inom 10 km från punktval" }).click();
+  await page.getByRole("option", { name: "10 km" }).click();
+  await reopened.getByRole("button", { name: "Dölj sökområden" }).click();
 
   const reopenedExisting = existingSection(reopened, initialExistingCount + 2);
   await expect(reopenedExisting).toHaveAttribute("data-state", "closed");

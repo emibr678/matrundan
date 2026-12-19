@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(41);
+SELECT plan(53);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','merge-prototype@example.invalid','{}'),
@@ -73,12 +73,7 @@ SELECT throws_ok($$UPDATE public.group_places SET place_id='15820000-0000-4000-8
 -- Transaction-bound exact row capabilities. These are private; never a client flag.
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC,anon,authenticated;
--- Same lock key as #389; keep the disposable experiment runnable on main too.
-CREATE OR REPLACE FUNCTION private.lock_place_identity_v1() RETURNS void
- LANGUAGE sql VOLATILE SET search_path='' AS $$
- SELECT pg_advisory_xact_lock(hashtextextended('matrundan-place-identity-v1',0));
-$$;
-REVOKE ALL ON FUNCTION private.lock_place_identity_v1() FROM PUBLIC,anon,authenticated;
+-- Use the actual #389 lock from the migration chain.
 CREATE TABLE private.prototype_merge_caps(tx bigint NOT NULL,table_name text NOT NULL,op text NOT NULL,before_row jsonb,after_row jsonb);
 REVOKE ALL ON private.prototype_merge_caps FROM PUBLIC,anon,authenticated;
 CREATE FUNCTION private.prototype_allowed_write(_table text,_op text,_before jsonb,_after jsonb) RETURNS boolean
@@ -113,6 +108,18 @@ SELECT is((SELECT notes FROM public.group_places WHERE group_id='15810000-0000-4
 SELECT throws_ok($$UPDATE public.group_places SET notes='unapproved edit' WHERE group_id='15810000-0000-4000-8000-000000000002' AND place_id='15820000-0000-4000-8000-000000000002'$$,'P0001','Gruppen är arkiverad och kan bara läsas','capability cannot authorize a different content write');
 SELECT ok(NOT has_table_privilege('authenticated','private.prototype_merge_caps','INSERT'),'browser cannot create a capability');
 INSERT INTO private.prototype_merge_caps SELECT txid_current(),'visits','UPDATE',to_jsonb(v),to_jsonb(v)||jsonb_build_object('place_id','15820000-0000-4000-8000-000000000002') FROM public.visits v WHERE place_id='15820000-0000-4000-8000-000000000001';
+-- Record only real pairs from distinct identities before moving either visit.
+-- Private operation history, never a client-provided exemption.
+CREATE TABLE private.prototype_visit_pairs(
+ moved uuid NOT NULL, retained uuid NOT NULL, visited_on date NOT NULL,
+ meal_type text NOT NULL, takeaway boolean NOT NULL, PRIMARY KEY(moved,retained)
+);
+REVOKE ALL ON private.prototype_visit_pairs FROM PUBLIC,anon,authenticated;
+INSERT INTO private.prototype_visit_pairs
+ SELECT a.id,b.id,a.visited_on,a.meal_type,a.is_takeaway
+ FROM public.visits a JOIN public.visits b USING(visited_on,meal_type,is_takeaway)
+ WHERE a.place_id='15820000-0000-4000-8000-000000000001'
+ AND b.place_id='15820000-0000-4000-8000-000000000002';
 UPDATE public.visits SET place_id='15820000-0000-4000-8000-000000000002' WHERE place_id='15820000-0000-4000-8000-000000000001';
 SELECT is((SELECT count(*) FROM public.visits WHERE id::text LIKE '15830000%' AND place_id='15820000-0000-4000-8000-000000000002'),2::bigint,'two real same-day visits retain separate IDs');
 SELECT is((SELECT to_jsonb(r) FROM public.reviews r WHERE id='15840000-0000-4000-8000-000000000001'),(SELECT row FROM prototype_originals WHERE kind='review'),'review remains exactly unchanged');
@@ -161,9 +168,20 @@ DECLARE _next uuid; _seen uuid[]:=ARRAY[]::uuid[]; BEGIN
  END LOOP;
 END $$;
 REVOKE ALL ON FUNCTION private.prototype_resolve(uuid) FROM PUBLIC,anon,authenticated;
+-- Advisory locks alone cannot refresh a repeatable-read snapshot. Change a
+-- shared version row inside the same transaction as each graph mutation.
+-- A stale writer locking this row must retry (SQLSTATE 40001).
+CREATE TABLE private.prototype_graph_version (
+ singleton boolean PRIMARY KEY CHECK (singleton), revision bigint NOT NULL
+);
+REVOKE ALL ON private.prototype_graph_version FROM PUBLIC,anon,authenticated;
+INSERT INTO private.prototype_graph_version VALUES (true,0);
+
 CREATE FUNCTION private.prototype_check_redirect() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN
  PERFORM private.lock_place_identity_v1();
+ UPDATE private.prototype_graph_version SET revision=revision+1 WHERE singleton;
+ IF NOT FOUND THEN RAISE EXCEPTION 'PLACE_IDENTITY_VERSION_MISSING'; END IF;
  IF private.prototype_resolve(NEW.to_id)=NEW.from_id THEN RAISE EXCEPTION 'PLACE_IDENTITY_CYCLE'; END IF;
  RETURN NEW;
 END $$;
@@ -174,6 +192,7 @@ CREATE FUNCTION public.prototype_resolve_group_place(_group uuid,_place uuid) RE
  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE _resolved uuid; BEGIN
  IF auth.uid() IS NULL OR NOT public.has_membership(_group,auth.uid()) THEN RETURN NULL; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.group_places WHERE group_id=_group AND place_id=_place) THEN RETURN NULL; END IF;
  _resolved:=private.prototype_resolve(_place);
  IF NOT EXISTS(SELECT 1 FROM public.group_places WHERE group_id=_group AND place_id=_resolved) THEN RETURN NULL; END IF;
  RETURN _resolved;
@@ -216,11 +235,14 @@ CREATE FUNCTION private.prototype_assert_reference_inventory() RETURNS void
  IF EXISTS(SELECT 1 FROM pg_catalog.pg_constraint c
    JOIN pg_catalog.pg_class t ON t.oid=c.conrelid
    JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
-   WHERE c.contype='f' AND c.confrelid='public.places'::regclass AND n.nspname='public'
+   WHERE c.contype='f' AND n.nspname='public' AND (
+   (c.confrelid='public.group_places'::regclass AND t.relname<>ALL(
+     ARRAY['next_stop_place_proposals','next_stop_date_proposals']))
+   OR (c.confrelid='public.places'::regclass
    AND t.relname<>ALL(ARRAY['visits','group_places','favorites','group_next_place','activity',
     'place_sources','place_data_reports','place_data_signal_confirmations',
     'group_place_practical_info_history','place_external_info_snapshots',
-    'place_improvement_candidates','place_maintenance_events'])) THEN
+    'place_improvement_candidates','place_maintenance_events'])))) THEN
    RAISE EXCEPTION 'PLACE_REFERENCE_INVENTORY_CHANGED';
  END IF;
 END $$;
@@ -230,31 +252,129 @@ CREATE TABLE public.prototype_unseen_reference(place_id uuid REFERENCES public.p
 SELECT throws_ok('SELECT private.prototype_assert_reference_inventory()','P0001','PLACE_REFERENCE_INVENTORY_CHANGED','future unseen place FK blocks merge until reviewed');
 DROP TABLE public.prototype_unseen_reference;
 
+CREATE TABLE public.prototype_unseen_queue(group_id uuid,place_id uuid,
+ FOREIGN KEY(group_id,place_id) REFERENCES public.group_places(group_id,place_id));
+SELECT throws_ok('SELECT private.prototype_assert_reference_inventory()','P0001','PLACE_REFERENCE_INVENTORY_CHANGED','new composite reference also blocks merge');
+DROP TABLE public.prototype_unseen_queue;
+
 CREATE FUNCTION private.prototype_statement_lock() RETURNS trigger
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ BEGIN
- PERFORM private.lock_place_identity_v1(); RETURN NULL;
+ PERFORM private.lock_place_identity_v1();
+ PERFORM 1 FROM private.prototype_graph_version WHERE singleton FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'PLACE_IDENTITY_VERSION_MISSING'; END IF;
+ RETURN NULL;
 END $$;
 REVOKE ALL ON FUNCTION private.prototype_statement_lock() FROM PUBLIC,anon,authenticated;
 DO $$ DECLARE _table text; BEGIN
  FOREACH _table IN ARRAY ARRAY['visits','group_places','favorites','group_next_place','activity',
  'place_sources','place_data_reports','place_data_signal_confirmations',
  'group_place_practical_info_history','place_external_info_snapshots',
- 'place_improvement_candidates','place_maintenance_events'] LOOP
+ 'place_improvement_candidates','place_maintenance_events',
+ 'next_stop_place_proposals','next_stop_date_proposals'] LOOP
   EXECUTE format('CREATE TRIGGER prototype_identity_statement_lock BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH STATEMENT EXECUTE FUNCTION private.prototype_statement_lock()',_table);
   IF _table NOT IN ('visits','group_places') THEN
    EXECUTE format('CREATE TRIGGER prototype_retired_reference BEFORE INSERT OR UPDATE OF place_id ON public.%I FOR EACH ROW EXECUTE FUNCTION private.prototype_reject_retired_write()',_table);
   END IF;
  END LOOP;
 END $$;
-SELECT is((SELECT count(*) FROM pg_catalog.pg_trigger WHERE tgname='prototype_identity_statement_lock'),12::bigint,'all twelve direct reference tables enter common identity lock before row locks');
+SELECT is((SELECT count(*) FROM pg_catalog.pg_trigger WHERE tgname='prototype_identity_statement_lock'),14::bigint,'twelve direct and two composite references enter the identity lock');
 SELECT throws_ok($$INSERT INTO public.place_sources(place_id,provider,provider_place_id,status) VALUES('15820000-0000-4000-8000-000000000001','geoapify','prototype-retired-source','active')$$,'P0001','PLACE_IDENTITY_RETIRED','provider sources cannot resurrect an old identity');
 SELECT throws_ok($$INSERT INTO public.favorites(user_id,group_id,place_id) VALUES('15800000-0000-4000-8000-000000000001','15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001')$$,'P0001','PLACE_IDENTITY_RETIRED','favorites cannot be created on a retired identity');
 SELECT ok(NOT has_function_privilege('authenticated','private.prototype_resolve(uuid)','EXECUTE'),'browser cannot use private resolver to enumerate identity graph');
 SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000002',true);
+-- A is still present for immutable activity. The real member RPC must not
+-- enqueue A again while B already has focus, or change the plan revision.
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.propose_next_stop_place_v2(
+ '15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001')$$,
+ 'P0001','PLACE_IDENTITY_RETIRED','member cannot restore a retired queue entry');
+RESET ROLE;
+SELECT is((SELECT array_agg(place_id) FROM public.next_stop_place_proposals
+ WHERE group_id='15810000-0000-4000-8000-000000000001'),
+ ARRAY['15820000-0000-4000-8000-000000000002'::uuid],'only B remains in the queue');
+SELECT ok(NOT EXISTS(SELECT row FROM prototype_originals WHERE kind='plan'
+ EXCEPT SELECT to_jsonb(p) FROM public.next_stop_plans p),'rejected proposal preserves revision and date');
+SELECT throws_ok($$UPDATE public.next_stop_date_proposals
+ SET place_id='15820000-0000-4000-8000-000000000001'
+ WHERE id='15860000-0000-4000-8000-000000000001'$$,
+ 'P0001','PLACE_IDENTITY_RETIRED','date proposal cannot move back to A');
+
 UPDATE public.memberships SET status='left' WHERE group_id='15810000-0000-4000-8000-000000000001' AND user_id=auth.uid();
 SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000001'),NULL::uuid,'removed membership loses alias access immediately');
 UPDATE public.memberships SET status='active' WHERE group_id='15810000-0000-4000-8000-000000000001' AND user_id=auth.uid();
 SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000099'),NULL::uuid,'unknown place does not become readable through group membership');
+
+-- Exercise the current RPC in this rollback-only fixture. Fail if its
+-- duplicate predicate changes. A real migration must use an explicit body.
+DO $test$
+DECLARE
+ original text := pg_get_functiondef('public.update_visit_v1(uuid,uuid,date,text,uuid[],boolean,jsonb,uuid[],boolean,uuid,numeric,smallint,smallint,smallint,smallint,text)'::regprocedure);
+ anchor text := 'WHERE candidate.id <> _visit_id';
+BEGIN
+ IF cardinality(string_to_array(original,anchor)) <> 2 THEN
+   RAISE EXCEPTION 'Recheck update_visit_v1 duplicate guard';
+ END IF;
+ EXECUTE replace(original,anchor,anchor || $guard$
+      AND NOT EXISTS (
+        SELECT 1 FROM private.prototype_visit_pairs pair
+        JOIN public.visits current_visit ON current_visit.id=_visit_id
+        WHERE ((pair.moved=_visit_id AND pair.retained=candidate.id)
+            OR (pair.retained=_visit_id AND pair.moved=candidate.id))
+          AND (current_visit.visited_on,current_visit.meal_type,current_visit.is_takeaway)
+            = (pair.visited_on,pair.meal_type,pair.takeaway)
+          AND (pair.visited_on,pair.meal_type,pair.takeaway)
+            = (_visited_on,_meal_type,_normalized_takeaway)
+      )$guard$);
+END $test$;
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+SELECT lives_ok($$SELECT public.update_visit_v1('15810000-0000-4000-8000-000000000001',
+ '15830000-0000-4000-8000-000000000001','2026-09-01','fika',
+ ARRAY['15800000-0000-4000-8000-000000000001','15800000-0000-4000-8000-000000000002']::uuid[])$$,
+ 'registrar can correct participants on a preserved pair');
+RESET ROLE;
+SELECT is((SELECT count(*) FROM public.visit_participants WHERE visit_id='15830000-0000-4000-8000-000000000001'),
+ 2::bigint,'participant correction persisted on first visit');
+SELECT is((SELECT count(*) FROM public.visit_participants WHERE visit_id='15830000-0000-4000-8000-000000000002'),
+ 1::bigint,'second visit participation unchanged');
+INSERT INTO public.visits(id,place_id,visited_on,meal_type,created_by) VALUES
+ ('15830000-0000-4000-8000-000000000003','15820000-0000-4000-8000-000000000002','2026-09-02','fika','15800000-0000-4000-8000-000000000001');
+INSERT INTO public.visit_group_links(visit_id,group_id,link_type,linked_by) VALUES
+ ('15830000-0000-4000-8000-000000000003','15810000-0000-4000-8000-000000000001','original','15800000-0000-4000-8000-000000000001');
+INSERT INTO public.visit_participants(visit_id,user_id) VALUES
+ ('15830000-0000-4000-8000-000000000003','15800000-0000-4000-8000-000000000001');
+SET LOCAL ROLE authenticated;
+SELECT throws_ok($$SELECT public.update_visit_v1('15810000-0000-4000-8000-000000000001',
+ '15830000-0000-4000-8000-000000000003','2026-09-01','fika',
+ ARRAY['15800000-0000-4000-8000-000000000001']::uuid[])$$,
+ 'P0001','Det finns redan ett annat besök med samma datum, tillfälle och besökskontext',
+ 'third visit cannot create a new collision');
+SELECT throws_ok($$SELECT public.update_visit_v1('15810000-0000-4000-8000-000000000001',
+ '15830000-0000-4000-8000-000000000002','2026-09-02','fika',
+ ARRAY['15800000-0000-4000-8000-000000000001']::uuid[])$$,
+ 'P0001','Det finns redan ett annat besök med samma datum, tillfälle och besökskontext',
+ 'even a retained visit cannot move into a new collision');
+RESET ROLE;
+
+-- End of the two-session fixture.
+-- A group that has only ever used B cannot use its access to B to
+-- confirm a guessed foreign alias. Keep the fixture isolated.
+
+INSERT INTO auth.users(id,email,raw_user_meta_data)
+ VALUES ('15800000-0000-4000-8000-000000000003','only-b@example.invalid','{}');
+INSERT INTO public.groups(id,name,created_by)
+ VALUES ('15810000-0000-4000-8000-000000000003','Only B','15800000-0000-4000-8000-000000000003');
+INSERT INTO public.memberships(group_id,user_id,role,status)
+ VALUES ('15810000-0000-4000-8000-000000000003','15800000-0000-4000-8000-000000000003','owner','active');
+INSERT INTO public.group_places(group_id,place_id,added_by)
+ VALUES ('15810000-0000-4000-8000-000000000003','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000003');
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000003',true);
+SET LOCAL ROLE authenticated;
+SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-000000000003',
+ '15820000-0000-4000-8000-000000000002'),'15820000-0000-4000-8000-000000000002'::uuid,'B is visible to its group');
+SELECT is(public.prototype_resolve_group_place('15810000-0000-4000-8000-000000000003',
+ '15820000-0000-4000-8000-000000000001'),NULL::uuid,'B-only group cannot discover foreign A');
+RESET ROLE;
 
 INSERT INTO public.places(id,name,category,added_by) VALUES('15820000-0000-4000-8000-000000000003','Third canonical','café','15800000-0000-4000-8000-000000000001');
 INSERT INTO public.group_places(group_id,place_id,added_by) VALUES('15810000-0000-4000-8000-000000000001','15820000-0000-4000-8000-000000000003','15800000-0000-4000-8000-000000000001');

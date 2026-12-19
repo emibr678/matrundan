@@ -68,7 +68,8 @@ import {
   getVisitPhotos,
   liveDeleteVisitPhoto,
   liveSaveVisitPhoto,
-  prepareVisitPhoto,
+  type PreparedVisitPhoto,
+  photoKey,
   representativeVisitPhoto,
 } from "./visit-photo";
 
@@ -164,35 +165,36 @@ function normalizeDemoState(input: AppState): AppState {
   const places = input.places.map(normalizePlace);
   const visits = input.visits.map((visit) => {
     const scored = visitHasScore(visit);
-    const fallbackReview: VisibleReview | null = scored
-      ? {
-          id: `demo-review-${visit.id}-${visit.createdBy}`,
-          userId: visit.createdBy,
-          overall: visit.overall,
-          taste: visit.taste ?? null,
-          value: visit.value ?? null,
-          service: visit.service ?? null,
-          atmosphere: visit.atmosphere ?? null,
-          reviewModel: null,
-          comment: visit.comment ?? null,
-          ratingVisible: true,
-          commentVisible: true,
-        }
-      : visit.comment?.trim()
+    const fallbackReview: VisibleReview | null =
+      scored && visit.overall > 0
         ? {
             id: `demo-review-${visit.id}-${visit.createdBy}`,
             userId: visit.createdBy,
-            overall: null,
-            taste: null,
-            value: null,
-            service: null,
-            atmosphere: null,
+            overall: visit.overall,
+            taste: visit.taste ?? null,
+            value: visit.value ?? null,
+            service: visit.service ?? null,
+            atmosphere: visit.atmosphere ?? null,
             reviewModel: null,
-            comment: visit.comment,
-            ratingVisible: false,
+            comment: visit.comment ?? null,
+            ratingVisible: true,
             commentVisible: true,
           }
-        : null;
+        : visit.comment?.trim()
+          ? {
+              id: `demo-review-${visit.id}-${visit.createdBy}`,
+              userId: visit.createdBy,
+              overall: null,
+              taste: null,
+              value: null,
+              service: null,
+              atmosphere: null,
+              reviewModel: null,
+              comment: visit.comment,
+              ratingVisible: false,
+              commentVisible: true,
+            }
+          : null;
     const reviews: VisibleReview[] =
       visit.visibleReviews && visit.visibleReviews.length > 0
         ? visit.visibleReviews
@@ -233,12 +235,22 @@ interface StoreContextValue {
     providerPlaceId: string;
     place: Omit<Place, "id" | "addedAt">;
     raw: unknown;
+    canonicalPlaceId?: string;
+    choice?: "auto" | "link" | "separate";
+    decisions?: import("./place-discovery").CandidateDecision[];
+    providerVersion?: string;
+    identityPlaceId?: string;
   }) => Promise<Place>;
   toggleFavorite: (placeId: string) => Promise<void>;
   addVisit: (visit: VisitMutationInput) => Promise<Visit>;
   updateVisit: (visitId: string, input: VisitEditMutationInput) => Promise<void>;
-  saveVisitPhoto: (visitId: string, file: File, visitSnapshot?: Visit) => Promise<void>;
-  deleteVisitPhoto: (visitId: string, uploadedBy?: string) => Promise<void>;
+  saveVisitPhoto: (
+    visitId: string,
+    prepared: PreparedVisitPhoto,
+    visitSnapshot: Visit,
+    replace?: string,
+  ) => Promise<string>;
+  deleteVisitPhoto: (visitId: string, revision: string) => Promise<void>;
   deleteVisit: (visitId: string) => Promise<void>;
   setNext: (placeId: string | null) => Promise<void>;
   archiveGroup: () => Promise<void>;
@@ -424,7 +436,17 @@ export function StoreProvider({
         return place;
       },
 
-      addProviderPlace: async ({ provider, providerPlaceId, place, raw }) => {
+      addProviderPlace: async ({
+        provider,
+        providerPlaceId,
+        place,
+        raw,
+        canonicalPlaceId,
+        choice,
+        decisions,
+        providerVersion,
+        identityPlaceId,
+      }) => {
         if (mode !== "live") {
           throw new Error("Extern platssök är bara tillgänglig i live-läge (inloggad).");
         }
@@ -449,6 +471,11 @@ export function StoreProvider({
             notes: normalizedPlace.notes,
             photo: normalizedPlace.photo,
             raw,
+            canonicalPlaceId,
+            choice,
+            decisions,
+            providerVersion,
+            identityPlaceId,
           }),
         );
         return {
@@ -528,9 +555,6 @@ export function StoreProvider({
             reviewModel ? "Sätt alla relevanta betyg." : "Välj typ av upplevelse först.",
           );
         }
-        if (scored && !hasNewDimensions && !visitInput.overall && visitInput.comment?.trim()) {
-          throw new Error("Sätt alla relevanta betyg innan kommentaren sparas med omdömet.");
-        }
 
         const derivedOverall = reviewModel
           ? deriveReviewOverall(reviewModel, {
@@ -542,18 +566,18 @@ export function StoreProvider({
           : null;
         const legacyReview = scored && !hasNewDimensions && visitInput.overall > 0;
         const review: VisibleReview | null =
-          hasNewDimensions || legacyReview || (!scored && Boolean(visitInput.comment?.trim()))
+          hasNewDimensions || legacyReview || Boolean(visitInput.comment?.trim())
             ? {
                 id: `demo-review-${timestamp}`,
                 userId: state.currentUserId,
-                overall: scored ? (derivedOverall ?? visitInput.overall) : null,
+                overall: derivedOverall ?? (legacyReview ? visitInput.overall : null),
                 taste: scored ? (visitInput.taste ?? null) : null,
                 value: scored ? (visitInput.value ?? null) : null,
                 service: scored ? (visitInput.service ?? null) : null,
                 atmosphere: scored && reviewModel ? (visitInput.atmosphere ?? null) : null,
                 reviewModel,
                 comment: visitInput.comment ?? null,
-                ratingVisible: scored,
+                ratingVisible: hasNewDimensions || legacyReview,
                 commentVisible: true,
               }
             : null;
@@ -778,7 +802,7 @@ export function StoreProvider({
         });
       },
 
-      saveVisitPhoto: async (visitId, file, visitSnapshot) => {
+      saveVisitPhoto: async (visitId, prepared, visitSnapshot, replace) => {
         const visit = visitSnapshot ?? state.visits.find((item) => item.id === visitId);
         if (!visit) throw new Error("Besöket finns inte.");
         const role = state.members.find((member) => member.id === state.currentUserId)?.role;
@@ -792,20 +816,41 @@ export function StoreProvider({
         ) {
           throw new Error("Endast faktiska deltagare kan lägga till eller byta sin bild.");
         }
-        const prepared = await prepareVisitPhoto(file);
+
         if (mode === "live") {
-          await runLive((groupId) => liveSaveVisitPhoto(groupId, visitId, prepared));
-          return;
+          if (activeGroupIdRef.current !== state.group.id) throw new Error("Du har bytt grupp.");
+          const revision = await liveSaveVisitPhoto(state.group.id, visitId, prepared, replace);
+          try {
+            await onLiveMutationRef.current?.();
+          } catch {
+            console.warn("Bilden sparades. Ladda om besöket.");
+          }
+          return revision;
         }
         assertDemoWritable(state, demoReadOnly);
         const url = await blobToDataUrl(prepared.blob);
-        setState((current) => applyPreparedVisitPhotoToDemoState(current, visitId, prepared, url));
+        const revision = crypto.randomUUID();
+        setState((current) =>
+          applyPreparedVisitPhotoToDemoState(
+            current,
+            visitId,
+            prepared,
+            url,
+            undefined,
+            replace,
+            revision,
+          ),
+        );
+        return revision;
       },
 
-      deleteVisitPhoto: async (visitId, uploadedBy) => {
+      deleteVisitPhoto: async (visitId, revision) => {
         const visit = state.visits.find((item) => item.id === visitId);
         if (!visit) throw new Error("Besöket finns inte.");
-        const targetUploadedBy = uploadedBy ?? state.currentUserId;
+        const targetUploadedBy = getVisitPhotos(visit).find(
+          (p) => photoKey(p) === revision,
+        )?.uploadedBy;
+        if (!targetUploadedBy) throw new Error("Bilden finns inte längre.");
         const role = state.members.find((member) => member.id === state.currentUserId)?.role;
         if (
           !canDeleteVisitPhoto(
@@ -819,7 +864,8 @@ export function StoreProvider({
           throw new Error("Du saknar behörighet att ta bort den här bilden.");
         }
         if (mode === "live") {
-          await runLive((groupId) => liveDeleteVisitPhoto(groupId, visitId, targetUploadedBy));
+          if (activeGroupIdRef.current !== state.group.id) throw new Error("Du har bytt grupp.");
+          await runLive((groupId) => liveDeleteVisitPhoto(groupId, visitId, revision));
           return;
         }
         assertDemoWritable(state, demoReadOnly);
@@ -841,7 +887,7 @@ export function StoreProvider({
             throw new Error("Du saknar behörighet att ta bort den här bilden.");
           }
           const photos = getVisitPhotos(currentVisit).filter(
-            (photo) => photo.uploadedBy !== targetUploadedBy,
+            (photo) => photoKey(photo) !== revision,
           );
           const photo = representativeVisitPhoto({ photos, photo: null });
           return {
@@ -1091,7 +1137,7 @@ export function StoreProvider({
             const scored = visitHasScore(visit);
             const reviews = (visit.visibleReviews ?? []).map((review) => {
               if (review.id !== reviewId || review.userId !== current.currentUserId) return review;
-              if (!scored) {
+              if (!scored || (review.overall == null && !review.reviewModel)) {
                 return {
                   ...review,
                   comment: input.comment ?? null,

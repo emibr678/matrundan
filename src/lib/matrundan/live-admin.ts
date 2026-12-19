@@ -339,12 +339,16 @@ export async function replaceGroupSearchSettings(
   groupId: string,
   areas: VerifiedSearchArea[],
   defaultRadiusKm: SearchRadiusKm,
+  expectedIds: string[],
+  expectedRadius: SearchRadiusKm,
 ): Promise<void> {
   const { error } = await supabase.rpc(
-    "replace_group_search_settings" as never,
+    "replace_group_search_settings_checked" as never,
     {
       _group_id: groupId,
       _areas: areas.map(searchAreaPayload),
+      _expected_ids: expectedIds,
+      _expected_radius: expectedRadius,
       _default_radius_km: defaultRadiusKm,
     } as never,
   );

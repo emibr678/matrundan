@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HomeAttentionCard } from "@/components/matrundan/HomeAttentionCard";
+import { formatRecentDate } from "@/lib/matrundan/recent-visits";
 import { formatDate } from "@/lib/matrundan/store";
 
 export interface PendingVisitReviewItem {
@@ -19,7 +20,13 @@ export interface PendingVisitReviewItem {
   visitDate: string;
 }
 
-export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewItem[] }) {
+export function PendingVisitReviewCard({
+  visits,
+  compact = false,
+}: {
+  visits: PendingVisitReviewItem[];
+  compact?: boolean;
+}) {
   const [open, setOpen] = React.useState(false);
   const firstVisit = visits[0];
 
@@ -29,11 +36,47 @@ export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewI
     visits.length === 1
       ? "Du har ett besök att tycka till om"
       : `Du har ${visits.length} besök att tycka till om`;
+  const displayDate = compact ? formatRecentDate : formatDate;
   const summary =
     visits.length === 1
-      ? `${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`
-      : `Senast: ${firstVisit.placeName} · ${formatDate(firstVisit.visitDate)}`;
+      ? `${firstVisit.placeName} · ${displayDate(firstVisit.visitDate)}`
+      : `Senast: ${firstVisit.placeName} · ${displayDate(firstVisit.visitDate)}`;
 
+  function renderCompact() {
+    const content = (
+      <>
+        <MessageCircle className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">{title}</span>
+          <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {summary}
+          </span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </>
+    );
+    const style =
+      "flex w-full items-center gap-2 rounded-xl bg-card/70 px-3 py-2.5 text-left hover:bg-card focus-visible:ring-2 focus-visible:ring-ring";
+    return visits.length === 1 ? (
+      <Link
+        className={style}
+        to="/besok"
+        search={{ visit: firstVisit.visitId, from: "home" }}
+        aria-label={`Öppna ${firstVisit.placeName} och lämna omdöme`}
+      >
+        {content}
+      </Link>
+    ) : (
+      <button
+        className={style}
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Välj besök att lämna omdöme på"
+      >
+        {content}
+      </button>
+    );
+  }
   const actions =
     visits.length === 1 ? (
       <Button asChild size="sm">
@@ -60,12 +103,16 @@ export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewI
 
   return (
     <>
-      <HomeAttentionCard
-        icon={MessageCircle}
-        title={title}
-        description={<span className="block truncate">{summary}</span>}
-        actions={actions}
-      />
+      {compact ? (
+        renderCompact()
+      ) : (
+        <HomeAttentionCard
+          icon={MessageCircle}
+          title={title}
+          description={<span className="block truncate">{summary}</span>}
+          actions={actions}
+        />
+      )}
 
       {visits.length > 1 ? (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -89,7 +136,7 @@ export function PendingVisitReviewCard({ visits }: { visits: PendingVisitReviewI
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{visit.placeName}</span>
                     <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {formatDate(visit.visitDate)}
+                      {displayDate(visit.visitDate)}
                     </span>
                   </span>
                   <ChevronRight

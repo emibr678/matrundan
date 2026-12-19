@@ -355,7 +355,7 @@ export function NextStopCard({
         <NextStopHeading showShuffle={false} queuedCount={otherProposals.length} />
         <Card className="overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
           <FocusedPlaceHero item={focusedItem} />
-          <div className="border-t border-border/60 p-4">
+          <div className="border-t border-border/60 p-3">
             <h2 className="font-display text-xl font-semibold">Blev det av?</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {formatNextStopDate(plannedDate, null)} var dagen ni hade tänkt gå hit.
@@ -387,42 +387,43 @@ export function NextStopCard({
   }
 
   if (!focusedItem) {
-    const hasPlaces = activePlaces.length > 0;
+    if (activePlaces.length > 0) {
+      return (
+        <section>
+          <NextStopHeading
+            showShuffle={canInteract && proposals.length < 5}
+            busy={busy}
+            onShuffle={() => void randomProposal()}
+          />
+          <Link
+            to="/matstallen"
+            className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary shadow-sm hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {canWrite ? "Föreslå ett ställe" : "Visa matställen"}
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </section>
+      );
+    }
     return (
       <section>
-        <NextStopHeading
-          showShuffle={hasPlaces && canInteract && proposals.length < 5}
-          busy={busy}
-          onShuffle={() => void randomProposal()}
-        />
+        <NextStopHeading showShuffle={false} />
         <Card className="rounded-3xl border-dashed border-border bg-card p-6 text-center shadow-sm">
-          <div className="text-5xl" aria-hidden="true">
-            {hasPlaces ? "🎯" : "🍽️"}
-          </div>
-          <h2 className="mt-3 font-display text-xl">
-            {hasPlaces ? "Vart går rundan härnäst?" : "Börja med ett ställe"}
+          <h2 className="font-display text-xl">
+            {canWrite ? "Börja med ett ställe" : "Inga matställen ännu"}
           </h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {hasPlaces
-              ? "Föreslå ett ställe. Det första blir nästa stopp och fler idéer läggs på tur."
-              : canWrite
-                ? "Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa stopp."
-                : "Gruppen har inte lagt till några ställen ännu."}
-          </p>
-          {hasPlaces || canWrite ? (
-            <div className="mt-4 flex justify-center">
-              {hasPlaces ? (
-                <Button asChild>
-                  <Link to="/matstallen">Föreslå ett ställe</Link>
-                </Button>
-              ) : (
-                <Button asChild>
-                  <Link to="/matstallen" search={{ add: "place" }}>
-                    Lägg till första stället
-                  </Link>
-                </Button>
-              )}
-            </div>
+          {canWrite ? (
+            <>
+              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+                Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa
+                stopp.
+              </p>
+              <Button asChild className="mt-4">
+                <Link to="/matstallen" search={{ add: "place" }}>
+                  Lägg till första stället
+                </Link>
+              </Button>
+            </>
           ) : null}
         </Card>
       </section>
@@ -464,7 +465,7 @@ export function NextStopCard({
                 inert={!active}
               >
                 {selected ? (
-                  <Card className="h-full min-h-[18rem] overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
+                  <Card className="h-full min-h-[16rem] overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
                     <div className="relative">
                       <FocusedPlaceHero item={focusedItem} />
                       {showFocusedActions ? (
@@ -491,11 +492,11 @@ export function NextStopCard({
                     />
 
                     {canWrite ? (
-                      <div className="border-t border-border/60 p-4">
+                      <div className="border-t border-border/60 p-3">
                         <Button
                           type="button"
                           onClick={() => onRegisterVisit(focusedItem.place.id)}
-                          className="h-12 w-full text-base"
+                          className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
                           size="lg"
                         >
                           <Check className="h-4 w-4" /> Registrera besök
@@ -519,21 +520,6 @@ export function NextStopCard({
             );
           })}
         </div>
-
-        {activeCarouselIndex > 0 ? (
-          <CarouselArrow
-            direction="previous"
-            placeName={carouselItems[activeCarouselIndex - 1]?.place.name}
-            onClick={() => changeCarouselIndex(activeCarouselIndex - 1)}
-          />
-        ) : null}
-        {activeCarouselIndex < carouselItems.length - 1 ? (
-          <CarouselArrow
-            direction="next"
-            placeName={carouselItems[activeCarouselIndex + 1]?.place.name}
-            onClick={() => changeCarouselIndex(activeCarouselIndex + 1)}
-          />
-        ) : null}
 
         {carouselItems.length > 1 ? (
           <NextStopCarouselControls
@@ -647,19 +633,17 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
     <div
       data-next-stop-proposal="selected"
       data-next-stop-place-id={item.place.id}
-      className="bg-gradient-to-br from-primary/85 to-primary px-5 py-4 text-primary-foreground"
+      className="bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
     >
       <div className="pr-9">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="rounded-full bg-primary-foreground/15 px-2 py-1 font-medium">
-            Nästa stopp
-          </span>
-          <span className="opacity-80">{CATEGORY_LABEL[item.place.category]}</span>
+        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
+          <span className="sr-only">Nästa stopp</span>
+          <span>{CATEGORY_LABEL[item.place.category]}</span>
         </div>
         <Link
           to="/matstallen/$placeId"
           params={{ placeId: item.place.id }}
-          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/40"
+          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
           aria-label={`Öppna ${item.place.name}`}
         >
           <div className="pt-0.5 text-[2.75rem] leading-none" aria-hidden="true">
@@ -672,7 +656,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
               </h2>
               <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
             </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm opacity-90">
+            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {item.place.address}, {item.place.city}
@@ -680,9 +664,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
             </div>
           </div>
         </Link>
-        <div className="mt-2 pl-[3.5rem] text-xs opacity-85">
-          {proposerLabel(item.proposal, state)}
-        </div>
+        <div className="mt-2 pl-[3.5rem] text-xs">{proposerLabel(item.proposal, state)}</div>
       </div>
     </div>
   );
@@ -744,7 +726,9 @@ function DayRow({
       >
         <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
         <span className="min-w-0 flex-1 text-sm text-muted-foreground">Ingen dag vald</span>
-        <span className="text-sm font-medium text-primary">Välj dag</span>
+        <span className="text-sm font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
+          Välj dag
+        </span>
       </button>
     );
   }
@@ -763,7 +747,7 @@ function DayRow({
           {formatNextStopDate(plannedDate, null)}
         </span>
         <span
-          className={`mt-0.5 block text-xs ${own.answered ? "text-muted-foreground" : "font-medium text-primary"}`}
+          className={`mt-0.5 block text-xs ${own.answered ? "text-muted-foreground" : "font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"}`}
         >
           {own.text}
         </span>
@@ -798,12 +782,12 @@ function AlternativeProposalCard({
     <Card
       data-next-stop-proposal="alternative"
       data-next-stop-place-id={item.place.id}
-      className="flex h-full min-h-[18rem] flex-col overflow-hidden rounded-3xl border-primary/15 bg-card p-0 shadow-sm"
+      className="flex h-full min-h-[16rem] flex-col overflow-hidden rounded-3xl border-primary/15 bg-card p-0 shadow-sm"
     >
-      <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-5 py-4">
+      <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-4 py-3">
         <div className="pr-9">
-          <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-primary">
+          <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
               På tur
             </span>
             <span className="text-muted-foreground">{CATEGORY_LABEL[item.place.category]}</span>
@@ -858,18 +842,17 @@ function AlternativeProposalCard({
           <CornerDownRight className="h-4 w-4" />
         </span>
         <span className="min-w-0">
-          <span className="block text-sm font-medium">Efter {previousPlaceName}</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
-            {item.place.name} står näst på tur.
+          <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+            Efter {previousPlaceName}
           </span>
         </span>
       </div>
 
       {canInteract ? (
-        <div className="border-t border-border/60 p-4">
+        <div className="border-t border-border/60 p-3">
           <Button
             type="button"
-            className="h-12 w-full text-base"
+            className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
             size="lg"
             onClick={onSwitch}
             disabled={busy !== null}
@@ -895,10 +878,7 @@ function CarouselArrow({
   return (
     <button
       type="button"
-      className={[
-        "absolute top-[7.25rem] z-10 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-border/60 bg-background/65 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        previous ? "left-2" : "right-2",
-      ].join(" ")}
+      className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
       aria-label={
         previous
           ? `Föregående ställe${placeName ? `: ${placeName}` : ""}`
@@ -925,7 +905,16 @@ function NextStopCarouselControls({
   onSelect: (index: number) => void;
 }) {
   return (
-    <div className="mt-2 flex min-h-9 items-center justify-center gap-2.5">
+    <div className="flex items-center justify-center gap-1">
+      <div className="size-11">
+        {activeIndex > 0 && (
+          <CarouselArrow
+            direction="previous"
+            placeName={items[activeIndex - 1]?.place.name}
+            onClick={() => onSelect(activeIndex - 1)}
+          />
+        )}
+      </div>
       <div className="flex items-center" aria-label="Välj mellan nästa stopp och ställen på tur">
         {items.map((item, index) => {
           const active = index === activeIndex;
@@ -937,7 +926,7 @@ function NextStopCarouselControls({
             <button
               key={item.proposal.id}
               type="button"
-              className="grid h-8 w-7 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid h-11 w-8 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={label}
               aria-current={active ? "true" : undefined}
               onClick={() => onSelect(index)}
@@ -953,11 +942,16 @@ function NextStopCarouselControls({
           );
         })}
       </div>
-      <span
-        data-testid="next-stop-carousel-position"
-        className="text-[11px] tabular-nums text-muted-foreground"
-        aria-live="polite"
-      >
+      <div className="size-11">
+        {activeIndex < items.length - 1 && (
+          <CarouselArrow
+            direction="next"
+            placeName={items[activeIndex + 1]?.place.name}
+            onClick={() => onSelect(activeIndex + 1)}
+          />
+        )}
+      </div>
+      <span data-testid="next-stop-carousel-position" className="sr-only" aria-live="polite">
         {activeIndex + 1} av {items.length}
       </span>
     </div>

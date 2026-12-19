@@ -93,6 +93,11 @@ identiteten hanteras uttryckligt och inte antas utifrån namn.
 ### Omdömen beskriver upplevelsen i rätt sammanhang
 
 Ett omdöme hör till en faktisk deltagares erfarenhet av ett verkligt besök.
+Besöket kan sparas direkt, även utan typ av upplevelse. Kommentar och bild är
+frivilliga och kräver inget betyg. Den som börjar betygsätta fyller i alla
+tillämpliga aspekter eller rensar betygen. En deltagare som väntar med betyget
+kan komplettera senare, även om personen själv registrerade besöket. Den egna
+kommentaren och dess synlighet i varje grupp bevaras då.
 
 **Typ av upplevelse** beskriver matstället i gruppens kontext och hjälper
 omdömet att tolkas i rätt sammanhang:
@@ -121,13 +126,17 @@ huvudsyfte.
 
 ### Hem — gruppens nuläge och nästa steg
 
-**Hem** svarar främst på: _Vad har gruppen på gång just nu?_
+**Hem** svarar främst på: _Vad har gruppen på gång och var har vi varit på sistone?_
 
 Ytan sammanfattar det som är mest relevant i den aktiva gruppen, framför allt:
 
 - Nästa stopp och sådant som står på tur;
-- hur gruppens samling faktiskt används;
-- senaste gemensamma besök och annan aktuell orientering.
+- gruppens senaste besök med det senaste i fokus och en väg till hela historiken;
+- aktuella inbjudningar och påminnelser när de behövs.
+
+Även besök utan bild, kommentar eller betyg får ta plats. Bara innehåll
+som är synligt i den aktiva gruppen visas. När nästa stopp saknas är vägen
+till ett nytt förslag kompakt så att besöken syns direkt.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.
@@ -145,6 +154,43 @@ Här hör bland annat hemma:
 - relevanta filter;
 - gruppens Topplista;
 - platsdetalj och gruppspecifika uppgifter om stället.
+
+Vid en konkret sökning söker Matrundan samtidigt i kartan och bland relevanta
+Matrundan-ställen. På mobil prioriteras en sammanhållen sökyta med förslag direkt
+under sökfältet medan användaren skriver; sökområden sammanfattas kompakt och
+lista/karta tar över när sökfältet lämnas. Den fokuserade sökningen erbjuder också
+**Lägg till ett ställe som saknas**. Tillbaka från formuläret bevarar sökningen.
+Befintliga ställen visas under **Finns i Matrundan** med neutral
+platsidentitet. Ett tidigare besök krävs inte. När kartträffen säkert motsvarar
+ett befintligt ställe presenteras en rad; osäkra träffar hålls isär.
+
+Användaren väljer ett verkligt matställe. Jämförelsen **Är det samma ställe?** visas
+först vid osäkerhet. Vanliga medlemmar kan återanvända stället utan att ändra dess
+kartkoppling. Ägare/admin kan samtidigt bekräfta kartträffen om servern verifierar
+en enda stark kandidat utan konkurrent. Plats-ID och historik bevaras; andra
+gruppers privata uppgifter följer inte med.
+
+Ett specifikt exakt eller nära exakt namn kan hitta ett befintligt ställe inom
+50 km från ett punktval även när den valda radien är snävare. Adress och ort visas
+alltid. Generiska sökningar respekterar valda områden och tom sökning öppnar ingen
+global katalog. Listan visar 20 handlingsbara träffar åt gången med **Visa fler**,
+medan kartan kan visa ett större underlag från samma sökning. Synliga listträffar
+med koordinater ingår i kartunderlaget när samma synlighetsfilter gäller, även
+efter **Visa fler**. För katalogfilter och bläddring kan kartan läsa det svenska
+indexet oberoende av listans sidor. Punktval använder radie, verifierade områden
+hela sin gräns. Zoom ändrar detaljnivån inom sökningen. När hela underlaget är
+för stort för en hämtning visar kartan att användaren behöver zooma in. Vid fel
+behålls tillgängliga resultat och möjlighet till omförsök. En tydlig specifik
+namnsökning utan stark primärträff kan visa några relevanta ställen strax utanför
+ett valt punktområde i en separat sektion. Mindre stavfel får ge namnförslag,
+men aldrig automatiskt koppla ihop två verkliga ställen.
+
+En verifierad adress i manuell fallback får en sista kartkontroll
+nära den valda positionen. Kartfel eller utebliven träff blockerar inte fallbacken.
+
+På kartan väljer ett punkttryck stället och visar dess bottenkort. Tillägg eller
+granskning öppnas först genom kortets uttryckliga knapp. Ingen punkt är vald innan
+användaren väljer den.
 
 Topplistan är ett stöd för återupptäckt och val utifrån gruppens faktiska
 erfarenheter, inte ett offentligt eller globalt Matrundan-betyg.
@@ -169,12 +215,16 @@ och gemenskap utan att konkurrera med matresan.
 
 Efterhandsdelning utgår från besöksdetaljens handling **Lägg till besöket i en
 annan grupp**. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
-flera mål kan väljas; **Dela min kommentar** och **Dela min bild** är gemensamma
-val för handlingen och förvalda när eget innehåll finns. Tidigare besök som
+flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
+eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
+Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
+de valda grupperna. Ett nytt foto ärver aldrig en annan bilds delning. Tidigare besök som
 erbjuds när ett ställe läggs till börjar däremot ovalda.
 
-Vid nyregistrering med fler grupper valda visas en bekräftelse med aktuella
-gruppnamn och valt eget innehåll innan någon skrivning. **Ändra grupper** återgår
+Vid nyregistrering sparas besöket som standard endast i aktuell grupp. Andra
+behöriga grupper visas som möjliga mål men börjar ovalda, även där stället redan
+finns. Om användaren aktivt väljer fler grupper visas en bekräftelse med aktuella
+gruppnamn och valt eget innehåll innan någon skrivning. **Tillbaka** återgår
 till det bevarade utkastet. Utan extra grupper sparas besöket direkt.
 
 En befintlig besökslänk kan kompletteras med deltagarens eget innehåll. Den
@@ -192,7 +242,10 @@ Gruppspecifika handlingar lämnas därför vidare till en riktig grupp när det
 behövs.
 
 Min matresa hjälper användaren att gå från utspridd historik till personlig
-orientering och återupptäckt över sina grupper. Ytan kan användas även när
+orientering och återupptäckt över sina **aktiva grupper**. Arkiverade grupper är
+fortfarande läsbara var för sig men bidrar inte till Min matresas översikt,
+topplista, besökshistorik, favoriter eller personstatistik. Återaktivering
+återför historiken och samma kanoniska besök räknas högst en gång. Ytan kan användas även när
 användaren bara har en läsbar grupp; värdet blir tydligare när flera grupper
 bidrar.
 
@@ -255,7 +308,12 @@ personen uttryckligen delar den. Ägarskap flyttas inte och andra deltagares
 innehåll följer inte med automatiskt.
 
 Gruppspecifika saker som favoriter, nästa stopp, reaktioner, anteckningar och
-platsmetadata förblir gruppspecifika.
+platsmetadata förblir gruppspecifika. Samma ställe får ha olika Typ av upplevelse
+i olika grupper. När ett besök läggs till i fler grupper kan den aktiva gruppens
+typer föreslås för mål som saknar klassificering. Användaren måste uttryckligen
+bekräfta dialogens synliga val med sparhandlingen. Ett befintligt förslag är aktivt
+som standard och kan väljas bort; befintliga typer i målgruppen lämnas alltid
+orörda. Att avstå hindrar inte delningen och historiska omdömen ändras inte.
 
 ## Sökning, geografi och platsdata
 
@@ -264,10 +322,21 @@ egen katalogprodukt.
 
 **Sparade sökområden** är förvalda sökcentrum. De är aldrig geografiska
 begränsningar och inget område är primärt framför de andra. Alla sparade områden
-är valda när sökningen öppnas.
+är valda när sökningen öppnas. När gruppen saknar sökområde kan en medlem
+uttryckligen spara ett valt område för alla direkt i sökningen. För en punkt
+sparas även radien. Övriga val och senare radieändringar är tillfälliga.
+Ägare och administratörer hanterar befintliga förval i gruppinställningarna.
 
 Externa källor som Geoapify och OpenStreetMap hjälper platsidentifiering och
 datakvalitet, men deras tekniska modell ska inte bli användarens produktmodell.
+
+En maträttssökning kombinerar uttryckliga träffar med ett fåtal starka, riktade
+samband, exempelvis Pasta och italienska restauranger, i en gemensam lista.
+Uttryckliga träffar prioriteras före sannolika kandidater, därefter geografisk
+närhet. Användaren ska inte behöva välja en separat breddningsstrategi.
+Sannolik sökrelevans är aldrig en verifierad uppgift om menyn och får inte
+automatiskt bli sparad klassificering. Svaga associationer och renodlade
+vegetariska/veganska profiler breddas inte genom antaganden.
 
 ## Produktguidning
 

@@ -3,6 +3,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
+import { cloudflarePreviewMapGuard } from "./scripts/cloudflare-preview-map-guard.ts";
 
 const isCloudflareBuild = process.env.MATRUNDAN_CLOUDFLARE_BUILD === "1";
 
@@ -22,8 +23,12 @@ export default defineConfig(({ command }) => ({
     "import.meta.env.VITE_MATRUNDAN_RELEASE_SHA": JSON.stringify(releaseSha),
     "import.meta.env.VITE_MATRUNDAN_ENVIRONMENT": JSON.stringify(appEnvironment),
     "import.meta.env.VITE_MATRUNDAN_DEPLOYED_AT": JSON.stringify(deployedAt),
+    "import.meta.env.VITE_MATRUNDAN_OSM_PRODUCTION_ENABLED": JSON.stringify(
+      appEnvironment === "prod" && process.env.OSM_PROD_APP_ENABLED === "true" ? "true" : "false",
+    ),
   },
   plugins: [
+    cloudflarePreviewMapGuard(),
     tailwindcss(),
     tanstackStart({
       server: {

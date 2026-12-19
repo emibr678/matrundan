@@ -93,6 +93,27 @@ Lista endast kontroller som faktiskt har körts och deras resultat.
 - CI-runner: hosted / self-hosted / ej relevant
 - Ej verifierat eller kvarvarande begränsning:
 
+## Utförare och godkännanden
+
+Självrapporterat av agenten; se `docs/development-workflow.md`. GitHubs
+autentiserade identitet (PR-öppnare, `merged_by`, workflow-`actor`) är ett separat
+lager och skiljer inte mellan människa och agent. Skriv `ej tillämpligt` eller
+`återstår` för steg som inte är gjorda.
+
+- Implementation: utförd av … · godkänd av …
+- Verifiering: utförd av … mot head … (återanvänd från … / ny)
+- Granskning: utförd av … mot head …
+- Merge: utförd av … · godkänd av … (chatt / GitHub)
+- Databasdriftsättning: utförd av … · godkänd av … (chatt / GitHub)
+- Publicering: utförd av … · godkänd av … (chatt / GitHub)
+
+Utförare: människa, `ChatGPT`, `Codex`, `Claude Code`, `Lovable` eller workflow.
+
+Raderna inför inga nya godkännandegrindar. Verifiering och granskning är normalt
+agentägt arbete utan separat användargodkännande. **Godkänd av** fylls bara i för
+de steg där en befintlig grind redan kräver det (implementation, merge,
+databasdriftsättning, publicering), med var godkännandet gavs.
+
 ## Leveransstatus
 
 - Branch:

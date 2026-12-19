@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { rpcClient } from "./rpc-client";
+import type { Occasion } from "./types";
 
 const visibleParticipantSchema = z.object({
   id: z.string().min(1),
@@ -13,17 +14,25 @@ const visibleParticipantSchema = z.object({
   status: z.enum(["active", "left"]),
 });
 
+const choice = z.object({
+  revision: z.string().uuid(),
+  deliveryToken: z.string().uuid(),
+  shared: z.boolean(),
+});
+export type PhotoChoice = z.infer<typeof choice>;
 const visitShareTargetSchema = z.object({
   groupId: z.string().min(1),
   name: z.string(),
   emoji: z.string(),
   alreadyLinked: z.boolean(),
   placeExistsInGroup: z.boolean(),
+  hasExperienceClassification: z.boolean().default(true),
   externalParticipantCount: z.number().int().nonnegative(),
   visibleParticipants: z.array(visibleParticipantSchema),
   relevantReviewCount: z.number().int().nonnegative(),
   ownHasComment: z.boolean(),
   ownHasPhoto: z.boolean(),
+  ownPhotos: z.array(choice).default([]),
   ownPhotoShared: z.boolean(),
   ownCommentShared: z.boolean(),
   sharedVisitsCountForProgression: z.boolean(),
@@ -34,6 +43,7 @@ const placeShareTargetSchema = z.object({
   name: z.string(),
   emoji: z.string(),
   placeExistsInGroup: z.boolean(),
+  hasExperienceClassification: z.boolean().default(true),
   sharedVisitsCountForProgression: z.boolean(),
 });
 
@@ -47,6 +57,7 @@ const ownVisitForPlaceSchema = z.object({
   alreadySharedToTarget: z.boolean(),
   ownHasComment: z.boolean(),
   ownHasPhoto: z.boolean(),
+  ownPhotos: z.array(choice).default([]),
 });
 
 export interface VisibleParticipant {
@@ -64,11 +75,13 @@ export interface VisitShareTarget {
   emoji: string;
   alreadyLinked: boolean;
   placeExistsInGroup: boolean;
+  hasExperienceClassification: boolean;
   externalParticipantCount: number;
   visibleParticipants: VisibleParticipant[];
   relevantReviewCount: number;
   ownHasComment: boolean;
   ownHasPhoto: boolean;
+  ownPhotos: PhotoChoice[];
   ownPhotoShared: boolean;
   ownCommentShared: boolean;
   sharedVisitsCountForProgression: boolean;
@@ -79,6 +92,7 @@ export interface PlaceShareTarget {
   name: string;
   emoji: string;
   placeExistsInGroup: boolean;
+  hasExperienceClassification: boolean;
   sharedVisitsCountForProgression: boolean;
 }
 
@@ -92,6 +106,7 @@ export interface OwnVisitForPlace {
   alreadySharedToTarget: boolean;
   ownHasComment: boolean;
   ownHasPhoto: boolean;
+  ownPhotos: PhotoChoice[];
 }
 
 export async function listVisitShareTargets(visitId: string): Promise<VisitShareTarget[]> {
@@ -129,8 +144,38 @@ export async function shareVisitToGroup(
   targetGroupId: string,
   shareOwnComment: boolean,
   allowStrongDuplicate = false,
-  shareOwnPhoto = false,
+  revisions: string[] = [],
+  confirmedExperience?: Occasion[],
 ): Promise<string> {
+  if (revisions.length)
+    return rpcClient.call(
+      "share_visit_to_group_v7",
+      {
+        _visit_id: visitId,
+        _target_group_id: targetGroupId,
+        _share_own_comment: shareOwnComment,
+        _allow_strong_duplicate: allowStrongDuplicate,
+        _revisions: revisions,
+        _confirmed_occasions: confirmedExperience ?? null,
+      },
+      z.string().min(1),
+      "Kunde inte dela besöket och bilderna.",
+    );
+  if (confirmedExperience?.length) {
+    return rpcClient.call(
+      "share_visit_to_group_v6",
+      {
+        _visit_id: visitId,
+        _target_group_id: targetGroupId,
+        _share_own_comment: shareOwnComment,
+        _allow_strong_duplicate: allowStrongDuplicate,
+        _share_own_photo: false,
+        _confirmed_occasions: confirmedExperience,
+      },
+      z.string().min(1),
+      "Kunde inte dela besöket.",
+    );
+  }
   return rpcClient.call(
     "share_visit_to_group_v5",
     {
@@ -138,7 +183,7 @@ export async function shareVisitToGroup(
       _target_group_id: targetGroupId,
       _share_own_comment: shareOwnComment,
       _allow_strong_duplicate: allowStrongDuplicate,
-      _share_own_photo: shareOwnPhoto,
+      _share_own_photo: false,
     },
     z.string().min(1),
     "Kunde inte dela besöket.",
@@ -148,10 +193,11 @@ export async function shareVisitToGroup(
 export async function shareOwnVisitPhotoToGroup(
   visitId: string,
   targetGroupId: string,
+  revision: string,
 ): Promise<void> {
   await rpcClient.call(
-    "grant_own_visit_photo_visibility_v1",
-    { _visit_id: visitId, _target_group_id: targetGroupId },
+    "grant_own_visit_photo_visibility_v2",
+    { _revision: revision, _visit_id: visitId, _target_group_id: targetGroupId },
     z.string().min(1),
     "Kunde inte dela din bild.",
   );

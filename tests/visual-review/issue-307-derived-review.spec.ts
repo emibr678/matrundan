@@ -370,12 +370,12 @@ test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async (
   await capture(page, testInfo, "issue-307-hamtmat-tre-betyg");
 });
 
-test("#307 saknat Typ av upplevelse löses före själva besöksregistreringen", async ({
+test("#508 Typ av upplevelse kan väljas i registreringen", async ({
   page,
 }, testInfo) => {
   await startVisitRegistration(page, [], { reviewContextSeen: false });
 
-  const intro = page.getByRole("dialog", { name: "Innan du sätter betyg" });
+  const intro = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(intro).toBeVisible();
   await expect(
     intro.getByText(/Kul att du ska lämna ditt första omdöme!/),
@@ -392,14 +392,8 @@ test("#307 saknat Typ av upplevelse löses före själva besöksregistreringen",
   await capture(page, testInfo, "issue-307-forsta-omdomesintro");
   await intro.getByRole("button", { name: "Jag förstår", exact: true }).click();
 
-  const gate = page.getByRole("dialog", { name: "Hur skulle ni beskriva matupplevelsen?" });
-  await expect(gate).toBeVisible();
-  await expect(
-    gate.getByText(
-      /Välj den typ av upplevelse som bäst beskriver stället/,
-    ),
-  ).toBeVisible();
-  await expect(gate.getByText(/eller två om båda passar/)).toBeVisible();
+  const gate = intro;
+  await expect(gate.getByRole("button", { name: "Spara besök", exact: true })).toBeEnabled();
   await expect(gate.getByText(/Valet sparas för gruppen/)).toBeVisible();
   await expect(gate.getByText("Välj en eller två.", { exact: true })).toHaveCount(0);
   await expect(
@@ -429,11 +423,7 @@ test("#307 saknat Typ av upplevelse löses före själva besöksregistreringen",
   await expectNoHorizontalOverflow(page, gate);
   await capture(page, testInfo, "issue-307-passar-for-forst");
 
-  await gate.getByRole("button", { name: "Spara och fortsätt" }).click();
-  await expect(gate).toBeHidden();
-
-  const dialog = page.getByRole("dialog", { name: "Registrera besök" });
-  await expect(dialog).toBeVisible();
+  const dialog = gate;
   await expect(dialog.getByText("Typ av upplevelse", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Avslappnat", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Atmosfär", { exact: true })).toBeVisible();

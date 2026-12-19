@@ -3,6 +3,129 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_47_0_CHANGELOG: ChangelogEntry = {
+  version: "1.47.0",
+  date: "2026-12-18",
+  summary: "Enklare besöksregistrering, fler bilder och en bättre överblick över gruppens matresa.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Spara besöket direkt, med eller utan kommentar och bild. Du kan sätta betyg senare utan att förlora din kommentar.",
+        "Spara upp till tre bilder per person och besök, med individuellt bildbyte, borttagning och uttrycklig delning.",
+        "Ni kan spara gruppens första sökområde direkt när ni söker och ändra sökradien från sökraden.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Nya besök sparas som standard bara i aktuell grupp. Du väljer själv om besöket, din kommentar eller din bild också ska delas med andra grupper.",
+        "Nya besöksbilder får högre maximal upplösning med effektivare adaptiv komprimering.",
+        "Hem visar gruppens senaste besök med bilder och kommentarer och ger mer plats åt upplevelserna när nästa stopp är öppet.",
+        "Sökkartan visar kategoriikoner, zoomar in på kluster och behåller listans ställen med kartposition även efter Visa fler.",
+        "Sökkartan kan visa fler matställen i hela sökområdet utan att du behöver bläddra i listan. Vid stora sökningar kan du zooma in för att se fler ställen.",
+      ],
+    },
+  ],
+};
+
+const VERSION_1_46_0_CHANGELOG: ChangelogEntry = {
+  version: "1.46.0",
+  date: "2026-12-13",
+  summary: "Fler relevanta matställen och ett enklare sökflöde för gruppens nästa matupplevelse.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Sökningen kombinerar Geoapify och OpenStreetMap i samma lista och karta så att gruppen kan upptäcka fler relevanta matställen.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Sökning efter kök, inriktningar och typer av matställen ger fler relevanta förslag och träffar i valda sökområden.",
+        "Valda sökfilter börjar söka direkt och visar tydligare status när svaret dröjer. Redan hämtade träffar finns kvar vid delfel och du kan försöka hämta fler igen.",
+        "Det är enklare att välja ett matställe med ett tryck eller lägga till det manuellt från snabbförslagen. Tillbaka bevarar sökningen och om kartan inte kan visas går det att fortsätta i listan.",
+        "Sökträffar har enhetliga svenska köksetiketter, tydligare platsinformation och gemensamma källhänvisningar.",
+      ],
+    },
+  ],
+};
+
+const VERSION_1_45_2_CHANGELOG: ChangelogEntry = {
+  version: "1.45.2",
+  date: "2026-10-18",
+  summary: "Stabilare sökning och tydligare navigation när du lägger till matställen på mobilen.",
+  sections: [
+    {
+      kind: "Förbättrat",
+      items: [
+        "När du öppnar ett matställe från sökningen kan du gå tillbaka till samma resultat utan att förlora dina sökval. Tillbakapilen går tillbaka och krysset stänger hela flödet.",
+      ],
+    },
+    {
+      kind: "Rättat",
+      items: [
+        "Sökdialogen och platsinformationen behåller samma placering på mobilen, även när sökresultat och platsuppgifter laddas.",
+      ],
+    },
+  ],
+};
+
+const VERSION_1_45_1_CHANGELOG: ChangelogEntry = {
+  version: "1.45.1",
+  date: "2026-10-17",
+  summary: "Tidigare gäster kan kopplas till medlemmar i samma grupp.",
+  sections: [
+    {
+      kind: "Rättat",
+      items: [
+        "En tidigare gäst kan kopplas till en person som senare gått med i samma grupp, även för äldre besök.",
+        "Gästkoppling hoppar över onödigt gruppval när bara en grupp är aktuell. Personen bekräftar själv.",
+      ],
+    },
+  ],
+};
+
+const VERSION_1_45_0_CHANGELOG: ChangelogEntry = {
+  version: "1.45.0",
+  date: "2026-10-15",
+  summary: "Min matresa och sökningen gör det lättare att upptäcka och minnas ställen tillsammans.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Min matresa samlar din topplista, statistik och besök över grupperna utan att ersätta gruppens privata sammanhang.",
+        "Personlig statistik kan visa diskreta jämförelser med personer du delar en aktiv grupp med, utan att visa deras privata grupphistorik.",
+        "Matställen som redan finns i Matrundan kan hittas och återanvändas vid sökning; osäkra platsmatchningar behöver bekräftas.",
+        "Profilen kan få en lokalt genererad personlig avatar, och grupper kan välja en egen symbol för ett matställe.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Sökningen ger tydligare namnförslag och hittar fler relevanta matställen även nära eller utanför valda sökradier. Kartan kan visa fler träffar utan att göra resultatlistan onödigt lång.",
+        "Delning av besök mellan grupper har tydligare val för egen kommentar, bild och Typ av upplevelse; återförsök bevarar redan gjorda val.",
+        "Min matresa introduceras när flera grupper gör den relevant, och profil- och gruppväljaren visar diskret när omdömen väntar.",
+        "Inloggning och gruppbyte upplevs snabbare. Gruppsymboler, matställessymboler och användarspråk är mer konsekventa.",
+        "Sökområden skiljer tydligare på sökning runt en punkt och inom ett område.",
+        "Dina grupper går att bläddra hela vägen ned även på mobil och dialogen har samma rundade hörn som övriga appen.",
+        "Min matresa visar bara statistik, besök, favoriter och topplista från aktiva grupper. Arkiverade gruppers bidrag visas igen när gruppen återaktiveras.",
+        "Sökområden kan ändras med en tydlig väg tillbaka till resultaten utan att förlora vald inriktning eller list-/kartläge. Resultatlistan visar tydligare vilka träffar som är kända och när fler kan hämtas.",
+      ],
+    },
+    {
+      kind: "Rättat",
+      items: [
+        "Verifierade externa matställen kan läggas till även när kartleverantören har förnyat ett plats-ID.",
+        "Knappen Lägg till i gruppen förblir synlig även när bekräftelsedialogen behöver scrollas.",
+        "Registrering och redigering av delade besök hanterar gruppval, deltagande och Nästa stopp mer konsekvent.",
+        "Staging identifierar saknad serverkonfiguration i hälsokontrollen i stället för att felaktigt se frisk ut.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_44_0_CHANGELOG: ChangelogEntry = {
   version: "1.44.0",
   date: "2026-09-28",
@@ -516,6 +639,11 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_47_0_CHANGELOG,
+  VERSION_1_46_0_CHANGELOG,
+  VERSION_1_45_2_CHANGELOG,
+  VERSION_1_45_1_CHANGELOG,
+  VERSION_1_45_0_CHANGELOG,
   VERSION_1_44_0_CHANGELOG,
   VERSION_1_43_1_CHANGELOG,
   VERSION_1_42_0_CHANGELOG,

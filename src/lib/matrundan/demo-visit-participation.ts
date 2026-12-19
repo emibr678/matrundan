@@ -142,7 +142,7 @@ export function saveOwnDemoReviewForVisit(
     service: scored ? input.service : null,
     atmosphere: scored ? (input.atmosphere ?? null) : null,
     reviewModel: scored ? reviewModel : null,
-    comment: input.comment,
+    comment: scored ? (existing?.comment ?? input.comment) : input.comment,
     ratingVisible: scored,
     commentVisible: existing?.commentVisible ?? true,
   };
@@ -218,7 +218,7 @@ export function setOwnDemoVisitParticipation(
               currentUserParticipationStatus: "participant",
               visibleReviews: (item.visibleReviews ?? []).map((review) =>
                 review.userId === state.currentUserId
-                  ? { ...review, ratingVisible: visitHasScore(item) }
+                  ? { ...review, ratingVisible: visitHasScore(item) && review.overall != null }
                   : review,
               ),
             })

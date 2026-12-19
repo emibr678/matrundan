@@ -111,19 +111,12 @@ test("exempelgruppen använder samma #307-logik som registreringsflödet", async
 
   await page.goto("/matstallen/p10");
   await page.getByRole("button", { name: "Registrera besök" }).click();
-  const classification = page.getByRole("dialog", {
-    name: "Hur skulle ni beskriva matupplevelsen?",
-  });
-  await expect(classification).toBeVisible();
-  await expect(
-    classification.getByText(
-      "Välj den typ av upplevelse som bäst beskriver stället – eller två om båda passar. Valet sparas för gruppen.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(classification.getByText("Snabbt & enkelt", { exact: true })).toBeVisible();
-  await expect(classification.getByText(/saknar Typ av upplevelse/)).toHaveCount(0);
-  await expectNoHorizontalOverflow(page, "Typ av upplevelse-grinden i exempelgruppen");
+  dialog = page.getByRole("dialog", { name: "Registrera besök" });
+  await expect(dialog.getByRole("group", { name: "Typ av upplevelse" })).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Oklassificerat ställe i exempelgruppen");
+  await dialog.getByRole("button", { name: "Spara besök", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
 });
 
 test("exempelgruppens centrala scenarier går att nå utan privat dataläckage", async ({ page }) => {

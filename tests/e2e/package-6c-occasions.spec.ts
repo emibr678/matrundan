@@ -73,12 +73,12 @@ test("typer av besök väljs likvärdigt och förklaras konsekvent på mobil", a
     resultDialog.getByRole("button", { name: "Lägg till i gruppen", exact: true }),
   ).toBeEnabled();
   await expectNoHorizontalOverflow(page, "Platsinfo före tillägg");
-  await resultDialog.getByRole("button", { name: "Tillbaka", exact: true }).click();
+  await resultDialog.getByRole("button", { name: "Tillbaka till sökresultaten" }).click();
 
   await addDialog
     .getByRole("button", { name: "Lägg till ett ställe som saknas", exact: true })
     .click();
-  const manualDialog = page.getByRole("dialog", { name: "Stället saknas i sökningen" });
+  const manualDialog = page.getByRole("dialog", { name: "Lägg till manuellt" });
   await expect(manualDialog).toBeVisible();
   await manualDialog.getByLabel("Namn").fill("Testköket");
   await manualDialog.getByPlaceholder("Sök adress eller plats").fill("Testgatan 1");
@@ -102,8 +102,9 @@ test("typer av besök väljs likvärdigt och förklaras konsekvent på mobil", a
   ).toHaveCount(0);
 
   await manualDialog.getByRole("button", { name: "Så fungerar Typ av upplevelse" }).click();
-  const guideCopy = page.getByText(/Typ av upplevelse gäller matstället/).last();
+  const guideCopy = page.getByText(/Typ av upplevelse beskriver vilken sorts matupplevelse/).last();
   await expect(guideCopy).toBeVisible();
+  await expect(guideCopy).toContainText("Olika grupper kan välja olika typer för samma ställe.");
   await expect(page.getByText(/Ett enkelt gatukök och en finkrog/).last()).toBeVisible();
   await expect(page.getByText(/Båda kan få lika höga betyg/).last()).toBeVisible();
   await expect(page.getByText(/Valen hjälper gruppen/).last()).toBeVisible();
@@ -135,6 +136,9 @@ test("typer av besök väljs likvärdigt och förklaras konsekvent på mobil", a
   await expect(quickButton).toBeDisabled();
   await expectNoHorizontalOverflow(page, "Manuellt tillägg med kategorier");
   await addButton.click();
+  await manualDialog
+    .getByRole("button", { name: "Lägg till utan verifierad plats", exact: true })
+    .click();
 
   const placeLink = page.getByRole("link", { name: /Testköket/ });
   await expect(placeLink).toBeVisible();

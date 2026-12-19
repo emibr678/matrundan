@@ -33,10 +33,11 @@ import {
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
 import type { VisibleReview } from "@/lib/matrundan/types";
-import { getOwnVisitPhoto } from "@/lib/matrundan/visit-photo";
+
 import { useVisitContentImpact } from "./useVisitContentImpact";
 import { ReviewEditFields } from "./ReviewEditFields";
 import { VisitPhotoField } from "./VisitPhotoField";
+import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 
 export function EditReviewDialog({
   review,
@@ -58,7 +59,7 @@ export function EditReviewDialog({
     upgradeOwnReviewModel,
     saveVisitPhoto,
     deleteVisitPhoto,
-    submitting,
+    submitting: storeBusy,
     state,
     demoReadOnly,
   } = useStore();
@@ -66,7 +67,7 @@ export function EditReviewDialog({
   const visit = state.visits.find((item) =>
     (item.visibleReviews ?? []).some((candidate) => candidate.id === review.id),
   );
-  const ownPhoto = visit ? getOwnVisitPhoto(visit, state.currentUserId) : undefined;
+
   const scoreless = scorelessOverride ?? (review.overall == null && review.reviewModel == null);
   const historicalOverallOnly = review.reviewModel === "food_v0_overall";
   const activeModel = effectiveReviewModel(review.reviewModel, isTakeaway);
@@ -79,7 +80,9 @@ export function EditReviewDialog({
     review.reviewModel,
     currentContextModel,
   );
+
   const [open, setOpen] = React.useState(false);
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + visit?.id + String(open));
   const [completingAtmosphere, setCompletingAtmosphere] = React.useState(false);
   const [confirmUpgradeOpen, setConfirmUpgradeOpen] = React.useState(false);
   const displayModel = completingAtmosphere ? "food_v1_atmosphere" : activeModel;
@@ -91,8 +94,9 @@ export function EditReviewDialog({
   const [atmosphere, setAtmosphere] = React.useState(review.atmosphere ?? 0);
   const [comment, setComment] = React.useState(review.comment ?? "");
   const [commentVisible, setCommentVisible] = React.useState(review.commentVisible);
-  const [photoFile, setPhotoFile] = React.useState<File | null>(null);
-  const [removePhoto, setRemovePhoto] = React.useState(false);
+
+  const [saving, setSaving] = React.useState(false);
+  const submitting = storeBusy || saving || draft.preparing;
   const impact = useVisitContentImpact(open && mode === "live", visit?.id, state.group.id);
   const archived = state.group.lifecycleStatus === "archived";
   const complete = historicalOverallOnly
@@ -112,11 +116,32 @@ export function EditReviewDialog({
     setAtmosphere(review.atmosphere ?? 0);
     setComment(review.comment ?? "");
     setCommentVisible(review.commentVisible);
-    setPhotoFile(null);
-    setRemovePhoto(false);
   }, [open, review]);
 
+  const photosOnly =
+    !!draft.changes.length &&
+    !completingAtmosphere &&
+    overall === (review.overall ?? 0) &&
+    taste === (review.taste ?? 0) &&
+    value === (review.value ?? 0) &&
+    service === (review.service ?? 0) &&
+    atmosphere === (review.atmosphere ?? 0) &&
+    comment === (review.comment ?? "") &&
+    commentVisible === review.commentVisible;
   async function save(upgradeConfirmed = false) {
+    if (submitting) return;
+    if (photosOnly && visit) {
+      setSaving(true);
+      try {
+        if (!reportPhotoErrors(await saveDraft(draft, visit, saveVisitPhoto, deleteVisitPhoto), ""))
+          toast.success("Bildändringarna är sparade.");
+        setOpen(false);
+        await onChanged?.();
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (scoreless) {
       if (!comment.trim()) {
         toast.error("Kommentaren kan inte vara tom.");
@@ -135,6 +160,7 @@ export function EditReviewDialog({
       return;
     }
 
+    setSaving(true);
     try {
       const reviewInput = {
         overall: historicalOverallOnly ? overall || null : null,
@@ -182,55 +208,26 @@ export function EditReviewDialog({
         }
       }
 
-      if (visit && photoFile) {
-        try {
-          await saveVisitPhoto(visit.id, photoFile, visit);
-        } catch {
-          toast.warning(
-            scoreless
-              ? "Kommentaren sparades, men bilden kunde inte sparas."
-              : "Omdömet sparades, men bilden kunde inte sparas.",
-          );
-          setOpen(false);
-          return;
-        }
-      } else if (visit && removePhoto && ownPhoto) {
-        try {
-          await deleteVisitPhoto(visit.id, ownPhoto.uploadedBy);
-        } catch {
-          toast.warning(
-            scoreless
-              ? "Kommentaren sparades, men bilden kunde inte tas bort."
-              : "Omdömet sparades, men bilden kunde inte tas bort.",
-          );
-          setOpen(false);
-          return;
-        }
-      }
-
-      let successMessage = scoreless
+      const photoFailure =
+        visit &&
+        reportPhotoErrors(
+          await saveDraft(draft, visit, saveVisitPhoto, deleteVisitPhoto),
+          "Omdömet sparades.",
+        );
+      const successMessage = scoreless
         ? "Din kommentar är uppdaterad."
         : "Ditt omdöme är uppdaterat.";
-
-      if (photoFile) {
-        successMessage = scoreless
-          ? "Din kommentar och bild är uppdaterade."
-          : "Ditt omdöme och din bild är uppdaterade.";
-      } else if (removePhoto) {
-        successMessage = scoreless
-          ? "Din kommentar är uppdaterad och bilden borttagen."
-          : "Ditt omdöme är uppdaterat och bilden borttagen.";
-      }
-
       if (onChanged) await onChanged();
       if (visibilityWarning) {
         toast.warning(visibilityWarning);
       } else {
-        toast.success(successMessage);
+        if (!photoFailure) toast.success(successMessage);
       }
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -258,7 +255,7 @@ export function EditReviewDialog({
           <DialogTitle>{scoreless ? "Redigera din kommentar" : "Redigera ditt omdöme"}</DialogTitle>
           <DialogDescription>
             {scoreless
-              ? `${placeName}. Dryckesbesöket påverkar inte ställets betyg.`
+              ? `${placeName}. Kommentaren påverkar inte ställets betyg.`
               : historicalOverallOnly
                 ? placeName
                 : review.reviewModel === "food_v0_3d"
@@ -324,31 +321,12 @@ export function EditReviewDialog({
 
           {visit ? (
             <VisitPhotoField
-              file={photoFile}
-              onFileChange={(file) => {
-                setPhotoFile(file);
-                if (file) setRemovePhoto(false);
-              }}
-              existingUrl={ownPhoto?.url}
+              draft={draft}
+              visit={visit}
+              userId={state.currentUserId}
               disabled={submitting}
-              showHelpText={false}
-              allowRemoveExisting={!!ownPhoto}
-              removeExisting={removePhoto}
-              onRemoveExistingChange={(remove) => {
-                setRemovePhoto(remove);
-                if (remove) setPhotoFile(null);
-              }}
-              compact
+              allowRemove
             />
-          ) : null}
-          {(photoFile || removePhoto) &&
-          ownPhoto &&
-          (impact?.impact?.photoSharedElsewhere || (mode === "live" && !impact?.impact)) ? (
-            <p className="text-xs text-muted-foreground">
-              {removePhoto
-                ? "Bilden tas bort från alla grupper där den visas."
-                : "Den nya bilden visas i alla grupper där du har delat bilden."}
-            </p>
           ) : null}
         </div>
 
@@ -357,10 +335,19 @@ export function EditReviewDialog({
             Avbryt
           </Button>
           <Button
-            disabled={submitting || (scoreless ? !comment.trim() : !displayModel || !complete)}
+            disabled={
+              submitting ||
+              (!photosOnly && (scoreless ? !comment.trim() : !displayModel || !complete))
+            }
             onClick={() => void save()}
           >
-            {submitting ? "Sparar…" : scoreless ? "Spara kommentar" : "Spara omdöme"}
+            {submitting
+              ? "Sparar…"
+              : photosOnly
+                ? "Spara bilder"
+                : scoreless
+                  ? "Spara kommentar"
+                  : "Spara omdöme"}
           </Button>
         </DialogFooter>
       </DialogContent>

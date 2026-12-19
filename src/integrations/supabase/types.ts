@@ -1997,6 +1997,8 @@ export type Database = {
           height: number
           id: string
           mime_type: string
+          revision: string
+          slot: number
           storage_path: string
           updated_at: string
           uploaded_by: string
@@ -2010,6 +2012,8 @@ export type Database = {
           height: number
           id?: string
           mime_type: string
+          revision?: string
+          slot?: number
           storage_path: string
           updated_at?: string
           uploaded_by: string
@@ -2023,6 +2027,8 @@ export type Database = {
           height?: number
           id?: string
           mime_type?: string
+          revision?: string
+          slot?: number
           storage_path?: string
           updated_at?: string
           uploaded_by?: string
@@ -2368,6 +2374,10 @@ export type Database = {
         }
         Returns: Json
       }
+      create_manual_place_fallback_v2: {
+        Args: { _data: Json; _decisions?: Json; _group_id: string }
+        Returns: Json
+      }
       create_or_link_provider_place: {
         Args: {
           _address?: string
@@ -2624,6 +2634,10 @@ export type Database = {
         Args: { _group_id: string; _uploaded_by: string; _visit_id: string }
         Returns: string
       }
+      delete_visit_photo_v3: {
+        Args: { _group_id: string; _revision: string; _visit_id: string }
+        Returns: string
+      }
       derive_review_overall_v1: {
         Args: {
           _atmosphere?: number
@@ -2670,6 +2684,18 @@ export type Database = {
         Returns: Json
       }
       find_reusable_manual_place_candidates_v1: {
+        Args: {
+          _address: string
+          _category?: string
+          _city: string
+          _group_id: string
+          _lat: number
+          _lng: number
+          _name: string
+        }
+        Returns: Json
+      }
+      find_reusable_manual_place_candidates_v2: {
         Args: {
           _address: string
           _category?: string
@@ -2764,6 +2790,10 @@ export type Database = {
         Args: { _group_id: string; _targets: Json }
         Returns: Json
       }
+      get_place_discovery_context_v1: {
+        Args: { _group_id: string }
+        Returns: Json
+      }
       get_place_external_info_context_v1: {
         Args: { _group_id: string; _place_id: string }
         Returns: Json
@@ -2791,6 +2821,10 @@ export type Database = {
       }
       grant_own_visit_photo_visibility_v1: {
         Args: { _target_group_id: string; _visit_id: string }
+        Returns: string
+      }
+      grant_own_visit_photo_visibility_v2: {
+        Args: { _revision: string; _target_group_id: string; _visit_id: string }
         Returns: string
       }
       group_is_active: { Args: { _group_id: string }; Returns: boolean }
@@ -2831,6 +2865,15 @@ export type Database = {
         Returns: undefined
       }
       leave_group: { Args: { _group_id: string }; Returns: undefined }
+      link_canonical_place_to_group_v1: {
+        Args: {
+          _group_id: string
+          _notes?: string
+          _occasions?: string[]
+          _place_id: string
+        }
+        Returns: Json
+      }
       link_provider_source_for_maintenance_v1: {
         Args: {
           _address: string
@@ -2888,6 +2931,10 @@ export type Database = {
           _place_id: string
         }
         Returns: Json
+      }
+      link_verified_maintenance_source_v1: {
+        Args: { _actor_id: string; _candidate_id: string; _data: Json }
+        Returns: string
       }
       list_group_hidden_place_suggestions: {
         Args: { _group_id: string }
@@ -3060,6 +3107,10 @@ export type Database = {
         Args: { _kind: string; _work_item_id: string }
         Returns: string
       }
+      match_place_discovery_candidates_v1: {
+        Args: { _group_id: string; _items: Json }
+        Returns: Json
+      }
       next_stop_v2_assert_revision: {
         Args: { _expected_revision: number; _group_id: string }
         Returns: undefined
@@ -3088,6 +3139,42 @@ export type Database = {
       notification_type_enabled: {
         Args: { _type: string; _user_id: string }
         Returns: boolean
+      }
+      osm_map_v1: {
+        Args: {
+          _areas: Json
+          _bounds?: Json
+          _direct: Json
+          _radius_km: number
+          _related: Json
+        }
+        Returns: Json
+      }
+      osm_staging_search_v1: {
+        Args: {
+          _cursor?: Json
+          _lat: number
+          _limit?: number
+          _lng: number
+          _radius_km?: number
+          _tokens?: string[]
+        }
+        Returns: Json
+      }
+      osm_staging_search_v2: {
+        Args: {
+          _areas: Json
+          _cursor?: Json
+          _direct: Json
+          _limit?: number
+          _radius_km: number
+          _related?: Json
+        }
+        Returns: Json
+      }
+      own_visit_photo_choices: {
+        Args: { _target: string; _visit_id: string }
+        Returns: Json
       }
       personal_journey_can_view_global_stats_v1: {
         Args: { _subject_id: string; _viewer_id: string }
@@ -3162,6 +3249,16 @@ export type Database = {
         Args: { _areas: Json; _default_radius_km: number; _group_id: string }
         Returns: undefined
       }
+      replace_group_search_settings_checked: {
+        Args: {
+          _areas: Json
+          _default_radius_km: number
+          _expected_ids: string[]
+          _expected_radius: number
+          _group_id: string
+        }
+        Returns: undefined
+      }
       resolve_new_review_model_v1: {
         Args: {
           _group_id: string
@@ -3174,6 +3271,20 @@ export type Database = {
       resolve_place_maintenance_work_item_v1: {
         Args: { _kind: string; _work_item_id: string }
         Returns: string
+      }
+      resolve_verified_provider_place_v1: {
+        Args: {
+          _actor_id: string
+          _choice?: string
+          _data: Json
+          _decisions?: Json
+          _group_id: string
+          _notes?: string
+          _occasions?: string[]
+          _place_id?: string
+          _provider_version?: string
+        }
+        Returns: Json
       }
       resolve_visit_photo_delivery_v1: {
         Args: { _delivery_token: string; _viewer_id: string }
@@ -3215,6 +3326,16 @@ export type Database = {
       safe_cross_group_website_v1: {
         Args: { _value: string }
         Returns: boolean
+      }
+      save_first_search_area_v1: {
+        Args: {
+          _actor: string
+          _area: Json
+          _expected_radius: number
+          _group_id: string
+          _radius: number
+        }
+        Returns: string
       }
       save_own_review_for_visit_v1: {
         Args: {
@@ -3272,7 +3393,35 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_visit_photo_v3: {
+        Args: {
+          _byte_size: number
+          _group_id: string
+          _height: number
+          _mime_type: string
+          _replace: string
+          _storage_path: string
+          _visit_id: string
+          _width: number
+        }
+        Returns: Json
+      }
       search_area_label_is_broad: { Args: { _label: string }; Returns: boolean }
+      search_canonical_name_candidates_v1: {
+        Args: { _centers: Json; _group_id: string; _text: string }
+        Returns: Json
+      }
+      search_canonical_places_v1: {
+        Args: {
+          _categories?: string[]
+          _centers: Json
+          _cuisines?: string[]
+          _group_id: string
+          _limit?: number
+          _text: string
+        }
+        Returns: Json
+      }
       select_next_stop_place_v2: {
         Args: {
           _expected_revision?: number
@@ -3377,6 +3526,28 @@ export type Database = {
           _allow_strong_duplicate?: boolean
           _share_own_comment?: boolean
           _share_own_photo?: boolean
+          _target_group_id: string
+          _visit_id: string
+        }
+        Returns: string
+      }
+      share_visit_to_group_v6: {
+        Args: {
+          _allow_strong_duplicate?: boolean
+          _confirmed_occasions?: string[]
+          _share_own_comment?: boolean
+          _share_own_photo?: boolean
+          _target_group_id: string
+          _visit_id: string
+        }
+        Returns: string
+      }
+      share_visit_to_group_v7: {
+        Args: {
+          _allow_strong_duplicate: boolean
+          _confirmed_occasions?: string[]
+          _revisions: string[]
+          _share_own_comment: boolean
           _target_group_id: string
           _visit_id: string
         }

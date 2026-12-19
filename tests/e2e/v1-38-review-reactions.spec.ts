@@ -177,7 +177,7 @@ test("Hem fokuserar senaste omdömet tills användaren interagerar", async ({ pa
   await expect(latestReviewLink.getByText("Robin", { exact: true })).toBeVisible();
   await expect(
     latestReviewLink.getByText(
-      "”Kardemummabullen var värd omvägen – fortfarande varm när vi fick den.”",
+      "Kardemummabullen var värd omvägen – fortfarande varm när vi fick den.",
       { exact: true },
     ),
   ).toBeVisible();

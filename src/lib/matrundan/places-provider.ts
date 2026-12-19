@@ -6,7 +6,18 @@
  */
 
 import { normalizeFoodTags } from "./food-tags";
-import { matchesPlaceSearchIntent, resolvePlaceSearchIntent } from "./place-search-intent";
+import {
+  matchesSpecificPlaceName,
+  type CanonicalPlaceCandidate,
+  type ProviderIdentityReview,
+} from "./place-discovery";
+import {
+  matchesPlaceSearchIntent,
+  savedPlaceSearchEvidence,
+  searchRelevanceRank,
+  resolveDiscoverySearchIntent,
+  type SelectedPlaceSearchFilter,
+} from "./place-search-intent";
 import type {
   PlaceCategory,
   SearchArea,
@@ -15,6 +26,10 @@ import type {
 } from "./types";
 
 export interface PlaceSuggestion {
+  kind?: "provider" | "canonical";
+  resultKey?: string;
+  canonical?: CanonicalPlaceCandidate;
+  identity?: ProviderIdentityReview;
   externalId: string;
   name: string;
   category: PlaceCategory;
@@ -28,12 +43,20 @@ export interface PlaceSuggestion {
   provider?: string;
   website?: string;
   raw?: string;
+  searchEvidence?: import("./place-search-intent").SearchablePlaceSuggestion["searchEvidence"];
+  searchIdentityKey?: string;
   nearestAreaLabel?: string;
+  nearestAreaId?: string;
   matchingAreaLabels?: string[];
+  matchingAreaIds?: string[];
+  searchAreaGroup?: "nearby" | "name-outside";
+  searchMatchType?: "tolerant";
 }
 
 export interface PlacesSearchOpts {
   query?: string;
+  intentMode?: "auto" | "literal";
+  selectedFilter?: SelectedPlaceSearchFilter;
   city?: string;
   area?: string;
   center?: { lat: number; lng: number };
@@ -150,6 +173,65 @@ function pointInBoundary(point: [number, number], boundary: SearchAreaBoundaryGe
 }
 
 const DEMO_SUGGESTIONS: PlaceSuggestion[] = [
+  {
+    externalId: "demo-varmdo-pasta",
+    provider: "demo",
+    name: "Skärgårdens Pastakök",
+    category: "restaurang",
+    address: "Exempelbryggan 4",
+    city: "Gustavsberg",
+    cuisines: ["italienskt", "pasta"],
+    lat: 59.326,
+    lng: 18.392,
+  },
+  {
+    externalId: "demo-varmdo-trattoria",
+    provider: "demo",
+    name: "Vikens Trattoria",
+    category: "restaurang",
+    address: "Smakgränden 6",
+    city: "Gustavsberg",
+    cuisines: ["italienskt"],
+    lat: 59.327,
+    lng: 18.394,
+  },
+  {
+    externalId: "demo-kebab",
+    provider: "demo",
+    name: "Kompassens Kebab",
+    category: "snabbmat",
+    address: "Kompassgatan 8",
+    city: "Göteborg",
+    area: "Haga",
+    cuisines: ["kebab"],
+    lat: 57.699,
+    lng: 11.957,
+  },
+  {
+    externalId: "demo-vegan-only",
+    provider: "demo",
+    name: "Gröna Gläntan",
+    category: "restaurang",
+    address: "Gläntan 9",
+    city: "Göteborg",
+    area: "Haga",
+    cuisines: ["Helt veganskt"],
+    lat: 57.7,
+    lng: 11.958,
+  },
+  {
+    externalId: "demo-dumplings",
+    provider: "demo",
+    name: "Ångkorgen",
+    category: "restaurang",
+    address: "Korggatan 3",
+    city: "Göteborg",
+    area: "Haga",
+    cuisines: ["dumpling", "chinese"],
+    lat: 57.699,
+    lng: 11.959,
+  },
+
   {
     externalId: "demo-1",
     provider: "demo",
@@ -355,10 +437,65 @@ const DEMO_SUGGESTIONS: PlaceSuggestion[] = [
   },
 ];
 
+// Neutral fictional identity only: no source group or historical visit is part of
+// this fixture. Eligibility and uniqueness are explicit fixture facts, never
+// inferred by the live client.
+const DEMO_CANONICAL: CanonicalPlaceCandidate = {
+  placeId: "demo-canonical-matrum",
+  name: "Månbackens Matrum",
+  category: "restaurang",
+  cuisines: ["Svenskt/nordiskt"],
+  address: "Månbacken 106",
+  city: "Göteborg",
+  area: "Haga",
+  lat: 57.6992,
+  lng: 11.9571,
+  groupStatus: "not_linked",
+  version: "demo-canonical-v1",
+};
+const DEMO_CANONICAL_ROW: PlaceSuggestion = {
+  ...DEMO_CANONICAL,
+  area: DEMO_CANONICAL.area ?? undefined,
+  lat: DEMO_CANONICAL.lat!,
+  lng: DEMO_CANONICAL.lng!,
+  kind: "canonical",
+  canonical: DEMO_CANONICAL,
+  externalId: "canonical:demo-canonical-matrum",
+  resultKey: "canonical:demo-canonical-matrum",
+  provider: "demo",
+};
+const DEMO_MATCHED_ROW: PlaceSuggestion = {
+  ...DEMO_CANONICAL_ROW,
+  kind: "provider",
+  canonical: undefined,
+  externalId: "demo-map-matrum",
+  resultKey: "provider:demo:matrum",
+  address: "Månbacken",
+  identity: {
+    providerPlaceId: "demo-map-matrum",
+    providerVersion: "demo-provider-v1",
+    knownPlace: null,
+    candidates: [
+      {
+        ...DEMO_CANONICAL,
+        lat: DEMO_CANONICAL.lat!,
+        lng: DEMO_CANONICAL.lng!,
+        matchKind: "strong",
+        distanceKm: 0.007,
+        canConfirmSource: true,
+      },
+    ],
+    reviewRequired: true,
+    identityConflict: false,
+  },
+};
+
 const demoProvider: PlacesProvider = {
   id: "demo",
   async search({
     query,
+    intentMode,
+    selectedFilter,
     city = "",
     area,
     center: suppliedCenter,
@@ -370,11 +507,17 @@ const demoProvider: PlacesProvider = {
     await new Promise((resolve) => setTimeout(resolve, 220));
     if (!suppliedCenter && !city.trim()) return [];
 
-    const intent = resolvePlaceSearchIntent(query);
+    const intent = resolveDiscoverySearchIntent(query, intentMode, selectedFilter);
     const normalizedArea = (area ?? "").trim().toLocaleLowerCase("sv-SE");
     const center = suppliedCenter ?? centerFor(city, area);
-    const normalizedSuggestions = DEMO_SUGGESTIONS.map((suggestion) => ({
+    const normalizedSuggestions = [
+      ...DEMO_SUGGESTIONS,
+      ...(query?.trim().length && query.trim().length >= 2
+        ? [DEMO_CANONICAL_ROW, DEMO_MATCHED_ROW]
+        : []),
+    ].map((suggestion): PlaceSuggestion => ({
       ...suggestion,
+      searchEvidence: savedPlaceSearchEvidence(suggestion, intent),
       cuisines: normalizeFoodTags(suggestion.cuisines ?? []),
     }));
     let items = suppliedCenter
@@ -419,12 +562,19 @@ const demoProvider: PlacesProvider = {
         : radiusKm == null || !Number.isFinite(radiusKm)
           ? withDistance
           : withDistance.filter(
-              (suggestion) => suggestion.distanceKm == null || suggestion.distanceKm <= radiusKm,
+              (suggestion) =>
+                suggestion.distanceKm == null ||
+                suggestion.distanceKm <= radiusKm ||
+                (suggestion.kind === "canonical" &&
+                  matchesSpecificPlaceName(query ?? "", suggestion.name) &&
+                  suggestion.distanceKm <= 50),
             );
 
     filtered.sort(
       (a, b) =>
-        (a.distanceKm ?? 999) - (b.distanceKm ?? 999) || a.name.localeCompare(b.name, "sv-SE"),
+        searchRelevanceRank(a) - searchRelevanceRank(b) ||
+        (a.distanceKm ?? 999) - (b.distanceKm ?? 999) ||
+        a.name.localeCompare(b.name, "sv-SE"),
     );
 
     // Boundaryns centrumavstånd används bara för deterministisk intern sortering.
