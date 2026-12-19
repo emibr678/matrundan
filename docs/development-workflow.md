@@ -154,6 +154,16 @@ extra metadata automatiskt är det inte värt arbete att ta bort den. Lovable st
 sina egna commitmeddelanden; där trailern inte kan sättas räcker PR-mallens rad
 **Implementation** (se nedan). Publicerad historik skrivs inte om i efterhand.
 
+**Vem gjorde vad?** Märk egna Issue- och PR-kommentarer med verktygsnamnet.
+Ange utförare även för push och merge i PR:ns befintliga utföraravsnitt när
+de skiljer sig från kodförfattaren. Använd samma trailer på agentens mergecommit
+när verktyget tillåter det. Om verktyget styr meddelandet räcker PR-kvittot.
+Vid oklarhet skriv ”okänt”. En commit visar inte vem som pushade den.
+
+Dokumentera godkännandets datum och omfattning tillsammans med kanal och
+godkännare, utan privata chattutdrag. Ett driftkommando från repoägarens
+konto är inte i sig ett godkännande.
+
 **Leveransstatus i PR:n.** PR-mallens avsnitt **Utförare och godkännanden** anger
 för varje tillämpligt steg — implementation, verifiering, granskning, merge,
 databasdriftsättning och publicering — **vem som faktiskt utförde steget**. För de
@@ -169,6 +179,35 @@ steget är genomfört.
 Användarvänd historik påverkas inte. Agent- och godkännandeinformation hör hemma i
 commits och PR:er, aldrig i `CHANGELOG.md`, appens versionshistorik eller
 releaseunderlaget.
+
+### Överlämning mellan agenter
+
+Ange ansvarig överst i PR-beskrivningen. Bara en agent i taget skriver på
+branchen. Ett granskningsuppdrag överför inte ansvaret. Vid beslutat byte
+uppdaterar den nya agenten ansvarig och anger när, varför och på vems beslut
+bytet skedde i en märkt kommentar. Den tidigare agenten behöver inte svara.
+
+Vid återkomst, kontrollera ansvarig, senaste byte, head och giltiga beslut
+innan du skriver, mergar eller utför en driftåtgärd. Har ansvaret gått vidare,
+avstå även om du tidigare fått ett godkännande. Vid oklart ansvar eller tecken
+på samtidiga skrivningar, pausa skrivandet och red ut läget. Vid avvisad push,
+läs om läget utan att skriva över historiken.
+
+Vid en granskbar checkpoint, ett byte eller ett stopp, lämna en kort märkt
+lägesrapport i PR-tråden. Uppdatera bara den senaste egna rapporten om
+samma agent och head fortfarande gäller. Skriv annars en ny rapport.
+Ange head-SHA, vad som är klart med länkar till belägg, kvarvarande risker,
+granskningsläge och nästa handling eller beslut. En testbar preview innebär
+inte att slutgranskningen är klar. Fortsätt själv när inget beslut behövs.
+
+Vid återstart, jämför senaste lägesrapport från ansvarig med faktisk head,
+Issue, diff och CI. Jämför instruktioner på `main` och branchen. Vid skillnad
+styr aktuell `main` det gemensamma arbetsflödet, med fortsatt respekt för
+närmare `AGENTS.md` och uppdragets uttryckliga villkor. Om rapporten saknas
+eller är äldre, rekonstruera vad som kan styrkas. Redovisa
+utförarbyten och vilka granskningar och godkännanden som gäller aktuell version.
+Återanvänd giltiga resultat enligt §3. Be bara om uppgifter som saknas och
+påverkar nästa steg. Vid avslut, stäm av PR-kvittot och följ §7 vid merge.
 
 ### Releaseunderlag och staging-first
 
