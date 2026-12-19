@@ -154,6 +154,16 @@ extra metadata automatiskt är det inte värt arbete att ta bort den. Lovable st
 sina egna commitmeddelanden; där trailern inte kan sättas räcker PR-mallens rad
 **Implementation** (se nedan). Publicerad historik skrivs inte om i efterhand.
 
+**Vem gjorde vad?** Märk egna Issue- och PR-kommentarer med verktygsnamnet.
+Ange utförare även för push och merge i PR:ns befintliga utföraravsnitt när
+de skiljer sig från kodförfattaren. Använd samma trailer på agentens mergecommit
+när verktyget tillåter det. Om verktyget styr meddelandet räcker PR-kvittot.
+Vid oklarhet skriv ”okänt”. En commit visar inte vem som pushade den.
+
+Dokumentera godkännandets datum och omfattning tillsammans med kanal och
+godkännare, utan privata chattutdrag. Ett driftkommando från repoägarens
+konto är inte i sig ett godkännande.
+
 **Leveransstatus i PR:n.** PR-mallens avsnitt **Utförare och godkännanden** anger
 för varje tillämpligt steg — implementation, verifiering, granskning, merge,
 databasdriftsättning och publicering — **vem som faktiskt utförde steget**. För de
