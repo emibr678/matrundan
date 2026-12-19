@@ -180,6 +180,25 @@ Användarvänd historik påverkas inte. Agent- och godkännandeinformation hör 
 commits och PR:er, aldrig i `CHANGELOG.md`, appens versionshistorik eller
 releaseunderlaget.
 
+### Överlämning mellan agenter
+
+En agent i taget ansvarar för att skriva på PR-branchen. Ange ansvarig i PR:n.
+En granskare tar inte över skrivansvaret. Vid byte, bekräfta i PR:n vem som tar
+över och att den tidigare utföraren har slutat skriva innan nästa push.
+
+Vid en granskbar checkpoint, ett byte eller ett stopp, lämna en kort märkt
+lägesrapport i PR-tråden. Återanvänd en befintlig kommentar om den räcker.
+Ange head-SHA, vad som är klart med länkar till belägg, kvarvarande risker,
+granskningsläge och nästa handling eller beslut. En testbar preview innebär
+inte att slutgranskningen är klar. Fortsätt själv när inget beslut behövs.
+
+Vid återstart, jämför senaste lägesrapport från ansvarig med faktisk head,
+aktuella instruktioner på `main` och branchen samt Issue, diff och CI. Om en
+rapport saknas eller är äldre, rekonstruera vad som kan styrkas. Redovisa
+utförarbyten och vilka granskningar och godkännanden som gäller aktuell version.
+Återanvänd giltiga resultat enligt §6. Be bara om uppgifter som saknas och
+påverkar nästa steg. Vid avslut, stäm av PR-kvittot och följ §7 vid merge.
+
 ### Releaseunderlag och staging-first
 
 En normal feature-PR med användarsynlig kod eller migration ska bära kort svensk
