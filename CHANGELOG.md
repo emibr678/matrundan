@@ -20,6 +20,7 @@ Inga ändringar ännu.
 
 - Spara besöket direkt, med eller utan kommentar och bild. Du kan sätta betyg senare utan att förlora din kommentar.
 - Spara upp till tre bilder per person och besök, med individuellt bildbyte, borttagning och uttrycklig delning.
+- Ni kan spara gruppens första sökområde direkt när ni söker och ändra sökradien från sökraden.
 
 ### Förbättrat
 
