@@ -428,10 +428,6 @@ export function buildExampleState(nowInput: Date): AppState {
       service: 4,
       comment: "Tacos runt bordet och lagom stökig fredagskänsla.",
       createdBy: members.sam,
-      photos: [
-        exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1592),
-      ],
-      photo: exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1592),
       visibleReviews: [
         historicalReview(
           "review-v2-alex",
