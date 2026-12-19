@@ -1,3 +1,4 @@
+import { PlaceMergeAction } from "./PlaceMergeAction";
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { useNavigate } from "@tanstack/react-router";
@@ -1602,6 +1603,17 @@ export function PlaceDiscovery({
         Försök igen med kartan
       </Button>
     ) : null;
+  const mergeAnchors = visibleResults.flatMap((result) => {
+    const known = result.canonical ?? result.identity?.knownPlace;
+    return state.places
+      .filter(
+        (place) =>
+          place.id === known?.placeId ||
+          hasActiveProviderSource(place, result) ||
+          place.name.trim().toLocaleLowerCase("sv") === result.name.trim().toLocaleLowerCase("sv"),
+      )
+      .map((place) => place.id);
+  });
   const resultSections = (
     <SearchResultSections
       available={availableResults}
@@ -2127,6 +2139,9 @@ export function PlaceDiscovery({
               </div>
             ) : (
               <>
+                {!bulkMode && !interactionsDisabled && (
+                  <PlaceMergeAction placeIds={mergeAnchors} onMerged={onClose} />
+                )}
                 {actionableResultCount > 0 || mapAvailable ? (
                   <>
                     <h3 className="text-sm font-medium lg:hidden">
