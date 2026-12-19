@@ -3,7 +3,12 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star } from "lucide-react";
 import { MemberAvatar } from "./MemberAvatar";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
-import { formatRecentDate, previewComment, recentVisits } from "@/lib/matrundan/recent-visits";
+import {
+  formatRecentDate,
+  previewComment,
+  recentVisits,
+  summarizeVisitPeople,
+} from "@/lib/matrundan/recent-visits";
 import { useStore } from "@/lib/matrundan/store";
 import type { Place, Visit } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
@@ -52,26 +57,39 @@ function VisitThumbnail({
 }
 
 function VisitPeople({ visit }: { visit: Visit }) {
-  const { memberById } = useStore();
+  const { state, memberById } = useStore();
   const people = visit.participants?.length
     ? visit.participants
     : visit.participantIds.flatMap((id) => {
         const member = memberById(id);
         return member ? [member] : [];
       });
-  const external = visit.externalParticipantCount ?? 0;
-  return people.length || external ? (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      {people.slice(0, 2).map((person) => (
-        <span key={person.id} className="inline-flex max-w-full items-center gap-1 min-w-0">
-          <MemberAvatar member={person} size={20} />
-          <span className="truncate">{person.name}</span>
+  const { shown, more, accessible } = summarizeVisitPeople(
+    people,
+    visit.externalParticipantCount ?? 0,
+    state.members,
+  );
+  if (!shown.length && !more) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-x-2">
+      <span className="sr-only">Deltagare: {accessible}</span>
+      {shown.map(({ person, label }) => (
+        <span
+          key={person.id}
+          aria-hidden="true"
+          className="inline-flex min-w-0 items-center gap-1 first:shrink-0 [&:not(:first-child)]:shrink"
+        >
+          <MemberAvatar member={person} size={16} />
+          <span className="max-w-[9ch] truncate sm:max-w-[16ch]">{label}</span>
         </span>
       ))}
-      {people.length > 2 && <span>+{people.length - 2} till</span>}
-      {external > 0 && <span>+{external} utanför gruppen</span>}
-    </div>
-  ) : null;
+      {more > 0 && (
+        <span aria-hidden="true" className="shrink-0">
+          +{more}
+        </span>
+      )}
+    </span>
+  );
 }
 
 function VisitQuote({ visit, place }: { visit: Visit; place: Place }) {
@@ -144,14 +162,15 @@ export function RecentVisits() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     {date} <span className="inline-block">· {formatVisitContext(visit)}</span>
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-                    {featured && visitHasScore(visit) && visit.overall > 0 && (
-                      <span className="inline-flex items-center gap-1 text-xs">
+                  <div className="mt-1 flex min-w-0 items-center gap-x-3 text-xs empty:hidden">
+                    {visitHasScore(visit) && visit.overall > 0 && (
+                      <span className="inline-flex shrink-0 items-center gap-1">
                         <Star aria-hidden="true" className="size-3.5 fill-mustard" />
-                        {formatRating(visit.overall)} av 5
+                        <span aria-hidden="true">{formatRating(visit.overall)}</span>
+                        <span className="sr-only">Betyg {formatRating(visit.overall)} av 5</span>
                       </span>
                     )}
-                    {featured && <VisitPeople visit={visit} />}
+                    <VisitPeople visit={visit} />
                   </div>
                 </div>
                 <ChevronRight
