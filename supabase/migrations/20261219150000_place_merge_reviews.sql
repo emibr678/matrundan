@@ -80,6 +80,23 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.place_merge_card_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
 
+-- A system invitation is visible only to the group with local differences.
+-- An archived A can be reviewed there but can never initiate a global change.
+CREATE FUNCTION private.place_merge_reviewable_v1(_group uuid,_manual uuid,_external uuid,_verified jsonb)
+RETURNS boolean LANGUAGE plpgsql STABLE SET search_path='' AS $$
+BEGIN
+ IF private.place_merge_eligible_v1(_group,_manual,_external,_verified) THEN RETURN true; END IF;
+ RETURN EXISTS(
+   SELECT 1 FROM private.place_merge_reviews own
+   JOIN private.place_merge_reviews initiator USING(manual_id,external_id)
+   WHERE own.group_id=_group AND own.manual_id=_manual AND own.external_id=_external
+     AND own.suggested AND initiator.confirmed_at IS NOT NULL AND initiator.group_id<>_group
+     AND EXISTS(SELECT 1 FROM public.group_places WHERE place_id=_manual AND group_id=_group)
+     AND EXISTS(SELECT 1 FROM public.group_places WHERE place_id=_external AND group_id=_group)
+     AND private.place_merge_eligible_v1(initiator.group_id,_manual,_external,_verified));
+END $$;
+REVOKE ALL ON FUNCTION private.place_merge_reviewable_v1(uuid,uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE OR REPLACE FUNCTION public.review_place_merge_v1(
  _actor uuid,_group uuid,_manual uuid,_external uuid,_verified jsonb
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -91,7 +108,7 @@ DECLARE
 BEGIN
  PERFORM private.lock_place_identity_v1();
  PERFORM private.lock_place_group_v1(_actor,_group);
- IF NOT private.place_merge_eligible_v1(_group,_manual,_external,_verified) THEN
+ IF NOT private.place_merge_reviewable_v1(_group,_manual,_external,_verified) THEN
    RETURN jsonb_build_object('status','identity_conflict');
  END IF;
  _admin:=public.has_group_role(_group,_actor,ARRAY['owner','admin']);
@@ -150,7 +167,7 @@ BEGIN
  PERFORM private.lock_place_group_v1(_actor,_group);
  SELECT * INTO _r FROM private.place_merge_reviews WHERE id=_review_id AND group_id=_group FOR UPDATE;
  IF NOT FOUND OR _version IS DISTINCT FROM _r.version THEN RETURN _stale; END IF;
- IF NOT private.place_merge_eligible_v1(_group,_r.manual_id,_r.external_id,_verified)
+ IF NOT private.place_merge_reviewable_v1(_group,_r.manual_id,_r.external_id,_verified)
     OR _r.basis IS DISTINCT FROM private.place_merge_basis_v1(_group,_r.manual_id,_r.external_id,_verified)
  THEN RETURN _stale; END IF;
  IF _action='suggest' AND _decisions IS NULL THEN
@@ -168,6 +185,15 @@ BEGIN
  END IF;
  UPDATE private.place_merge_reviews SET suggested=true,decided_by=_actor,
    confirmed_at=now(),decisions=_decisions WHERE id=_r.id;
+ IF private.place_merge_eligible_v1(_group,_r.manual_id,_r.external_id,_verified) THEN
+   INSERT INTO private.place_merge_reviews(group_id,manual_id,external_id,basis,suggested)
+     SELECT gp.group_id,_r.manual_id,_r.external_id,
+       private.place_merge_basis_v1(gp.group_id,_r.manual_id,_r.external_id,_verified),true
+     FROM public.group_places gp WHERE gp.place_id=_r.manual_id AND gp.group_id<>_group
+       AND public.group_is_active(gp.group_id)
+       AND private.place_merge_conflicts_v1(gp.group_id,_r.manual_id,_r.external_id)<>'{}'
+     ON CONFLICT(group_id,manual_id,external_id) DO UPDATE SET suggested=true;
+ END IF;
  RETURN _pending;
 END $$;
 REVOKE ALL ON FUNCTION public.decide_place_merge_v1(uuid,uuid,uuid,uuid,jsonb,text,jsonb) FROM PUBLIC,anon,authenticated;

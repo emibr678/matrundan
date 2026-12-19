@@ -107,7 +107,46 @@ async function compete(merge, writer, from, to, expected) {
   console.log("competing redirect", expected);
 }
 
-async function main() {
+async function realTransaction(merge, writer) {
+  const source = readFileSync(__dirname + "/place-merge-transaction.sql", "utf8");
+  const end = source.indexOf("-- End of the real two-session fixture.");
+  assert(end > 0);
+  const results = await merge.query(source.slice(0, end) + "\nCOMMIT;");
+  for (const result of results)
+    for (const row of result.rows) assert.doesNotMatch(String(Object.values(row)[0]), /^not ok/);
+  const {
+    rows: [{ card, verified }],
+  } = await merge.query("SELECT card,pg_temp.verified_fixture() verified FROM proposal");
+  const run = "SELECT public.complete_place_merge_v1($1,$2,$3,$4,$5) AS result";
+  const args = [
+    actor,
+    "15810000-0000-4000-8000-000000000001",
+    card.reviewId,
+    card.version,
+    verified,
+  ];
+  const status = async (client) => (await client.query(run, args)).rows[0].result.status;
+  await writer.query("BEGIN");
+  await writer.query("SELECT id FROM public.visits WHERE place_id=$1 FOR UPDATE", [oldId]);
+  assert.equal(await status(merge), "stale");
+  await writer.query("ROLLBACK");
+  assert.equal((await merge.query("SELECT count(*) FROM private.place_merges")).rows[0].count, "0");
+  await merge.query("BEGIN");
+  assert.equal(await status(merge), "merged");
+  const retry = status(writer).catch((e) => e.code);
+  await blockedByMerge(merge, writer);
+  await merge.query("COMMIT");
+  assert.equal(await retry, "already_merged");
+  assert.equal((await merge.query("SELECT count(*) FROM private.place_merges")).rows[0].count, "1");
+  assert.equal(
+    (await merge.query("SELECT count(*) FROM public.visits WHERE place_id=$1", [target])).rows[0]
+      .count,
+    "2",
+  );
+  console.log("real RPC defers to editor and deduplicates concurrent confirmation");
+}
+
+async function runCopy(useRealRpc) {
   const sql = readFileSync(__dirname + "/place-merge-integrity.sql", "utf8");
   const end = sql.indexOf("-- End of the two-session fixture.");
   assert(end > 0);
@@ -120,6 +159,7 @@ async function main() {
     try {
       await merge.connect();
       await writer.connect();
+      if (useRealRpc) return await realTransaction(merge, writer);
       const results = await merge.query(sql.slice(0, end) + "\nCOMMIT;");
       for (const result of results) {
         for (const row of result.rows)
@@ -145,7 +185,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+runCopy(false)
+  .then(() => runCopy(true))
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });

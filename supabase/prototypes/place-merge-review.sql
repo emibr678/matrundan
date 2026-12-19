@@ -3,7 +3,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(17);
+SELECT plan(23);
 
 INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES
  ('15800000-0000-4000-8000-000000000001','merge-prototype@example.invalid','{}'),
@@ -65,5 +65,27 @@ SELECT is(pg_temp.decide158(2,'confirm','{"notes":"both"}'),'{"status":"review_r
 SELECT is(pg_temp.decide158(2,'confirm','{"notes":{"combined":"Overwritten"}}')->>'status','stale','different decision cannot replace first approval');
 UPDATE public.memberships SET role='member' WHERE user_id='15800000-0000-4000-8000-000000000002';
 SELECT ok(NOT EXISTS(SELECT 1 FROM private.place_merge_reviews WHERE confirmed_at IS NOT NULL),'role loss invalidates decision');
+INSERT INTO public.group_places(group_id,place_id,added_by,notes) VALUES
+ ('15810000-0000-4000-8000-000000000002','15820000-0000-4000-8000-000000000002','15800000-0000-4000-8000-000000000001','Other secret');
+UPDATE saved SET card=pg_temp.preview158(1);
+SELECT pg_temp.decide158(1,'confirm','{"notes":"both"}');
+CREATE FUNCTION pg_temp.try_complete() RETURNS jsonb LANGUAGE sql AS $$
+ SELECT public.complete_place_merge_v1('15800000-0000-4000-8000-000000000001',
+ '15810000-0000-4000-8000-000000000001',(card->>'reviewId')::uuid,(card->>'version')::uuid,
+ pg_temp.verified_fixture()) FROM saved;
+$$;
+SELECT is(pg_temp.try_complete(),'{"status":"review_required"}'::jsonb,'neutral response before second decision');
+SELECT ok(NOT EXISTS(SELECT 1 FROM private.place_merges),'pending does not move data');
+SELECT set_config('request.jwt.claim.sub','15800000-0000-4000-8000-000000000001',true);
+SELECT is((SELECT count(*) FROM public.list_place_merge_reviews_v1('15810000-0000-4000-8000-000000000002')),1::bigint,'system suggestion only in concerned group');
+CREATE TEMP TABLE second_review AS SELECT pg_temp.preview158(1,2) AS card;
+SELECT public.decide_place_merge_v1('15800000-0000-4000-8000-000000000001',
+ '15810000-0000-4000-8000-000000000002',(card->>'reviewId')::uuid,(card->>'version')::uuid,
+ pg_temp.verified_fixture(),'confirm','{"notes":{"combined":"Only in second group"}}') FROM second_review;
+SELECT is(pg_temp.try_complete()->>'status','merged','commit after all local approvals');
+SELECT is((SELECT notes FROM public.group_places WHERE group_id='15810000-0000-4000-8000-000000000001'),
+ E'Own change\n\nSecond note','first group kept both notes');
+SELECT is((SELECT notes FROM public.group_places WHERE group_id='15810000-0000-4000-8000-000000000002'),
+ 'Only in second group','second group chose its own text');
 SELECT * FROM finish();
 ROLLBACK;
