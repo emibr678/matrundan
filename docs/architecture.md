@@ -838,6 +838,45 @@ Serverfunktioner för praktisk information ska:
 Cross-group-förslag får vara en kvalitetssignal, inte ett sätt att bläddra i
 andra gruppers data.
 
+### Beslutad riktning för gemensamma sakuppgifter (inte implementerad)
+
+En gemensam grunduppgift väger samman tillförlitliga sakuppgifter om samma
+kanoniska ställe, inte gruppers privata kunskap. Webbplats och öppettider är
+första tillämpningen; typ av ställe och kök/inriktning kan följa. För den
+framtida lösningen gäller:
+
+- Återanvänd verifierbar, neutral information med tydlig, fältvis proveniens
+  och aktualitet. En publik källa behöver vara relevant för rätt verksamhet;
+  en giltig URL eller privat gruppoverride är inte i sig verifierad offentlig
+  fakta. Historiska privata uppgifter globaliseras inte retroaktivt.
+- Ny användarinformation får användas gemensamt när den är avsedd för detta
+  och tillräckligt säker, med begriplig konsekvens vid sparande. Privat
+  komplettering för gruppen är fortsatt möjlig. Den gemensamma uppgiften är
+  en grunduppgift som behöriga gruppsammanhang kan läsa, inte nya kopierade
+  gruppoverrides. Gruppens uttryckliga egna val har företräde. Ursprungsgrupp,
+  medlem, privata källor/anteckningar och underliggande relationer exponeras inte.
+- Säkra kompletteringar får automatiseras. Att ersätta etablerad motstridig
+  information kräver starkare underlag. Tomma, borttagna, osäkrare eller
+  inaktuella källfält får inte rutinmässigt radera bättre uppgifter; hantera
+  även färskhet så gamla öppettider inte presenteras som verifierat aktuella.
+  Adress, position, källidentitet och sammanföring följer fortsatt etablerade
+  uttryckliga verifierings- och rollgränser.
+- Återverifiera proportionerligt redan tillagda kanoniska ställen, exempelvis
+  efter lyckat indexbyte och vid behov av färskare detaljuppgifter.
+  OSM-indexet får signalera en förändring via exakt källidentitet, men inte
+  direkt skriva kanoniska fakta. Återanvänd den verifierade provider- och
+  platsvägen; behåll OSM-only-index, normaliserade externa källsnapshots och
+  Matrundans kompletteringar separerade efter proveniens. Se
+  [sökningens källgräns](./architecture-search-boundaries.md#osm-indexets-käll-och-licensgräns).
+  Ändrad systematisk dataanvändning prövas mot den gränsen före aktivering.
+- En begränsad återverifieringsprocess får inte få indeximportens
+  credentials eller roll utökade till kanoniska platser eller gruppdata.
+  Återanvänd befintliga servergränser, säkra idempotens och bevara historik;
+  fel i underhåll får inte sabotera indexdrift eller normal användning.
+
+Detta är produkt-/arkitekturriktning, inte ett påstående om dagens
+implementation eller beslut om fysisk datamodell.
+
 ## Privat platsrapportering och OSM
 
 `place_data_reports` är den gruppbundna källan för konkreta användarrapporter om
@@ -1023,6 +1062,16 @@ Den tidigare gruppspecifika arbetskön **Rapporterade fel** är reducerad så at
 inte har två administrativa dashboards. Vanliga användares **Rapportera fel**-
 handlingar finns kvar och skriver fortsatt till den gruppbundna rapportkällan.
 Befintliga rapporter och offentlig OSM Note-historik bevaras.
+
+Beslutad framtida riktning: Platsunderhåll ska i första hand samla
+begränsade, neutrala förbättringssignaler från verklig användning och verifierad
+källdata, inte kräva att medlemmar eller gruppadministratörer hanterar varje
+sparad egen uppgift som rapport. Deduplicera per verkligt ställe och fält/problem;
+avsluta när aktuell verifierad data visar att bristen verkligen är avhjälpt.
+Befintliga privata rapporter förblir privata och historik bevaras. En enskild
+stängd OSM-note bevisar inte rättad platsdata. En automatisk intern signal
+innebär inte tillstånd att publicera externt. Eventuell framtida OSM-skrivning
+kräver separat beslut, käll-/policyprövning och verifierad behörighetsgräns.
 
 Demo/test använder en deterministisk lokal fixture på samma route med minst ett
 rapporterat fel, en förbättringskandidat, en providerträff, OSM-åtgärd och ett
