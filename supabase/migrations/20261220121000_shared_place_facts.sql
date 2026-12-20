@@ -1576,4 +1576,44 @@ GRANT EXECUTE ON FUNCTION public.decide_place_fact_conflict_v1(uuid, text) TO au
 
 NOTIFY pgrst, 'reload schema';
 
+-- ---------------------------------------------------------------------------
+-- Uttryckliga behörigheter för ersatta funktioner (oförändrade i sak)
+-- ---------------------------------------------------------------------------
+
+REVOKE ALL ON FUNCTION public.save_place_external_info_snapshot_v2(
+  uuid, uuid, text, text, jsonb, text, text, text, text,
+  double precision, double precision, text, text, timestamptz
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_place_external_info_snapshot_v2(
+  uuid, uuid, text, text, jsonb, text, text, text, text,
+  double precision, double precision, text, text, timestamptz
+) TO service_role;
+
+REVOKE ALL ON FUNCTION public.save_place_external_info_snapshot_v1(
+  uuid, uuid, text, text, jsonb, text, timestamptz
+) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.save_place_external_info_snapshot_v1(
+  uuid, uuid, text, text, jsonb, text, timestamptz
+) TO service_role;
+
+REVOKE ALL ON FUNCTION public.update_group_place_practical_info_v1(
+  uuid, uuid, text, jsonb, text, text
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_group_place_practical_info_v1(
+  uuid, uuid, text, jsonb, text, text
+) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.cross_group_practical_info_candidate_v1(uuid, uuid, text)
+  FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.apply_cross_group_practical_info_suggestion_v1(
+  uuid, uuid, text, text
+) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.apply_cross_group_practical_info_suggestion_v1(
+  uuid, uuid, text, text
+) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.resolve_place_improvement_candidate_for_active_source_v1()
+  FROM PUBLIC, anon, authenticated;
+
 COMMIT;
