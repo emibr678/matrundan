@@ -69,8 +69,9 @@ Omsynk och rapportering är olika handlingar:
 - När aktuell kartdata verkar korrekt kan en admin uttryckligen använda den.
 - När kartdatan också verkar fel går användaren vidare till gruppens privata
   platsdatarapport.
-- Rapporten granskas fortsatt av ägare/admin innan något eventuellt förbereds
-  för en offentlig OpenStreetMap-note.
+- Rapporten skrivs till den gruppbundna rapportkällan. Globalt Platsunderhåll
+  hanterar enbart neutral arbetsdata enligt huvudarkitekturen; gruppägare/admin
+  blir inte automatiskt platsunderhållare. Ingen ny extern skrivning ingår.
 - Omsynk skapar aldrig automatiskt en rapport eller en offentlig OSM-note.
 - En länkad OSM-identitet ska fortsätta utlösa befintlig atomisk hantering av
   opublicerade `missing_in_osm`-underlag enligt huvudarkitekturen.
