@@ -437,3 +437,35 @@ test("återgång till hittade uppgifter skapar inget nytt granskningsunderlag", 
   expect(mocked.reportCount()).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
+
+test("ett läsfel döljer inte redigeringen utan går att försöka igen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedAuthenticatedSession(page);
+  await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  });
+  let fail = true;
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
+    if (fail) {
+      await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await expect(page.getByRole("button", { name: "Ändra webbplats och öppettider" })).toHaveCount(0);
+  const retry = page.getByRole("button", { name: "Försök igen" });
+  await expect(retry).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  fail = false;
+  await retry.click();
+  await expect(page.getByRole("button", { name: "Ändra webbplats och öppettider" })).toBeVisible();
+});

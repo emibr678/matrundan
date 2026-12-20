@@ -79,7 +79,8 @@ function AddWebsiteButton({ compact = false }: { compact?: boolean }) {
 }
 
 export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
-  const { place, websiteUrl, canEdit, websitePending } = usePlacePracticalInfo();
+  const { place, websiteUrl, canEdit, websitePending, practicalInfoError, loadPracticalInfo } =
+    usePlacePracticalInfo();
 
   if (websitePending) {
     return (
@@ -105,6 +106,19 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
   }
 
   if (canEdit) return <AddWebsiteButton compact={compact} />;
+
+  if (practicalInfoError) {
+    return (
+      <button
+        type="button"
+        onClick={() => void loadPracticalInfo()}
+        className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-muted-foreground"
+      >
+        <Globe2 className="h-4 w-4 shrink-0" />
+        <span className="min-w-0">Kunde inte läsa uppgifter. Försök igen</span>
+      </button>
+    );
+  }
 
   return (
     <div className="flex min-h-11 items-center gap-2 px-3 text-sm text-muted-foreground">
@@ -145,6 +159,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
     loading,
     error,
     practicalInfoError,
+    loadPracticalInfo,
   } = usePlacePracticalInfo();
   const summary = loading ? "Hämtar…" : (todaySummary ?? "Saknas");
   const contentError =
@@ -233,9 +248,23 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
         ) : null}
 
         {contentError ? (
-          <p role="status" className="text-xs leading-relaxed text-muted-foreground">
-            {contentError}
-          </p>
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-x-3 text-xs leading-relaxed text-muted-foreground"
+          >
+            <span className="min-w-0">{contentError}</span>
+            {practicalInfoError ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() => void loadPracticalInfo()}
+              >
+                Försök igen
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </details>
