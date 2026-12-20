@@ -224,7 +224,7 @@ export async function createGroupPlaceDataReport(
   input: CreatePlaceDataReportInput,
 ): Promise<{ id: string; created: boolean }> {
   return rpcClient.call(
-    "create_place_data_report_v1",
+    "create_place_data_report_v2",
     {
       _group_id: groupId,
       _place_id: placeId,
@@ -242,7 +242,7 @@ export async function createGroupPlaceSuggestionReport(
   input: CreatePlaceDataReportInput,
 ): Promise<{ id: string; created: boolean }> {
   return rpcClient.call(
-    "create_place_data_report_from_suggestion_v1",
+    "create_place_data_report_from_suggestion_v2",
     {
       _group_id: groupId,
       _provider: suggestion.provider,

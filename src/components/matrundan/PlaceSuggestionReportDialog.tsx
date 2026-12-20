@@ -152,8 +152,8 @@ export function PlaceSuggestionReportDialog({
       } else {
         toast.success(
           hidden
-            ? "Tack! Rapporten går till gruppens ägare och administratörer. Träffen är dold för gruppen."
-            : "Tack! Rapporten går till gruppens ägare och administratörer. Träffen visas fortfarande i sökningen.",
+            ? "Tack! Rapporten går till Matrundans platsunderhåll. Träffen är dold för gruppen."
+            : "Tack! Rapporten går till Matrundans platsunderhåll. Träffen visas fortfarande i sökningen.",
         );
       }
       if (hidden && !alreadyHidden && !hideFailed) onHidden?.();
@@ -186,8 +186,8 @@ export function PlaceSuggestionReportDialog({
             {showDefaultTriggerDescription ? (
               <span className="mt-0.5 block text-xs font-normal leading-relaxed text-muted-foreground/90">
                 {canChooseHide
-                  ? "Rapportera till gruppens ägare och administratörer eller dölj träffen för gruppen."
-                  : "Rapportera till gruppens ägare och administratörer."}
+                  ? "Rapportera till Matrundans platsunderhåll eller dölj träffen för gruppen."
+                  : "Rapportera till Matrundans platsunderhåll."}
               </span>
             ) : null}
           </span>
@@ -215,8 +215,8 @@ export function PlaceSuggestionReportDialog({
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">Rapportera felaktiga uppgifter</span>
                 <span className="mt-1 block text-xs font-normal leading-relaxed text-muted-foreground">
-                  Rapporten går till gruppens ägare och administratörer. Inget publiceras
-                  automatiskt till OpenStreetMap.
+                  Rapporten går till Matrundans platsunderhåll. Inget publiceras automatiskt till
+                  OpenStreetMap.
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -256,9 +256,9 @@ export function PlaceSuggestionReportDialog({
           <DialogHeader>
             <DialogTitle>Rapportera felaktiga uppgifter</DialogTitle>
             <DialogDescription id={`${formId}-report-description`}>
-              Rapporten granskas av gruppens ägare och administratörer. Om felet finns i
-              kartinformationen kan de senare skicka en anonym anteckning till OpenStreetMap.
-              Gruppens namn och privata uppgifter följer aldrig med.
+              Rapporten och din beskrivning går till Matrundans platsunderhåll. Om felet finns i
+              kartinformationen kan en anonym anteckning skickas till OpenStreetMap. Gruppens namn,
+              ditt namn och privata uppgifter följer aldrig med.
             </DialogDescription>
           </DialogHeader>
 
