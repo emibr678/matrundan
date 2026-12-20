@@ -783,6 +783,16 @@ function PlaceDetail({
                       Väntar på OpenStreetMap. Stängs automatiskt när ändringen syns i kartdatan.
                     </p>
                   ) : null}
+                  {issue.items.find((item) => item.osmNote?.url)?.osmNote?.url ? (
+                    <a
+                      href={issue.items.find((item) => item.osmNote?.url)!.osmNote!.url!}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" /> Visa anteckningen i OpenStreetMap
+                    </a>
+                  ) : null}
                 </div>
               </div>
 

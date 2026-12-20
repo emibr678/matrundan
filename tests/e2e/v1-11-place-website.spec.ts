@@ -176,7 +176,7 @@ test("matställets webbplats visas under adressen i en fullbred mobilsektion", a
     });
   }
 
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v1", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -188,23 +188,10 @@ test("matställets webbplats visas under adressen i en fullbred mobilsektion", a
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,
+        sharedFacts: { website: null, openingHours: null },
       }),
     });
   });
-
-  await page.route(
-    "**/rest/v1/rpc/get_cross_group_practical_info_suggestions_v1",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          website: { status: "none" },
-          openingHours: { status: "none" },
-        }),
-      });
-    },
-  );
 
   await page.goto(`/matstallen/${PLACE_ID}`);
 

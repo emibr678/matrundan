@@ -47,7 +47,7 @@ async function seedAuthenticatedSession(page: Page, externalHours = "11–22") {
     },
     {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      cacheKey: `matrundan.place-external-info.v2.${PROVIDER_PLACE_ID}`,
+      cacheKey: `matrundan.place-external-info.v3.${PROVIDER_PLACE_ID}`,
       cacheValue: {
         cachedAt: now,
         details: {
@@ -96,6 +96,7 @@ async function seedAuthenticatedSession(page: Page, externalHours = "11–22") {
 async function mockLiveGroup(page: Page, practical: PracticalInfoState) {
   const now = new Date().toISOString();
   let reportCount = 0;
+  const updates: Record<string, unknown>[] = [];
 
   await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
     await route.fulfill({
@@ -198,36 +199,58 @@ async function mockLiveGroup(page: Page, practical: PracticalInfoState) {
     });
   }
 
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v1", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(practical),
+      body: JSON.stringify({ ...practical, sharedFacts: { website: null, openingHours: null } }),
     });
   });
 
-  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v1", async (route) => {
+  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v2", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
+    updates.push(body);
+    const shareFields = (body._share_fields as string[] | null) ?? [];
+    const outcome = (field: string, next: unknown, previous: unknown) => {
+      if (JSON.stringify(next ?? null) === JSON.stringify(previous ?? null)) return "unchanged";
+      if (next == null) return "cleared";
+      return shareFields.includes(field) ? "shared" : "local";
+    };
+    const result = {
+      website: outcome("website", body._website_override, practical.websiteOverride),
+      openingHours: outcome(
+        "opening_hours",
+        body._opening_hours_override,
+        practical.openingHoursOverride,
+      ),
+      updatedAt: new Date().toISOString(),
+    };
     practical.websiteOverride = (body._website_override as string | null) ?? null;
     practical.openingHoursOverride = body._opening_hours_override ?? null;
     practical.sourceUrl = (body._source_url as string | null) ?? null;
     practical.sourceNote = (body._source_note as string | null) ?? null;
     practical.updatedBy = USER_ID;
     practical.updatedByName = "Testanvändare";
-    practical.updatedAt = new Date().toISOString();
-    await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-  });
-
-  await page.route("**/rest/v1/rpc/create_place_data_report_v1", async (route) => {
-    reportCount += 1;
+    practical.updatedAt = result.updatedAt;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ id: REPORT_ID, created: reportCount === 1 }),
+      body: JSON.stringify(result),
     });
   });
 
-  return { practical, reportCount: () => reportCount };
+  for (const rpc of ["create_place_data_report_v1", "create_place_data_report_v2"]) {
+    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
+      reportCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ id: REPORT_ID, created: reportCount === 1 }),
+      });
+    });
+  }
+
+  return { practical, updates, reportCount: () => reportCount };
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -269,30 +292,68 @@ test("en aktiv medlem uppdaterar gruppens webbplats och öppettider utan teknisk
   await expect(page.getByRole("link", { name: "Öppna Testköket i Google Maps" })).toBeVisible();
   await expect(page.getByText("Google Maps", { exact: true })).toHaveCount(0);
   await openPracticalInfo(page);
-  await page.getByRole("button", { name: "Ändra", exact: true }).click();
+  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Ändra webbplats och öppettider" });
-  await expect(dialog.getByText("Hur vet du det?", { exact: true })).toBeVisible();
-  await dialog.getByText("Fler alternativ", { exact: true }).click();
-  await expect(dialog.getByRole("button", { name: "Sök efter ny information" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await expect(dialog.getByRole("radiogroup", { name: "Vem ska se ändringen?" })).toHaveCount(0);
   await dialog.getByLabel("Webbplats").fill("https://gruppen.example");
-  for (const code of ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]) {
-    await dialog.locator(`#practical-hours-${code}`).fill("12–23");
+  for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
+    await dialog.getByLabel(day).fill("12–23");
   }
-  await dialog
-    .getByLabel("Vad har du kontrollerat?")
-    .fill("Tiderna kontrollerades på restaurangens dörr idag.");
+  const share = dialog.getByRole("radio", { name: /Dela med andra grupper/ });
+  await expect(share).toHaveAttribute("aria-checked", "true");
+  await expect(dialog.getByText("Inget om er grupp följer med.", { exact: false })).toBeVisible();
+  await dialog.getByLabel("Var står tiderna?").fill("https://gruppen.example/oppettider");
   await expectNoHorizontalOverflow(page);
-  await dialog.getByRole("button", { name: "Spara för gruppen" }).click();
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Sparat och delat", { exact: true })).toBeVisible();
 
+  expect(mocked.updates).toHaveLength(1);
+  expect(mocked.updates[0]).toMatchObject({
+    _group_id: GROUP_ID,
+    _place_id: PLACE_ID,
+    _website_override: "https://gruppen.example/",
+    _source_url: "https://gruppen.example/oppettider",
+    _share_fields: ["website", "opening_hours"],
+    _expected_updated_at: null,
+  });
   const website = page.getByRole("link", { name: "Öppna webbplatsen för Testköket" });
   await expect(website).toHaveAttribute("href", "https://gruppen.example/");
-  await expect(page.getByText("Idag", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Måndag", { exact: true })).toBeVisible();
   await expect(page.getByText("12–23", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Gruppens uppgift", { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/Gruppens uppgift ändrad/)).toHaveCount(0);
-  expect(mocked.reportCount()).toBe(2);
+  await expect(page.getByText(/Gruppens uppgift/).first()).toBeVisible();
+  expect(mocked.reportCount()).toBe(0);
+  await expectNoHorizontalOverflow(page);
+});
+
+test("en ändring kan sparas bara för gruppen utan att delas", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedAuthenticatedSession(page);
+  const updatedAt = new Date(Date.now() - 60_000).toISOString();
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: USER_ID,
+    updatedByName: "Testanvändare",
+    updatedAt,
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await dialog.getByLabel("Webbplats").fill("https://egen.example");
+  await dialog.getByRole("radio", { name: /Bara för gruppen/ }).click();
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Sparat för gruppen", { exact: true })).toBeVisible();
+  expect(mocked.updates[0]).toMatchObject({
+    _website_override: "https://egen.example/",
+    _share_fields: [],
+    _expected_updated_at: updatedAt,
+  });
   await expectNoHorizontalOverflow(page);
 });
 
@@ -352,10 +413,20 @@ test("återgång till hittade uppgifter skapar inget nytt granskningsunderlag", 
 
   await page.goto(`/matstallen/${PLACE_ID}`);
   await openPracticalInfo(page);
-  await page.getByRole("button", { name: "Ändra", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Ändra webbplats och öppettider" });
-  await dialog.getByRole("button", { name: "Använd hittade uppgifter för allt" }).click();
-  await dialog.getByRole("button", { name: "Spara för gruppen" }).click();
+  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await dialog.getByLabel("Webbplats").fill("https://kartdata.example/");
+  for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
+    await dialog.getByLabel(day).fill("11–22");
+  }
+  await expect(dialog.getByRole("radiogroup", { name: "Vem ska se ändringen?" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.updates[0]).toMatchObject({
+    _website_override: null,
+    _opening_hours_override: null,
+    _share_fields: [],
+  });
 
   await expect(page.getByRole("link", { name: "Öppna webbplatsen för Testköket" })).toHaveAttribute(
     "href",
