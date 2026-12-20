@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { formatRecentDate, previewComment, recentVisits } from "./recent-visits";
+import {
+  compactPersonName,
+  formatRecentDate,
+  previewComment,
+  recentVisits,
+  summarizeVisitPeople,
+} from "./recent-visits";
 import type { Visit, VisibleReview } from "./types";
 
 const visit: Visit = {
@@ -57,4 +63,27 @@ test("Hem räknar kalenderdagar även på kvällen och skriver ut veckor", () =>
   expect(formatRecentDate("2026-12-10", now)).toBe("För en vecka sedan");
   expect(formatRecentDate("2026-12-03", now)).toBe("För 2 veckor sedan");
   expect(formatRecentDate("2026-11-17", now)).toContain("2026");
+});
+
+const ppl = (...names: string[]) => names.map((name, i) => ({ id: "m" + i, name }));
+
+test("kompakta namn: första ordet, hela namnet vid krock eller ensamt ord", () => {
+  const all = ppl("Karin Blezell Bråkenhielm", "Emil B.B", "Emil Andersson", "Mamma");
+  expect(compactPersonName(all[0], all)).toBe("Karin");
+  expect(compactPersonName(all[1], all)).toBe("Emil B.B");
+  expect(compactPersonName(all[2], all)).toBe("Emil Andersson");
+  expect(compactPersonName(all[3], all)).toBe("Mamma");
+  expect(compactPersonName({ id: "x", name: "  Lisa   Karlsson " }, all)).toBe("Lisa");
+});
+
+test("deltagarsammanfattning: högst två namn, +N räknar även utomstående, fullständig text för skärmläsare", () => {
+  const group = ppl("Karin Blezell", "Emil B.B", "Olle Nord", "Pia Syd");
+  expect(summarizeVisitPeople([], 0, group)).toMatchObject({ shown: [], more: 0 });
+  const two = summarizeVisitPeople(group.slice(0, 2), 0, group);
+  expect(two.shown.map((s) => s.label)).toEqual(["Karin", "Emil"]);
+  expect(two.more).toBe(0);
+  const many = summarizeVisitPeople(group, 2, group);
+  expect(many.more).toBe(4);
+  expect(many.accessible).toBe("Karin Blezell, Emil B.B, Olle Nord, Pia Syd, 2 utanför gruppen");
+  expect(summarizeVisitPeople([], 1, group).more).toBe(1);
 });
