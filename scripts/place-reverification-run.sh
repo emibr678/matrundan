@@ -21,7 +21,7 @@ oidc_token() {
 hook() {
   local body="$1" token response status
   token="$(oidc_token)"
-  echo "::add-mask::${token}"
+  echo "::add-mask::${token}" >&2
   response="$(mktemp)"
   status="$(curl -sS --max-time 120 -o "$response" -w '%{http_code}' \
     -X POST "$endpoint" \
