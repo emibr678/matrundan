@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+// Statisk import: en dynamisk import av den här delade modulen ger en
+// importcykel i Cloudflare-bygget (namnrymdsobjekt i serverentryns chunk).
+import { APP_ENVIRONMENT } from "@/lib/app-environment";
+
 import type { RpcCall } from "@/lib/matrundan/place-reverification.server";
 
 /**
@@ -11,8 +15,7 @@ export const Route = createFileRoute("/api/public/hooks/place-reverification")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const [{ APP_ENVIRONMENT }, oidc, reverification] = await Promise.all([
-          import("@/lib/app-environment"),
+        const [oidc, reverification] = await Promise.all([
           import("@/lib/matrundan/github-oidc.server"),
           import("@/lib/matrundan/place-reverification.server"),
         ]);
