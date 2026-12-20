@@ -340,6 +340,17 @@ sparas även radien. Övriga val och senare radieändringar är tillfälliga.
 Externa källor som Geoapify och OpenStreetMap hjälper platsidentifiering och
 datakvalitet, men deras tekniska modell ska inte bli användarens produktmodell.
 
+**Webbplats och öppettider** är gemensamma sakuppgifter för samma verkliga
+ställe. Gruppen ser den bästa tillgängliga uppgiften med en kort, ärlig
+ursprungsrad (gruppens uppgift, angiven i Matrundan eller enligt
+OpenStreetMap, med månad). När en medlem ändrar en uppgift är förvalet att den
+också hjälper andra grupper med samma ställe, utan att något om gruppen följer
+med; medlemmen kan i stället välja att bara spara för gruppen. Gruppens egen
+uppgift går alltid före. Avvikelser mot kartkällan och rapporter om fel går till
+Matrundans centrala **Platsunderhåll**, som visar en arbetslista per ställe
+(Att göra/Historik) med en tydlig huvudhandling per ärende. Uppgifterna
+kontrolleras regelbundet mot kartkällan i bakgrunden.
+
 En maträttssökning kombinerar uttryckliga träffar med ett fåtal starka, riktade
 samband, exempelvis Pasta och italienska restauranger, i en gemensam lista.
 Uttryckliga träffar prioriteras före sannolika kandidater, därefter geografisk

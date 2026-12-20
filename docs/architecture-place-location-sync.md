@@ -19,6 +19,14 @@ en generell kartredigerare.
   normaliserad ögonblicksbild av senast hämtad extern information.
 - Gruppens webbplats- och öppettidsöverstyrningar ligger fortsatt i
   `group_places` och påverkas aldrig av en platsomsynk.
+- Gemensamma webbplats- och öppettidsuppgifter för samma kanoniska ställe
+  ligger i `place_shared_facts` utan gruppidentitet (se
+  [arkitektur](architecture.md#praktisk-platsinformation)).
+- Ögonblicksbilden slås ihop fältvis: ett fält som saknas i ett svar är okänt
+  och lämnas orört, ett fält som uttryckligen saknas i källan markeras med
+  `*_missing_since` och behåller sitt tidigare värde och datum.
+- Gruppadmin ger ingen global underhållsbehörighet. Användarrapporter och
+  källavvikelser går till det centrala Platsunderhållet.
 
 Rå Geoapify- eller OSM-payload lämnar inte servergränsen. Klienten får endast
 normaliserad adress, område, ort, position, möjlig OSM-identitet, webbplats,

@@ -184,7 +184,9 @@ Fältvis proveniens i den verifierade skrivvägen:
   källkopplingar. De är inte ett bevis för licensmässigt oberoende data.
 - `place_external_info_snapshots`: praktisk information som webbplats,
   öppettider och tidszon hämtas och verifieras via Place Details; geografisk
-  uppdatering går genom sin särskilda verifierade server-/RPC-väg.
+  uppdatering går genom sin särskilda verifierade server-/RPC-väg. Den
+  automatiska återverifieringen använder samma Place Details-väg; sökindexets
+  värden används aldrig för att skriva kanoniska fakta.
 - `group_places`, medlemskap, besök, deltagare, kommentarer, omdömen och
   bilder är privata produktrelationer. Ingen sådan data eller intern identitet
   får ingå i en OSM-distribution.

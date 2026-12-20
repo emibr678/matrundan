@@ -818,25 +818,44 @@ Ett specifikt matställe får inte implicit flytta användarens sökområde.
 
 ## Praktisk platsinformation
 
-Adress/kartposition, webbplats och öppettider kan komma från extern källa men
-kan behöva privata gruppoverrides.
+Adress/kartposition, webbplats och öppettider kan komma från extern källa,
+från en gemensam uppgift för samma kanoniska ställe eller från gruppens egen
+override. Varje fält löses för sig i ordningen (högst först):
 
-`group_places` bär därför gruppens praktiska override-värden medan global
-providerinformation ligger på eller härleds från den kanoniska platsen och dess
-källor.
+1. gruppens egen uppgift i `group_places`;
+2. gemensam uppgift som en platsunderhållare har bekräftat;
+3. extern källa (`place_external_info_snapshots`, därefter äldre
+   `places.website`);
+4. giltig gemensam medlemsuppgift i `place_shared_facts`;
+5. ingen uppgift.
+
+`place_shared_facts` saknar grupp och nås bara via SECURITY DEFINER-RPC:er.
+En gemensam uppgift skapas endast när en medlem uttryckligen valt att dela ett
+ändrat fält i samma låsta sparhandling (`update_group_place_practical_info_v2`
+med `_share_fields` och `_expected_updated_at`). Ett inaktuellt formulär
+publicerar ingenting. Lokal sparning lyckas även när delning inte går; utfallet
+rapporteras per fält. Befintliga privata gruppuppgifter globaliseras aldrig
+retroaktivt, och en grupp som delar sitt värde följer därefter den gemensamma
+uppgiften i stället för att behålla en privat kopia.
+
+Gemensamma öppettider kräver en säker publik källänk (https, ingen
+inloggnings-, privat- eller IP-adress), går ut efter sex månader och visas med
+datum. Servern hämtar aldrig godtyckliga URL:er. En avvikelse mot extern källa
+eller en annan delad uppgift sparas lokalt och blir ett ärende i Platsunderhåll
+med en fryst, neutral jämförelsebas.
 
 Serverfunktioner för praktisk information ska:
 
 - verifiera aktivt medlemskap;
 - hålla historik för gruppens egna ändringar;
-- aldrig göra en annan grupps privata källa, anteckning eller adminidentitet
-  synlig;
-- kunna presentera ett neutralt cross-group-förslag utan att avslöja
-  ursprungsgruppen;
-- revalidera förslaget server-side vid tillämpning.
+- aldrig exponera källgrupp, aktör eller privat källa för en gemensam uppgift;
+- skilja ett borttaget externt värde från ett okänt eller oläsbart svar. Ett
+  borttaget värde ger `*_missing_since` och ett underhållsärende; det tidigare
+  värdet visas med sitt senast bekräftade datum och får aldrig se nyverifierat
+  ut.
 
-Cross-group-förslag får vara en kvalitetssignal, inte ett sätt att bläddra i
-andra gruppers data.
+De äldre cross-group-förslagen (`*_cross_group_*_v1`) är neutraliserade och
+returnerar inget; v1-sparfunktionen delar aldrig.
 
 ## Privat platsrapportering och OSM
 
@@ -850,9 +869,12 @@ Rapporter kan avse:
 - en providerträff som ännu inte lagts till.
 
 Vanliga användare rapporterar fortsatt i sitt naturliga plats- eller sökflöde.
-Den historiska privata beskrivningen, rapportören, gruppidentiteten och privata
-gruppoverrides får aldrig projiceras till den globala arbetsytan. Endast
-strukturerad felkategori och uttryckligen säker neutral platsinformation får
+Rapportören, gruppidentiteten och privata gruppoverrides får aldrig projiceras
+till den globala arbetsytan. Rapporter skapade med `create_place_data_report_v2`
+visar tydligt att de går till Matrundans platsunderhåll utan gruppens eller
+rapportörens namn; deras beskrivning märks med `description_shared_at` och får
+visas där. Beskrivningar i äldre rapporter förblir privata. Utöver det får
+endast strukturerad felkategori och uttryckligen säker neutral platsinformation
 lämna rapportens gruppkontext.
 
 Den äldre OSM Note-infrastrukturen med prepare → extern skrivning → complete/fail
@@ -966,7 +988,7 @@ historik.
 
 `Platsunderhåll` är en enda global intern arbetsyta för särskilt behöriga
 platsunderhållare. Gemensam UX innebär inte gemensam tabell: den paginerade
-serverprojektionen `list_place_maintenance_work_items_v1` förenar minst
+serverprojektionen `list_place_maintenance_work_items_v2` (Att göra/Historik) förenar minst
 `place_improvement_candidates` och relevanta `place_data_reports` till ett
 minimerat work-item-kontrakt.
 
@@ -1023,6 +1045,28 @@ Den tidigare gruppspecifika arbetskön **Rapporterade fel** är reducerad så at
 inte har två administrativa dashboards. Vanliga användares **Rapportera fel**-
 handlingar finns kvar och skriver fortsatt till den gruppbundna rapportkällan.
 Befintliga rapporter och offentlig OSM Note-historik bevaras.
+
+Arbetslistan grupperas per ställe. Rapporter om samma fält och status slås
+ihop; systemärenden slås aldrig ihop. Ett källkonflikt-ärende avgörs med
+`decide_place_fact_conflict_v1` mot den frysta jämförelsebasen. Snapshot-
+skydd (en äldre eller ofullständig hämtning får inte skriva över ett nyare
+värde) gäller i alla sparvägar, även kompatibilitetsvägen v2.
+
+### Automatisk återverifiering
+
+Kanoniska ställen med extern källa kontrolleras om mot Geoapify Place Details i
+en schemalagd GitHub Actions-körning (`place-reverification.yml`) som anropar
+`/api/public/hooks/place-reverification`. Anropet autentiseras med GitHub OIDC:
+utfärdare, audience per miljö, repository, environment, workflowfil och för
+produktion `refs/heads/main` verifieras server-side; det finns ingen delad
+hemlighet. Servern håller ett dagligt tak (120 ställen), reserverar ställen med
+tidsbegränsade leasar (högst 10 per batch) och låter bara den körning som håller
+leasen slutföra. Öppna ärenden förbrukar inte budgeten. Ett tillfälligt fel ger
+backoff utan att ändra fält; ett bekräftat värde ger nästa kontroll om cirka 30
+dagar. `plan` är en ren läsning. Rå indexvärden skriver aldrig kanoniska fakta.
+Körningen är avstängd tills `PLACE_REVERIFY_STAGING_ENABLED`/
+`PLACE_REVERIFY_PROD_ENABLED` sätts; produktionsaktivering kräver eget beslut
+efter kvotkontroll (Geoapify, Worker och Actions).
 
 Demo/test använder en deterministisk lokal fixture på samma route med minst ett
 rapporterat fel, en förbättringskandidat, en providerträff, OSM-åtgärd och ett
