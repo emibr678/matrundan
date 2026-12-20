@@ -1,6 +1,7 @@
-import type { PlaceExternalDetails } from "./geoapify-place-details.functions";
 import { EXAMPLE_IDS, exampleIsoTimestamp } from "./example-scenarios";
 import { parseOpeningHours } from "./opening-hours";
+import type { PlaceExternalDetails } from "./place-external-details";
+import type { SharedPlaceFacts } from "./practical-info";
 import type { ExternalPlaceLocation } from "./place-location-sync";
 import type { Place } from "./types";
 
@@ -9,7 +10,11 @@ const LOCATION_OVERRIDE_PREFIX = "matrundan.example-place-location.v1";
 export interface ExampleExternalInfoScenario {
   details: PlaceExternalDetails | null;
   error: string | null;
+  /** Gemensamma uppgifter som exempelgruppen ser utan att något delas. */
+  sharedFacts: SharedPlaceFacts;
 }
+
+const NO_SHARED_FACTS: SharedPlaceFacts = { website: null, openingHours: null };
 
 const WEBSITE_BY_PLACE: Record<string, string | null> = {
   [EXAMPLE_IDS.places.providerBistro]: "https://rundans-bistro.example/",
@@ -21,7 +26,8 @@ const WEBSITE_BY_PLACE: Record<string, string | null> = {
   [EXAMPLE_IDS.places.limitedInfo]: null,
   [EXAMPLE_IDS.places.externalError]: "https://smakhallen.example/",
   [EXAMPLE_IDS.places.sharedVisit]: "https://kvartersbordet.example/",
-  [EXAMPLE_IDS.places.longLayout]: "https://det-lilla-langbordet.example/",
+  // Kartdatan saknar webbplats; en gemensam uppgift visas i stället.
+  [EXAMPLE_IDS.places.longLayout]: null,
 };
 
 const OPENING_HOURS_BY_PLACE: Record<string, string | null> = {
@@ -51,6 +57,24 @@ function currentLocation(place: Place): ExternalPlaceLocation | null {
   };
 }
 
+function daysBefore(now: Date, days: number): string {
+  return exampleIsoTimestamp(new Date(now.getTime() - days * 24 * 60 * 60 * 1000));
+}
+
+function scenarioSharedFacts(place: Place, now: Date): SharedPlaceFacts {
+  if (place.id === EXAMPLE_IDS.places.longLayout) {
+    return {
+      website: {
+        value: "https://det-lilla-langbordet.example/",
+        enteredAt: daysBefore(now, 40),
+        confirmed: false,
+      },
+      openingHours: null,
+    };
+  }
+  return NO_SHARED_FACTS;
+}
+
 function scenarioDetails(place: Place, now: Date): PlaceExternalDetails {
   const location = currentLocation(place);
   const adjustedLocation =
@@ -63,6 +87,9 @@ function scenarioDetails(place: Place, now: Date): PlaceExternalDetails {
         }
       : location;
 
+  // Källan har tappat öppettiderna för ett ställe: de visas med sitt senast
+  // bekräftade datum i stället för att se nyss kontrollerade ut.
+  const hoursDropped = place.id === EXAMPLE_IDS.places.formerMemberHistory;
   return {
     openingHours: parseOpeningHours(OPENING_HOURS_BY_PLACE[place.id] ?? null),
     website: WEBSITE_BY_PLACE[place.id] ?? null,
@@ -70,6 +97,9 @@ function scenarioDetails(place: Place, now: Date): PlaceExternalDetails {
     location: adjustedLocation,
     fetchedAt: exampleIsoTimestamp(now),
     attribution: "Fiktiva exempeluppgifter i Matrundan.",
+    websiteVerifiedAt: exampleIsoTimestamp(now),
+    openingHoursVerifiedAt: hoursDropped ? daysBefore(now, 120) : exampleIsoTimestamp(now),
+    openingHoursMissingSince: hoursDropped ? daysBefore(now, 10) : null,
   };
 }
 
@@ -82,9 +112,14 @@ export function exampleExternalInfoForPlace(
     return {
       details: null,
       error: "Uppgifterna kunde inte kontrolleras just nu. Försök igen senare.",
+      sharedFacts: NO_SHARED_FACTS,
     };
   }
-  return { details: scenarioDetails(place, now), error: null };
+  return {
+    details: scenarioDetails(place, now),
+    error: null,
+    sharedFacts: scenarioSharedFacts(place, now),
+  };
 }
 
 function locationOverrideKey(placeId: string): string {

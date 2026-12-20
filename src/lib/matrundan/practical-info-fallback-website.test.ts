@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { normalizeGroupPlacePracticalInfoUpdate } from "./practical-info";
 
 describe("normalizeGroupPlacePracticalInfoUpdate", () => {
-  it("använder webbplatsen som källänk när fallbacken saknar separat evidens", () => {
+  it("gör aldrig webbplatsen till sin egen källa i smyg (delning är ett synligt val)", () => {
     expect(
       normalizeGroupPlacePracticalInfoUpdate({
         websiteOverride: "matstallet.se",
@@ -14,7 +14,7 @@ describe("normalizeGroupPlacePracticalInfoUpdate", () => {
     ).toEqual({
       websiteOverride: "https://matstallet.se/",
       openingHoursOverride: null,
-      sourceUrl: "https://matstallet.se/",
+      sourceUrl: null,
       sourceNote: null,
     });
   });

@@ -1,7 +1,8 @@
 import * as React from "react";
-import { Loader2, Pencil, RefreshCw, RotateCcw } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
   buildOpeningHoursScheduleFromInputs,
   OPENING_HOURS_DAY_CODES,
@@ -23,19 +23,17 @@ import {
   type OpeningHoursDayCode,
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
-import {
-  createGroupPlaceDataReport,
-  createLocalPlaceDataReport,
-} from "@/lib/matrundan/place-data-reports";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
-import {
-  updateGroupPlacePracticalInfo,
-  updateLocalGroupPlacePracticalInfo,
-  type GroupPlacePracticalInfo,
+import type {
+  PracticalInfoField,
+  PracticalInfoSaveOutcome,
+  PracticalInfoSaveResult,
 } from "@/lib/matrundan/practical-info";
-import { useSession } from "@/lib/matrundan/session";
+import { sameOpeningHours } from "@/lib/matrundan/practical-info-resolution";
 import { useStore } from "@/lib/matrundan/store";
-import type { Place } from "@/lib/matrundan/types";
+import { cn } from "@/lib/utils";
+
+export type PracticalInfoFocus = "website" | "opening_hours";
 
 function emptyDayInputs(): Record<OpeningHoursDayCode, string> {
   return OPENING_HOURS_DAY_CODES.reduce<Record<OpeningHoursDayCode, string>>(
@@ -51,244 +49,237 @@ function scheduleInputs(
   schedule: OpeningHoursSchedule | null,
 ): Record<OpeningHoursDayCode, string> {
   const result = emptyDayInputs();
-  for (const day of schedule?.days ?? []) result[day.code] = openingHoursDayInput(day);
+  for (const day of schedule?.days ?? []) {
+    if (day.known) result[day.code] = openingHoursDayInput(day);
+  }
   return result;
-}
-
-function scheduleEqual(
-  left: OpeningHoursSchedule | null,
-  right: OpeningHoursSchedule | null,
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 function formatTimestamp(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("sv-SE", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
+  return new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium" }).format(date);
 }
 
-function reportDescription(
-  label: string,
-  sourceUrl: string | null,
-  sourceNote: string | null,
-): string {
-  return [
-    `${label} har uppdaterats i gruppen och bör kontrolleras mot kartdatan.`,
-    sourceNote ? `Observation: ${sourceNote}` : null,
-    sourceUrl ? `Källa: ${sourceUrl}` : null,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .slice(0, 1000);
+const OUTCOME_PRIORITY: PracticalInfoSaveOutcome[] = [
+  "local_conflict",
+  "local_insufficient",
+  "shared",
+  "already_known",
+  "local",
+  "cleared",
+  "unchanged",
+];
+
+/** En tydlig återkoppling per sparning, med det viktigaste utfallet först. */
+function practicalInfoSaveMessage(
+  result: PracticalInfoSaveResult,
+  options: { canShare: boolean },
+): { title: string; description?: string } {
+  const outcome =
+    OUTCOME_PRIORITY.find(
+      (candidate) => result.website === candidate || result.openingHours === candidate,
+    ) ?? "unchanged";
+  switch (outcome) {
+    case "shared":
+      return {
+        title: "Sparat och delat",
+        description:
+          "Andra grupper med samma ställe kan nu se uppgiften. Inget om er grupp följer med.",
+      };
+    case "already_known":
+      return { title: "Sparat", description: "Uppgiften fanns redan för stället." };
+    case "local_conflict":
+      return {
+        title: "Sparat för gruppen",
+        description:
+          "Uppgiften skiljer sig från den som redan finns för stället och delas inte förrän den har kontrollerats.",
+      };
+    case "local_insufficient":
+      return {
+        title: "Sparat för gruppen",
+        description: "Uppgiften kunde inte delas. Det behövs en säker, publik länk till källan.",
+      };
+    case "cleared":
+      return { title: "Sparat", description: "Gruppen använder nu den gemensamma uppgiften." };
+    case "local":
+      return {
+        title: "Sparat för gruppen",
+        description: options.canShare
+          ? undefined
+          : "I det här läget sparas ändringen bara i webbläsaren.",
+      };
+    default:
+      return { title: "Inga ändringar att spara." };
+  }
 }
 
-export function PlacePracticalInfoDialog({
-  place,
-  groupId,
-  practicalInfo,
-  externalWebsite,
-  externalOpeningHours,
-  disabled = false,
-  canRefreshExternal = false,
-  refreshingExternal = false,
-  onRefreshExternal,
-  onSaved,
+function ShareChoice({
+  share,
+  onChange,
+  groupName,
 }: {
-  place: Place;
-  groupId: string;
-  practicalInfo: GroupPlacePracticalInfo;
-  externalWebsite: string | null;
-  externalOpeningHours: OpeningHoursSchedule | null;
-  disabled?: boolean;
-  canRefreshExternal?: boolean;
-  refreshingExternal?: boolean;
-  onRefreshExternal?: () => void | Promise<void>;
-  onSaved: (next: GroupPlacePracticalInfo) => void;
+  share: boolean;
+  onChange: (share: boolean) => void;
+  groupName: string;
 }) {
-  const { mode, exampleMode } = useSession();
-  const { state, demoReadOnly } = useStore();
+  const options = [
+    {
+      value: true,
+      title: "Dela med andra grupper",
+      body: "Uppgiften kan visas för samma ställe i andra grupper. Inget om er grupp följer med.",
+    },
+    {
+      value: false,
+      title: "Bara för gruppen",
+      body: `Syns bara för ${groupName}.`,
+    },
+  ];
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Vem ska se ändringen?</legend>
+      <div role="radiogroup" aria-label="Vem ska se ändringen?" className="grid gap-2">
+        {options.map((option) => {
+          const selected = option.value === share;
+          return (
+            <button
+              key={option.title}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                "flex min-h-11 w-full items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                selected ? "border-primary bg-primary/5" : "border-border/70 hover:bg-muted/40",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                  selected ? "border-primary" : "border-muted-foreground/60",
+                )}
+              >
+                {selected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{option.title}</span>
+                <span className="block text-xs leading-relaxed text-muted-foreground">
+                  {option.body}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Ett gemensamt formulär för webbplats och öppettider. Gruppens ändring sparas
+ * alltid; att dela med andra grupper är ett synligt val som servern prövar.
+ */
+export function PlacePracticalInfoDialog({
+  focus,
+  trigger,
+}: {
+  focus: PracticalInfoFocus;
+  trigger: React.ReactNode;
+}) {
+  const { state } = useStore();
+  const { place, practicalInfo, resolved, canEdit, canShare, savePracticalInfo } =
+    usePlacePracticalInfo();
   const [open, setOpen] = React.useState(false);
   const [website, setWebsite] = React.useState("");
   const [dayInputs, setDayInputs] =
     React.useState<Record<OpeningHoursDayCode, string>>(emptyDayInputs);
   const [sourceUrl, setSourceUrl] = React.useState("");
-  const [sourceNote, setSourceNote] = React.useState("");
-  const [evidenceOpen, setEvidenceOpen] = React.useState(false);
+  const [share, setShare] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const storageKind = exampleMode ? "session" : "local";
-  const reporter = state.members.find((member) => member.id === state.currentUserId);
+  const [sourceError, setSourceError] = React.useState<string | null>(null);
+  const websiteRef = React.useRef<HTMLInputElement>(null);
+  const firstDayRef = React.useRef<HTMLInputElement>(null);
+  const idPrefix = `practical-${place.id}`;
 
   React.useEffect(() => {
     if (!open) return;
-    setWebsite(practicalInfo.websiteOverride ?? "");
-    setDayInputs(scheduleInputs(practicalInfo.openingHoursOverride));
+    setWebsite(resolved.website.value ?? "");
+    setDayInputs(scheduleInputs(resolved.openingHours.value));
     setSourceUrl(practicalInfo.sourceUrl ?? "");
-    setSourceNote(practicalInfo.sourceNote ?? "");
-    setEvidenceOpen(Boolean(practicalInfo.sourceUrl || practicalInfo.sourceNote));
-  }, [open, practicalInfo]);
+    setShare(true);
+    setSourceError(null);
+    // Endast när formuläret öppnas: pågående inmatning ska inte skrivas över.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  function useExternalInformation() {
-    setWebsite("");
-    setDayInputs(emptyDayInputs());
-    setSourceUrl("");
-    setSourceNote("");
-    setEvidenceOpen(false);
+  const normalizedWebsite = normalizeWebsiteUrl(website) ?? null;
+  let parsedHours: OpeningHoursSchedule | null = null;
+  let hoursError: string | null = null;
+  try {
+    parsedHours = buildOpeningHoursScheduleFromInputs(dayInputs);
+  } catch (error) {
+    hoursError = error instanceof Error ? error.message : "Kontrollera öppettiderna.";
   }
 
-  function suggestSource(candidate: string | null) {
-    if (!candidate) return;
-    setSourceUrl((current) => (current.trim() ? current : candidate));
-  }
-
-  async function createReviewUnderlays(
-    websiteNeedsReview: boolean,
-    openingHoursNeedsReview: boolean,
-    normalizedSourceUrl: string | null,
-    normalizedSourceNote: string | null,
-  ) {
-    if (!reporter) return;
-    const reports: Promise<unknown>[] = [];
-    if (websiteNeedsReview) {
-      const description = reportDescription(
-        "Webbplatsen",
-        normalizedSourceUrl,
-        normalizedSourceNote,
-      );
-      reports.push(
-        mode === "live"
-          ? createGroupPlaceDataReport(groupId, place.id, {
-              category: "wrong_website",
-              description,
-            })
-          : Promise.resolve(
-              createLocalPlaceDataReport(
-                groupId,
-                place,
-                reporter,
-                { category: "wrong_website", description },
-                storageKind,
-              ),
-            ),
-      );
-    }
-    if (openingHoursNeedsReview) {
-      const description = reportDescription(
-        "Öppettiderna",
-        normalizedSourceUrl,
-        normalizedSourceNote,
-      );
-      reports.push(
-        mode === "live"
-          ? createGroupPlaceDataReport(groupId, place.id, {
-              category: "wrong_opening_hours",
-              description,
-            })
-          : Promise.resolve(
-              createLocalPlaceDataReport(
-                groupId,
-                place,
-                reporter,
-                { category: "wrong_opening_hours", description },
-                storageKind,
-              ),
-            ),
-      );
-    }
-    if (reports.length === 0) return;
-    const results = await Promise.allSettled(reports);
-    if (results.some((result) => result.status === "rejected")) {
-      toast.warning("Uppgifterna sparades, men rapporten kunde inte skapas.");
-    } else {
-      window.dispatchEvent(new Event("matrundan:place-data-reports-changed"));
-    }
-  }
+  // Det gruppen skulle se utan eget val. Ett värde som redan stämmer med det
+  // sparas inte som gruppens val.
+  const baseWebsite = resolved.website.fallback;
+  const baseHours = resolved.openingHours.fallback;
+  const nextWebsiteOverride =
+    normalizedWebsite && normalizedWebsite !== baseWebsite ? normalizedWebsite : null;
+  const nextHoursOverride =
+    parsedHours && !sameOpeningHours(parsedHours, baseHours) ? parsedHours : null;
+  const websiteChanged = nextWebsiteOverride !== practicalInfo.websiteOverride;
+  const hoursChanged = !sameOpeningHours(nextHoursOverride, practicalInfo.openingHoursOverride);
+  const shareableFields: PracticalInfoField[] = [
+    ...(websiteChanged && nextWebsiteOverride ? (["website"] as const) : []),
+    ...(hoursChanged && nextHoursOverride ? (["opening_hours"] as const) : []),
+  ];
+  const showShareChoice = canShare && shareableFields.length > 0;
+  const sharingHours = showShareChoice && share && shareableFields.includes("opening_hours");
+  const sourceFallback = normalizedWebsite ?? resolved.website.value;
 
   async function save() {
     if (saving) return;
-    let parsedOpeningHours: OpeningHoursSchedule | null;
-    try {
-      parsedOpeningHours = buildOpeningHoursScheduleFromInputs(dayInputs);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kontrollera öppettiderna.");
+    if (hoursError) {
+      toast.error(hoursError);
       return;
     }
-
-    const normalizedWebsite = normalizeWebsiteUrl(website) ?? null;
     if (website.trim() && !normalizedWebsite) {
       toast.error("Ange en giltig webbplats.");
+      websiteRef.current?.focus();
       return;
     }
-
-    const websiteOverride =
-      normalizedWebsite && normalizedWebsite !== externalWebsite ? normalizedWebsite : null;
-    const openingHoursOverride =
-      parsedOpeningHours && !scheduleEqual(parsedOpeningHours, externalOpeningHours)
-        ? parsedOpeningHours
-        : null;
-    const hasOverride = Boolean(websiteOverride || openingHoursOverride);
-    const normalizedSourceUrl = hasOverride ? (normalizeWebsiteUrl(sourceUrl) ?? null) : null;
-    if (hasOverride && sourceUrl.trim() && !normalizedSourceUrl) {
-      setEvidenceOpen(true);
-      toast.error("Ange en giltig länk.");
+    const normalizedSource = normalizeWebsiteUrl(sourceUrl) ?? null;
+    if (sharingHours && sourceUrl.trim() && !normalizedSource) {
+      setSourceError("Ange en giltig länk.");
       return;
     }
-    const normalizedSourceNote = hasOverride ? sourceNote.trim() || null : null;
-    if (hasOverride && !normalizedSourceUrl && (normalizedSourceNote?.length ?? 0) < 10) {
-      setEvidenceOpen(true);
-      toast.error("Lägg till en länk eller beskriv kort vad du kontrollerade (minst 10 tecken).");
+    if (sharingHours && !normalizedSource && !sourceFallback) {
+      setSourceError("Lägg till en länk där tiderna står, eller välj Bara för gruppen.");
       return;
     }
-
-    const websiteChanged = websiteOverride !== practicalInfo.websiteOverride;
-    const openingHoursChanged = !scheduleEqual(
-      openingHoursOverride,
-      practicalInfo.openingHoursOverride,
-    );
-    const sourceUrlChanged = normalizedSourceUrl !== practicalInfo.sourceUrl;
-    const sourceNoteChanged = normalizedSourceNote !== practicalInfo.sourceNote;
-    if (!websiteChanged && !openingHoursChanged && !sourceUrlChanged && !sourceNoteChanged) {
+    if (!websiteChanged && !hoursChanged && normalizedSource === practicalInfo.sourceUrl) {
       toast.info("Inga ändringar att spara.");
+      setOpen(false);
       return;
     }
 
+    const hasOverride = Boolean(nextWebsiteOverride || nextHoursOverride);
     setSaving(true);
     try {
-      const input = {
-        websiteOverride,
-        openingHoursOverride,
-        sourceUrl: normalizedSourceUrl,
-        sourceNote: normalizedSourceNote,
-      };
-      let next: GroupPlacePracticalInfo;
-      if (mode === "live") {
-        await updateGroupPlacePracticalInfo(groupId, place.id, input);
-        next = {
-          ...input,
-          updatedBy: state.currentUserId,
-          updatedByName: reporter?.name ?? null,
-          updatedAt: new Date().toISOString(),
-        };
-        window.dispatchEvent(new Event("matrundan:reload"));
-      } else {
-        if (!reporter) throw new Error("Medlemmen kunde inte identifieras.");
-        next = updateLocalGroupPlacePracticalInfo(groupId, place.id, input, reporter, storageKind);
-      }
-      onSaved(next);
-      await createReviewUnderlays(
-        websiteChanged && Boolean(websiteOverride),
-        openingHoursChanged && Boolean(openingHoursOverride),
-        normalizedSourceUrl,
-        normalizedSourceNote,
+      const result = await savePracticalInfo(
+        {
+          websiteOverride: nextWebsiteOverride,
+          openingHoursOverride: nextHoursOverride,
+          sourceUrl: hasOverride || sharingHours ? normalizedSource : null,
+          sourceNote: hasOverride ? practicalInfo.sourceNote : null,
+        },
+        showShareChoice && share ? shareableFields : [],
       );
-      toast.success("Webbplats och öppettider är uppdaterade.", {
-        description: hasOverride
-          ? "Ändringen syns direkt i gruppen. Gruppens ägare och administratörer får en rapport om ändringen behöver granskas."
-          : "Gruppens egna ändringar är borttagna.",
-      });
+      const message = practicalInfoSaveMessage(result, { canShare });
+      toast.success(message.title, { description: message.description });
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Uppgifterna kunde inte sparas.");
@@ -297,168 +288,122 @@ export function PlacePracticalInfoDialog({
     }
   }
 
-  const cannotEdit = disabled || demoReadOnly;
+  if (!canEdit) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" disabled={cannotEdit} className="h-9 px-2">
-          <Pencil className="h-3.5 w-3.5" /> Ändra
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[92vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-xl">
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        className="max-h-[92vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (focus === "website" ? websiteRef : firstDayRef).current?.focus();
+        }}
+      >
         <DialogHeader>
-          <DialogTitle>Ändra webbplats och öppettider</DialogTitle>
+          <DialogTitle>Webbplats och öppettider</DialogTitle>
           <DialogDescription>
-            Uppgifterna visas direkt för {state.group.name}. När du anger andra uppgifter sparas en
-            privat rapport som gruppens ägare och administratörer kan granska.
+            Ändringen syns direkt för {state.group.name}.
+            {practicalInfo.updatedAt
+              ? ` Senast ändrad ${formatTimestamp(practicalInfo.updatedAt)}${
+                  practicalInfo.updatedByName ? ` av ${practicalInfo.updatedByName}` : ""
+                }.`
+              : ""}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
-          {practicalInfo.updatedAt ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Senast ändrad {formatTimestamp(practicalInfo.updatedAt)}
-              {practicalInfo.updatedByName ? ` av ${practicalInfo.updatedByName}` : ""}.
-            </p>
-          ) : null}
-
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="practical-website">Webbplats</Label>
-              {externalWebsite || practicalInfo.websiteOverride ? (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setWebsite("")}>
-                  Använd hittad uppgift
-                </Button>
-              ) : null}
-            </div>
+            <Label htmlFor={`${idPrefix}-website`}>Webbplats</Label>
             <Input
-              id="practical-website"
+              ref={websiteRef}
+              id={`${idPrefix}-website`}
               inputMode="url"
+              autoComplete="url"
               value={website}
-              onChange={(event) => {
-                setWebsite(event.target.value);
-                setEvidenceOpen(true);
-              }}
-              onBlur={() => suggestSource(normalizeWebsiteUrl(website) ?? null)}
-              placeholder={externalWebsite ?? "https://…"}
+              onChange={(event) => setWebsite(event.target.value)}
+              placeholder={baseWebsite ?? "https://…"}
             />
-            <p className="text-xs text-muted-foreground">
-              {externalWebsite
-                ? `Hittad uppgift: ${externalWebsite}`
-                : "Lämna tomt om gruppen inte ska använda en egen webbplats."}
-            </p>
+            {baseWebsite && website.trim() === "" ? (
+              <p className="text-xs text-muted-foreground">
+                Tomt fält visar den gemensamma uppgiften.
+              </p>
+            ) : null}
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <Label>Öppettider</Label>
-                <p className="text-xs text-muted-foreground">
-                  Skriv till exempel 11–22, 11–14, 17–22 eller Stängt.
-                </p>
-              </div>
-              {externalOpeningHours || practicalInfo.openingHoursOverride ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="shrink-0"
-                  onClick={() => setDayInputs(emptyDayInputs())}
-                >
-                  Använd hittad uppgift
-                </Button>
-              ) : null}
+            <div>
+              <p id={`${idPrefix}-hours-label`} className="text-sm font-medium leading-none">
+                Öppettider
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Till exempel 11–22, 11–14, 17–22 eller Stängt.
+              </p>
             </div>
-            <div className="grid gap-2 rounded-xl border border-border/70 p-3">
-              {OPENING_HOURS_DAY_CODES.map((code) => (
+            <div
+              role="group"
+              aria-labelledby={`${idPrefix}-hours-label`}
+              className="grid gap-2 rounded-xl border border-border/70 p-3"
+            >
+              {OPENING_HOURS_DAY_CODES.map((code, index) => (
                 <div
                   key={code}
                   className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2"
                 >
-                  <Label htmlFor={`practical-hours-${code}`} className="text-sm font-normal">
+                  <Label htmlFor={`${idPrefix}-hours-${code}`} className="text-sm font-normal">
                     {OPENING_HOURS_DAY_LABEL[code]}
                   </Label>
                   <Input
-                    id={`practical-hours-${code}`}
+                    ref={index === 0 ? firstDayRef : undefined}
+                    id={`${idPrefix}-hours-${code}`}
                     value={dayInputs[code]}
-                    onChange={(event) => {
-                      setDayInputs((current) => ({ ...current, [code]: event.target.value }));
-                      setEvidenceOpen(true);
-                      suggestSource(normalizeWebsiteUrl(website) ?? externalWebsite);
-                    }}
+                    onChange={(event) =>
+                      setDayInputs((current) => ({ ...current, [code]: event.target.value }))
+                    }
                     placeholder="11–22"
                   />
                 </div>
               ))}
             </div>
-            <Button type="button" variant="ghost" size="sm" onClick={useExternalInformation}>
-              <RotateCcw className="h-3.5 w-3.5" /> Använd hittade uppgifter för allt
-            </Button>
+            {hoursError ? (
+              <p role="alert" className="text-xs text-destructive">
+                {hoursError}
+              </p>
+            ) : null}
           </div>
 
-          <details
-            open={evidenceOpen}
-            onToggle={(event) => setEvidenceOpen(event.currentTarget.open)}
-            className="rounded-xl border border-border/70"
-          >
-            <summary className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm font-medium">
-              Hur vet du det?
-            </summary>
-            <div className="space-y-3 border-t border-border/60 p-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="practical-source-url">Länk till informationen</Label>
-                <Input
-                  id="practical-source-url"
-                  inputMode="url"
-                  value={sourceUrl}
-                  onChange={(event) => setSourceUrl(event.target.value)}
-                  placeholder="Till exempel ställets webbplats"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="practical-source-note">Vad har du kontrollerat?</Label>
-                <Textarea
-                  id="practical-source-note"
-                  rows={3}
-                  maxLength={1000}
-                  value={sourceNote}
-                  onChange={(event) => setSourceNote(event.target.value)}
-                  placeholder="Exempel: Tiderna står på dörren och kontrollerades idag."
-                />
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Lägg till en länk eller beskriv kort vad du kontrollerade. Det du anger stannar i
-                gruppen och används bara när ändringen behöver granskas.
+          {showShareChoice ? (
+            <ShareChoice share={share} onChange={setShare} groupName={state.group.name} />
+          ) : null}
+
+          {sharingHours ? (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${idPrefix}-source`}>Var står tiderna?</Label>
+              <Input
+                id={`${idPrefix}-source`}
+                inputMode="url"
+                value={sourceUrl}
+                onChange={(event) => {
+                  setSourceUrl(event.target.value);
+                  setSourceError(null);
+                }}
+                placeholder={sourceFallback ?? "Länk till ställets egen sida"}
+                aria-invalid={Boolean(sourceError)}
+                aria-describedby={`${idPrefix}-source-hint`}
+              />
+              <p
+                id={`${idPrefix}-source-hint`}
+                className={cn(
+                  "text-xs leading-relaxed",
+                  sourceError ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {sourceError ??
+                  (sourceFallback
+                    ? "Lämna tomt om tiderna står på webbplatsen ovan."
+                    : "En publik länk behövs för att andra grupper ska kunna se tiderna.")}
               </p>
             </div>
-          </details>
-
-          {canRefreshExternal && onRefreshExternal ? (
-            <details className="rounded-xl border border-border/70">
-              <summary className="flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm font-medium">
-                Fler alternativ
-              </summary>
-              <div className="space-y-2 border-t border-border/60 p-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={refreshingExternal}
-                  onClick={() => void onRefreshExternal()}
-                >
-                  {refreshingExternal ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="h-4 w-4" />
-                  )}
-                  Sök efter ny information
-                </Button>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  Matrundan kontrollerar om ny information finns. Gruppens uppgifter ändras inte
-                  automatiskt.
-                </p>
-              </div>
-            </details>
           ) : null}
         </div>
 
@@ -468,7 +413,7 @@ export function PlacePracticalInfoDialog({
           </Button>
           <Button type="button" disabled={saving} onClick={() => void save()}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Spara för gruppen
+            Spara
           </Button>
         </DialogFooter>
       </DialogContent>

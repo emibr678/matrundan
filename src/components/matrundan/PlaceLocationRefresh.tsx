@@ -1,6 +1,7 @@
 import * as React from "react";
 import { CheckCircle2, Clock3, Globe2, Loader2, MapPin, PencilLine, RefreshCw } from "lucide-react";
 
+import { OpeningHoursScheduleList } from "./PlacePracticalInfo";
 import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -98,6 +99,7 @@ export function PlaceLocationRefresh() {
     effectivePlace,
     practicalInfo,
     details,
+    resolved,
     websiteUrl,
     openingHours,
     websiteConflict,
@@ -129,10 +131,15 @@ export function PlaceLocationRefresh() {
     ? placeLocationLabel(details.location)
     : "Ingen säker adress hittad";
   const currentWebsiteLabel = websiteUrl ?? "Ingen webbplats för gruppen";
-  const externalWebsiteLabel = details?.website ?? "Ingen webbplats hittad";
+  // Jämför med det gruppen skulle se utan eget val: källan eller en gemensam uppgift.
+  const externalWebsite = websiteConflict ? resolved.website.fallback : details?.website;
+  const externalWebsiteLabel = externalWebsite ?? "Ingen webbplats hittad";
+  const externalOpeningHours = openingHoursConflict
+    ? resolved.openingHours.fallback
+    : (details?.openingHours ?? null);
   const currentOpeningHoursLabel = openingHoursSummary(openingHours, details?.timezone ?? null);
   const externalOpeningHoursLabel = openingHoursSummary(
-    details?.openingHours ?? null,
+    externalOpeningHours,
     details?.timezone ?? null,
   );
 
@@ -300,8 +307,36 @@ export function PlaceLocationRefresh() {
                   ) : undefined
                 }
               >
-                <ComparisonValue label="Gruppen använder idag" value={currentOpeningHoursLabel} />
-                <ComparisonValue label="Hittade öppettider" value={externalOpeningHoursLabel} />
+                {openingHoursConflict && openingHours && externalOpeningHours ? (
+                  <>
+                    <ComparisonValue
+                      label="Gruppen använder"
+                      value={
+                        <OpeningHoursScheduleList
+                          schedule={openingHours}
+                          timezone={details.timezone ?? null}
+                        />
+                      }
+                    />
+                    <ComparisonValue
+                      label="Hittade öppettider"
+                      value={
+                        <OpeningHoursScheduleList
+                          schedule={externalOpeningHours}
+                          timezone={details.timezone ?? null}
+                        />
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <ComparisonValue
+                      label="Gruppen använder idag"
+                      value={currentOpeningHoursLabel}
+                    />
+                    <ComparisonValue label="Hittade öppettider" value={externalOpeningHoursLabel} />
+                  </>
+                )}
               </InfoSection>
             </>
           ) : null}
