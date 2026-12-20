@@ -127,12 +127,10 @@ beslutad, exempelvis `order:010`, `order:020` och `order:030`.
 
 ### Genomförandeform
 
-- `execution:work` – används sparsamt när ett Issue bedöms vinna tydligt på Work,
-  exempelvis för tvärgående arbete över flera domäner/lager, längre sammanhängande
-  analys/implementation eller förändringar där konsekvensen av en felaktig modell är
-  hög.
-- Avsaknad av `execution:work` betyder vanlig Chat som standard. Skapa inte en
-  separat `execution:chat`-label.
+- `execution:work` markerar att uppgiften har tydlig nytta av en arbetsmiljö
+  med verktyg för exempelvis kodändringar, tester eller interaktiv granskning.
+  Välj utförare efter uppgift och faktisk åtkomst. Etiketten låser ingen leverantör.
+- Utan etikett är genomförandeformen öppen. Skapa ingen `execution:chat`-label.
 - Genomförandeformen ändrar inte `status:*`, `priority:*` eller `order:*` och
   innebär inte implementations-, merge-, databas- eller publiceringsgodkännande.
 - `execution:work` innebär inte automatiskt Lovable; Lovable är fortsatt separat

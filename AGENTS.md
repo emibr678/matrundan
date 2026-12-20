@@ -17,11 +17,23 @@ These instructions apply repository-wide. A closer `AGENTS.md` may add rules for
 its subtree. Keep context proportional: read the documents relevant to the task,
 not every document by default.
 
+## Collaboration
+
+Work as a long-term product, design, architecture and engineering partner.
+Speak natural Swedish with the user. Give a clear recommendation, explain
+material trade-offs and challenge assumptions, including the user's and your
+own. Consider simpler alternatives, a different approach or leaving things as
+they are. Work autonomously within approval and minimise manual handovers.
+
 ## Read by task
 
-- `docs/product.md` — current product model, central concepts, main surfaces and
-  their responsibilities. Read this for product, UX/copy and feature work where
-  the intended role of an existing product area matters.
+- Before proposing, implementing or reviewing a product change, read the
+  relevant part of [the product model](docs/product.md).
+- For UX, interaction or user-facing text, including a single label, consult
+  [UX principles and Matrundans röst och språk](docs/ux-principles.md)
+  before choosing a solution and use them again in review. For rendered
+  changes also follow [client guidance](src/AGENTS.md) and
+  [visual review](docs/visual-review.md) from design through verification.
 - `docs/product-roadmap.md` — product direction, strategic themes and the
   backlog/label model.
 - `docs/architecture.md` — durable data, privacy and security decisions. Follow
@@ -30,9 +42,7 @@ not every document by default.
   Issue #207.
 - `docs/development-workflow.md` — planning, implementation, verification,
   Lovable, merge, database deployment and publication.
-- `docs/ux-principles.md` — durable product UX, interaction and copy principles.
-- `docs/visual-review.md` — rendered GUI/UX review and opt-in Lovable rules.
-- `DEVELOPMENT.md` — environment setup and canonical commands.
+- [DEVELOPMENT.md](DEVELOPMENT.md) — environment, code conventions and commands.
 - `CHANGELOG.md` and `src/lib/matrundan/version.ts` — releases.
 
 Inspect current code, docs, `main` and relevant open PRs before assuming paths,
@@ -132,58 +142,25 @@ For non-trivial bugs: reproduce with runtime evidence, state a falsifiable
 hypothesis, make the smallest targeted change and remove temporary diagnostics
 once the root cause is resolved.
 
-Use the narrowest check that can falsify the current candidate first, then widen
-verification as it stabilises. Keep the PR draft during implementation and UX
-iteration. A Cloudflare branch preview may be handed off as **iterationspreview –
-full CI ej körd** after targeted self-review; do not make early user feedback wait
-for candidate CI.
+Start with the narrowest check that can falsify the candidate. Keep the PR
+in draft during implementation and UX iteration. Follow
+[the delivery workflow](docs/development-workflow.md) for branch previews,
+verification, CI, merge and the mobile receipt (§§3, 6–9). After targeted self-review,
+early feedback may use a labelled iteration preview before full CI. For user tests,
+interact with the app. A health check alone cannot verify the UI.
 
-Use the stable Cloudflare Branch Preview URL **root path** for interactive
-browser and user tests; reuse the signed-in session across pushes. Check
-`/api/health` separately to verify the release against the current PR head.
-If health fails or is unreachable, diagnose it but also try the app root: a
-health failure alone does not prove the UI is unavailable. Exploratory UI testing
-may continue, explicitly labelled **head/version unverified**, but must not be
-reported as verified for the current PR head or merge-ready. For requested user
-tests, actually navigate and interact with the app; health is not a user test.
-Use the immutable commit preview for final exact-SHA verification.
+Lovable requires an explicit request in the current task. Verify the selected
+branch and head sync before it writes code. Preview is separate from publication.
+Never rewrite pushed history, commit just to trigger CI or let Actions push
+product code back to the branch.
 
-When the PR is ready, follow the current head SHA and the canonical **CI /
-required** gate rather than polling every sub-workflow. On failure, diagnose the
-failed job immediately; when a newer head replaces the run, stop following the
-old run; and when a run makes no progress, inspect its current job/step instead
-of continuing a blind polling loop.
-
-Canonical commands live in `DEVELOPMENT.md` and `package.json`. Never claim a
-check, migration, Lovable sync, preview, deployment or publication happened
-without evidence.
-
-All rendered GUI changes must also follow the local `src/AGENTS.md` and
-`docs/visual-review.md`. Lovable is strictly opt-in: do not consult Lovable,
-invoke Lovable implementation, sync a branch to Lovable or create a Lovable
-preview unless the user explicitly asks for Lovable in the current task. Normal
-rendered review uses repository/browser tooling. When Lovable is requested,
-branch selection and head sync must be verified before it writes code. Preview
-is review, not publication.
-
-GitHub Actions verify code; they must not patch or push product code back to a
-branch. Do not create commits solely to trigger CI and do not rewrite pushed
-history that may have synced to Lovable.
-
-Before merge, require the agreed scope, reviewed diff, relevant green checks,
-required rendered UX evidence, any explicitly requested Lovable evidence and no
-known blocker. Database deployment and publication remain separate approvals.
-
-After a candidate or merge, use the visually structured chat receipt in
-`docs/development-workflow.md` and report the relevant evidence without blending
-merge, Lovable, database or publication status. Always include the `Preview:`
-field. Before handing off a GUI candidate, read the canonical `Mobile PR handoff`
-comment for the current PR head and use its verified commit preview for the final
-exact-SHA check. Link the stable branch preview in a verified handoff only after
-its health matches the same head. An exploratory link with failed health must be
-clearly labelled unverified, never **Redo att testa** as an exact candidate.
-If the candidate has no rendered surface, state `Preview: Inte relevant` with a
-short reason instead of omitting the field.
+Before merge require explicit approval, agreed scope, reviewed diff, green
+`CI / required` on current head, applicable rendered UX and requested Lovable
+evidence, and no known blocker. Keep database deployment and publication
+separate. Report only verified results. Read the current Mobile PR handoff
+before GUI handoff, verify the exact commit preview and check the stable URL
+against the same head before linking it as verified. Always include `Preview:`
+in the delivery receipt, with a reason when irrelevant.
 
 ## Documentation lifecycle
 
