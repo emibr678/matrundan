@@ -187,6 +187,22 @@ Connector-läge ger inte en implicit shellmiljö. GitHub-baserad verifiering anv
 när repot exponerar en sådan väg; annars ska full CI sparas till en sammanhängande
 kandidat i stället för att användas efter varje API-skrivning.
 
+## Kod och namngivning
+
+Följ mönstret i den berörda modulen och återanvänd befintliga domänbegrepp.
+Tekniska namn är normalt engelska. Exempel från repot:
+
+- React-komponenter använder PascalCase (`RecentVisits.tsx`), domänmoduler
+  kebab-case (`recent-visits.ts`), funktioner camelCase (`recentVisits`)
+  och typer PascalCase (`Visit`).
+- Databasobjekt använder normalt snake_case (`visit_media.uploaded_by`).
+  Nya migrationsfiler följer mönstret `YYYYMMDDHHMMSS_beskrivning.sql`.
+  Se [arkitekturen](docs/architecture.md#migrationer) för ändringsregler.
+
+Låt ramverkskrav och lokala konventioner styra undantag. Håll gemensamma
+domänregler utanför vyerna och använd befintliga adaptrar. Undvik att skapa
+en andra implementation av samma regel eller döpa om orelaterad kod.
+
 ## Kanoniska kommandon
 
 Kontrollera miljön:

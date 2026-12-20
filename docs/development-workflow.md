@@ -81,6 +81,15 @@ materiellt ska även titeln bedömas och vid behov uppdateras.
 
 ### Materiella beslut i Issues
 
+När ett Issue blir ett implementationsuppdrag ska det gå att ta vid utan
+chatthistorik. Skilj beslutade krav och deras motiv från exempel och öppna
+lösningsfrågor. Beskriv hur resultatet kan prövas. Länka till relevanta
+principer vid behov. Använd befintlig beskrivning utan extra mall.
+
+Exempel: Om behovet är att känna igen vilka som deltog i ett besök, ange
+vad som måste framgå även vid långa namn. En skiss med avatarer lämnar valet
+av presentation öppet om inget annat beslutats.
+
 När en produkt-/UX-diskussion materiellt ändrar scope, mental modell,
 informationshierarki, copyprincip, integritet eller huvudflöde ska relevant
 Issue-body uppdateras till aktuell sanning. Lägg dessutom en kort daterad
