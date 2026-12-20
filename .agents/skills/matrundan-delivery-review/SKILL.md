@@ -9,7 +9,9 @@ tar del av utförarens slutsatser.
 
 1. Följ ändrade flöden mot acceptanskriterierna. Leta efter regressioner,
    oavsiktligt scope, säkerhetsbrister och luckor i testerna. Jämför vad
-   som visas med det som faktiskt sparas.
+   som visas med det som faktiskt sparas. Följ både lyckade och avbrutna
+   förlopp hela vägen till berörda mottagare. Vem ser vad, vem framstår som
+   ansvarig och hur kan drift skilja orsaker åt utan att röja privata data?
 2. Välj ett eget motexempel vid väsentlig risk. Använd
    [arkitekturmetoden](../matrundan-architecture-review/SKILL.md) vid datarisk
    och [UX-metoden](../matrundan-ux-design-review/SKILL.md) för GUI.

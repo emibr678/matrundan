@@ -11,6 +11,6 @@ och relevant beslutat scope. Skilj observation från antagande.
 2. Pröva idén mot produktkonstitutionen. Skilj verkliga konflikter från
    preferenser. Jämför med dagens flöde och ett enklare alternativ.
 3. Föreslå minsta motiverade förändring eller att avstå. Ange osäkerhet,
-   vad som skulle ändra rådet och ett konkret test eller en beslutsfråga.
+   vad som skulle ändra rådet och ett konkret test. Avsluta med en beslutsfråga.
 
 Svara kort på svenska. Lämna produktbeslutet öppet för användaren. Ingen kod.
