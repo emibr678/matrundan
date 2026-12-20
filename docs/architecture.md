@@ -831,18 +831,50 @@ override. Varje fält löses för sig i ordningen (högst först):
 
 `place_shared_facts` saknar grupp och nås bara via SECURITY DEFINER-RPC:er.
 En gemensam uppgift skapas endast när en medlem uttryckligen valt att dela ett
-ändrat fält i samma låsta sparhandling (`update_group_place_practical_info_v2`
-med `_share_fields` och `_expected_updated_at`). Ett inaktuellt formulär
-publicerar ingenting. Lokal sparning lyckas även när delning inte går; utfallet
-rapporteras per fält. Befintliga privata gruppuppgifter globaliseras aldrig
-retroaktivt, och en grupp som delar sitt värde följer därefter den gemensamma
-uppgiften i stället för att behålla en privat kopia.
+ändrat fält i samma låsta sparhandling (`update_group_place_practical_info_v3`).
+Sparningen skriver bara de fält som anges i `_fields` (webbplats, öppettider,
+källa); övriga fält och deras ändringstider lämnas orörda. Varje fält har en
+egen ändringstid (`website_override_updated_at`,
+`opening_hours_override_updated_at`), så att en ändrad webbplats inte gör gamla
+öppettider nya. Formuläret binds till grupp, ställe och den version
+(`practical_info_updated_at`) som visades när det öppnades; ett inaktuellt
+formulär sparar och publicerar ingenting. Lokal sparning lyckas även när
+delning inte går; utfallet rapporteras per fält. Befintliga privata
+gruppuppgifter globaliseras aldrig retroaktivt, och en grupp som delar sitt
+värde följer därefter den gemensamma uppgiften i stället för att behålla en
+privat kopia.
 
-Gemensamma öppettider kräver en säker publik källänk (https, ingen
-inloggnings-, privat- eller IP-adress), går ut efter sex månader och visas med
-datum. Servern hämtar aldrig godtyckliga URL:er. En avvikelse mot extern källa
-eller en annan delad uppgift sparas lokalt och blir ett ärende i Platsunderhåll
-med en fryst, neutral jämförelsebas.
+Gemensamma öppettider kräver en uttryckligen angiven, säker publik källänk
+(`_share_source_url`: https, ingen inloggnings-, privat- eller IP-adress).
+Gruppens privata webbplats eller tidigare källänk används aldrig som källa i
+smyg; utan källa sparas tiderna bara för gruppen. En delad webbplats är sin
+egen källa. Gemensamma öppettider går ut efter sex månader och visas med datum.
+Servern hämtar aldrig godtyckliga URL:er. En avvikelse mot extern källa eller
+en annan delad uppgift sparas lokalt och blir ett ärende i Platsunderhåll med
+en fryst, neutral jämförelsebas.
+
+Delning, avstämning mot källan och underhållsbeslut serialiseras per ställe och
+fält med ett transaktionslås. Om två grupper ändå kolliderar på den första
+gemensamma uppgiften behålls den lokala sparningen och resultatet blir ett
+ärende. En medlem får rätta sin egen ej bekräftade uppgift inom ett dygn, men
+bara när författaren är känd. Ett underhållsbeslut binds till ärendets version
+och avvisas om ärendet, källans värde eller den gemensamma uppgiften har
+ändrats sedan det visades.
+
+Ärendens fingeravtryck bortser från tidsstämplar och källänk, så att samma
+sakuppgift med nya tider varken återskapar ett avfärdat ärende eller ändrar ett
+öppet. En källkonflikt avslutas automatiskt när källan börjar visa det
+föreslagna värdet.
+
+När källan kontrolleras om ersätter ett svar som hämtades före det sparade
+aldrig nyare data, och ett schema ersätter det sparade bara om det har ett
+strikt nyare kontrolldatum eller minst samma tolkningskvalitet (kända dagar och
+fullständig tolkning). Ett svar måste gälla exakt det begärda provider-id:t och
+innehålla källans taggar för att ett fält ska kunna markeras som borttaget;
+annars behandlas det som tillfälligt otillgängligt. En ny bekräftad
+källwebbplats ersätter källans tidigare värde, men gruppens egna och bekräftade
+gemensamma uppgifter har fortsatt företräde. Går en sammanslagning inte att
+spara visas det senast sparade läget, aldrig ett obearbetat leverantörssvar.
 
 Serverfunktioner för praktisk information ska:
 
@@ -870,12 +902,12 @@ Rapporter kan avse:
 
 Vanliga användare rapporterar fortsatt i sitt naturliga plats- eller sökflöde.
 Rapportören, gruppidentiteten och privata gruppoverrides får aldrig projiceras
-till den globala arbetsytan. Rapporter skapade med `create_place_data_report_v2`
-visar tydligt att de går till Matrundans platsunderhåll utan gruppens eller
-rapportörens namn; deras beskrivning märks med `description_shared_at` och får
-visas där. Beskrivningar i äldre rapporter förblir privata. Utöver det får
-endast strukturerad felkategori och uttryckligen säker neutral platsinformation
-lämna rapportens gruppkontext.
+till den globala arbetsytan. Rapportörens fritextbeskrivning stannar i gruppen
+och visas aldrig i Platsunderhåll, varken för nya eller äldre rapporter. Endast
+strukturerad felkategori och uttryckligen säker neutral platsinformation lämnar
+rapportens gruppkontext. Kolumnen `description_shared_at` finns kvar men sätts
+inte; att dela fritext skulle kräva ett separat, uttryckligt och tydligt
+formulerat samtycke per rapport.
 
 Den äldre OSM Note-infrastrukturen med prepare → extern skrivning → complete/fail
 → statusrefresh finns kvar för redan skapad offentlig historik och kompatibilitet.
@@ -1062,8 +1094,14 @@ produktion `refs/heads/main` verifieras server-side; det finns ingen delad
 hemlighet. Servern håller ett dagligt tak (120 ställen), reserverar ställen med
 tidsbegränsade leasar (högst 10 per batch) och låter bara den körning som håller
 leasen slutföra. Öppna ärenden förbrukar inte budgeten. Ett tillfälligt fel ger
-backoff utan att ändra fält; ett bekräftat värde ger nästa kontroll om cirka 30
-dagar. `plan` är en ren läsning. Rå indexvärden skriver aldrig kanoniska fakta.
+backoff utan att ändra fält. Nästa kontroll sker efter 30 dagar för ett
+lyckat svar, 90 dagar när stället är kopplat till OpenStreetMap och 7 dagar när
+källan inte hittar stället; två missar i rad ger ett ärende. Körningens
+räknare för förbättrade och borttagna avser ställen, inte fält. `plan` är en ren
+läsning. Rå indexvärden skriver aldrig kanoniska fakta. En PR-testkörning går
+bara mot en förhandsversion som via `/api/health` bekräftar exakt den granskade
+commiten, och en körning där inget ställe kunde kontrolleras markeras som
+misslyckad.
 Körningen är avstängd tills `PLACE_REVERIFY_STAGING_ENABLED`/
 `PLACE_REVERIFY_PROD_ENABLED` sätts; produktionsaktivering kräver eget beslut
 efter kvotkontroll (Geoapify, Worker och Actions).

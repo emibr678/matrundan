@@ -162,8 +162,9 @@ export function PlaceDataReportDialog({
             {compact ? "Komplettera platsinformation" : "Rapportera felaktig uppgift"}
           </DialogTitle>
           <DialogDescription id="place-data-report-description">
-            Rapporten och din beskrivning går till Matrundans platsunderhåll, utan gruppens namn
-            eller ditt namn. Inget publiceras automatiskt.
+            Matrundans platsunderhåll får veta vilket ställe och vilken uppgift det gäller, utan
+            gruppens namn eller ditt namn. Din beskrivning stannar i gruppen. Inget publiceras
+            automatiskt.
           </DialogDescription>
         </DialogHeader>
 

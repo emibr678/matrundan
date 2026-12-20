@@ -49,9 +49,7 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
   await expect(page.getByRole("heading", { name: "Om stället", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Rapportera felaktig information" }).click();
   const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig uppgift" });
-  await expect(
-    reportDialog.getByText(/går till Matrundans platsunderhåll, utan gruppens namn/),
-  ).toBeVisible();
+  await expect(reportDialog.getByText(/Din beskrivning stannar i gruppen/)).toBeVisible();
   await reportDialog.getByLabel("Vad gäller uppgiften?").selectOption("wrong_website");
   await reportDialog
     .getByLabel("Vad har du sett?")
@@ -82,7 +80,7 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
   await openMaintenanceItem(page, "Bryggans Bageri");
 
   const detail = page.getByRole("region", { name: "Ställe att kontrollera" });
-  await expect(detail.getByText(/Stängs automatiskt när ändringen syns i kartdatan/)).toBeVisible();
+  await expect(detail.getByText(/Markera som klart när ändringen syns i kartdatan/)).toBeVisible();
   await expect(
     detail.getByRole("link", { name: "Visa anteckningen i OpenStreetMap" }),
   ).toHaveAttribute("href", "https://www.openstreetmap.org/note/123456");

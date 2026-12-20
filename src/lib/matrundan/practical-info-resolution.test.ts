@@ -18,7 +18,12 @@ function input(
   overrides: Partial<PracticalInfoResolutionInput> = {},
 ): PracticalInfoResolutionInput {
   return {
-    group: { website: null, openingHours: null, updatedAt: null },
+    group: {
+      website: null,
+      openingHours: null,
+      websiteUpdatedAt: null,
+      openingHoursUpdatedAt: null,
+    },
     shared: { website: null, openingHours: null },
     provider: null,
     placeWebsite: null,
@@ -32,7 +37,12 @@ describe("resolvePracticalInfo", () => {
   test("gruppens eget val går först och visar vad som gäller utan det", () => {
     const resolved = resolvePracticalInfo(
       input({
-        group: { website: "https://egen.se/", openingHours: groupHours, updatedAt: "2026-12-01" },
+        group: {
+          website: "https://egen.se/",
+          openingHours: groupHours,
+          websiteUpdatedAt: "2026-12-01",
+          openingHoursUpdatedAt: "2026-12-01",
+        },
         provider: {
           website: "https://osm.se/",
           openingHours: providerHours,
@@ -145,7 +155,7 @@ describe("resolvePracticalInfo", () => {
       }),
     );
     expect(practicalSourceLabel(resolved.openingHours)).toBe(
-      "Enligt OpenStreetMap · kontrollerad mars 2026",
+      "Enligt OpenStreetMap · bekräftad mars 2026",
     );
   });
 
@@ -160,14 +170,24 @@ describe("resolvePracticalInfo", () => {
   test("gruppens gamla öppettider får en lugn fråga, utan att skrivas över", () => {
     const old = resolvePracticalInfo(
       input({
-        group: { website: null, openingHours: groupHours, updatedAt: "2026-04-01T00:00:00Z" },
+        group: {
+          website: null,
+          openingHours: groupHours,
+          websiteUpdatedAt: null,
+          openingHoursUpdatedAt: "2026-04-01T00:00:00Z",
+        },
       }),
     );
     expect(groupOpeningHoursLookStale(old.openingHours, NOW)).toBe(true);
     expect(old.openingHours.value).toEqual(groupHours);
     const fresh = resolvePracticalInfo(
       input({
-        group: { website: null, openingHours: groupHours, updatedAt: "2026-12-01T00:00:00Z" },
+        group: {
+          website: null,
+          openingHours: groupHours,
+          websiteUpdatedAt: null,
+          openingHoursUpdatedAt: "2026-12-01T00:00:00Z",
+        },
       }),
     );
     expect(groupOpeningHoursLookStale(fresh.openingHours, NOW)).toBe(false);
@@ -178,5 +198,44 @@ describe("resolvePracticalInfo", () => {
     expect(
       sameOpeningHours(providerHours, parseOpeningHours("Mo-Fr 11:00-21:00; Sa 12:00-14:00")),
     ).toBe(false);
+  });
+
+  test("hämtat skiljs från bekräftat i källan", () => {
+    const resolved = resolvePracticalInfo(
+      input({
+        provider: {
+          website: "https://osm.se/",
+          openingHours: providerHours,
+          fetchedAt: "2026-12-19T00:00:00Z",
+          websiteVerifiedAt: "2026-12-19T00:00:00Z",
+          openingHoursVerifiedAt: "2026-12-19T00:00:00Z",
+        },
+      }),
+    );
+    expect(practicalSourceLabel(resolved.openingHours)).toBe(
+      "Enligt OpenStreetMap · hämtad dec 2026",
+    );
+    expect(practicalSourceLabel(resolved.website)).toBe("Enligt OpenStreetMap · hämtad dec 2026");
+  });
+
+  test("en webbplats utan kontrolldatum märks inte som OpenStreetMap", () => {
+    const resolved = resolvePracticalInfo(
+      input({ placeWebsite: "https://karta.se/", hasExternalSource: true }),
+    );
+    expect(practicalSourceLabel(resolved.website)).toBe("Från kartdata");
+  });
+
+  test("en ändring av webbplatsen gör inte gruppens gamla öppettider nya", () => {
+    const resolved = resolvePracticalInfo(
+      input({
+        group: {
+          website: "https://egen.se/",
+          openingHours: groupHours,
+          websiteUpdatedAt: "2026-12-01T00:00:00Z",
+          openingHoursUpdatedAt: "2026-04-01T00:00:00Z",
+        },
+      }),
+    );
+    expect(groupOpeningHoursLookStale(resolved.openingHours, NOW)).toBe(true);
   });
 });

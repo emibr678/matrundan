@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { OpeningHoursScheduleList } from "@/components/matrundan/PlacePracticalInfo";
+import { groupedOpeningHoursDeviations } from "@/lib/matrundan/opening-hours-diff";
 import { PlaceMap } from "@/components/matrundan/PlaceMap";
 import {
   AlertDialog,
@@ -169,6 +170,43 @@ function sourceLink(value: PlaceMaintenanceFactValue | undefined) {
   );
 }
 
+/** Långa scheman: de avvikande dagarna visas först. */
+function ScheduleDeviations({
+  field,
+  left,
+  right,
+  leftLabel,
+  rightLabel,
+}: {
+  field: MaintenanceIssue["field"];
+  left: PlaceMaintenanceFactValue | undefined;
+  right: PlaceMaintenanceFactValue | undefined;
+  leftLabel: string;
+  rightLabel: string;
+}) {
+  if (field !== "opening_hours") return null;
+  const a = asSchedule(left?.openingHours);
+  const b = asSchedule(right?.openingHours);
+  if (!a || !b) return null;
+  const days = groupedOpeningHoursDeviations(a, b);
+  if (days.length === 0) return null;
+  return (
+    <div className="rounded-xl bg-muted/40 p-3">
+      <div className="text-xs font-medium">Skiljer sig</div>
+      <dl className="mt-1 space-y-1.5 text-sm">
+        {days.map((day) => (
+          <div key={day.key} className="grid gap-0.5">
+            <dt className="font-medium">{day.label}</dt>
+            <dd className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              {leftLabel}: {day.left} · {rightLabel}: {day.right}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
   const details = issue.items[0].details;
   const entered = (value?: PlaceMaintenanceFactValue) =>
@@ -192,6 +230,13 @@ function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
     case "source_conflict":
       return (
         <div className="space-y-2">
+          <ScheduleDeviations
+            field={issue.field}
+            left={details?.matrundan}
+            right={details?.source}
+            leftLabel="Matrundan"
+            rightLabel="OpenStreetMap"
+          />
           <div className="grid gap-2 sm:grid-cols-2">
             <FactColumn
               title="Matrundan"
@@ -212,6 +257,13 @@ function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
     case "shared_fact_conflict":
       return (
         <div className="space-y-2">
+          <ScheduleDeviations
+            field={issue.field}
+            left={details?.current}
+            right={details?.proposed}
+            leftLabel="Nu"
+            rightLabel="Ny"
+          />
           <div className="grid gap-2 sm:grid-cols-2">
             <FactColumn
               title="Gäller nu"
@@ -331,9 +383,19 @@ function PlaceMaintenancePage() {
   } | null>(null);
 
   const loadTodo = React.useCallback(async () => {
-    const page = await listPlaceMaintenanceWorkItemsV2({ scope: "todo", limit: 200 });
-    setTodo(page.items);
-    return page.items;
+    // Läs hela kön sida för sida så att räknaren och listan alltid stämmer.
+    const items: PlaceMaintenanceWorkItem[] = [];
+    for (let page = 0; page < 25; page += 1) {
+      const result = await listPlaceMaintenanceWorkItemsV2({
+        scope: "todo",
+        limit: 200,
+        offset: items.length,
+      });
+      items.push(...result.items);
+      if (result.items.length === 0 || items.length >= result.total) break;
+    }
+    setTodo(items);
+    return items;
   }, []);
 
   const loadLive = React.useCallback(async () => {
@@ -377,9 +439,12 @@ function PlaceMaintenancePage() {
     groups.find((group) => group.key === selectedKey) ??
     (mobileDetailOpen ? null : (groups[0] ?? null));
 
+  const selectedKeyRef = React.useRef<string | null>(null);
+  selectedKeyRef.current = selected?.key ?? null;
   React.useEffect(() => {
     setProviderMatches([]);
     setDismissIssue(null);
+    setProviderLoading(false);
   }, [selected?.key]);
 
   async function runIssueAction(
@@ -421,6 +486,16 @@ function PlaceMaintenancePage() {
       toast.success(success);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Ärendet kunde inte uppdateras.");
+      // En gruppåtgärd kan ha hunnit avsluta några delärenden innan felet.
+      // Läs om kön så att vyn visar det verkliga läget och nästa olösta del.
+      if (!demo) {
+        try {
+          await loadTodo();
+          setHistory(null);
+        } catch {
+          // Felet ovan räcker som besked; nästa försök läser om.
+        }
+      }
     } finally {
       setBusyIssue(null);
     }
@@ -453,7 +528,7 @@ function PlaceMaintenancePage() {
   const decide = (issue: MaintenanceIssue, decision: PlaceFactConflictDecision) =>
     runIssueAction(
       issue,
-      (item) => decidePlaceFactConflict(item.workItemId, decision),
+      (item) => decidePlaceFactConflict(item.workItemId, decision, item.updatedAt),
       "resolved",
       decision === "use_source" || decision === "keep_current"
         ? "Den befintliga uppgiften gäller."
@@ -462,6 +537,7 @@ function PlaceMaintenancePage() {
 
   async function searchMatches(issue: MaintenanceIssue) {
     const item = issue.items[0];
+    const placeKey = selected?.key ?? null;
     setProviderLoading(true);
     try {
       const matches = demo
@@ -469,6 +545,8 @@ function PlaceMaintenancePage() {
         : await searchPlaceMaintenanceProviderMatches({
             data: { kind: "improvement_candidate", workItemId: item.workItemId },
           });
+      // Ett sent svar för ett ställe som inte längre är valt visas inte.
+      if (selectedKeyRef.current !== placeKey) return;
       setProviderMatches(matches);
       if (matches.length === 0) toast.message("Ingen tydlig kartträff hittades nära platsen.");
     } catch (error) {
@@ -529,7 +607,40 @@ function PlaceMaintenancePage() {
     );
   }
 
-  const activeCount = groups.filter((group) => !group.waitingForOsm).length;
+  const activeGroups = groups.filter((group) => !group.waitingForOsm);
+  const waitingGroups = groups.filter((group) => group.waitingForOsm);
+  const activeCount = activeGroups.length;
+
+  const renderRow = (group: (typeof groups)[number]) => (
+    <button
+      key={group.key}
+      type="button"
+      className={cn(
+        "w-full p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        selected?.key === group.key && "bg-accent/50",
+        group.waitingForOsm && "opacity-75",
+      )}
+      onClick={() => {
+        setSelectedKey(group.key);
+        setMobileDetailOpen(true);
+      }}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <span className="min-w-0 break-words text-sm font-medium">{group.name}</span>
+      </div>
+      <div className="mt-0.5 break-words text-xs text-muted-foreground">
+        {itemLocation(group.lead) || "Adress saknas"}
+      </div>
+      <ul className="mt-2 space-y-1">
+        {group.issues.map((issue) => (
+          <li key={issue.key} className="flex min-w-0 items-start gap-2 text-xs leading-relaxed">
+            <FieldIcon field={issue.field} />
+            <span className="min-w-0">{issue.sentence}</span>
+          </li>
+        ))}
+      </ul>
+    </button>
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-8 pt-2">
@@ -610,46 +721,27 @@ function PlaceMaintenancePage() {
                 </div>
               </Card>
             ) : (
-              <Card className="divide-y divide-border/60 overflow-hidden rounded-2xl border-border/70 p-0">
-                {groups.map((group) => (
-                  <button
-                    key={group.key}
-                    type="button"
-                    className={cn(
-                      "w-full p-4 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                      selected?.key === group.key && "bg-accent/50",
-                      group.waitingForOsm && "opacity-75",
-                    )}
-                    onClick={() => {
-                      setSelectedKey(group.key);
-                      setMobileDetailOpen(true);
-                    }}
-                  >
-                    <div className="flex min-w-0 items-start justify-between gap-3">
-                      <span className="min-w-0 break-words text-sm font-medium">{group.name}</span>
-                      {group.waitingForOsm ? (
-                        <Badge variant="outline" className="shrink-0 rounded-full text-[10px]">
-                          Väntar på OpenStreetMap
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <div className="mt-0.5 break-words text-xs text-muted-foreground">
-                      {itemLocation(group.lead) || "Adress saknas"}
-                    </div>
-                    <ul className="mt-2 space-y-1">
-                      {group.issues.map((issue) => (
-                        <li
-                          key={issue.key}
-                          className="flex min-w-0 items-start gap-2 text-xs leading-relaxed"
-                        >
-                          <FieldIcon field={issue.field} />
-                          <span className="min-w-0">{issue.sentence}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </button>
-                ))}
-              </Card>
+              <>
+                {activeGroups.length > 0 ? (
+                  <Card className="divide-y divide-border/60 overflow-hidden rounded-2xl border-border/70 p-0">
+                    {activeGroups.map((group) => renderRow(group))}
+                  </Card>
+                ) : (
+                  <p className="px-1 text-sm text-muted-foreground">
+                    Inget behöver göras nu. Ärendena nedan väntar på OpenStreetMap.
+                  </p>
+                )}
+                {waitingGroups.length > 0 ? (
+                  <div className="space-y-2 pt-2">
+                    <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Väntar på OpenStreetMap ({waitingGroups.length})
+                    </h2>
+                    <Card className="divide-y divide-border/60 overflow-hidden rounded-2xl border-border/70 p-0">
+                      {waitingGroups.map((group) => renderRow(group))}
+                    </Card>
+                  </div>
+                ) : null}
+              </>
             )}
           </section>
 
@@ -780,7 +872,9 @@ function PlaceDetail({
                   <p className="text-sm font-medium leading-snug">{sentence}</p>
                   {issue.waitingForOsm ? (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Väntar på OpenStreetMap. Stängs automatiskt när ändringen syns i kartdatan.
+                      {issue.autoCloses
+                        ? "Väntar på OpenStreetMap. Stängs automatiskt när ändringen syns i kartdatan."
+                        : "Väntar på OpenStreetMap. Markera som klart när ändringen syns i kartdatan."}
                     </p>
                   ) : null}
                   {issue.items.find((item) => item.osmNote?.url)?.osmNote?.url ? (
@@ -988,9 +1082,31 @@ function HistoryList({ items }: { items: PlaceMaintenanceWorkItem[] | null }) {
       </Card>
     );
   }
+  // Samma ställe, ärendetyp, fält och utfall samma dag visas som en rad med antal.
+  const rows: { item: PlaceMaintenanceWorkItem; count: number }[] = [];
+  const byKey = new Map<string, { item: PlaceMaintenanceWorkItem; count: number }>();
+  for (const item of items) {
+    const key = [
+      item.placeId ?? `${item.name}|${item.address ?? ""}|${item.city ?? ""}`,
+      item.issueCategory,
+      item.field ?? "",
+      item.status,
+      item.dismissalReason ?? "",
+      item.resolution ?? "",
+      formatDate(item.resolvedAt),
+    ].join("|");
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.count += 1;
+      continue;
+    }
+    const row = { item, count: 1 };
+    byKey.set(key, row);
+    rows.push(row);
+  }
   return (
     <Card className="divide-y divide-border/60 overflow-hidden rounded-2xl border-border/70 p-0">
-      {items.map((item) => {
+      {rows.map(({ item, count }) => {
         const field =
           item.field ??
           (item.issueCategory === "wrong_website"
@@ -1016,7 +1132,14 @@ function HistoryList({ items }: { items: PlaceMaintenanceWorkItem[] | null }) {
             </div>
             <div className="flex min-w-0 items-start gap-2 text-xs">
               <FieldIcon field={field} />
-              <span className="min-w-0">{issueSentence(item.issueCategory, field, 1)}</span>
+              <span className="min-w-0">
+                {issueSentence(
+                  item.issueCategory,
+                  field,
+                  item.kind === "reported_error" ? count : 1,
+                )}
+                {count > 1 && item.kind !== "reported_error" ? ` (${count} gånger)` : ""}
+              </span>
             </div>
             <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{outcome}</div>
           </div>

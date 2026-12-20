@@ -230,7 +230,12 @@ export function ManualAddPlaceForm({
             sourceNote: current.sourceNote,
           },
           // Skaparens webbplats gäller gruppen; delning är ett senare, synligt val.
-          { shareFields: [], expectedUpdatedAt: current.updatedAt },
+          {
+            fields: ["website"],
+            shareFields: [],
+            shareSourceUrl: null,
+            expectedUpdatedAt: current.updatedAt,
+          },
         );
       } else {
         const current = getLocalGroupPlacePracticalInfo(groupId, placeId, localStorageKind);
@@ -249,6 +254,7 @@ export function ManualAddPlaceForm({
             name: actor?.name ?? "Du",
           },
           localStorageKind,
+          ["website"],
         );
       }
       return true;

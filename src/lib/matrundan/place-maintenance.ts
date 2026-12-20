@@ -233,13 +233,19 @@ export async function listPlaceMaintenanceWorkItemsV2(input: {
 
 export type PlaceFactConflictDecision = "use_matrundan" | "use_source" | "keep_current";
 
+/**
+ * Beslutet binds till den version av ärendet som visades. Har ärendet,
+ * källan eller den gemensamma uppgiften ändrats avvisar servern beslutet.
+ */
 export async function decidePlaceFactConflict(
   workItemId: string,
   decision: PlaceFactConflictDecision,
+  expectedUpdatedAt: string,
 ): Promise<void> {
-  await rpcClient.callVoid("decide_place_fact_conflict_v1", {
+  await rpcClient.callVoid("decide_place_fact_conflict_v2", {
     _work_item_id: workItemId,
     _decision: decision,
+    _expected_updated_at: expectedUpdatedAt,
   });
 }
 

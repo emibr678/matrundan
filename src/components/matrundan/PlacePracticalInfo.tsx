@@ -92,16 +92,37 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
   }
 
   if (websiteUrl) {
-    return (
+    const link = (
       <PlaceExternalLink
         href={websiteUrl}
         target="_blank"
         rel="noreferrer"
         icon={Globe2}
         tail="Webbplats"
-        className={compact ? "w-full px-3" : undefined}
+        className={compact ? "min-w-0 flex-1 px-3" : "min-w-0 flex-1"}
         aria-label={`Öppna webbplatsen för ${place.name}`}
       />
+    );
+    if (!canEdit) return <div className="flex min-w-0 items-center">{link}</div>;
+    // Webbplatsen har en egen ingång; formuläret öppnas med fokus på den.
+    return (
+      <div className="flex min-w-0 items-center">
+        {link}
+        <PlacePracticalInfoDialog
+          focus="website"
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-none text-muted-foreground"
+              aria-label="Ändra webbplats"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
@@ -161,9 +182,14 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
     practicalInfoError,
     loadPracticalInfo,
   } = usePlacePracticalInfo();
-  const summary = loading ? "Hämtar…" : (todaySummary ?? "Saknas");
   const contentError =
     practicalInfoError ?? (hasExternalSource && error && !details ? error : null);
+  // "Saknas" sägs bara när vi vet det; ett fel är inte detsamma som att
+  // tiderna saknas.
+  const summary = loading
+    ? "Hämtar…"
+    : (todaySummary ?? (contentError ? "Kunde inte kontrollera" : "Saknas"));
+  const keptAfterRemoval = Boolean(openingHours && resolved.openingHours.missingFromSource);
   const canExpand = Boolean(openingHours || canEdit || contentError);
 
   const summaryContent = (
@@ -171,7 +197,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
       <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[11px] font-medium text-muted-foreground">
-          Öppettider
+          {keptAfterRemoval ? "Öppettider · ej bekräftade" : "Öppettider"}
         </span>
         <span className="block truncate font-medium">{summary}</span>
       </span>
@@ -204,7 +230,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
           "flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm marker:content-none transition-colors hover:bg-background/35",
           compact ? "rounded-none" : "rounded-xl",
         )}
-        aria-label={`Öppettider: ${summary}`}
+        aria-label={`Öppettider: ${summary}${keptAfterRemoval ? ", inte längre bekräftade i källan" : ""}`}
       >
         {summaryContent}
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -235,7 +261,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
               <Button type="button" variant="outline" size="sm" className="min-h-11 w-full">
                 {openingHours ? (
                   <>
-                    <Pencil className="h-3.5 w-3.5" /> Ändra webbplats och öppettider
+                    <Pencil className="h-3.5 w-3.5" /> Ändra öppettider
                   </>
                 ) : (
                   <>

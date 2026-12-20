@@ -24,12 +24,9 @@ import {
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
-import type {
-  PracticalInfoField,
-  PracticalInfoSaveOutcome,
-  PracticalInfoSaveResult,
-} from "@/lib/matrundan/practical-info";
+import type { PracticalInfoField, PracticalInfoWriteField } from "@/lib/matrundan/practical-info";
 import { sameOpeningHours } from "@/lib/matrundan/practical-info-resolution";
+import { practicalInfoSaveMessage } from "@/lib/matrundan/practical-info-save-message";
 import { useStore } from "@/lib/matrundan/store";
 import { cn } from "@/lib/utils";
 
@@ -61,73 +58,28 @@ function formatTimestamp(value: string): string {
   return new Intl.DateTimeFormat("sv-SE", { dateStyle: "medium" }).format(date);
 }
 
-const OUTCOME_PRIORITY: PracticalInfoSaveOutcome[] = [
-  "local_conflict",
-  "local_insufficient",
-  "shared",
-  "already_known",
-  "local",
-  "cleared",
-  "unchanged",
-];
-
-/** En tydlig återkoppling per sparning, med det viktigaste utfallet först. */
-function practicalInfoSaveMessage(
-  result: PracticalInfoSaveResult,
-  options: { canShare: boolean },
-): { title: string; description?: string } {
-  const outcome =
-    OUTCOME_PRIORITY.find(
-      (candidate) => result.website === candidate || result.openingHours === candidate,
-    ) ?? "unchanged";
-  switch (outcome) {
-    case "shared":
-      return {
-        title: "Sparat och delat",
-        description:
-          "Andra grupper med samma ställe kan nu se uppgiften. Inget om er grupp följer med.",
-      };
-    case "already_known":
-      return { title: "Sparat", description: "Uppgiften fanns redan för stället." };
-    case "local_conflict":
-      return {
-        title: "Sparat för gruppen",
-        description:
-          "Uppgiften skiljer sig från den som redan finns för stället och delas inte förrän den har kontrollerats.",
-      };
-    case "local_insufficient":
-      return {
-        title: "Sparat för gruppen",
-        description: "Uppgiften kunde inte delas. Det behövs en säker, publik länk till källan.",
-      };
-    case "cleared":
-      return { title: "Sparat", description: "Gruppen använder nu den gemensamma uppgiften." };
-    case "local":
-      return {
-        title: "Sparat för gruppen",
-        description: options.canShare
-          ? undefined
-          : "I det här läget sparas ändringen bara i webbläsaren.",
-      };
-    default:
-      return { title: "Inga ändringar att spara." };
-  }
-}
-
 function ShareChoice({
   share,
   onChange,
   groupName,
+  fields,
 }: {
   share: boolean;
   onChange: (share: boolean) => void;
   groupName: string;
+  fields: PracticalInfoField[];
 }) {
+  const what =
+    fields.length === 2
+      ? "Webbplatsen och öppettiderna"
+      : fields[0] === "website"
+        ? "Webbplatsen"
+        : "Öppettiderna";
   const options = [
     {
       value: true,
       title: "Dela med andra grupper",
-      body: "Uppgiften kan visas för samma ställe i andra grupper. Inget om er grupp följer med.",
+      body: `${what} kan visas för samma ställe i andra grupper. Inget om er grupp följer med.`,
     },
     {
       value: false,
@@ -176,9 +128,31 @@ function ShareChoice({
   );
 }
 
+interface OpeningState {
+  groupId: string;
+  placeId: string;
+  /** Gruppens version när formuläret öppnades. */
+  version: string | null;
+  website: string;
+  dayInputs: Record<OpeningHoursDayCode, string>;
+  websiteOverride: string | null;
+  hoursOverride: OpeningHoursSchedule | null;
+  baseWebsite: string | null;
+  baseHours: OpeningHoursSchedule | null;
+}
+
+function sameDayInputs(
+  left: Record<OpeningHoursDayCode, string>,
+  right: Record<OpeningHoursDayCode, string>,
+): boolean {
+  return OPENING_HOURS_DAY_CODES.every((code) => left[code].trim() === right[code].trim());
+}
+
 /**
- * Ett gemensamt formulär för webbplats och öppettider. Gruppens ändring sparas
- * alltid; att dela med andra grupper är ett synligt val som servern prövar.
+ * Ett gemensamt formulär för webbplats och öppettider. Formuläret binds till
+ * grupp, ställe och version när det öppnas, och bara de fält användaren
+ * faktiskt ändrar sparas. Att dela med andra grupper är ett synligt val; för
+ * öppettider krävs en uttryckligen angiven offentlig länk.
  */
 export function PlacePracticalInfoDialog({
   focus,
@@ -188,9 +162,10 @@ export function PlacePracticalInfoDialog({
   trigger: React.ReactNode;
 }) {
   const { state } = useStore();
-  const { place, practicalInfo, resolved, canEdit, canShare, savePracticalInfo } =
+  const { place, groupId, practicalInfo, resolved, canEdit, canShare, savePracticalInfo } =
     usePlacePracticalInfo();
   const [open, setOpen] = React.useState(false);
+  const [opening, setOpening] = React.useState<OpeningState | null>(null);
   const [website, setWebsite] = React.useState("");
   const [dayInputs, setDayInputs] =
     React.useState<Record<OpeningHoursDayCode, string>>(emptyDayInputs);
@@ -202,16 +177,37 @@ export function PlacePracticalInfoDialog({
   const firstDayRef = React.useRef<HTMLInputElement>(null);
   const idPrefix = `practical-${place.id}`;
 
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      const initialWebsite = resolved.website.value ?? "";
+      const initialDays = scheduleInputs(resolved.openingHours.value);
+      setOpening({
+        groupId,
+        placeId: place.id,
+        version: practicalInfo.updatedAt,
+        website: initialWebsite,
+        dayInputs: initialDays,
+        websiteOverride: practicalInfo.websiteOverride,
+        hoursOverride: practicalInfo.openingHoursOverride,
+        baseWebsite: resolved.website.fallback,
+        baseHours: resolved.openingHours.fallback,
+      });
+      setWebsite(initialWebsite);
+      setDayInputs(initialDays);
+      // En tidigare privat källa föreslås aldrig som delningskälla.
+      setSourceUrl("");
+      setShare(true);
+      setSourceError(null);
+    }
+    setOpen(next);
+  }
+
+  // Byter användaren grupp eller ställe stängs formuläret: det hör till det
+  // ställe och den grupp det öppnades för.
   React.useEffect(() => {
-    if (!open) return;
-    setWebsite(resolved.website.value ?? "");
-    setDayInputs(scheduleInputs(resolved.openingHours.value));
-    setSourceUrl(practicalInfo.sourceUrl ?? "");
-    setShare(true);
-    setSourceError(null);
-    // Endast när formuläret öppnas: pågående inmatning ska inte skrivas över.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    if (!open || !opening) return;
+    if (opening.groupId !== groupId || opening.placeId !== place.id) setOpen(false);
+  }, [groupId, open, opening, place.id]);
 
   const normalizedWebsite = normalizeWebsiteUrl(website) ?? null;
   let parsedHours: OpeningHoursSchedule | null = null;
@@ -222,63 +218,80 @@ export function PlacePracticalInfoDialog({
     hoursError = error instanceof Error ? error.message : "Kontrollera öppettiderna.";
   }
 
-  // Det gruppen skulle se utan eget val. Ett värde som redan stämmer med det
-  // sparas inte som gruppens val.
-  const baseWebsite = resolved.website.fallback;
-  const baseHours = resolved.openingHours.fallback;
+  // Ändrat jämförs mot det som visades när formuläret öppnades, aldrig mot en
+  // senare inläsning. Ett värde som stämmer med det gruppen annars ser sparas
+  // inte som gruppens eget val.
+  const baseWebsite = opening?.baseWebsite ?? null;
+  const baseHours = opening?.baseHours ?? null;
+  const websiteDirty = Boolean(opening && website.trim() !== opening.website.trim());
+  const hoursDirty = Boolean(opening && !sameDayInputs(dayInputs, opening.dayInputs));
   const nextWebsiteOverride =
     normalizedWebsite && normalizedWebsite !== baseWebsite ? normalizedWebsite : null;
   const nextHoursOverride =
     parsedHours && !sameOpeningHours(parsedHours, baseHours) ? parsedHours : null;
-  const websiteChanged = nextWebsiteOverride !== practicalInfo.websiteOverride;
-  const hoursChanged = !sameOpeningHours(nextHoursOverride, practicalInfo.openingHoursOverride);
+  const websiteChanged = websiteDirty && nextWebsiteOverride !== (opening?.websiteOverride ?? null);
+  const hoursChanged =
+    hoursDirty && !sameOpeningHours(nextHoursOverride, opening?.hoursOverride ?? null);
   const shareableFields: PracticalInfoField[] = [
     ...(websiteChanged && nextWebsiteOverride ? (["website"] as const) : []),
     ...(hoursChanged && nextHoursOverride ? (["opening_hours"] as const) : []),
   ];
   const showShareChoice = canShare && shareableFields.length > 0;
   const sharingHours = showShareChoice && share && shareableFields.includes("opening_hours");
-  const sourceFallback = normalizedWebsite ?? resolved.website.value;
+  const sharingWebsite = showShareChoice && share && shareableFields.includes("website");
+  const showSourceInput = hoursChanged && Boolean(nextHoursOverride);
+  const suggestedSource = normalizedWebsite ?? resolved.website.value;
+  const normalizedSource = normalizeWebsiteUrl(sourceUrl) ?? null;
+  const versionChanged = Boolean(opening && !saving && practicalInfo.updatedAt !== opening.version);
 
   async function save() {
-    if (saving) return;
-    if (hoursError) {
-      toast.error(hoursError);
-      return;
-    }
-    if (website.trim() && !normalizedWebsite) {
+    if (saving || !opening) return;
+    if (versionChanged) return;
+    if (websiteDirty && website.trim() && !normalizedWebsite) {
       toast.error("Ange en giltig webbplats.");
       websiteRef.current?.focus();
       return;
     }
-    const normalizedSource = normalizeWebsiteUrl(sourceUrl) ?? null;
-    if (sharingHours && sourceUrl.trim() && !normalizedSource) {
-      setSourceError("Ange en giltig länk.");
+    if (hoursDirty && hoursError) {
+      toast.error(hoursError);
       return;
     }
-    if (sharingHours && !normalizedSource && !sourceFallback) {
-      setSourceError("Lägg till en länk där tiderna står, eller välj Bara för gruppen.");
+    if (showSourceInput && sourceUrl.trim() && !normalizedSource) {
+      setSourceError("Ange en giltig länk, eller lämna fältet tomt.");
       return;
     }
-    if (!websiteChanged && !hoursChanged && normalizedSource === practicalInfo.sourceUrl) {
+    const fields: PracticalInfoWriteField[] = [
+      ...(websiteChanged ? (["website"] as const) : []),
+      // Källan hör till öppettiderna och ersätts när tiderna ändras.
+      ...(hoursChanged ? (["opening_hours", "source"] as const) : []),
+    ];
+    if (fields.length === 0) {
       toast.info("Inga ändringar att spara.");
       setOpen(false);
       return;
     }
 
-    const hasOverride = Boolean(nextWebsiteOverride || nextHoursOverride);
     setSaving(true);
     try {
       const result = await savePracticalInfo(
         {
           websiteOverride: nextWebsiteOverride,
           openingHoursOverride: nextHoursOverride,
-          sourceUrl: hasOverride || sharingHours ? normalizedSource : null,
-          sourceNote: hasOverride ? practicalInfo.sourceNote : null,
+          sourceUrl: showSourceInput ? normalizedSource : null,
+          sourceNote: null,
         },
-        showShareChoice && share ? shareableFields : [],
+        {
+          fields,
+          shareFields: showShareChoice && share ? shareableFields : [],
+          shareSourceUrl: sharingHours ? normalizedSource : null,
+          expectedUpdatedAt: opening.version,
+        },
       );
-      const message = practicalInfoSaveMessage(result, { canShare });
+      const message = practicalInfoSaveMessage(result, {
+        canShare,
+        websiteFallback: Boolean(baseWebsite),
+        openingHoursFallback: Boolean(baseHours),
+      });
       toast.success(message.title, { description: message.description });
       setOpen(false);
     } catch (error) {
@@ -291,7 +304,7 @@ export function PlacePracticalInfoDialog({
   if (!canEdit) return null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         className="max-h-[92vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg"
@@ -311,6 +324,16 @@ export function PlacePracticalInfoDialog({
               : ""}
           </DialogDescription>
         </DialogHeader>
+
+        {versionChanged ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
+          >
+            Någon i gruppen har just ändrat uppgifterna. Stäng och öppna igen för att utgå från det
+            senaste.
+          </p>
+        ) : null}
 
         <div className="space-y-5">
           <div className="space-y-1.5">
@@ -365,7 +388,7 @@ export function PlacePracticalInfoDialog({
                 </div>
               ))}
             </div>
-            {hoursError ? (
+            {hoursDirty && hoursError ? (
               <p role="alert" className="text-xs text-destructive">
                 {hoursError}
               </p>
@@ -373,10 +396,19 @@ export function PlacePracticalInfoDialog({
           </div>
 
           {showShareChoice ? (
-            <ShareChoice share={share} onChange={setShare} groupName={state.group.name} />
+            <ShareChoice
+              share={share}
+              onChange={setShare}
+              groupName={state.group.name}
+              fields={shareableFields}
+            />
           ) : null}
-
-          {sharingHours ? (
+          {sharingWebsite && nextWebsiteOverride ? (
+            <p className="-mt-3 text-xs leading-relaxed text-muted-foreground">
+              Webbplatsen som delas: {nextWebsiteOverride}
+            </p>
+          ) : null}
+          {showSourceInput ? (
             <div className="space-y-1.5">
               <Label htmlFor={`${idPrefix}-source`}>Var står tiderna?</Label>
               <Input
@@ -387,10 +419,22 @@ export function PlacePracticalInfoDialog({
                   setSourceUrl(event.target.value);
                   setSourceError(null);
                 }}
-                placeholder={sourceFallback ?? "Länk till ställets egen sida"}
+                placeholder="Länk till ställets egen sida"
                 aria-invalid={Boolean(sourceError)}
                 aria-describedby={`${idPrefix}-source-hint`}
               />
+              {suggestedSource && normalizedSource !== suggestedSource ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center text-left text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  onClick={() => {
+                    setSourceUrl(suggestedSource);
+                    setSourceError(null);
+                  }}
+                >
+                  Tiderna står på {suggestedSource.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                </button>
+              ) : null}
               <p
                 id={`${idPrefix}-source-hint`}
                 className={cn(
@@ -399,9 +443,11 @@ export function PlacePracticalInfoDialog({
                 )}
               >
                 {sourceError ??
-                  (sourceFallback
-                    ? "Lämna tomt om tiderna står på webbplatsen ovan."
-                    : "En publik länk behövs för att andra grupper ska kunna se tiderna.")}
+                  (sharingHours
+                    ? normalizedSource
+                      ? `Andra grupper ser att tiderna kommer från ${normalizedSource}.`
+                      : "Utan länk sparas öppettiderna bara för gruppen."
+                    : "Valfritt. Hjälper gruppen att se var tiderna kommer ifrån.")}
               </p>
             </div>
           ) : null}
@@ -411,7 +457,7 @@ export function PlacePracticalInfoDialog({
           <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>
             Avbryt
           </Button>
-          <Button type="button" disabled={saving} onClick={() => void save()}>
+          <Button type="button" disabled={saving || versionChanged} onClick={() => void save()}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Spara
           </Button>

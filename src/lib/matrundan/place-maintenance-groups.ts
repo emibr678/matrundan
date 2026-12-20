@@ -20,6 +20,8 @@ export interface MaintenanceIssue {
   /** Alla underliggande rader; en handling gäller dem alla. */
   items: PlaceMaintenanceWorkItem[];
   waitingForOsm: boolean;
+  /** Servern avslutar ärendet själv när källan visar ändringen. */
+  autoCloses: boolean;
   sentence: string;
   primaryAction: MaintenancePrimaryAction;
   /** Antal rapporter som slagits ihop (1 för systemärenden). */
@@ -36,6 +38,15 @@ export interface MaintenancePlaceGroup {
   waitingForOsm: boolean;
   priority: number;
 }
+
+/** Ärendetyper som servern stänger när källan visar ändringen (inte rapporter). */
+const AUTO_CLOSING = new Set<PlaceMaintenanceIssueCategory>([
+  "missing_in_source",
+  "source_conflict",
+  "source_value_removed",
+  "source_unavailable",
+  "missing_in_osm",
+]);
 
 const FIELD_NAME: Record<PlaceMaintenanceField, string> = {
   website: "webbplats",
@@ -155,6 +166,7 @@ export function groupMaintenanceItems(items: PlaceMaintenanceWorkItem[]): Mainte
         field,
         items: grouped,
         waitingForOsm: grouped.every((item) => item.status === "needs_osm"),
+        autoCloses: first.kind === "improvement_candidate" && AUTO_CLOSING.has(first.issueCategory),
         sentence: issueSentence(first.issueCategory, field, reportCount),
         primaryAction: primaryActionFor(first.issueCategory),
         reportCount,

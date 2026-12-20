@@ -23,6 +23,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 type Raw = Record<string, unknown>;
 
 interface Properties {
+  place_id?: unknown;
   name?: unknown;
   address_line1?: unknown;
   formatted?: unknown;
@@ -157,10 +158,19 @@ function selectDetailsFeature(features: unknown[]): Properties | null {
   return null;
 }
 
-/** Ren tolkning av ett Place Details-svar. Exporteras för tester. */
+/**
+ * Ren tolkning av ett Place Details-svar. Exporteras för tester.
+ *
+ * Svaret måste gälla exakt det begärda id:t. Ett svar för ett annat id (till
+ * exempel ett omgenererat id hos leverantören) eller ett svar utan läsbara
+ * egenskaper behandlas som tillfälligt otillgängligt och skriver ingenting.
+ * Ett fält markeras som saknat i källan bara när svaret innehåller källans
+ * fullständiga taggar; annars är det okänt.
+ */
 export function parseProviderPlaceDetailsPayload(
   payload: unknown,
   fetchedAt: string = new Date().toISOString(),
+  expectedProviderPlaceId?: string,
 ): ProviderPlaceDetailsResult {
   const features =
     payload && typeof payload === "object" ? (payload as { features?: unknown }).features : null;
@@ -173,7 +183,27 @@ export function parseProviderPlaceDetailsPayload(
     throw new ProviderTemporarilyUnavailableError("Karttjänsten returnerade ett oväntat svar.");
   }
 
-  const raw: Raw = properties.datasource?.raw ?? {};
+  if (
+    expectedProviderPlaceId !== undefined &&
+    (typeof properties.place_id !== "string" ||
+      properties.place_id.trim() !== expectedProviderPlaceId.trim())
+  ) {
+    throw new ProviderTemporarilyUnavailableError(
+      "Kartdatan gällde inte det här stället. Försök igen senare.",
+    );
+  }
+  const rawValue = properties.datasource?.raw;
+  const hasRaw = Boolean(rawValue) && typeof rawValue === "object" && !Array.isArray(rawValue);
+  const hasIdentity =
+    hasValue(properties.name) ||
+    hasRaw ||
+    (typeof properties.lat === "number" && typeof properties.lon === "number");
+  if (!hasIdentity) {
+    throw new ProviderTemporarilyUnavailableError(
+      "Karttjänsten returnerade ett ofullständigt svar.",
+    );
+  }
+  const raw: Raw = hasRaw ? (rawValue as Raw) : {};
   const rawWebsite = [properties.website, raw.website, raw["contact:website"]].find(hasValue);
   const rawOpeningHours = [properties.opening_hours, raw.opening_hours].find(hasValue);
   const website = typeof rawWebsite === "string" ? (normalizeWebsiteUrl(rawWebsite) ?? null) : null;
@@ -190,8 +220,8 @@ export function parseProviderPlaceDetailsPayload(
       fetchedAt,
       attribution: PLACE_DATA_ATTRIBUTION,
     },
-    websiteAbsent: rawWebsite === undefined,
-    openingHoursAbsent: rawOpeningHours === undefined,
+    websiteAbsent: hasRaw && rawWebsite === undefined,
+    openingHoursAbsent: hasRaw && rawOpeningHours === undefined,
     openingHoursCheckDate: openingHours ? checkDate(raw["check_date:opening_hours"]) : null,
     cuisines: cuisinesFromGeoapify(
       properties as unknown as Parameters<typeof cuisinesFromGeoapify>[0],
@@ -226,7 +256,11 @@ export async function fetchProviderPlaceDetails(
       throw new ProviderTemporarilyUnavailableError();
     }
     if (!response.ok) throw new ProviderTemporarilyUnavailableError("Kartdata kunde inte hämtas.");
-    return parseProviderPlaceDetailsPayload(await response.json());
+    return parseProviderPlaceDetailsPayload(
+      await response.json(),
+      new Date().toISOString(),
+      providerPlaceId,
+    );
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ProviderTemporarilyUnavailableError(

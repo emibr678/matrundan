@@ -24,6 +24,9 @@ export interface GroupPlacePracticalInfo {
   updatedBy: string | null;
   updatedByName: string | null;
   updatedAt: string | null;
+  /** När gruppen senast ändrade respektive fält. */
+  websiteUpdatedAt: string | null;
+  openingHoursUpdatedAt: string | null;
   /** Gemensamma uppgifter för stället, utan källa, grupp eller medlem. */
   sharedFacts: SharedPlaceFacts;
 }
@@ -46,6 +49,8 @@ export interface UpdateGroupPlacePracticalInfoInput {
 }
 
 export type PracticalInfoField = "website" | "opening_hours";
+/** Fält som en sparning skriver. Endast de fält användaren ändrat skickas. */
+export type PracticalInfoWriteField = PracticalInfoField | "source";
 
 /**
  * Utfall per fält när gruppen sparar. Gruppens ändring sparas alltid; delningen
@@ -67,8 +72,15 @@ export interface PracticalInfoSaveResult {
 }
 
 export interface PracticalInfoSaveOptions {
+  /** De fält som skrivs. Övriga fält lämnas exakt som de är. */
+  fields: PracticalInfoWriteField[];
   shareFields: PracticalInfoField[];
-  /** Senast lästa ändringstid; ett äldre formulär avvisas av servern. */
+  /**
+   * Den offentliga länk som uttryckligen angetts för att dela öppettider.
+   * Gruppens egen webbplats eller tidigare källa används aldrig i smyg.
+   */
+  shareSourceUrl: string | null;
+  /** Ändringstiden när formuläret öppnades; ett äldre formulär avvisas. */
   expectedUpdatedAt: string | null;
 }
 
@@ -109,6 +121,8 @@ const practicalInfoSchema = z.object({
   updatedBy: z.string().nullable().default(null),
   updatedByName: z.string().nullable().default(null),
   updatedAt: z.string().nullable().default(null),
+  websiteUpdatedAt: z.string().nullable().default(null),
+  openingHoursUpdatedAt: z.string().nullable().default(null),
   sharedFacts: sharedFactsSchema,
 });
 const saveOutcomeSchema = z.enum([
@@ -125,6 +139,7 @@ const saveResultSchema = z.object({
   openingHours: saveOutcomeSchema,
   updatedAt: z.string().nullable().default(null),
 });
+
 const historySchema = z.array(
   z.object({
     id: z.string().uuid(),
@@ -178,6 +193,8 @@ export function emptyGroupPlacePracticalInfo(): GroupPlacePracticalInfo {
     updatedBy: null,
     updatedByName: null,
     updatedAt: null,
+    websiteUpdatedAt: null,
+    openingHoursUpdatedAt: null,
     sharedFacts: emptySharedFacts(),
   };
 }
@@ -202,15 +219,17 @@ export async function updateGroupPlacePracticalInfo(
 ): Promise<PracticalInfoSaveResult> {
   const normalized = normalizeGroupPlacePracticalInfoUpdate(input);
   return rpcClient.call(
-    "update_group_place_practical_info_v2",
+    "update_group_place_practical_info_v3",
     {
       _group_id: groupId,
       _place_id: placeId,
+      _fields: options.fields,
       _website_override: normalized.websiteOverride,
       _opening_hours_override: normalized.openingHoursOverride,
       _source_url: normalized.sourceUrl,
       _source_note: normalized.sourceNote,
-      _share_fields: options.shareFields,
+      _share_fields: options.shareFields.filter((field) => options.fields.includes(field)),
+      _share_source_url: normalizeWebsiteUrl(options.shareSourceUrl) ?? null,
       _expected_updated_at: options.expectedUpdatedAt,
     },
     saveResultSchema,
@@ -252,16 +271,47 @@ export function updateLocalGroupPlacePracticalInfo(
   input: UpdateGroupPlacePracticalInfoInput,
   actor: { id: string; name: string },
   kind: "local" | "session",
+  fields: PracticalInfoWriteField[] = ["website", "opening_hours", "source"],
 ): GroupPlacePracticalInfo {
   const normalized = normalizeGroupPlacePracticalInfoUpdate(input);
+  const current = getLocalGroupPlacePracticalInfo(groupId, placeId, kind);
+  const now = new Date().toISOString();
+  const writeWebsite = fields.includes("website");
+  const writeHours = fields.includes("opening_hours");
+  const websiteOverride = writeWebsite ? normalized.websiteOverride : current.websiteOverride;
+  const openingHoursOverride = writeHours
+    ? normalized.openingHoursOverride
+    : current.openingHoursOverride;
+  const hasOverride = Boolean(websiteOverride || openingHoursOverride);
   const next: GroupPlacePracticalInfo = {
-    websiteOverride: normalized.websiteOverride,
-    openingHoursOverride: normalized.openingHoursOverride,
-    sourceUrl: normalized.sourceUrl,
-    sourceNote: normalized.sourceNote,
+    websiteOverride,
+    openingHoursOverride,
+    sourceUrl: !hasOverride
+      ? null
+      : fields.includes("source")
+        ? normalized.sourceUrl
+        : current.sourceUrl,
+    sourceNote: !hasOverride
+      ? null
+      : fields.includes("source")
+        ? normalized.sourceNote
+        : current.sourceNote,
     updatedBy: actor.id,
     updatedByName: actor.name,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
+    websiteUpdatedAt:
+      writeWebsite && websiteOverride !== current.websiteOverride
+        ? websiteOverride
+          ? now
+          : null
+        : current.websiteUpdatedAt,
+    openingHoursUpdatedAt:
+      writeHours &&
+      JSON.stringify(openingHoursOverride) !== JSON.stringify(current.openingHoursOverride)
+        ? openingHoursOverride
+          ? now
+          : null
+        : current.openingHoursUpdatedAt,
     sharedFacts: emptySharedFacts(),
   };
   storage(kind)?.setItem(localKey(groupId, placeId), JSON.stringify(next));

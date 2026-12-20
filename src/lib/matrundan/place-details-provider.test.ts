@@ -11,7 +11,9 @@ function payload(properties: Record<string, unknown>) {
 
 describe("parseProviderPlaceDetailsPayload", () => {
   test("skiljer på saknat fält och fält som inte gick att tolka", () => {
-    const missing = parseProviderPlaceDetailsPayload(payload({ name: "Krogen" }));
+    const missing = parseProviderPlaceDetailsPayload(
+      payload({ name: "Krogen", datasource: { raw: { name: "Krogen" } } }),
+    );
     expect(missing).toMatchObject({ status: "ok", websiteAbsent: true, openingHoursAbsent: true });
 
     const unreadable = parseProviderPlaceDetailsPayload(
@@ -79,5 +81,43 @@ describe("parseProviderPlaceDetailsPayload", () => {
       payload({ datasource: { raw: { secret_tag: "x", opening_hours: "24/7" } } }),
     );
     expect(JSON.stringify(result)).not.toContain("secret_tag");
+  });
+
+  test("ett svar för ett annat id skriver ingenting", () => {
+    expect(() =>
+      parseProviderPlaceDetailsPayload(
+        payload({ place_id: "annat-id", name: "Krogen", datasource: { raw: {} } }),
+        undefined,
+        "begart-id",
+      ),
+    ).toThrow(ProviderTemporarilyUnavailableError);
+    expect(() =>
+      parseProviderPlaceDetailsPayload(
+        payload({ name: "Krogen", datasource: { raw: {} } }),
+        undefined,
+        "begart-id",
+      ),
+    ).toThrow(ProviderTemporarilyUnavailableError);
+    const ok = parseProviderPlaceDetailsPayload(
+      payload({ place_id: "begart-id", name: "Krogen", datasource: { raw: {} } }),
+      undefined,
+      "begart-id",
+    );
+    expect(ok.status).toBe("ok");
+  });
+
+  test("tomma egenskaper är ett tillfälligt fel, inte ett borttaget värde", () => {
+    expect(() => parseProviderPlaceDetailsPayload(payload({}))).toThrow(
+      ProviderTemporarilyUnavailableError,
+    );
+  });
+
+  test("utan källans taggar markeras inget fält som borttaget", () => {
+    const partial = parseProviderPlaceDetailsPayload(payload({ name: "Krogen" }));
+    expect(partial).toMatchObject({
+      status: "ok",
+      websiteAbsent: false,
+      openingHoursAbsent: false,
+    });
   });
 });

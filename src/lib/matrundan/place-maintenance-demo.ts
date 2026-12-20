@@ -43,7 +43,7 @@ export const DEMO_TODO_ITEMS: PlaceMaintenanceWorkItem[] = [
     lng: 18.6892,
     website: "https://example.com/gammal",
     activeSource: { provider: "openstreetmap", providerPlaceId: "node:123456" },
-    reportDescription: "Länken går till en gammal sida. Rätt adress är kajkanten.example.",
+    reportDescription: null,
   },
   {
     ...base,

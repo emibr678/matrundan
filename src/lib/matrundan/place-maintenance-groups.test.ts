@@ -13,7 +13,8 @@ describe("Platsunderhållets arbetslista", () => {
     expect(reports.items).toHaveLength(2);
     expect(reports.reportCount).toBe(2);
     expect(reports.sentence).toBe("2 rapporter: webbplatsen stämmer inte.");
-    expect(reports.descriptions).toHaveLength(1);
+    // Rapportörens fritext stannar i gruppen och visas aldrig i Platsunderhåll.
+    expect(reports.descriptions).toHaveLength(0);
     // Ett systemärende om ett annat fält blir ett eget ärende på samma rad.
     expect(kajkanten.issues.map((issue) => issue.issueCategory)).toContain("source_conflict");
   });

@@ -320,6 +320,7 @@ export type Database = {
           occasions: string[]
           opening_hours_cross_group_proposal_at: string | null
           opening_hours_override: Json | null
+          opening_hours_override_updated_at: string | null
           origin: string
           place_id: string
           practical_info_source_note: string | null
@@ -331,6 +332,7 @@ export type Database = {
           updated_at: string
           website_cross_group_proposal_at: string | null
           website_override: string | null
+          website_override_updated_at: string | null
         }
         Insert: {
           added_by: string
@@ -345,6 +347,7 @@ export type Database = {
           occasions?: string[]
           opening_hours_cross_group_proposal_at?: string | null
           opening_hours_override?: Json | null
+          opening_hours_override_updated_at?: string | null
           origin?: string
           place_id: string
           practical_info_source_note?: string | null
@@ -356,6 +359,7 @@ export type Database = {
           updated_at?: string
           website_cross_group_proposal_at?: string | null
           website_override?: string | null
+          website_override_updated_at?: string | null
         }
         Update: {
           added_by?: string
@@ -370,6 +374,7 @@ export type Database = {
           occasions?: string[]
           opening_hours_cross_group_proposal_at?: string | null
           opening_hours_override?: Json | null
+          opening_hours_override_updated_at?: string | null
           origin?: string
           place_id?: string
           practical_info_source_note?: string | null
@@ -381,6 +386,7 @@ export type Database = {
           updated_at?: string
           website_cross_group_proposal_at?: string | null
           website_override?: string | null
+          website_override_updated_at?: string | null
         }
         Relationships: [
           {
@@ -2487,6 +2493,10 @@ export type Database = {
         Args: { _group_id: string; _place_id: string }
         Returns: undefined
       }
+      auto_resolve_matching_source_conflicts_v1: {
+        Args: { _field: string; _place_id: string; _source_fp: string }
+        Returns: number
+      }
       auto_resolve_place_quality_candidates_v1: {
         Args: {
           _field: string
@@ -2915,6 +2925,14 @@ export type Database = {
       }
       decide_place_fact_conflict_v1: {
         Args: { _decision: string; _work_item_id: string }
+        Returns: string
+      }
+      decide_place_fact_conflict_v2: {
+        Args: {
+          _decision: string
+          _expected_updated_at: string
+          _work_item_id: string
+        }
         Returns: string
       }
       decide_place_merge_v1: {
@@ -3497,6 +3515,7 @@ export type Database = {
         Args: { _type: string; _user_id: string }
         Returns: boolean
       }
+      opening_hours_quality_v1: { Args: { _value: Json }; Returns: number }
       osm_map_v1: {
         Args: {
           _areas: Json
@@ -3560,6 +3579,11 @@ export type Database = {
         }
         Returns: Json
       }
+      place_quality_details_fingerprint_v1: {
+        Args: { _details: Json }
+        Returns: string
+      }
+      place_quality_stable_json_v1: { Args: { _value: Json }; Returns: Json }
       place_reverification_daily_cap_v1: { Args: never; Returns: number }
       place_reverification_due_v1: {
         Args: { _limit: number }
@@ -4071,6 +4095,21 @@ export type Database = {
           _opening_hours_override: Json
           _place_id: string
           _share_fields: string[]
+          _source_note: string
+          _source_url: string
+          _website_override: string
+        }
+        Returns: Json
+      }
+      update_group_place_practical_info_v3: {
+        Args: {
+          _expected_updated_at: string
+          _fields: string[]
+          _group_id: string
+          _opening_hours_override: Json
+          _place_id: string
+          _share_fields: string[]
+          _share_source_url: string
           _source_note: string
           _source_url: string
           _website_override: string

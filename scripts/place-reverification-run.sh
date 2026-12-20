@@ -6,6 +6,7 @@
 #   MODE        plan | run | test   (test = plan följt av en liten skarp körning)
 #   BUDGET      högst antal ställen (servern begränsar dessutom per dygn)
 #   TRIGGER     schedule | manual | test
+#   EXPECTED_RELEASE  valfri: exakt release-SHA som målet måste köra
 set -euo pipefail
 
 : "${TARGET_URL:?}" "${AUDIENCE:?}" "${MODE:?}" "${BUDGET:?}" "${TRIGGER:?}"
@@ -39,6 +40,23 @@ hook() {
 
 summary() { echo "$1" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 
+# En testkörning mot en förhandsversion får bara gå mot exakt den kod som
+# granskas. Vänta en stund på att driftsättningen blir klar, annars avbryt.
+if [[ -n "${EXPECTED_RELEASE:-}" ]]; then
+  release=""
+  for attempt in {1..30}; do
+    release="$(curl -fsS --max-time 10 -H 'cache-control: no-cache' "${TARGET_URL%/}/api/health" \
+      | jq -r '.release // empty' 2>/dev/null || true)"
+    [[ "$release" == "$EXPECTED_RELEASE" ]] && break
+    sleep 10
+  done
+  if [[ "$release" != "$EXPECTED_RELEASE" ]]; then
+    echo "::error::Målet kör ${release:-okänd version}, förväntade ${EXPECTED_RELEASE}." >&2
+    exit 1
+  fi
+  summary "Målet kör förväntad version ${EXPECTED_RELEASE}."
+fi
+
 plan="$(hook "$(jq -nc --argjson limit "$BUDGET" '{action:"plan",limit:$limit}')")"
 due="$(jq -r '.plan.items | length' <<<"$plan")"
 remaining="$(jq -r '.plan.remainingToday' <<<"$plan")"
@@ -57,9 +75,25 @@ fi
 run_id="$(hook "$(jq -nc --arg trigger "$TRIGGER" --argjson budget "$BUDGET" \
   '{action:"start",trigger:$trigger,budget:$budget}')" | jq -er '.runId')"
 finish() {
-  local result
+  local status=$? result checked failed
   result="$(hook "$(jq -nc --arg id "$run_id" '{action:"finish",runId:$id}')" || true)"
-  [[ -n "$result" ]] && summary "Resultat: $(jq -c '.summary' <<<"$result")"
+  if [[ -z "$result" ]]; then
+    echo "::error::Körningen kunde inte avslutas." >&2
+    exit 1
+  fi
+  summary "Resultat: $(jq -c '.summary' <<<"$result")"
+  checked="$(jq -r '.summary.checked // 0' <<<"$result")"
+  failed="$(jq -r '.summary.failed // 0' <<<"$result")"
+  # "Förbättrade" räknar ställen, inte fält.
+  # En körning där inget ställe kunde kontrolleras är ett fel, inte ett lugnt utfall.
+  if (( failed > 0 && checked == 0 )); then
+    echo "::error::Inget ställe kunde kontrolleras (${failed} misslyckades)." >&2
+    exit 1
+  fi
+  if (( failed > 0 )); then
+    echo "::warning::${failed} ställen kunde inte kontrolleras." >&2
+  fi
+  exit "$status"
 }
 trap finish EXIT
 

@@ -31,6 +31,7 @@ import {
   type GroupPlacePracticalInfo,
   type PracticalInfoField,
   type PracticalInfoSaveOutcome,
+  type PracticalInfoSaveOptions,
   type PracticalInfoSaveResult,
   type UpdateGroupPlacePracticalInfoInput,
 } from "@/lib/matrundan/practical-info";
@@ -129,7 +130,7 @@ export interface PlacePracticalInfoContextValue {
   setPracticalInfo: React.Dispatch<React.SetStateAction<GroupPlacePracticalInfo>>;
   savePracticalInfo: (
     input: UpdateGroupPlacePracticalInfoInput,
-    shareFields: PracticalInfoField[],
+    options: PracticalInfoSaveOptions,
   ) => Promise<PracticalInfoSaveResult>;
   applyExternalPracticalInfo: (field: PracticalInfoField) => Promise<void>;
   applyExternalLocation: () => Promise<void>;
@@ -189,23 +190,29 @@ export function PlacePracticalInfoProvider({
     setExampleLocation(simulatedExternalInfo ? readExampleLocationOverride(place.id) : null);
   }, [place.id, simulatedExternalInfo]);
 
+  // Varje läsning får ett nummer. Ett sent svar för en tidigare grupp, ett
+  // tidigare ställe eller en äldre läsning skriver aldrig över ett nyare.
+  const practicalInfoRequest = React.useRef(0);
   const loadPracticalInfo = React.useCallback(async () => {
+    const request = ++practicalInfoRequest.current;
     try {
       const next =
         mode === "live"
           ? await getGroupPlacePracticalInfo(groupId, place.id)
           : getLocalGroupPlacePracticalInfo(groupId, place.id, storageKind);
+      if (request !== practicalInfoRequest.current) return;
       setPracticalInfo(
         exampleScenario ? { ...next, sharedFacts: exampleScenario.sharedFacts } : next,
       );
       setPracticalInfoError(null);
     } catch (caught) {
+      if (request !== practicalInfoRequest.current) return;
       setPracticalInfo(emptyGroupPlacePracticalInfo());
       setPracticalInfoError(
         caught instanceof Error ? caught.message : "Webbplats och öppettider kunde inte hämtas.",
       );
     } finally {
-      setPracticalInfoLoaded(true);
+      if (request === practicalInfoRequest.current) setPracticalInfoLoaded(true);
     }
   }, [exampleScenario, groupId, mode, place.id, storageKind]);
 
@@ -279,7 +286,8 @@ export function PlacePracticalInfoProvider({
         group: {
           website: practicalInfo.websiteOverride,
           openingHours: practicalInfo.openingHoursOverride,
-          updatedAt: practicalInfo.updatedAt,
+          websiteUpdatedAt: practicalInfo.websiteUpdatedAt,
+          openingHoursUpdatedAt: practicalInfo.openingHoursUpdatedAt,
         },
         shared: practicalInfo.sharedFacts,
         provider: details
@@ -318,7 +326,9 @@ export function PlacePracticalInfoProvider({
   const hasConflict = websiteConflict || openingHoursConflict;
   const writableMember = canReport && !demoReadOnly;
   const canShare = mode === "live";
-  const canEdit = writableMember && !practicalInfoError;
+  // Formuläret öppnas först när gruppens uppgifter är lästa, så att det alltid
+  // utgår från en känd version.
+  const canEdit = writableMember && !practicalInfoError && practicalInfoLoaded;
   const currentMember = state.members.find((member) => member.id === state.currentUserId);
   const canApplyLocation =
     writableMember && (currentMember?.role === "ägare" || currentMember?.role === "admin");
@@ -329,21 +339,30 @@ export function PlacePracticalInfoProvider({
   const savePracticalInfo = React.useCallback(
     async (
       input: UpdateGroupPlacePracticalInfoInput,
-      shareFields: PracticalInfoField[],
+      options: PracticalInfoSaveOptions,
     ): Promise<PracticalInfoSaveResult> => {
       if (!actor) throw new Error("Medlemmen kunde inte identifieras.");
       if (mode === "live") {
-        const result = await updateGroupPlacePracticalInfo(groupId, place.id, input, {
-          shareFields,
-          expectedUpdatedAt: practicalInfo.updatedAt,
-        });
+        const result = await updateGroupPlacePracticalInfo(groupId, place.id, input, options);
         await loadPracticalInfo();
         window.dispatchEvent(new Event("matrundan:reload"));
         return result;
       }
+      if (options.expectedUpdatedAt !== practicalInfo.updatedAt) {
+        throw new Error(
+          "Uppgifterna har just ändrats av någon annan i gruppen. Öppna dem igen och försök på nytt.",
+        );
+      }
       const localOutcome = (changed: boolean, next: unknown): PracticalInfoSaveOutcome =>
         !changed ? "unchanged" : next == null ? "cleared" : "local";
-      const next = updateLocalGroupPlacePracticalInfo(groupId, place.id, input, actor, storageKind);
+      const next = updateLocalGroupPlacePracticalInfo(
+        groupId,
+        place.id,
+        input,
+        actor,
+        storageKind,
+        options.fields,
+      );
       setPracticalInfo(
         exampleScenario ? { ...next, sharedFacts: exampleScenario.sharedFacts } : next,
       );
@@ -378,18 +397,21 @@ export function PlacePracticalInfoProvider({
       const clearOpeningHours = field === "opening_hours" && openingHoursConflict;
       if (!clearWebsite && !clearOpeningHours) return;
 
-      const websiteOverride = clearWebsite ? null : practicalInfo.websiteOverride;
-      const openingHoursOverride = clearOpeningHours ? null : practicalInfo.openingHoursOverride;
-      const hasRemainingOverride = Boolean(websiteOverride || openingHoursOverride);
       try {
+        // Bara det valda fältet skrivs; det andra fältet och källan lämnas orörda.
         await savePracticalInfo(
           {
-            websiteOverride,
-            openingHoursOverride,
-            sourceUrl: hasRemainingOverride ? practicalInfo.sourceUrl : null,
-            sourceNote: hasRemainingOverride ? practicalInfo.sourceNote : null,
+            websiteOverride: null,
+            openingHoursOverride: null,
+            sourceUrl: practicalInfo.sourceUrl,
+            sourceNote: practicalInfo.sourceNote,
           },
-          [],
+          {
+            fields: [field],
+            shareFields: [],
+            shareSourceUrl: null,
+            expectedUpdatedAt: practicalInfo.updatedAt,
+          },
         );
         toast.success(
           field === "website"

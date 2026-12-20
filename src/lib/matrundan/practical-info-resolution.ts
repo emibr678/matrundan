@@ -21,6 +21,12 @@ export interface ResolvedPracticalField<T> {
   kind: PracticalInfoSourceKind;
   /** Datum som visas med källan: kontroll, angivelse eller gruppens ändring. */
   date: string | null;
+  /**
+   * Vad datumet betyder för en leverantörsuppgift: "confirmed" när källan
+   * själv anger ett kontrolldatum, "fetched" när det bara är när Matrundan
+   * senast såg värdet i källan.
+   */
+  dateKind: "confirmed" | "fetched" | null;
   /** Leverantörens värde saknas numera i källan; värdet visas med senast bekräftat datum. */
   missingFromSource: boolean;
   /** Det värde gruppen skulle se utan sitt eget val. */
@@ -50,7 +56,10 @@ export interface PracticalInfoResolutionInput {
   group: {
     website: string | null;
     openingHours: OpeningHoursSchedule | null;
-    updatedAt: string | null;
+    /** När gruppen senast ändrade respektive fält. En ändring av webbplatsen
+     * gör alltså inte gamla öppettider nya. */
+    websiteUpdatedAt: string | null;
+    openingHoursUpdatedAt: string | null;
   };
   shared: {
     website: SharedFactInput<string> | null;
@@ -82,6 +91,7 @@ interface Candidate<T> {
   value: T;
   kind: PracticalInfoSourceKind;
   date: string | null;
+  dateKind: "confirmed" | "fetched" | null;
   missingFromSource: boolean;
 }
 
@@ -96,6 +106,7 @@ function baseCandidate<T>(
       value: validShared.value,
       kind: "shared",
       date: validShared.enteredAt,
+      dateKind: null,
       missingFromSource: false,
     };
   }
@@ -105,6 +116,7 @@ function baseCandidate<T>(
       value: validShared.value,
       kind: "shared",
       date: validShared.enteredAt,
+      dateKind: null,
       missingFromSource: false,
     };
   }
@@ -123,6 +135,7 @@ function resolveField<T>(
       value: groupValue,
       kind: "group",
       date: groupDate,
+      dateKind: null,
       missingFromSource: false,
       fallback,
       fallbackKind,
@@ -133,6 +146,7 @@ function resolveField<T>(
     value: null,
     kind: "none",
     date: null,
+    dateKind: null,
     missingFromSource: false,
     fallback: null,
     fallbackKind: "none",
@@ -149,6 +163,7 @@ export function resolvePracticalInfo(input: PracticalInfoResolutionInput): Resol
       value: provider.website,
       kind: "provider",
       date: provider.websiteVerifiedAt ?? provider.fetchedAt,
+      dateKind: "fetched",
       missingFromSource: Boolean(provider.websiteMissingSince),
     };
   } else if (input.placeWebsite) {
@@ -156,6 +171,7 @@ export function resolvePracticalInfo(input: PracticalInfoResolutionInput): Resol
       value: input.placeWebsite,
       kind: input.hasExternalSource ? "provider" : "place",
       date: null,
+      dateKind: null,
       missingFromSource: false,
     };
   }
@@ -171,6 +187,7 @@ export function resolvePracticalInfo(input: PracticalInfoResolutionInput): Resol
           provider.openingHoursCheckDate ??
           provider.openingHoursVerifiedAt ??
           (provider.openingHoursMissingSince ? null : provider.fetchedAt),
+        dateKind: provider.openingHoursCheckDate ? "confirmed" : "fetched",
         missingFromSource: Boolean(provider.openingHoursMissingSince),
       }
     : null;
@@ -178,12 +195,12 @@ export function resolvePracticalInfo(input: PracticalInfoResolutionInput): Resol
   return {
     website: resolveField(
       input.group.website,
-      input.group.updatedAt,
+      input.group.websiteUpdatedAt,
       baseCandidate(input.shared.website, providerWebsite, now),
     ),
     openingHours: resolveField(
       input.group.openingHours,
-      input.group.updatedAt,
+      input.group.openingHoursUpdatedAt,
       baseCandidate(input.shared.openingHours, providerHours, now),
     ),
   };
@@ -212,7 +229,12 @@ export function practicalSourceLabel(field: ResolvedPracticalField<unknown>): st
           ? `Enligt OpenStreetMap · senast bekräftad ${month}`
           : "Enligt OpenStreetMap · inte längre bekräftad";
       }
-      return month ? `Enligt OpenStreetMap · kontrollerad ${month}` : "Enligt OpenStreetMap";
+      // Utan kontrolldatum kommer värdet från stället självt (kartdata som
+      // sparades när det lades till) och ursprunget är inte säkert OSM.
+      if (!month) return "Från kartdata";
+      return field.dateKind === "confirmed"
+        ? `Enligt OpenStreetMap · bekräftad ${month}`
+        : `Enligt OpenStreetMap · hämtad ${month}`;
     default:
       return null;
   }

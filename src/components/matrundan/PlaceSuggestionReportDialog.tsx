@@ -256,9 +256,10 @@ export function PlaceSuggestionReportDialog({
           <DialogHeader>
             <DialogTitle>Rapportera felaktiga uppgifter</DialogTitle>
             <DialogDescription id={`${formId}-report-description`}>
-              Rapporten och din beskrivning går till Matrundans platsunderhåll. Om felet finns i
-              kartinformationen kan en anonym anteckning skickas till OpenStreetMap. Gruppens namn,
-              ditt namn och privata uppgifter följer aldrig med.
+              Matrundans platsunderhåll får veta vilket ställe och vilken uppgift det gäller. Din
+              beskrivning stannar i gruppen. Om felet finns i kartinformationen kan en anonym
+              anteckning skickas till OpenStreetMap. Gruppens namn, ditt namn och privata uppgifter
+              följer aldrig med.
             </DialogDescription>
           </DialogHeader>
 

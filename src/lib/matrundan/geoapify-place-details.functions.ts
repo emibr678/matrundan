@@ -255,7 +255,11 @@ export const geoapifyPlaceDetails = createServerFn({ method: "POST" })
       provider,
       verified.supportsFieldMerge,
     );
-    if (!merged) return provider.details;
+    // Gick sammanslagningen inte att spara visas det senast sparade läget.
+    // Ett obearbetat leverantörssvar får inte få ett tappat värde att se
+    // borttaget ut eller ett sämre schema att ersätta ett bättre.
+    if (!merged)
+      return verified.supportsFieldMerge ? (snapshot ?? provider.details) : provider.details;
     // Visa det sammanslagna läget: ett värde som källan tappat finns kvar med
     // sitt datum i stället för att försvinna ur gruppens vy.
     const reread = await rpc("get_place_external_info_context_v4", {
@@ -263,7 +267,8 @@ export const geoapifyPlaceDetails = createServerFn({ method: "POST" })
       _place_id: data.placeId,
     });
     const parsed = reread.error ? null : contextSchema.safeParse(reread.data);
-    return parsed?.success && parsed.data.snapshot ? parsed.data.snapshot : provider.details;
+    if (parsed?.success && parsed.data.snapshot) return parsed.data.snapshot;
+    return snapshot ?? provider.details;
   });
 
 export const applyGeoapifyPlaceLocation = createServerFn({ method: "POST" })

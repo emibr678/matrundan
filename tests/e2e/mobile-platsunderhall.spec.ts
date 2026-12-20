@@ -61,7 +61,10 @@ test("arbetslistan visar ett ställe per rad och detaljen är nåbar utan horiso
   await expectNoHorizontalOverflow(page, "Platsunderhåll – lista");
 
   await openPlace(page, "Kajkanten");
-  await expect(detail.getByText("Länken går till en gammal sida.", { exact: false })).toBeVisible();
+  // Rapportörens fritext stannar i gruppen och visas aldrig här.
+  await expect(detail.getByText("Länken går till en gammal sida.", { exact: false })).toHaveCount(
+    0,
+  );
   await expect(detail.getByRole("link", { name: "Öppna i OpenStreetMap" })).toBeVisible();
   const decide = detail.getByRole("button", { name: "Matrundans uppgift stämmer" });
   await decide.scrollIntoViewIfNeeded();

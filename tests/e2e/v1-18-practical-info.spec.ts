@@ -207,15 +207,20 @@ async function mockLiveGroup(page: Page, practical: PracticalInfoState) {
     });
   });
 
-  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v2", async (route) => {
+  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v3", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     updates.push(body);
+    const fields = (body._fields as string[] | null) ?? [];
     const shareFields = (body._share_fields as string[] | null) ?? [];
     const outcome = (field: string, next: unknown, previous: unknown) => {
+      if (!fields.includes(field)) return "unchanged";
       if (JSON.stringify(next ?? null) === JSON.stringify(previous ?? null)) return "unchanged";
       if (next == null) return "cleared";
-      return shareFields.includes(field) ? "shared" : "local";
+      if (!shareFields.includes(field)) return "local";
+      if (field === "opening_hours" && !body._share_source_url) return "local_insufficient";
+      return "shared";
     };
+    const now = new Date().toISOString();
     const result = {
       website: outcome("website", body._website_override, practical.websiteOverride),
       openingHours: outcome(
@@ -223,15 +228,23 @@ async function mockLiveGroup(page: Page, practical: PracticalInfoState) {
         body._opening_hours_override,
         practical.openingHoursOverride,
       ),
-      updatedAt: new Date().toISOString(),
+      updatedAt: now,
     };
-    practical.websiteOverride = (body._website_override as string | null) ?? null;
-    practical.openingHoursOverride = body._opening_hours_override ?? null;
-    practical.sourceUrl = (body._source_url as string | null) ?? null;
-    practical.sourceNote = (body._source_note as string | null) ?? null;
+    if (fields.includes("website")) {
+      practical.websiteOverride =
+        result.website === "shared" ? null : ((body._website_override as string | null) ?? null);
+    }
+    if (fields.includes("opening_hours")) {
+      practical.openingHoursOverride =
+        result.openingHours === "shared" ? null : (body._opening_hours_override ?? null);
+    }
+    if (fields.includes("source")) {
+      practical.sourceUrl = (body._source_url as string | null) ?? null;
+      practical.sourceNote = (body._source_note as string | null) ?? null;
+    }
     practical.updatedBy = USER_ID;
     practical.updatedByName = "Testanvändare";
-    practical.updatedAt = result.updatedAt;
+    practical.updatedAt = now;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -292,7 +305,7 @@ test("en aktiv medlem uppdaterar gruppens webbplats och öppettider utan teknisk
   await expect(page.getByRole("link", { name: "Öppna Testköket i Google Maps" })).toBeVisible();
   await expect(page.getByText("Google Maps", { exact: true })).toHaveCount(0);
   await openPracticalInfo(page);
-  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
+  await page.getByRole("button", { name: "Ändra öppettider" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
   await expect(dialog.getByRole("radiogroup", { name: "Vem ska se ändringen?" })).toHaveCount(0);
@@ -303,7 +316,12 @@ test("en aktiv medlem uppdaterar gruppens webbplats och öppettider utan teknisk
   const share = dialog.getByRole("radio", { name: /Dela med andra grupper/ });
   await expect(share).toHaveAttribute("aria-checked", "true");
   await expect(dialog.getByText("Inget om er grupp följer med.", { exact: false })).toBeVisible();
-  await dialog.getByLabel("Var står tiderna?").fill("https://gruppen.example/oppettider");
+  await expect(dialog.getByText("Webbplatsen som delas: https://gruppen.example/")).toBeVisible();
+  // Källan för delade tider anges uttryckligen; den gissas aldrig fram.
+  const source = dialog.getByLabel("Var står tiderna?");
+  await expect(source).toHaveValue("");
+  await expect(dialog.getByText("Utan länk sparas öppettiderna bara för gruppen.")).toBeVisible();
+  await source.fill("https://gruppen.example/oppettider");
   await expectNoHorizontalOverflow(page);
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -313,15 +331,15 @@ test("en aktiv medlem uppdaterar gruppens webbplats och öppettider utan teknisk
   expect(mocked.updates[0]).toMatchObject({
     _group_id: GROUP_ID,
     _place_id: PLACE_ID,
+    _fields: ["website", "opening_hours", "source"],
     _website_override: "https://gruppen.example/",
     _source_url: "https://gruppen.example/oppettider",
     _share_fields: ["website", "opening_hours"],
+    _share_source_url: "https://gruppen.example/oppettider",
     _expected_updated_at: null,
   });
-  const website = page.getByRole("link", { name: "Öppna webbplatsen för Testköket" });
-  await expect(website).toHaveAttribute("href", "https://gruppen.example/");
-  await expect(page.getByText("12–23", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Gruppens uppgift/).first()).toBeVisible();
+  await expect(page.getByText(/Öppettiderna delas nu med andra grupper/)).toBeVisible();
+  await expect(page.getByText(/Webbplatsen delas nu med andra grupper/)).toBeVisible();
   expect(mocked.reportCount()).toBe(0);
   await expectNoHorizontalOverflow(page);
 });
@@ -341,17 +359,20 @@ test("en ändring kan sparas bara för gruppen utan att delas", async ({ page })
   });
 
   await page.goto(`/matstallen/${PLACE_ID}`);
-  await openPracticalInfo(page);
-  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
+  // Webbplatsen har en egen ingång och bara webbplatsen skickas.
+  await page.getByRole("button", { name: "Ändra webbplats" }).click();
   const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   await dialog.getByLabel("Webbplats").fill("https://egen.example");
   await dialog.getByRole("radio", { name: /Bara för gruppen/ }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Sparat för gruppen", { exact: true })).toBeVisible();
+  await expect(page.getByText("Webbplatsen sparades för gruppen.", { exact: true })).toBeVisible();
   expect(mocked.updates[0]).toMatchObject({
+    _fields: ["website"],
     _website_override: "https://egen.example/",
     _share_fields: [],
+    _share_source_url: null,
     _expected_updated_at: updatedAt,
   });
   await expectNoHorizontalOverflow(page);
@@ -381,8 +402,10 @@ test("nya uppgifter jämförs med verkliga värden innan gruppen väljer", async
   await expect(comparison.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
   await expect(comparison.getByText("https://gruppen.example/", { exact: true })).toBeVisible();
   await expect(comparison.getByText("https://kartdata.example/", { exact: true })).toBeVisible();
-  await expect(comparison.getByText("12–23", { exact: true }).first()).toBeVisible();
-  await expect(comparison.getByText("11–22", { exact: true }).first()).toBeVisible();
+  // Skillnaden visas först, dag för dag; hela veckan finns bakom ett val.
+  await expect(comparison.getByText("Gruppen: 12–23 · Hittat: 11–22").first()).toBeVisible();
+  await expect(comparison.getByText("Visa hela veckan")).toBeVisible();
+  await expect(comparison.getByRole("button", { name: "Ändra" }).first()).toBeVisible();
   await comparison.getByRole("button", { name: "Använd hittad webbplats" }).click();
   await comparison.getByRole("button", { name: "Använd hittade öppettider" }).click();
   await page.keyboard.press("Escape");
@@ -413,7 +436,7 @@ test("återgång till hittade uppgifter skapar inget nytt granskningsunderlag", 
 
   await page.goto(`/matstallen/${PLACE_ID}`);
   await openPracticalInfo(page);
-  await page.getByRole("button", { name: "Ändra webbplats och öppettider" }).click();
+  await page.getByRole("button", { name: "Ändra öppettider" }).click();
   const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
   await dialog.getByLabel("Webbplats").fill("https://kartdata.example/");
   for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
@@ -423,10 +446,12 @@ test("återgång till hittade uppgifter skapar inget nytt granskningsunderlag", 
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(mocked.updates[0]).toMatchObject({
+    _fields: ["website", "opening_hours", "source"],
     _website_override: null,
     _opening_hours_override: null,
     _share_fields: [],
   });
+  await expect(page.getByText(/Gruppen visar nu den gemensamma webbplatsen/)).toBeVisible();
 
   await expect(page.getByRole("link", { name: "Öppna webbplatsen för Testköket" })).toHaveAttribute(
     "href",
@@ -461,11 +486,79 @@ test("ett läsfel döljer inte redigeringen utan går att försöka igen", async
 
   await page.goto(`/matstallen/${PLACE_ID}`);
   await openPracticalInfo(page);
-  await expect(page.getByRole("button", { name: "Ändra webbplats och öppettider" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ändra öppettider" })).toHaveCount(0);
   const retry = page.getByRole("button", { name: "Försök igen" });
   await expect(retry).toBeVisible();
   await expectNoHorizontalOverflow(page);
   fail = false;
   await retry.click();
-  await expect(page.getByRole("button", { name: "Ändra webbplats och öppettider" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ändra öppettider" })).toBeVisible();
+});
+
+test("delade öppettider utan länk sparas bara för gruppen och en gammal källa föreslås inte", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: "https://privat.example/",
+    openingHoursOverride: null,
+    sourceUrl: "https://privat.example/gammal-kalla",
+    sourceNote: null,
+    updatedBy: USER_ID,
+    updatedByName: "Testanvändare",
+    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: "Ändra öppettider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
+    await dialog.getByLabel(day).fill("10–15");
+  }
+  await expect(dialog.getByLabel("Var står tiderna?")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText(/Öppettiderna sparades bara för gruppen. För att dela dem behövs en länk/),
+  ).toBeVisible();
+  expect(mocked.updates[0]).toMatchObject({
+    _fields: ["opening_hours", "source"],
+    _share_fields: ["opening_hours"],
+    _share_source_url: null,
+    _source_url: null,
+  });
+  // Webbplatsen skickades inte och ligger kvar orörd.
+  expect(mocked.practical.websiteOverride).toBe("https://privat.example/");
+});
+
+test("ett formulär som blivit inaktuellt kan inte spara över en nyare ändring", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: USER_ID,
+    updatedByName: "Testanvändare",
+    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await page.getByRole("button", { name: "Ändra webbplats" }).click();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await dialog.getByLabel("Webbplats").fill("https://min.example");
+  // En annan medlem sparar medan formuläret är öppet.
+  mocked.practical.websiteOverride = "https://annan.example/";
+  mocked.practical.updatedAt = new Date().toISOString();
+  await page.evaluate(() => window.dispatchEvent(new Event("matrundan:practical-info-changed")));
+  await expect(dialog.getByText(/Någon i gruppen har just ändrat uppgifterna/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Spara", exact: true })).toBeDisabled();
+  await expect(dialog.getByLabel("Webbplats")).toHaveValue("https://min.example");
+  expect(mocked.updates).toHaveLength(0);
+  await expectNoHorizontalOverflow(page);
 });

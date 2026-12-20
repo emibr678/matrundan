@@ -533,9 +533,19 @@ produktion `refs/heads/main`. Ingen delad hemlighet behövs; jobbet har
   `PLACE_REVERIFY_NIGHTLY_BUDGET` (standard 60); servern har dessutom ett
   dagligt tak på 120.
 - Före main kan staging provas från en PR genom etiketten
-  `place-reverification-test`; då anropas PR:ens förhandsalias.
-- Produktionsaktivering är ett eget beslut efter kontroll av Geoapify-, Worker-
-  och Actions-kvoter.
+  `place-reverification-test`; då anropas PR:ens förhandsalias, och skriptet
+  väntar tills `/api/health` rapporterar PR:ens exakta commit innan något körs.
+- Nästa kontroll: 30 dagar efter ett lyckat svar, 90 dagar för OSM-kopplade
+  ställen och 7 dagar när källan inte hittar stället. "Förbättrade" räknar
+  ställen. En körning där inget ställe gick att kontrollera får jobbet att
+  misslyckas; enstaka fel ger en varning.
+- Ett svar som gäller ett annat provider-id än det begärda (till exempel ett
+  omgenererat id) skriver ingenting och räknas som misslyckat; stället behöver
+  då kopplas om i Platsunderhåll.
+- Produktionsaktivering är ett eget beslut. Förutsättningar: kvotkontroll för
+  Geoapify (högst 120 Place Details-anrop per dygn och miljö utöver vanlig
+  användning), Worker-anrop och Actions-minuter, en lyckad torrkörning (`plan`)
+  mot produktion och en granskad stagingkörning med rimlig andel fel.
 
 ## Cloudflare Workers-miljöer
 
