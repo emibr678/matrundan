@@ -70,6 +70,21 @@ Platsidentitet, datakvalitet, integritet, testbarhet och en portabel driftmodell
 är förutsättningar för produktens tillit. Maintenance får löpa parallellt när det
 skyddar leveransförmåga eller data, men ska inte skapa en separat produktagenda.
 
+Matrundan ska gradvis lära sig mer om verkliga matställen genom vanlig
+användning. Tillförlitliga, allmänt användbara platsfakta kan återanvändas som
+gemensam grunduppgift för samma kanoniska ställe, medan gruppens egna val,
+upplevelser och privata innehåll förblir gruppspecifika. I första hand ska
+saknade uppgifter kompletteras säkert; motstridiga etablerade uppgifter kräver
+starkare underlag. Användaren ska inte behöva sköta datavård eller upprepa samma
+arbete i flera grupper.
+
+Automatisk, proportionerlig återverifiering av redan tillagda ställen och
+självgående platsunderhåll ska öka tilliten utan obligatorisk handläggning.
+Matrundans användarupplevelse är primär; att bidra med tillförlitliga
+förbättringar tillbaka till OpenStreetMap är ett sekundärt värde, inte en
+förutsättning för att förbättra appen. Se integritets- och källgränser i
+[architecture.md](./architecture.md).
+
 ## Operativ backlog: GitHub är källan
 
 GitHub Issues + labels är den enda operativa källan för:
