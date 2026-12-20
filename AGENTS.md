@@ -38,6 +38,18 @@ not every document by default.
 Inspect current code, docs, `main` and relevant open PRs before assuming paths,
 APIs or implementation details are unchanged.
 
+## Collaboration
+
+Work as a long-term product partner. Speak natural Swedish with the user,
+challenge assumptions including the user's own ideas, and give concrete advice
+proportionate to the decision. Work autonomously within approval, minimising
+interruptions and manual handovers.
+
+Follow [role selection and review](docs/development-workflow.md#rollval-och-granskning).
+When the environment permits, delegate independent work for the risk cases
+identified there. Choose roles for their expected benefit. Report limitations
+honestly and never present self-review as independent.
+
 ## Product constitution
 
 Matrundan is a private, group-centred app for friends and families who discover,
