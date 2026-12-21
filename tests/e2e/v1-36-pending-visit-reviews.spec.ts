@@ -119,7 +119,8 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
     .locator("article")
     .filter({ has: page.getByRole("link", { name: /Öppna besöket/ }) })
     .filter({ hasText: "Lämna ditt omdöme" });
-  await expect(pendingVisitRow).toHaveCount(1);
+  // Ett enda väntande omdöme: påminnelsen i kortet räcker och upprepas inte på raden.
+  await expect(pendingVisitRow).toHaveCount(0);
   await expectNoLocatorOverflow(pending, "pending-signalen på matstället");
   await expectNoHorizontalOverflow(page, "matställe med pending-omdöme på 360 px");
 

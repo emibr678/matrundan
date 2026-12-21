@@ -21,6 +21,7 @@ import {
   type PlacePlanningStatus,
 } from "@/components/matrundan/PlaceOverview";
 import {
+  PlacePracticalInfoAttribution,
   PlacePracticalInfoPanel,
   PlacePracticalInfoProvider,
 } from "@/components/matrundan/PlacePracticalInfo";
@@ -266,22 +267,29 @@ function PlaceDetail() {
             />
           </div>
         </Card>
+
+        <PlaceVisitHistory
+          place={place}
+          visits={visits}
+          // Med ett väntande omdöme räcker påminnelsen i kortet; med flera visar
+          // raderna vilka besök det gäller.
+          pendingReviewVisitIds={
+            canCompleteReview && pendingReviewVisitIds.size > 1
+              ? pendingReviewVisitIds
+              : new Set<string>()
+          }
+        />
+
+        <footer className="space-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+          <p className="px-1">
+            Tillagt av {memberById(place.addedBy)?.name ?? "någon"} · {formatDate(place.addedAt)}
+          </p>
+          {!demoReadOnly && !groupArchived ? (
+            <PlaceDataReportDialog place={place} triggerLabel="Rapportera felaktig information" />
+          ) : null}
+          <PlacePracticalInfoAttribution />
+        </footer>
       </PlacePracticalInfoProvider>
-
-      <PlaceVisitHistory
-        place={place}
-        visits={visits}
-        pendingReviewVisitIds={canCompleteReview ? pendingReviewVisitIds : new Set<string>()}
-      />
-
-      <footer className="space-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-        <p className="px-1">
-          Tillagt av {memberById(place.addedBy)?.name ?? "någon"} · {formatDate(place.addedAt)}
-        </p>
-        {!demoReadOnly && !groupArchived ? (
-          <PlaceDataReportDialog place={place} triggerLabel="Rapportera felaktig information" />
-        ) : null}
-      </footer>
 
       {writable ? (
         <VisitDialog open={visitOpen} onOpenChange={setVisitOpen} placeId={place.id} />

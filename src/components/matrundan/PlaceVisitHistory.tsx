@@ -4,7 +4,7 @@ import { VisitRow } from "@/components/matrundan/VisitRow";
 import { hasPlaceRatingAspects, placeRatingAspects } from "@/lib/matrundan/place-rating-aspects";
 import { formatRecentDate } from "@/lib/matrundan/recent-visits";
 import type { Place, Visit } from "@/lib/matrundan/types";
-import { formatVisitContext } from "@/lib/matrundan/visit-context";
+import { formatVisitContext, visitMealSymbol } from "@/lib/matrundan/visit-context";
 import { formatRating } from "@/lib/matrundan/version";
 
 /**
@@ -50,6 +50,7 @@ export function PlaceVisitHistory({
               visit={visit}
               place={place}
               showQuote
+              fallbackSymbol={visitMealSymbol(visit.meal)}
               title={
                 <Link
                   to="/matstallen/$placeId"

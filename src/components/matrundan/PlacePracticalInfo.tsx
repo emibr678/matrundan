@@ -304,9 +304,23 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
   );
 }
 
+/**
+ * Källhänvisning för extern platsdata. Bor i platsdetaljens fot tillsammans med
+ * rapporteringen, som också handlar om datans ursprung.
+ */
+export function PlacePracticalInfoAttribution() {
+  const { hasExternalSource } = usePlacePracticalInfo();
+  const { mode } = useSession();
+  if (mode !== "live" || !hasExternalSource) return null;
+  return (
+    <p className="px-1">
+      Platsdata: <PlaceDataAttribution />
+    </p>
+  );
+}
+
 export function PlacePracticalInfoPanel() {
   const { effectivePlace, hasExternalSource } = usePlacePracticalInfo();
-  const { mode } = useSession();
   const unverifiedLocation =
     effectivePlace.origin === "manual" &&
     (!Number.isFinite(effectivePlace.lat) || !Number.isFinite(effectivePlace.lng));
@@ -364,11 +378,6 @@ export function PlacePracticalInfoPanel() {
         </div>
         <PlaceOpeningHoursInfo compact />
       </div>
-      {mode === "live" && hasExternalSource ? (
-        <p className="border-t border-border/60 px-3 py-1.5 text-[11px] text-muted-foreground">
-          Platsdata: <PlaceDataAttribution />
-        </p>
-      ) : null}
     </div>
   );
 }

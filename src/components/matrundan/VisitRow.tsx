@@ -24,6 +24,7 @@ export function VisitRow({
   featured = false,
   showQuote = false,
   quoteLinksToReview = false,
+  fallbackSymbol,
 }: {
   visit: Visit;
   place: Place;
@@ -36,12 +37,21 @@ export function VisitRow({
   showQuote?: boolean;
   /** På Hem leder citatet till omdömet; i platsdetaljen ingår det i raden. */
   quoteLinksToReview?: boolean;
+  /**
+   * Symbol när bild saknas. Hem visar ställets symbol eftersom raderna gäller
+   * olika ställen; i platsdetaljen säger tillfället mer än samma symbol igen.
+   */
+  fallbackSymbol?: string;
 }) {
   return (
     <article className="relative px-4 py-3 hover:bg-accent/35">
       <div className="grid grid-cols-[4rem_minmax(0,1fr)_1rem] items-center gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)_1rem]">
         <div className={featured ? "flex justify-center self-start" : "flex justify-center"}>
-          <VisitThumbnail visit={visit} place={place} featured={featured} />
+          <VisitThumbnail
+            visit={visit}
+            symbol={fallbackSymbol ?? resolvePlaceSymbol(place)}
+            featured={featured}
+          />
         </div>
         <div className="min-w-0">
           <h3 className="font-display font-semibold leading-tight [overflow-wrap:anywhere] [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:after:rounded-2xl [&_a:focus-visible]:outline-none [&_a:focus-visible]:after:ring-2 [&_a:focus-visible]:after:ring-inset [&_a:focus-visible]:after:ring-ring">
@@ -72,11 +82,11 @@ export function VisitRow({
 
 function VisitThumbnail({
   visit,
-  place,
+  symbol,
   featured,
 }: {
   visit: Visit;
-  place: Place;
+  symbol: string;
   featured: boolean;
 }) {
   const photos = getVisitPhotos(visit);
@@ -88,7 +98,7 @@ function VisitThumbnail({
         aria-hidden="true"
         className="grid size-14 shrink-0 place-items-center rounded-xl bg-secondary text-2xl"
       >
-        {resolvePlaceSymbol(place)}
+        {symbol}
       </span>
     );
   }
