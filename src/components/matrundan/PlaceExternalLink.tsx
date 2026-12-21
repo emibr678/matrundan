@@ -11,6 +11,8 @@ interface PlaceExternalLinkProps extends Omit<
   icon: LucideIcon;
   prefix?: React.ReactNode;
   tail: React.ReactNode;
+  /** Döljer symbolen för extern länk där en intilliggande knapp annars krockar. */
+  hideExternalIcon?: boolean;
 }
 
 function isGoogleMapsLink(href: string | undefined): boolean {
@@ -28,6 +30,7 @@ export function PlaceExternalLink({
   prefix,
   tail,
   className,
+  hideExternalIcon = false,
   ...props
 }: PlaceExternalLinkProps) {
   const mapsDisplay =
@@ -57,11 +60,13 @@ export function PlaceExternalLink({
           className="inline-flex whitespace-nowrap align-baseline"
         >
           <span data-slot="external-link-tail-text">{visibleTail}</span>
-          <ExternalLink
-            aria-hidden="true"
-            data-slot="external-link-icon"
-            className="ml-1 h-3.5 w-3.5 shrink-0 self-center"
-          />
+          {hideExternalIcon ? null : (
+            <ExternalLink
+              aria-hidden="true"
+              data-slot="external-link-icon"
+              className="ml-1 h-3.5 w-3.5 shrink-0 self-center"
+            />
+          )}
         </span>
       </span>
     </a>

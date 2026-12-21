@@ -92,6 +92,9 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
   }
 
   if (websiteUrl) {
+    // I den kompakta raden med penna ryms inte en extra extern-symbol: den
+    // hamnade i pennans tryckyta. Länken klipper i stället för att flöda över.
+    const withEdit = canEdit;
     const link = (
       <PlaceExternalLink
         href={websiteUrl}
@@ -99,7 +102,11 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
         rel="noreferrer"
         icon={Globe2}
         tail="Webbplats"
-        className={compact ? "min-w-0 flex-1 px-3" : "min-w-0 flex-1"}
+        hideExternalIcon={compact && withEdit}
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden",
+          compact ? (withEdit ? "gap-1 pl-2 pr-0" : "px-3") : null,
+        )}
         aria-label={`Öppna webbplatsen för ${place.name}`}
       />
     );
