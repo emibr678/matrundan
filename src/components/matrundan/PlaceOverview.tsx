@@ -171,7 +171,7 @@ function PlaceGroupDescription({ place }: { place: Place }) {
         ) : null}
 
         {occasions.length > 0 ? (
-          <div className="-my-1.5">
+          <div className={place.cuisines.length > 0 ? "-my-1.5 clear-right" : "-my-1.5"}>
             <ul aria-label="Typ av upplevelse" className="inline">
               {occasions.map((occasion) => (
                 <li
