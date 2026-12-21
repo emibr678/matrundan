@@ -11,7 +11,8 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/exempel");
     await page.getByRole("link", { name: "Matställen" }).first().click();
-    await page.getByText("Gröna Terrassen").locator("visible=true").first().click();
+    await page.getByRole("link", { name: "Gröna Terrassen", exact: true }).first().click();
+    await expect(page).toHaveURL(/\/matstallen\/p5/);
 
     const row = page.getByTestId("place-practical-links");
     const link = row.getByRole("link", { name: /Öppna webbplatsen/ });
