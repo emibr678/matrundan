@@ -514,6 +514,42 @@ Status och färskhet rapporteras i Actions (varning från 14 dagar, kritisk frå
 21 dagar); faktisk extern notifiering beror på konfigurerade GitHub-notiser.
 Ingen skrivning till produktion eller kanoniska plats-/grupptabeller ingår.
 
+### Automatisk återverifiering av platsdata (#557)
+
+Workflowen **Place reverification** (`.github/workflows/place-reverification.yml`)
+anropar `POST /api/public/hooks/place-reverification` via
+`scripts/place-reverification-run.sh`. Endpointen godtar bara en GitHub
+OIDC-token med miljöns audience (`matrundan-place-reverification-staging`
+respektive `-production`), rätt GitHub environment, denna workflowfil och för
+produktion `refs/heads/main`. Ingen delad hemlighet behövs; jobbet har
+`id-token: write` och i övrigt bara `contents: read`.
+
+- `plan` räknar ställen som är förfallna utan att ändra något. `run` reserverar
+  högst 10 ställen per batch, hämtar Place Details och avslutar körningen även
+  vid fel.
+- Schemat (02:41 UTC) är vilande tills repo-variabeln
+  `PLACE_REVERIFY_STAGING_ENABLED=true` respektive
+  `PLACE_REVERIFY_PROD_ENABLED=true` sätts. Budget per natt styrs av
+  `PLACE_REVERIFY_NIGHTLY_BUDGET` (standard 60); servern har dessutom ett
+  dagligt tak på 120.
+- Före main kan staging provas från en PR genom etiketten
+  `place-reverification-test`; då anropas PR:ens förhandsalias, och skriptet
+  väntar tills `/api/health` rapporterar PR:ens exakta commit innan något körs.
+- Nästa kontroll: 30 dagar efter ett lyckat svar, 90 dagar för OSM-kopplade
+  ställen och 7 dagar när källan inte hittar stället. "Förbättrade" räknar
+  ställen. En körning där inget ställe, eller de flesta, gick att kontrollera
+  får jobbet att misslyckas; enstaka fel ger en varning. Varje omgång loggar
+  felkategorier (`failures`, till exempel `identity_mismatch`, `rate_limited`
+  eller `timeout`) och `idVariants`, utan platsdata.
+- Ett svar för samma OSM-objekt godtas även när koordinatdelen i Geoapifys id
+  skiljer sig (`idVariants`). Ett svar för ett annat objekt skriver ingenting
+  och räknas som `identity_mismatch`; stället behöver då kopplas om i
+  Platsunderhåll.
+- Produktionsaktivering är ett eget beslut. Förutsättningar: kvotkontroll för
+  Geoapify (högst 120 Place Details-anrop per dygn och miljö utöver vanlig
+  användning), Worker-anrop och Actions-minuter, en lyckad torrkörning (`plan`)
+  mot produktion och en granskad stagingkörning med rimlig andel fel.
+
 ## Cloudflare Workers-miljöer
 
 Den låsta miljömodellen är:

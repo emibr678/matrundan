@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isOpeningHoursSchedule, type OpeningHoursSchedule } from "./opening-hours";
 import { rpcClient } from "./rpc-client";
 import type { PlaceCategory } from "./types";
 
@@ -14,6 +15,11 @@ export type PlaceMaintenanceTargetKind = (typeof PLACE_MAINTENANCE_TARGET_KINDS)
 
 export const PLACE_MAINTENANCE_ISSUE_CATEGORIES = [
   "unmatched_verified_manual",
+  "missing_in_source",
+  "source_conflict",
+  "source_value_removed",
+  "shared_fact_conflict",
+  "source_unavailable",
   "missing_in_osm",
   "closed_or_replaced",
   "wrong_name",
@@ -51,6 +57,59 @@ const osmNoteSchema = z.object({
   status: z.string().nullable(),
 });
 
+export type PlaceMaintenanceField = "website" | "opening_hours";
+
+const factValueSchema = z
+  .object({
+    website: z.string().nullable().optional(),
+    openingHours: z.custom<OpeningHoursSchedule>(isOpeningHoursSchedule).nullable().optional(),
+    enteredAt: z.string().nullable().optional(),
+    verifiedAt: z.string().nullable().optional(),
+    publicSourceUrl: z.string().nullable().optional(),
+  })
+  .passthrough();
+
+export type PlaceMaintenanceFactValue = z.infer<typeof factValueSchema>;
+
+const detailsSchema = z
+  .object({
+    matrundan: factValueSchema.optional(),
+    source: factValueSchema.optional(),
+    current: factValueSchema.optional(),
+    proposed: factValueSchema.optional(),
+  })
+  .passthrough()
+  .nullable()
+  .default(null);
+
+const currentFieldSchema = z
+  .object({
+    source: z
+      .object({
+        value: z.unknown(),
+        verifiedAt: z.string().nullable().optional(),
+        missingSince: z.string().nullable().optional(),
+        checkDate: z.string().nullable().optional(),
+      })
+      .nullable(),
+    shared: z
+      .object({
+        value: z.unknown(),
+        enteredAt: z.string(),
+        expiresAt: z.string().nullable().optional(),
+        confirmed: z.boolean(),
+      })
+      .nullable(),
+  })
+  .nullable()
+  .optional();
+
+const currentFactsSchema = z
+  .object({ website: currentFieldSchema, openingHours: currentFieldSchema })
+  .nullable()
+  .optional()
+  .default(null);
+
 const workItemSchema = z.object({
   workItemId: z.string().uuid(),
   kind: kindSchema,
@@ -73,6 +132,11 @@ const workItemSchema = z.object({
   activeSource: sourceSchema.nullable(),
   externalReference: sourceSchema.nullable(),
   osmNote: osmNoteSchema.nullable(),
+  field: z.enum(["website", "opening_hours"]).nullable().optional().default(null),
+  details: detailsSchema.optional().default(null),
+  reportDescription: z.string().nullable().optional().default(null),
+  resolution: z.string().nullable().optional().default(null),
+  currentFacts: currentFactsSchema,
 });
 
 const pageSchema = z.object({
@@ -104,6 +168,17 @@ export interface PlaceMaintenanceWorkItem {
   activeSource: { provider: string; providerPlaceId: string } | null;
   externalReference: { provider: string; providerPlaceId: string } | null;
   osmNote: { submissionState: string | null; url: string | null; status: string | null } | null;
+  field: PlaceMaintenanceField | null;
+  details: {
+    matrundan?: PlaceMaintenanceFactValue;
+    source?: PlaceMaintenanceFactValue;
+    current?: PlaceMaintenanceFactValue;
+    proposed?: PlaceMaintenanceFactValue;
+  } | null;
+  /** Rapportörens beskrivning, bara när den uttryckligen delats med platsunderhållet. */
+  reportDescription: string | null;
+  resolution: string | null;
+  currentFacts: z.infer<typeof currentFactsSchema>;
 }
 
 export interface PlaceMaintenancePage {
@@ -141,6 +216,59 @@ export async function listPlaceMaintenanceWorkItems(input?: {
   );
 }
 
+export type PlaceMaintenanceScope = "todo" | "history";
+
+export async function listPlaceMaintenanceWorkItemsV2(input: {
+  scope: PlaceMaintenanceScope;
+  limit?: number;
+  offset?: number;
+}): Promise<PlaceMaintenancePage> {
+  return rpcClient.call(
+    "list_place_maintenance_work_items_v2",
+    { _scope: input.scope, _limit: input.limit ?? 100, _offset: input.offset ?? 0 },
+    pageSchema,
+    "Kunde inte läsa underhållskön.",
+  );
+}
+
+export type PlaceFactConflictDecision = "use_matrundan" | "use_source" | "keep_current";
+
+/**
+ * Beslutet binds till den version av ärendet som visades. Har ärendet,
+ * källan eller den gemensamma uppgiften ändrats avvisar servern beslutet.
+ */
+export async function decidePlaceFactConflict(
+  workItemId: string,
+  decision: PlaceFactConflictDecision,
+  expectedUpdatedAt: string,
+): Promise<void> {
+  await rpcClient.callVoid("decide_place_fact_conflict_v2", {
+    _work_item_id: workItemId,
+    _decision: decision,
+    _expected_updated_at: expectedUpdatedAt,
+  });
+}
+
+const reverificationSummarySchema = z
+  .object({
+    finishedAt: z.string().nullable(),
+    checked: z.number().int().nonnegative(),
+    improved: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  })
+  .nullable();
+
+export type PlaceReverificationSummary = z.infer<typeof reverificationSummarySchema>;
+
+export async function getPlaceReverificationSummary(): Promise<PlaceReverificationSummary> {
+  return rpcClient.call(
+    "get_place_reverification_summary_v1",
+    {},
+    reverificationSummarySchema,
+    "Kunde inte läsa den senaste kontrollen.",
+  );
+}
+
 export async function markPlaceMaintenanceWorkItemNeedsOsm(
   kind: PlaceMaintenanceKind,
   workItemId: string,
@@ -171,7 +299,7 @@ export async function resolvePlaceMaintenanceWorkItem(
   workItemId: string,
 ): Promise<void> {
   await rpcClient.call(
-    "resolve_place_maintenance_work_item_v1",
+    "resolve_place_maintenance_work_item_v2",
     { _kind: kind, _work_item_id: workItemId },
     z.literal("resolved"),
     "Kunde inte markera underhållsärendet som löst.",
@@ -185,6 +313,11 @@ export const PLACE_MAINTENANCE_KIND_LABEL: Record<PlaceMaintenanceKind, string> 
 
 export const PLACE_MAINTENANCE_ISSUE_LABEL: Record<PlaceMaintenanceIssueCategory, string> = {
   unmatched_verified_manual: "Behöver kartkontroll",
+  missing_in_source: "Saknas i OpenStreetMap",
+  source_conflict: "Skiljer sig från OpenStreetMap",
+  source_value_removed: "Borttaget ur OpenStreetMap",
+  shared_fact_conflict: "Två olika uppgifter",
+  source_unavailable: "Hittas inte i kartkällan",
   missing_in_osm: "Saknas i OpenStreetMap",
   closed_or_replaced: "Kan ha stängt eller ersatts",
   wrong_name: "Fel namn",

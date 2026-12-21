@@ -27,6 +27,7 @@ import { Route as MinMatresaIndexRouteImport } from './routes/min-matresa.index'
 import { Route as MinMatresaBesokRouteImport } from './routes/min-matresa.besok'
 import { Route as MinMatresaMatstallenRouteImport } from './routes/min-matresa.matstallen'
 import { Route as ApiVisitPhotoDeliveryTokenRouteImport } from './routes/api/visit-photo.$deliveryToken'
+import { Route as ApiPublicHooksPlaceReverificationRouteImport } from './routes/api/public/hooks/place-reverification'
 import { Route as ApiPublicHooksPushDispatchRouteImport } from './routes/api/public/hooks/push-dispatch'
 
 const IndexRoute = IndexRouteImport.update({
@@ -120,6 +121,12 @@ const ApiVisitPhotoDeliveryTokenRoute =
     path: '/api/visit-photo/$deliveryToken',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPlaceReverificationRoute =
+  ApiPublicHooksPlaceReverificationRouteImport.update({
+    id: '/api/public/hooks/place-reverification',
+    path: '/api/public/hooks/place-reverification',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPushDispatchRoute =
   ApiPublicHooksPushDispatchRouteImport.update({
     id: '/api/public/hooks/push-dispatch',
@@ -146,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/min-matresa/matstallen': typeof MinMatresaMatstallenRoute
   '/min-matresa/': typeof MinMatresaIndexRoute
   '/api/visit-photo/$deliveryToken': typeof ApiVisitPhotoDeliveryTokenRoute
+  '/api/public/hooks/place-reverification': typeof ApiPublicHooksPlaceReverificationRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
 }
 export interface FileRoutesByTo {
@@ -166,6 +174,7 @@ export interface FileRoutesByTo {
   '/min-matresa/matstallen': typeof MinMatresaMatstallenRoute
   '/min-matresa': typeof MinMatresaIndexRoute
   '/api/visit-photo/$deliveryToken': typeof ApiVisitPhotoDeliveryTokenRoute
+  '/api/public/hooks/place-reverification': typeof ApiPublicHooksPlaceReverificationRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
 }
 export interface FileRoutesById {
@@ -188,6 +197,7 @@ export interface FileRoutesById {
   '/min-matresa/matstallen': typeof MinMatresaMatstallenRoute
   '/min-matresa/': typeof MinMatresaIndexRoute
   '/api/visit-photo/$deliveryToken': typeof ApiVisitPhotoDeliveryTokenRoute
+  '/api/public/hooks/place-reverification': typeof ApiPublicHooksPlaceReverificationRoute
   '/api/public/hooks/push-dispatch': typeof ApiPublicHooksPushDispatchRoute
 }
 export interface FileRouteTypes {
@@ -211,6 +221,7 @@ export interface FileRouteTypes {
     | '/min-matresa/matstallen'
     | '/min-matresa/'
     | '/api/visit-photo/$deliveryToken'
+    | '/api/public/hooks/place-reverification'
     | '/api/public/hooks/push-dispatch'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/min-matresa/matstallen'
     | '/min-matresa'
     | '/api/visit-photo/$deliveryToken'
+    | '/api/public/hooks/place-reverification'
     | '/api/public/hooks/push-dispatch'
   id:
     | '__root__'
@@ -252,6 +264,7 @@ export interface FileRouteTypes {
     | '/min-matresa/matstallen'
     | '/min-matresa/'
     | '/api/visit-photo/$deliveryToken'
+    | '/api/public/hooks/place-reverification'
     | '/api/public/hooks/push-dispatch'
   fileRoutesById: FileRoutesById
 }
@@ -270,6 +283,7 @@ export interface RootRouteChildren {
   UxGranskningRoute: typeof UxGranskningRoute
   InbjudanTokenRoute: typeof InbjudanTokenRoute
   ApiVisitPhotoDeliveryTokenRoute: typeof ApiVisitPhotoDeliveryTokenRoute
+  ApiPublicHooksPlaceReverificationRoute: typeof ApiPublicHooksPlaceReverificationRoute
   ApiPublicHooksPushDispatchRoute: typeof ApiPublicHooksPushDispatchRoute
 }
 
@@ -401,6 +415,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiVisitPhotoDeliveryTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/place-reverification': {
+      id: '/api/public/hooks/place-reverification'
+      path: '/api/public/hooks/place-reverification'
+      fullPath: '/api/public/hooks/place-reverification'
+      preLoaderRoute: typeof ApiPublicHooksPlaceReverificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/push-dispatch': {
       id: '/api/public/hooks/push-dispatch'
       path: '/api/public/hooks/push-dispatch'
@@ -454,6 +475,8 @@ const rootRouteChildren: RootRouteChildren = {
   UxGranskningRoute: UxGranskningRoute,
   InbjudanTokenRoute: InbjudanTokenRoute,
   ApiVisitPhotoDeliveryTokenRoute: ApiVisitPhotoDeliveryTokenRoute,
+  ApiPublicHooksPlaceReverificationRoute:
+    ApiPublicHooksPlaceReverificationRoute,
   ApiPublicHooksPushDispatchRoute: ApiPublicHooksPushDispatchRoute,
 }
 export const routeTree = rootRouteImport

@@ -17,10 +17,6 @@ import {
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
 import {
-  createGroupPlaceDataReport,
-  createLocalPlaceDataReport,
-} from "@/lib/matrundan/place-data-reports";
-import {
   comparePlaceLocation,
   type ExternalPlaceLocation,
   type PlaceLocationDiff,
@@ -33,15 +29,23 @@ import {
   updateGroupPlacePracticalInfo,
   updateLocalGroupPlacePracticalInfo,
   type GroupPlacePracticalInfo,
+  type PracticalInfoField,
+  type PracticalInfoSaveOutcome,
+  type PracticalInfoSaveOptions,
+  type PracticalInfoSaveResult,
+  type UpdateGroupPlacePracticalInfoInput,
 } from "@/lib/matrundan/practical-info";
+import {
+  resolvePracticalInfo,
+  sameOpeningHours,
+  type ResolvedPracticalInfo,
+} from "@/lib/matrundan/practical-info-resolution";
 import { useSession } from "@/lib/matrundan/session.tsx";
 import { useStore } from "@/lib/matrundan/store";
 import type { Place } from "@/lib/matrundan/types";
 
-const CACHE_PREFIX = "matrundan.place-external-info.v2";
+const CACHE_PREFIX = "matrundan.place-external-info.v3";
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
-type PracticalInfoField = "website" | "opening_hours";
 
 interface CacheEntry {
   cachedAt: string;
@@ -78,24 +82,6 @@ function writeCache(key: string, details: PlaceExternalDetails): void {
   }
 }
 
-function scheduleEqual(
-  left: OpeningHoursSchedule | null,
-  right: OpeningHoursSchedule | null,
-): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function reportDescription(sourceUrl: string, sourceNote: string | null): string {
-  return [
-    "Webbplatsen har lagts till i gruppen och bör kontrolleras mot kartdatan.",
-    sourceNote ? `Observation: ${sourceNote}` : null,
-    `Källa: ${sourceUrl}`,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .slice(0, 1000);
-}
-
 function withLocation(place: Place, location: ExternalPlaceLocation | null): Place {
   if (!location) return place;
   return {
@@ -120,6 +106,9 @@ export interface PlacePracticalInfoContextValue {
   groupId: string;
   practicalInfo: GroupPlacePracticalInfo;
   details: PlaceExternalDetails | null;
+  resolved: ResolvedPracticalInfo;
+  /** Exempelgruppen och demo sparar bara i webbläsaren och delar aldrig. */
+  canShare: boolean;
   websiteUrl: string | null;
   openingHours: OpeningHoursSchedule | null;
   todaySummary: string | null;
@@ -139,7 +128,10 @@ export interface PlacePracticalInfoContextValue {
   loadPracticalInfo: () => Promise<void>;
   loadExternalDetails: (forceRefresh?: boolean) => Promise<void>;
   setPracticalInfo: React.Dispatch<React.SetStateAction<GroupPlacePracticalInfo>>;
-  saveWebsite: (website: string, sourceNote: string) => Promise<void>;
+  savePracticalInfo: (
+    input: UpdateGroupPlacePracticalInfoInput,
+    options: PracticalInfoSaveOptions,
+  ) => Promise<PracticalInfoSaveResult>;
   applyExternalPracticalInfo: (field: PracticalInfoField) => Promise<void>;
   applyExternalLocation: () => Promise<void>;
 }
@@ -198,23 +190,31 @@ export function PlacePracticalInfoProvider({
     setExampleLocation(simulatedExternalInfo ? readExampleLocationOverride(place.id) : null);
   }, [place.id, simulatedExternalInfo]);
 
+  // Varje läsning får ett nummer. Ett sent svar för en tidigare grupp, ett
+  // tidigare ställe eller en äldre läsning skriver aldrig över ett nyare.
+  const practicalInfoRequest = React.useRef(0);
   const loadPracticalInfo = React.useCallback(async () => {
+    const request = ++practicalInfoRequest.current;
     try {
       const next =
         mode === "live"
           ? await getGroupPlacePracticalInfo(groupId, place.id)
           : getLocalGroupPlacePracticalInfo(groupId, place.id, storageKind);
-      setPracticalInfo(next);
+      if (request !== practicalInfoRequest.current) return;
+      setPracticalInfo(
+        exampleScenario ? { ...next, sharedFacts: exampleScenario.sharedFacts } : next,
+      );
       setPracticalInfoError(null);
     } catch (caught) {
+      if (request !== practicalInfoRequest.current) return;
       setPracticalInfo(emptyGroupPlacePracticalInfo());
       setPracticalInfoError(
         caught instanceof Error ? caught.message : "Webbplats och öppettider kunde inte hämtas.",
       );
     } finally {
-      setPracticalInfoLoaded(true);
+      if (request === practicalInfoRequest.current) setPracticalInfoLoaded(true);
     }
-  }, [groupId, mode, place.id, storageKind]);
+  }, [exampleScenario, groupId, mode, place.id, storageKind]);
 
   React.useEffect(() => {
     void loadPracticalInfo();
@@ -280,26 +280,55 @@ export function PlacePracticalInfoProvider({
     void loadExternalDetails(false);
   }, [details, error, hasExternalSource, loadExternalDetails, loading]);
 
-  const canonicalOrStoredWebsite = normalizeWebsiteUrl(place.website) ?? details?.website ?? null;
-  const websiteUrl = practicalInfo.websiteOverride ?? canonicalOrStoredWebsite;
-  const openingHours = practicalInfo.openingHoursOverride ?? details?.openingHours ?? null;
+  const resolved = React.useMemo(
+    () =>
+      resolvePracticalInfo({
+        group: {
+          website: practicalInfo.websiteOverride,
+          openingHours: practicalInfo.openingHoursOverride,
+          websiteUpdatedAt: practicalInfo.websiteUpdatedAt,
+          openingHoursUpdatedAt: practicalInfo.openingHoursUpdatedAt,
+        },
+        shared: practicalInfo.sharedFacts,
+        provider: details
+          ? {
+              website: details.website,
+              openingHours: details.openingHours,
+              fetchedAt: details.fetchedAt,
+              websiteVerifiedAt: details.websiteVerifiedAt ?? null,
+              openingHoursVerifiedAt: details.openingHoursVerifiedAt ?? null,
+              websiteMissingSince: details.websiteMissingSince ?? null,
+              openingHoursMissingSince: details.openingHoursMissingSince ?? null,
+              openingHoursCheckDate: details.openingHoursCheckDate ?? null,
+            }
+          : null,
+        placeWebsite: normalizeWebsiteUrl(place.website) ?? null,
+        hasExternalSource,
+      }),
+    [details, hasExternalSource, place.website, practicalInfo],
+  );
+  const websiteUrl = resolved.website.value;
+  const openingHours = resolved.openingHours.value;
   const today = openingHours
     ? openingHoursForDate(openingHours, new Date(), details?.timezone ?? null)
     : null;
   const todaySummary = today ? openingHoursDaySummary(today) : null;
   const websiteConflict = Boolean(
-    practicalInfo.websiteOverride &&
-    details?.website &&
-    practicalInfo.websiteOverride !== details.website,
+    resolved.website.kind === "group" &&
+    resolved.website.fallback &&
+    resolved.website.fallback !== resolved.website.value,
   );
   const openingHoursConflict = Boolean(
-    practicalInfo.openingHoursOverride &&
-    details?.openingHours &&
-    !scheduleEqual(practicalInfo.openingHoursOverride, details.openingHours),
+    resolved.openingHours.kind === "group" &&
+    resolved.openingHours.fallback &&
+    !sameOpeningHours(resolved.openingHours.fallback, resolved.openingHours.value),
   );
   const hasConflict = websiteConflict || openingHoursConflict;
   const writableMember = canReport && !demoReadOnly;
-  const canEdit = writableMember && !practicalInfoError;
+  const canShare = mode === "live";
+  // Formuläret öppnas först när gruppens uppgifter är lästa, så att det alltid
+  // utgår från en känd version.
+  const canEdit = writableMember && !practicalInfoError && practicalInfoLoaded;
   const currentMember = state.members.find((member) => member.id === state.currentUserId);
   const canApplyLocation =
     writableMember && (currentMember?.role === "ägare" || currentMember?.role === "admin");
@@ -307,78 +336,58 @@ export function PlacePracticalInfoProvider({
   const externalPending = hasExternalSource && !details && !error;
   const websitePending = !practicalInfoLoaded || externalPending;
 
-  const persistPracticalInfo = React.useCallback(
-    async (nextInput: {
-      websiteOverride: string | null;
-      openingHoursOverride: OpeningHoursSchedule | null;
-      sourceUrl: string | null;
-      sourceNote: string | null;
-    }) => {
+  const savePracticalInfo = React.useCallback(
+    async (
+      input: UpdateGroupPlacePracticalInfoInput,
+      options: PracticalInfoSaveOptions,
+    ): Promise<PracticalInfoSaveResult> => {
       if (!actor) throw new Error("Medlemmen kunde inte identifieras.");
-      let next: GroupPlacePracticalInfo;
       if (mode === "live") {
-        await updateGroupPlacePracticalInfo(groupId, place.id, nextInput);
-        next = {
-          ...nextInput,
-          updatedBy: actor.id,
-          updatedByName: actor.name,
-          updatedAt: new Date().toISOString(),
-        };
+        const result = await updateGroupPlacePracticalInfo(groupId, place.id, input, options);
+        await loadPracticalInfo();
         window.dispatchEvent(new Event("matrundan:reload"));
-      } else {
-        next = updateLocalGroupPlacePracticalInfo(groupId, place.id, nextInput, actor, storageKind);
+        return result;
       }
-      setPracticalInfo(next);
-    },
-    [actor, groupId, mode, place.id, storageKind],
-  );
-
-  const saveWebsite = React.useCallback(
-    async (website: string, sourceNote: string) => {
-      if (!actor) throw new Error("Medlemmen kunde inte identifieras.");
-      const normalizedWebsite = normalizeWebsiteUrl(website);
-      if (!normalizedWebsite) throw new Error("Ange en giltig webbplats.");
-
-      const normalizedSourceNote = sourceNote.trim() || null;
-      const combinedSourceNote =
-        [practicalInfo.sourceNote, normalizedSourceNote]
-          .filter(Boolean)
-          .join("\n")
-          .slice(0, 1000) || null;
-      const nextInput = {
-        websiteOverride: normalizedWebsite,
-        openingHoursOverride: practicalInfo.openingHoursOverride,
-        sourceUrl: practicalInfo.sourceUrl ?? normalizedWebsite,
-        sourceNote: combinedSourceNote,
+      if (options.expectedUpdatedAt !== practicalInfo.updatedAt) {
+        throw new Error(
+          "Uppgifterna har just ändrats av någon annan i gruppen. Öppna dem igen och försök på nytt.",
+        );
+      }
+      const localOutcome = (changed: boolean, next: unknown): PracticalInfoSaveOutcome =>
+        !changed ? "unchanged" : next == null ? "cleared" : "local";
+      const next = updateLocalGroupPlacePracticalInfo(
+        groupId,
+        place.id,
+        input,
+        actor,
+        storageKind,
+        options.fields,
+      );
+      setPracticalInfo(
+        exampleScenario ? { ...next, sharedFacts: exampleScenario.sharedFacts } : next,
+      );
+      return {
+        website: localOutcome(
+          next.websiteOverride !== practicalInfo.websiteOverride,
+          next.websiteOverride,
+        ),
+        openingHours: localOutcome(
+          !sameOpeningHours(next.openingHoursOverride, practicalInfo.openingHoursOverride),
+          next.openingHoursOverride,
+        ),
+        updatedAt: next.updatedAt,
       };
-
-      await persistPracticalInfo(nextInput);
-      try {
-        const description = reportDescription(normalizedWebsite, normalizedSourceNote);
-        if (mode === "live") {
-          await createGroupPlaceDataReport(groupId, place.id, {
-            category: "wrong_website",
-            description,
-          });
-        } else {
-          createLocalPlaceDataReport(
-            groupId,
-            place,
-            actor,
-            { category: "wrong_website", description },
-            storageKind,
-          );
-        }
-        window.dispatchEvent(new Event("matrundan:place-data-reports-changed"));
-      } catch {
-        toast.warning("Webbplatsen sparades, men rapporten kunde inte skapas.");
-      }
-
-      toast.success("Webbplatsen är tillagd för gruppen.", {
-        description: "Den publiceras inte externt automatiskt.",
-      });
     },
-    [actor, groupId, mode, persistPracticalInfo, place, practicalInfo, storageKind],
+    [
+      actor,
+      exampleScenario,
+      groupId,
+      loadPracticalInfo,
+      mode,
+      place.id,
+      practicalInfo,
+      storageKind,
+    ],
   );
 
   const applyExternalPracticalInfo = React.useCallback(
@@ -388,22 +397,32 @@ export function PlacePracticalInfoProvider({
       const clearOpeningHours = field === "opening_hours" && openingHoursConflict;
       if (!clearWebsite && !clearOpeningHours) return;
 
-      const websiteOverride = clearWebsite ? null : practicalInfo.websiteOverride;
-      const openingHoursOverride = clearOpeningHours ? null : practicalInfo.openingHoursOverride;
-      const hasRemainingOverride = Boolean(websiteOverride || openingHoursOverride);
-      await persistPracticalInfo({
-        websiteOverride,
-        openingHoursOverride,
-        sourceUrl: hasRemainingOverride ? practicalInfo.sourceUrl : null,
-        sourceNote: hasRemainingOverride ? practicalInfo.sourceNote : null,
-      });
-      toast.success(
-        field === "website"
-          ? "Gruppen använder nu den hittade webbplatsen."
-          : "Gruppen använder nu de hittade öppettiderna.",
-      );
+      try {
+        // Bara det valda fältet skrivs; det andra fältet och källan lämnas orörda.
+        await savePracticalInfo(
+          {
+            websiteOverride: null,
+            openingHoursOverride: null,
+            sourceUrl: practicalInfo.sourceUrl,
+            sourceNote: practicalInfo.sourceNote,
+          },
+          {
+            fields: [field],
+            shareFields: [],
+            shareSourceUrl: null,
+            expectedUpdatedAt: practicalInfo.updatedAt,
+          },
+        );
+        toast.success(
+          field === "website"
+            ? "Gruppen använder nu den hittade webbplatsen."
+            : "Gruppen använder nu de hittade öppettiderna.",
+        );
+      } catch (caught) {
+        toast.error(caught instanceof Error ? caught.message : "Uppgifterna kunde inte sparas.");
+      }
     },
-    [canEdit, openingHoursConflict, persistPracticalInfo, practicalInfo, websiteConflict],
+    [canEdit, openingHoursConflict, savePracticalInfo, practicalInfo, websiteConflict],
   );
 
   const applyExternalLocation = React.useCallback(async () => {
@@ -451,6 +470,8 @@ export function PlacePracticalInfoProvider({
       groupId,
       practicalInfo,
       details,
+      resolved,
+      canShare,
       websiteUrl,
       openingHours,
       todaySummary,
@@ -470,7 +491,7 @@ export function PlacePracticalInfoProvider({
       loadPracticalInfo,
       loadExternalDetails,
       setPracticalInfo,
-      saveWebsite,
+      savePracticalInfo,
       applyExternalPracticalInfo,
       applyExternalLocation,
     }),
@@ -480,6 +501,8 @@ export function PlacePracticalInfoProvider({
       groupId,
       practicalInfo,
       details,
+      resolved,
+      canShare,
       websiteUrl,
       openingHours,
       todaySummary,
@@ -498,7 +521,7 @@ export function PlacePracticalInfoProvider({
       locationDiff,
       loadPracticalInfo,
       loadExternalDetails,
-      saveWebsite,
+      savePracticalInfo,
       applyExternalPracticalInfo,
       applyExternalLocation,
     ],

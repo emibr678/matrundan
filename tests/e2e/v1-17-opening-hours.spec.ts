@@ -21,7 +21,7 @@ async function seedAuthenticatedSession(page: Page, details: unknown) {
     },
     {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      cacheKey: `matrundan.place-external-info.v2.${PROVIDER_PLACE_ID}`,
+      cacheKey: `matrundan.place-external-info.v3.${PROVIDER_PLACE_ID}`,
       cacheValue: { cachedAt: now, details },
       session: {
         access_token: `test.${btoa(
@@ -177,7 +177,7 @@ async function mockLiveGroup(
     });
   }
 
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v1", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -189,23 +189,10 @@ async function mockLiveGroup(
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,
+        sharedFacts: { website: null, openingHours: null },
       }),
     });
   });
-
-  await page.route(
-    "**/rest/v1/rpc/get_cross_group_practical_info_suggestions_v1",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          website: { status: "none" },
-          openingHours: { status: "none" },
-        }),
-      });
-    },
-  );
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -392,12 +379,11 @@ test("saknad webbplats och öppettider behåller två kompakta celler", async ({
   expect(registerBox!.y).toBeLessThan(proposeBox!.y);
 
   await addWebsite.click();
-  const addWebsiteDialog = page.getByRole("dialog", { name: "Lägg till webbplats" });
-  await expect(addWebsiteDialog.getByLabel("Webbplats")).toBeVisible();
-  await expect(addWebsiteDialog.getByText(/publiceras aldrig externt automatiskt/)).toBeVisible();
-  await addWebsiteDialog.getByRole("button", { name: "Avbryt" }).click();
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  await expect(dialog.getByLabel("Webbplats")).toBeFocused();
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(dialog).toBeHidden();
 
-  await openingHours.click();
-  await expect(page.getByRole("button", { name: "Ändra", exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

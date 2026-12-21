@@ -260,6 +260,7 @@ export type Database = {
           id: string
           opening_hours_override: Json | null
           place_id: string
+          shared_fields: string[]
           source_note: string | null
           source_url: string | null
           website_override: string | null
@@ -271,6 +272,7 @@ export type Database = {
           id?: string
           opening_hours_override?: Json | null
           place_id: string
+          shared_fields?: string[]
           source_note?: string | null
           source_url?: string | null
           website_override?: string | null
@@ -282,6 +284,7 @@ export type Database = {
           id?: string
           opening_hours_override?: Json | null
           place_id?: string
+          shared_fields?: string[]
           source_note?: string | null
           source_url?: string | null
           website_override?: string | null
@@ -317,6 +320,7 @@ export type Database = {
           occasions: string[]
           opening_hours_cross_group_proposal_at: string | null
           opening_hours_override: Json | null
+          opening_hours_override_updated_at: string | null
           origin: string
           place_id: string
           practical_info_source_note: string | null
@@ -328,6 +332,7 @@ export type Database = {
           updated_at: string
           website_cross_group_proposal_at: string | null
           website_override: string | null
+          website_override_updated_at: string | null
         }
         Insert: {
           added_by: string
@@ -342,6 +347,7 @@ export type Database = {
           occasions?: string[]
           opening_hours_cross_group_proposal_at?: string | null
           opening_hours_override?: Json | null
+          opening_hours_override_updated_at?: string | null
           origin?: string
           place_id: string
           practical_info_source_note?: string | null
@@ -353,6 +359,7 @@ export type Database = {
           updated_at?: string
           website_cross_group_proposal_at?: string | null
           website_override?: string | null
+          website_override_updated_at?: string | null
         }
         Update: {
           added_by?: string
@@ -367,6 +374,7 @@ export type Database = {
           occasions?: string[]
           opening_hours_cross_group_proposal_at?: string | null
           opening_hours_override?: Json | null
+          opening_hours_override_updated_at?: string | null
           origin?: string
           place_id?: string
           practical_info_source_note?: string | null
@@ -378,6 +386,7 @@ export type Database = {
           updated_at?: string
           website_cross_group_proposal_at?: string | null
           website_override?: string | null
+          website_override_updated_at?: string | null
         }
         Relationships: [
           {
@@ -1038,6 +1047,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           description: string
+          description_shared_at: string | null
           group_id: string
           id: string
           osm_note_closed_at: string | null
@@ -1074,6 +1084,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description: string
+          description_shared_at?: string | null
           group_id: string
           id?: string
           osm_note_closed_at?: string | null
@@ -1110,6 +1121,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           description?: string
+          description_shared_at?: string | null
           group_id?: string
           id?: string
           osm_note_closed_at?: string | null
@@ -1245,11 +1257,15 @@ export type Database = {
           address: string | null
           area: string | null
           city: string | null
+          cuisines: string[] | null
           fetched_at: string
           fingerprint: string
           lat: number | null
           lng: number | null
           opening_hours: Json | null
+          opening_hours_check_date: string | null
+          opening_hours_missing_since: string | null
+          opening_hours_verified_at: string | null
           osm_id: string | null
           osm_type: string | null
           place_id: string
@@ -1258,16 +1274,22 @@ export type Database = {
           timezone: string | null
           updated_at: string
           website: string | null
+          website_missing_since: string | null
+          website_verified_at: string | null
         }
         Insert: {
           address?: string | null
           area?: string | null
           city?: string | null
+          cuisines?: string[] | null
           fetched_at: string
           fingerprint: string
           lat?: number | null
           lng?: number | null
           opening_hours?: Json | null
+          opening_hours_check_date?: string | null
+          opening_hours_missing_since?: string | null
+          opening_hours_verified_at?: string | null
           osm_id?: string | null
           osm_type?: string | null
           place_id: string
@@ -1276,16 +1298,22 @@ export type Database = {
           timezone?: string | null
           updated_at?: string
           website?: string | null
+          website_missing_since?: string | null
+          website_verified_at?: string | null
         }
         Update: {
           address?: string | null
           area?: string | null
           city?: string | null
+          cuisines?: string[] | null
           fetched_at?: string
           fingerprint?: string
           lat?: number | null
           lng?: number | null
           opening_hours?: Json | null
+          opening_hours_check_date?: string | null
+          opening_hours_missing_since?: string | null
+          opening_hours_verified_at?: string | null
           osm_id?: string | null
           osm_type?: string | null
           place_id?: string
@@ -1294,6 +1322,8 @@ export type Database = {
           timezone?: string | null
           updated_at?: string
           website?: string | null
+          website_missing_since?: string | null
+          website_verified_at?: string | null
         }
         Relationships: [
           {
@@ -1351,38 +1381,50 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          details: Json
+          details_fingerprint: string | null
           dismissal_reason: string | null
-          group_id: string
+          field: string | null
+          group_id: string | null
           id: string
           place_id: string
           reason: string
           resolution: string | null
           resolved_at: string | null
           status: string
+          updated_at: string | null
         }
         Insert: {
           created_at?: string
           created_by?: string | null
+          details?: Json
+          details_fingerprint?: string | null
           dismissal_reason?: string | null
-          group_id: string
+          field?: string | null
+          group_id?: string | null
           id?: string
           place_id: string
           reason?: string
           resolution?: string | null
           resolved_at?: string | null
           status?: string
+          updated_at?: string | null
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          details?: Json
+          details_fingerprint?: string | null
           dismissal_reason?: string | null
-          group_id?: string
+          field?: string | null
+          group_id?: string | null
           id?: string
           place_id?: string
           reason?: string
           resolution?: string | null
           resolved_at?: string | null
           status?: string
+          updated_at?: string | null
         }
         Relationships: [
           {
@@ -1472,6 +1514,176 @@ export type Database = {
           },
           {
             foreignKeyName: "place_maintenance_events_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      place_reverification_runs: {
+        Row: {
+          budget: number
+          checked: number
+          claimed: number
+          cuisines_filled: number
+          failed: number
+          finished_at: string | null
+          id: string
+          improved: number
+          not_found: number
+          removed: number
+          started_at: string
+          status: string
+          trigger: string
+        }
+        Insert: {
+          budget: number
+          checked?: number
+          claimed?: number
+          cuisines_filled?: number
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          improved?: number
+          not_found?: number
+          removed?: number
+          started_at?: string
+          status?: string
+          trigger: string
+        }
+        Update: {
+          budget?: number
+          checked?: number
+          claimed?: number
+          cuisines_filled?: number
+          failed?: number
+          finished_at?: string | null
+          id?: string
+          improved?: number
+          not_found?: number
+          removed?: number
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
+      place_reverification_state: {
+        Row: {
+          claim_run_id: string | null
+          claimed_until: string | null
+          consecutive_failures: number
+          last_attempt_at: string | null
+          last_reason: string | null
+          last_success_at: string | null
+          next_check_at: string | null
+          not_found_count: number
+          osm_index_generation: number | null
+          osm_index_missing_since: string | null
+          osm_tag_fingerprint: string | null
+          pending_osm_index_generation: number | null
+          pending_osm_tag_fingerprint: string | null
+          place_id: string
+        }
+        Insert: {
+          claim_run_id?: string | null
+          claimed_until?: string | null
+          consecutive_failures?: number
+          last_attempt_at?: string | null
+          last_reason?: string | null
+          last_success_at?: string | null
+          next_check_at?: string | null
+          not_found_count?: number
+          osm_index_generation?: number | null
+          osm_index_missing_since?: string | null
+          osm_tag_fingerprint?: string | null
+          pending_osm_index_generation?: number | null
+          pending_osm_tag_fingerprint?: string | null
+          place_id: string
+        }
+        Update: {
+          claim_run_id?: string | null
+          claimed_until?: string | null
+          consecutive_failures?: number
+          last_attempt_at?: string | null
+          last_reason?: string | null
+          last_success_at?: string | null
+          next_check_at?: string | null
+          not_found_count?: number
+          osm_index_generation?: number | null
+          osm_index_missing_since?: string | null
+          osm_tag_fingerprint?: string | null
+          pending_osm_index_generation?: number | null
+          pending_osm_tag_fingerprint?: string | null
+          place_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "place_reverification_state_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: true
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      place_shared_facts: {
+        Row: {
+          confirmed_source_fingerprint: string | null
+          created_by: string | null
+          entered_at: string
+          expires_at: string | null
+          field: string
+          id: string
+          maintainer_confirmed_at: string | null
+          opening_hours: Json | null
+          place_id: string
+          public_source_url: string | null
+          superseded_at: string | null
+          superseded_reason: string | null
+          website: string | null
+        }
+        Insert: {
+          confirmed_source_fingerprint?: string | null
+          created_by?: string | null
+          entered_at?: string
+          expires_at?: string | null
+          field: string
+          id?: string
+          maintainer_confirmed_at?: string | null
+          opening_hours?: Json | null
+          place_id: string
+          public_source_url?: string | null
+          superseded_at?: string | null
+          superseded_reason?: string | null
+          website?: string | null
+        }
+        Update: {
+          confirmed_source_fingerprint?: string | null
+          created_by?: string | null
+          entered_at?: string
+          expires_at?: string | null
+          field?: string
+          id?: string
+          maintainer_confirmed_at?: string | null
+          opening_hours?: Json | null
+          place_id?: string
+          public_source_url?: string | null
+          superseded_at?: string | null
+          superseded_reason?: string | null
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "place_shared_facts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_shared_facts_place_id_fkey"
             columns: ["place_id"]
             isOneToOne: false
             referencedRelation: "places"
@@ -2226,6 +2438,30 @@ export type Database = {
         Args: { _invitation_id: string }
         Returns: Json
       }
+      active_place_shared_fact_v1: {
+        Args: { _field: string; _place_id: string }
+        Returns: {
+          confirmed_source_fingerprint: string | null
+          created_by: string | null
+          entered_at: string
+          expires_at: string | null
+          field: string
+          id: string
+          maintainer_confirmed_at: string | null
+          opening_hours: Json | null
+          place_id: string
+          public_source_url: string | null
+          superseded_at: string | null
+          superseded_reason: string | null
+          website: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "place_shared_facts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       apply_cross_group_practical_info_suggestion_v1: {
         Args: {
           _field: string
@@ -2257,6 +2493,19 @@ export type Database = {
         Args: { _group_id: string; _place_id: string }
         Returns: undefined
       }
+      auto_resolve_matching_source_conflicts_v1: {
+        Args: { _field: string; _place_id: string; _source_fp: string }
+        Returns: number
+      }
+      auto_resolve_place_quality_candidates_v1: {
+        Args: {
+          _field: string
+          _place_id: string
+          _reasons: string[]
+          _resolution: string
+        }
+        Returns: number
+      }
       can_delete_original_visit: {
         Args: { _group_id: string; _user_id: string; _visit_id: string }
         Returns: boolean
@@ -2287,6 +2536,10 @@ export type Database = {
         Returns: boolean
       }
       can_see_place: { Args: { _place_id: string }; Returns: boolean }
+      claim_place_reverification_batch_v1: {
+        Args: { _limit: number; _run_id: string }
+        Returns: Json
+      }
       complete_account_deletion: {
         Args: { _user_id: string }
         Returns: undefined
@@ -2310,6 +2563,23 @@ export type Database = {
           _review_id: string
           _verified: Json
           _version: string
+        }
+        Returns: Json
+      }
+      complete_place_reverification_v1: {
+        Args: {
+          _cuisines?: string[]
+          _fetched_at?: string
+          _opening_hours?: Json
+          _opening_hours_absent?: boolean
+          _opening_hours_check_date?: string
+          _outcome: string
+          _place_id: string
+          _provider_place_id: string
+          _run_id: string
+          _timezone?: string
+          _website?: string
+          _website_absent?: boolean
         }
         Returns: Json
       }
@@ -2485,7 +2755,32 @@ export type Database = {
         }
         Returns: Json
       }
+      create_place_data_report_from_suggestion_v2: {
+        Args: {
+          _address: string
+          _category: string
+          _city: string
+          _description: string
+          _group_id: string
+          _lat: number
+          _lng: number
+          _name: string
+          _provider: string
+          _provider_place_id: string
+          _website: string
+        }
+        Returns: Json
+      }
       create_place_data_report_v1: {
+        Args: {
+          _category: string
+          _description: string
+          _group_id: string
+          _place_id: string
+        }
+        Returns: Json
+      }
+      create_place_data_report_v2: {
         Args: {
           _category: string
           _description: string
@@ -2628,6 +2923,18 @@ export type Database = {
         Args: { _other_user_id: string }
         Returns: boolean
       }
+      decide_place_fact_conflict_v1: {
+        Args: { _decision: string; _work_item_id: string }
+        Returns: string
+      }
+      decide_place_fact_conflict_v2: {
+        Args: {
+          _decision: string
+          _expected_updated_at: string
+          _work_item_id: string
+        }
+        Returns: string
+      }
       decide_place_merge_v1: {
         Args: {
           _action: string
@@ -2737,6 +3044,10 @@ export type Database = {
         Args: { _target_group_id: string; _visit_id: string }
         Returns: Json
       }
+      finish_place_reverification_run_v1: {
+        Args: { _run_id: string }
+        Returns: Json
+      }
       get_account_deletion_requirements: { Args: never; Returns: Json }
       get_cross_group_practical_info_suggestions_v1: {
         Args: { _group_id: string; _place_id: string }
@@ -2770,6 +3081,10 @@ export type Database = {
       get_group_app_state_v5n: { Args: { _group_id: string }; Returns: Json }
       get_group_app_state_v5o: { Args: { _group_id: string }; Returns: Json }
       get_group_place_practical_info_v1: {
+        Args: { _group_id: string; _place_id: string }
+        Returns: Json
+      }
+      get_group_place_practical_info_v2: {
         Args: { _group_id: string; _place_id: string }
         Returns: Json
       }
@@ -2828,11 +3143,16 @@ export type Database = {
         Args: { _group_id: string; _place_id: string }
         Returns: Json
       }
+      get_place_external_info_context_v4: {
+        Args: { _group_id: string; _place_id: string }
+        Returns: Json
+      }
       get_place_improvement_candidate_for_maintenance_v1: {
         Args: { _candidate_id: string }
         Returns: Json
       }
       get_place_maintenance_access_v1: { Args: never; Returns: boolean }
+      get_place_reverification_summary_v1: { Args: never; Returns: Json }
       get_visit_content_impact_v1: {
         Args: { _group_id: string; _photo_owner_id?: string; _visit_id: string }
         Returns: Json
@@ -3099,6 +3419,10 @@ export type Database = {
         }
         Returns: Json
       }
+      list_place_maintenance_work_items_v2: {
+        Args: { _limit?: number; _offset?: number; _scope?: string }
+        Returns: Json
+      }
       list_place_merge_reviews_v1: {
         Args: { _group: string }
         Returns: {
@@ -3140,6 +3464,28 @@ export type Database = {
         Args: { _group_id: string; _items: Json }
         Returns: Json
       }
+      merge_place_external_info_snapshot_v1: {
+        Args: {
+          _address: string
+          _area: string
+          _city: string
+          _cuisines: string[]
+          _fetched_at: string
+          _lat: number
+          _lng: number
+          _opening_hours: Json
+          _opening_hours_absent: boolean
+          _opening_hours_check_date: string
+          _osm_id: string
+          _osm_type: string
+          _place_id: string
+          _provider_place_id: string
+          _timezone: string
+          _website: string
+          _website_absent: boolean
+        }
+        Returns: Json
+      }
       next_stop_v2_assert_revision: {
         Args: { _expected_revision: number; _group_id: string }
         Returns: undefined
@@ -3169,6 +3515,7 @@ export type Database = {
         Args: { _type: string; _user_id: string }
         Returns: boolean
       }
+      opening_hours_quality_v1: { Args: { _value: Json }; Returns: number }
       osm_map_v1: {
         Args: {
           _areas: Json
@@ -3213,6 +3560,11 @@ export type Database = {
         Args: { _review_id: string }
         Returns: number
       }
+      place_current_facts_v1: { Args: { _place_id: string }; Returns: Json }
+      place_fact_fingerprint_v1: {
+        Args: { _field: string; _hours: Json; _website: string }
+        Returns: string
+      }
       place_merge_options_v1: {
         Args: { _group: string; _places: string[] }
         Returns: Json
@@ -3227,6 +3579,24 @@ export type Database = {
         }
         Returns: Json
       }
+      place_quality_details_fingerprint_v1: {
+        Args: { _details: Json }
+        Returns: string
+      }
+      place_quality_stable_json_v1: { Args: { _value: Json }; Returns: Json }
+      place_reverification_daily_cap_v1: { Args: never; Returns: number }
+      place_reverification_due_v1: {
+        Args: { _limit: number }
+        Returns: {
+          osm_fingerprint: string
+          osm_generation: number
+          place_id: string
+          provider_place_id: string
+          reason: string
+        }[]
+      }
+      place_reverification_remaining_today_v1: { Args: never; Returns: number }
+      plan_place_reverification_v1: { Args: { _limit?: number }; Returns: Json }
       prepare_own_account_deletion: {
         Args: { _confirm_solo_group_deletion?: boolean; _successors?: Json }
         Returns: Json
@@ -3270,6 +3640,16 @@ export type Database = {
         Returns: undefined
       }
       reactivate_group: { Args: { _group_id: string }; Returns: undefined }
+      reconcile_place_shared_fact_v1: {
+        Args: {
+          _field: string
+          _place_id: string
+          _source_hours: Json
+          _source_verified_at: string
+          _source_website: string
+        }
+        Returns: string
+      }
       register_push_subscription: {
         Args: {
           _auth: string
@@ -3316,6 +3696,10 @@ export type Database = {
         Returns: string
       }
       resolve_place_maintenance_work_item_v1: {
+        Args: { _kind: string; _work_item_id: string }
+        Returns: string
+      }
+      resolve_place_maintenance_work_item_v2: {
         Args: { _kind: string; _work_item_id: string }
         Returns: string
       }
@@ -3384,6 +3768,7 @@ export type Database = {
         Args: { _value: string }
         Returns: boolean
       }
+      safe_shared_url_v1: { Args: { _value: string }; Returns: boolean }
       save_first_search_area_v1: {
         Args: {
           _actor: string
@@ -3449,6 +3834,29 @@ export type Database = {
           _website: string
         }
         Returns: undefined
+      }
+      save_place_external_info_snapshot_v3: {
+        Args: {
+          _address: string
+          _area: string
+          _city: string
+          _cuisines: string[]
+          _fetched_at: string
+          _group_id: string
+          _lat: number
+          _lng: number
+          _opening_hours: Json
+          _opening_hours_absent: boolean
+          _opening_hours_check_date: string
+          _osm_id: string
+          _osm_type: string
+          _place_id: string
+          _provider_place_id: string
+          _timezone: string
+          _website: string
+          _website_absent: boolean
+        }
+        Returns: Json
       }
       save_visit_photo_v3: {
         Args: {
@@ -3542,6 +3950,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      share_place_fact_from_group_v1: {
+        Args: {
+          _actor: string
+          _field: string
+          _hours: Json
+          _place_id: string
+          _public_source_url: string
+          _website: string
+        }
+        Returns: string
+      }
       share_visit_to_group: {
         Args: {
           _share_own_comment?: boolean
@@ -3614,6 +4033,10 @@ export type Database = {
         Args: { _user_a: string; _user_b: string }
         Returns: boolean
       }
+      start_place_reverification_run_v1: {
+        Args: { _budget: number; _trigger: string }
+        Returns: string
+      }
       toggle_favorite: {
         Args: { _group_id: string; _place_id: string }
         Returns: boolean
@@ -3664,6 +4087,34 @@ export type Database = {
           _website_override?: string
         }
         Returns: undefined
+      }
+      update_group_place_practical_info_v2: {
+        Args: {
+          _expected_updated_at: string
+          _group_id: string
+          _opening_hours_override: Json
+          _place_id: string
+          _share_fields: string[]
+          _source_note: string
+          _source_url: string
+          _website_override: string
+        }
+        Returns: Json
+      }
+      update_group_place_practical_info_v3: {
+        Args: {
+          _expected_updated_at: string
+          _fields: string[]
+          _group_id: string
+          _opening_hours_override: Json
+          _place_id: string
+          _share_fields: string[]
+          _share_source_url: string
+          _source_note: string
+          _source_url: string
+          _website_override: string
+        }
+        Returns: Json
       }
       update_group_settings: {
         Args: {
@@ -3782,6 +4233,15 @@ export type Database = {
           _value: number
         }
         Returns: undefined
+      }
+      upsert_place_quality_candidate_v1: {
+        Args: {
+          _details: Json
+          _field: string
+          _place_id: string
+          _reason: string
+        }
+        Returns: string
       }
       upsert_visit_photo: {
         Args: {
@@ -3937,3 +4397,4 @@ export const Constants = {
     Enums: {},
   },
 } as const
+

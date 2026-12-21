@@ -220,12 +220,23 @@ export function ManualAddPlaceForm({
 
       if (isLive) {
         const current = await getGroupPlacePracticalInfo(groupId, placeId);
-        await updateGroupPlacePracticalInfo(groupId, placeId, {
-          websiteOverride: normalizedWebsite,
-          openingHoursOverride: current.openingHoursOverride,
-          sourceUrl: current.sourceUrl,
-          sourceNote: current.sourceNote,
-        });
+        await updateGroupPlacePracticalInfo(
+          groupId,
+          placeId,
+          {
+            websiteOverride: normalizedWebsite,
+            openingHoursOverride: current.openingHoursOverride,
+            sourceUrl: current.sourceUrl,
+            sourceNote: current.sourceNote,
+          },
+          // Skaparens webbplats gäller gruppen; delning är ett senare, synligt val.
+          {
+            fields: ["website"],
+            shareFields: [],
+            shareSourceUrl: null,
+            expectedUpdatedAt: current.updatedAt,
+          },
+        );
       } else {
         const current = getLocalGroupPlacePracticalInfo(groupId, placeId, localStorageKind);
         const actor = state.members.find((member) => member.id === state.currentUserId);
@@ -243,6 +254,7 @@ export function ManualAddPlaceForm({
             name: actor?.name ?? "Du",
           },
           localStorageKind,
+          ["website"],
         );
       }
       return true;

@@ -555,8 +555,9 @@ test("en felaktig demoträff kan rapporteras, döljas och granskas utan overflow
 
   const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktiga uppgifter" });
   await expect(
-    reportDialog.getByText(/granskas av gruppens ägare och administratörer/),
+    reportDialog.getByText(/Matrundans platsunderhåll får veta vilket ställe/),
   ).toBeVisible();
+  await expect(reportDialog.getByText(/Din beskrivning stannar i gruppen/)).toBeVisible();
   await expect(reportDialog.getByLabel("Dölj även träffen för gruppen")).toBeChecked();
   await reportDialog
     .getByLabel("Vad har du sett?")

@@ -1,7 +1,9 @@
 import * as React from "react";
 import { CheckCircle2, Clock3, Globe2, Loader2, MapPin, PencilLine, RefreshCw } from "lucide-react";
 
+import { OpeningHoursScheduleList } from "./PlacePracticalInfo";
 import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
+import { PlacePracticalInfoDialog, type PracticalInfoFocus } from "./PlacePracticalInfoDialog";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -12,6 +14,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { openingHoursDaySummary, openingHoursForDate } from "@/lib/matrundan/opening-hours";
+import { groupedOpeningHoursDeviations } from "@/lib/matrundan/opening-hours-diff";
 import { placeLocationLabel } from "@/lib/matrundan/place-location-sync";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +22,7 @@ function FieldStatus({ kind }: { kind: "current" | "group" | "available" | "miss
   const content = {
     current: {
       icon: CheckCircle2,
-      label: "Samma uppgift hittad",
+      label: "Samma som i kartdatan",
       className: "text-muted-foreground",
     },
     group: {
@@ -48,10 +51,10 @@ function FieldStatus({ kind }: { kind: "current" | "group" | "available" | "miss
   );
 }
 
-function ComparisonValue({ label, value }: { label: string; value: React.ReactNode }) {
+function ComparisonValue({ label, value }: { label?: string; value: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      {label ? <div className="text-[11px] font-medium text-muted-foreground">{label}</div> : null}
       <div className="mt-0.5 text-sm [overflow-wrap:anywhere]">{value}</div>
     </div>
   );
@@ -85,6 +88,19 @@ function InfoSection({
   );
 }
 
+function EditButton({ focus }: { focus: PracticalInfoFocus }) {
+  return (
+    <PlacePracticalInfoDialog
+      focus={focus}
+      trigger={
+        <Button type="button" size="sm" variant="ghost" className="min-h-11">
+          <PencilLine className="h-4 w-4" /> Ändra
+        </Button>
+      }
+    />
+  );
+}
+
 function openingHoursSummary(
   schedule: ReturnType<typeof usePlacePracticalInfo>["openingHours"],
   timezone: string | null,
@@ -98,6 +114,7 @@ export function PlaceLocationRefresh() {
     effectivePlace,
     practicalInfo,
     details,
+    resolved,
     websiteUrl,
     openingHours,
     websiteConflict,
@@ -129,10 +146,15 @@ export function PlaceLocationRefresh() {
     ? placeLocationLabel(details.location)
     : "Ingen säker adress hittad";
   const currentWebsiteLabel = websiteUrl ?? "Ingen webbplats för gruppen";
-  const externalWebsiteLabel = details?.website ?? "Ingen webbplats hittad";
+  // Jämför med det gruppen skulle se utan eget val: källan eller en gemensam uppgift.
+  const externalWebsite = websiteConflict ? resolved.website.fallback : details?.website;
+  const externalWebsiteLabel = externalWebsite ?? "Ingen webbplats hittad";
+  const externalOpeningHours = openingHoursConflict
+    ? resolved.openingHours.fallback
+    : (details?.openingHours ?? null);
   const currentOpeningHoursLabel = openingHoursSummary(openingHours, details?.timezone ?? null);
   const externalOpeningHoursLabel = openingHoursSummary(
-    details?.openingHours ?? null,
+    externalOpeningHours,
     details?.timezone ?? null,
   );
 
@@ -168,7 +190,9 @@ export function PlaceLocationRefresh() {
         <SheetHeader className="pr-8 text-left">
           <SheetTitle>Kontrollera uppgifter</SheetTitle>
           <SheetDescription>
-            Vi letar efter ny information om stället. Inget ändras automatiskt.
+            {loading && !details
+              ? "Vi letar efter ny information om stället. Inget ändras automatiskt."
+              : "Det gruppen ser jämförs med kartdatan. Inget ändras automatiskt."}
           </SheetDescription>
         </SheetHeader>
 
@@ -224,8 +248,14 @@ export function PlaceLocationRefresh() {
                   ) : undefined
                 }
               >
-                <ComparisonValue label="I Matrundan" value={currentLocationLabel} />
-                <ComparisonValue label="Hittad adress" value={externalLocationLabel} />
+                {locationDiff?.hasChanges || !details.location ? (
+                  <>
+                    <ComparisonValue label="I Matrundan" value={currentLocationLabel} />
+                    <ComparisonValue label="Hittad adress" value={externalLocationLabel} />
+                  </>
+                ) : (
+                  <ComparisonValue value={currentLocationLabel} />
+                )}
               </InfoSection>
 
               <InfoSection
@@ -243,27 +273,36 @@ export function PlaceLocationRefresh() {
                   )
                 }
                 action={
-                  websiteConflict ? (
-                    canEdit ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        className="min-h-11"
-                        onClick={() => void applyExternalPracticalInfo("website")}
-                      >
-                        Använd hittad webbplats
-                      </Button>
-                    ) : (
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        Den här uppgiften kan ändras när gruppen är aktiv.
-                      </p>
-                    )
+                  canEdit ? (
+                    <div className="flex flex-wrap gap-2">
+                      {websiteConflict ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="min-h-11"
+                          onClick={() => void applyExternalPracticalInfo("website")}
+                        >
+                          Använd hittad webbplats
+                        </Button>
+                      ) : null}
+                      <EditButton focus="website" />
+                    </div>
+                  ) : websiteConflict ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      Den här uppgiften kan ändras när gruppen är aktiv.
+                    </p>
                   ) : undefined
                 }
               >
-                <ComparisonValue label="Gruppen använder" value={currentWebsiteLabel} />
-                <ComparisonValue label="Hittad webbplats" value={externalWebsiteLabel} />
+                {websiteConflict || (externalWebsite ?? null) !== (websiteUrl ?? null) ? (
+                  <>
+                    <ComparisonValue label="Gruppen använder" value={currentWebsiteLabel} />
+                    <ComparisonValue label="Hittad webbplats" value={externalWebsiteLabel} />
+                  </>
+                ) : (
+                  <ComparisonValue value={currentWebsiteLabel} />
+                )}
               </InfoSection>
 
               <InfoSection
@@ -281,27 +320,84 @@ export function PlaceLocationRefresh() {
                   )
                 }
                 action={
-                  openingHoursConflict ? (
-                    canEdit ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        className="min-h-11"
-                        onClick={() => void applyExternalPracticalInfo("opening_hours")}
-                      >
-                        Använd hittade öppettider
-                      </Button>
-                    ) : (
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        De här uppgifterna kan ändras när gruppen är aktiv.
-                      </p>
-                    )
+                  canEdit ? (
+                    <div className="flex flex-wrap gap-2">
+                      {openingHoursConflict ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="min-h-11"
+                          onClick={() => void applyExternalPracticalInfo("opening_hours")}
+                        >
+                          Använd hittade öppettider
+                        </Button>
+                      ) : null}
+                      <EditButton focus="opening_hours" />
+                    </div>
+                  ) : openingHoursConflict ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      De här uppgifterna kan ändras när gruppen är aktiv.
+                    </p>
                   ) : undefined
                 }
               >
-                <ComparisonValue label="Gruppen använder idag" value={currentOpeningHoursLabel} />
-                <ComparisonValue label="Hittade öppettider" value={externalOpeningHoursLabel} />
+                {openingHoursConflict && openingHours && externalOpeningHours ? (
+                  <>
+                    <div>
+                      <div className="text-[11px] font-medium text-muted-foreground">
+                        Skiljer sig
+                      </div>
+                      <dl className="mt-1 space-y-1.5 text-sm">
+                        {groupedOpeningHoursDeviations(openingHours, externalOpeningHours).map(
+                          (day) => (
+                            <div key={day.key} className="grid gap-0.5">
+                              <dt className="font-medium">{day.label}</dt>
+                              <dd className="text-muted-foreground [overflow-wrap:anywhere]">
+                                Gruppen: {day.left} · Hittat: {day.right}
+                              </dd>
+                            </div>
+                          ),
+                        )}
+                      </dl>
+                    </div>
+                    <details className="group">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center text-xs font-medium text-primary marker:content-none">
+                        Visa hela veckan
+                      </summary>
+                      <div className="grid gap-2">
+                        <ComparisonValue
+                          label="Gruppen använder"
+                          value={
+                            <OpeningHoursScheduleList
+                              schedule={openingHours}
+                              timezone={details.timezone ?? null}
+                            />
+                          }
+                        />
+                        <ComparisonValue
+                          label="Hittade öppettider"
+                          value={
+                            <OpeningHoursScheduleList
+                              schedule={externalOpeningHours}
+                              timezone={details.timezone ?? null}
+                            />
+                          }
+                        />
+                      </div>
+                    </details>
+                  </>
+                ) : currentOpeningHoursLabel === externalOpeningHoursLabel ? (
+                  <ComparisonValue label="I dag" value={currentOpeningHoursLabel} />
+                ) : (
+                  <>
+                    <ComparisonValue
+                      label="Gruppen använder idag"
+                      value={currentOpeningHoursLabel}
+                    />
+                    <ComparisonValue label="Hittade öppettider" value={externalOpeningHoursLabel} />
+                  </>
+                )}
               </InfoSection>
             </>
           ) : null}

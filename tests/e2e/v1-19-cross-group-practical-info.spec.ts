@@ -9,8 +9,6 @@ const USER_ID = "11111111-1111-4111-8111-111111111111";
 const GROUP_ID = "22222222-2222-4222-8222-222222222222";
 const PLACE_ID = "33333333-3333-4333-8333-333333333333";
 const PROVIDER_PLACE_ID = "geo-testkoket";
-const WEBSITE_FINGERPRINT = "11111111111111111111111111111111";
-const HOURS_FINGERPRINT = "22222222222222222222222222222222";
 
 function openingHours() {
   return {
@@ -37,7 +35,7 @@ async function seedSession(page: Page) {
     },
     {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      cacheKey: `matrundan.place-external-info.v2.${PROVIDER_PLACE_ID}`,
+      cacheKey: `matrundan.place-external-info.v3.${PROVIDER_PLACE_ID}`,
       cacheValue: {
         cachedAt: now,
         details: {
@@ -83,7 +81,17 @@ async function seedSession(page: Page) {
   );
 }
 
-async function mockGroup(page: Page) {
+async function mockGroup(page: Page, sharedFacts: unknown) {
+  const legacyCalls: string[] = [];
+  for (const rpc of [
+    "get_cross_group_practical_info_suggestions_v1",
+    "apply_cross_group_practical_info_suggestion_v1",
+  ]) {
+    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
+      legacyCalls.push(rpc);
+      await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+    });
+  }
   const now = new Date().toISOString();
   const appState = {
     currentUserId: USER_ID,
@@ -195,7 +203,7 @@ async function mockGroup(page: Page) {
       });
     });
   }
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v1", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -207,9 +215,11 @@ async function mockGroup(page: Page) {
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,
+        sharedFacts,
       }),
     });
   });
+  return { legacyCalls };
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -229,97 +239,64 @@ async function openPracticalInfo(page: Page) {
   await openingHours.click();
 }
 
-test("visar och tillämpar fältvisa förslag utan privat ursprungsdata", async ({ page }) => {
+function monthLabel(date: Date) {
+  return new Intl.DateTimeFormat("sv-SE", { month: "short", year: "numeric" })
+    .format(date)
+    .replace(".", "");
+}
+
+test("en delad uppgift från en annan grupp visas med ärligt ursprung och utan gruppidentitet", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await seedSession(page);
-  await mockGroup(page);
-
-  let websiteApplied = false;
-  await page.route(
-    "**/rest/v1/rpc/get_cross_group_practical_info_suggestions_v1",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          website: websiteApplied
-            ? { status: "none" }
-            : {
-                status: "available",
-                fingerprint: WEBSITE_FINGERPRINT,
-                website: "https://www.nya-testkoket.se/",
-                changedAt: "2026-08-02T17:00:00Z",
-              },
-          openingHours: {
-            status: "available",
-            fingerprint: HOURS_FINGERPRINT,
-            openingHours: openingHours(),
-            changedAt: "2026-08-02T17:00:00Z",
-          },
-        }),
-      });
+  const enteredAt = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+  const mocked = await mockGroup(page, {
+    website: {
+      value: "https://www.nya-testkoket.se/",
+      enteredAt: enteredAt.toISOString(),
+      confirmed: false,
     },
-  );
-
-  let applyBody: Record<string, unknown> | null = null;
-  await page.route(
-    "**/rest/v1/rpc/apply_cross_group_practical_info_suggestion_v1",
-    async (route) => {
-      applyBody = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
-      websiteApplied = true;
-      await route.fulfill({ status: 204, body: "" });
+    openingHours: {
+      value: openingHours(),
+      enteredAt: enteredAt.toISOString(),
+      expiresAt: new Date(Date.now() + 140 * 24 * 60 * 60 * 1000).toISOString(),
+      confirmed: false,
     },
-  );
+  });
 
   await page.goto(`/matstallen/${PLACE_ID}`);
+  await expect(page.getByRole("link", { name: "Öppna webbplatsen för Testköket" })).toHaveAttribute(
+    "href",
+    "https://www.nya-testkoket.se/",
+  );
   await openPracticalInfo(page);
-
-  await expect(page.getByText("Förslag från andra grupper", { exact: true })).toBeVisible();
-  await expect(page.getByText("Föreslagen webbplats", { exact: true })).toBeVisible();
-  await expect(page.getByText("Föreslagna öppettider", { exact: true })).toBeVisible();
-  await expect(page.getByText("nya-testkoket.se", { exact: true })).toBeVisible();
+  await expect(page.getByText("Fredag", { exact: true })).toBeVisible();
+  await expect(page.getByText("10–22", { exact: true })).toBeVisible();
   await expect(
-    page.getByText(/Grupp, medlem, källa och privata anteckningar visas aldrig/),
+    page.getByText(`Angivet i Matrundan · ${monthLabel(enteredAt)}`, { exact: false }).first(),
   ).toBeVisible();
-  await expect(page.getByText("Hemliga gruppen", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Anna Andersson", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("https://privat-kalla.example", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Förslag från andra grupper", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Gruppens uppgift/)).toHaveCount(0);
+  expect(mocked.legacyCalls).toEqual([]);
   await expectNoHorizontalOverflow(page);
-
-  await page.getByRole("button", { name: "Använd för gruppen" }).first().click();
-  await expect.poll(() => applyBody).not.toBeNull();
-  expect(applyBody).toEqual({
-    _group_id: GROUP_ID,
-    _place_id: PLACE_ID,
-    _field: "website",
-    _fingerprint: WEBSITE_FINGERPRINT,
-  });
-  await expect(page.getByText("Föreslagen webbplats", { exact: true })).toHaveCount(0);
 });
 
-test("motstridiga förslag visas utan vinnare eller tillämpningsknapp", async ({ page }) => {
+test("en utgången delad öppettid visas inte", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await seedSession(page);
-  await mockGroup(page);
-  await page.route(
-    "**/rest/v1/rpc/get_cross_group_practical_info_suggestions_v1",
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          website: { status: "conflicting" },
-          openingHours: { status: "conflicting" },
-        }),
-      });
+  await mockGroup(page, {
+    website: null,
+    openingHours: {
+      value: openingHours(),
+      enteredAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
+      confirmed: false,
     },
-  );
+  });
 
   await page.goto(`/matstallen/${PLACE_ID}`);
-  await openPracticalInfo(page);
-
-  await expect(page.getByText(/Andra grupper har olika webbplatser/)).toBeVisible();
-  await expect(page.getByText(/Andra grupper har olika öppettider/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Använd för gruppen" })).toHaveCount(0);
+  await expect(page.getByLabel("Öppettider: Saknas")).toBeVisible();
+  await expect(page.getByText("10–22", { exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });

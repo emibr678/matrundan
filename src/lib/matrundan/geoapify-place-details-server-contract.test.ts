@@ -6,10 +6,19 @@ const source = readFileSync(
   resolve(process.cwd(), "src/lib/matrundan/geoapify-place-details.functions.ts"),
   "utf8",
 );
+const provider = readFileSync(
+  resolve(process.cwd(), "src/lib/matrundan/place-details-provider.server.ts"),
+  "utf8",
+);
+const shape = readFileSync(
+  resolve(process.cwd(), "src/lib/matrundan/place-external-details.ts"),
+  "utf8",
+);
 
 describe("Geoapifys platsdetaljer", () => {
   test("hämtas endast bakom autentisering och gruppskyddad RPC", () => {
     expect(source).toContain(".middleware([requireSupabaseAuth])");
+    expect(source).toContain('rpc("get_place_external_info_context_v4"');
     expect(source).toContain('rpc("get_place_external_info_context_v3"');
     expect(source).toContain('rpc("get_place_external_info_context_v2"');
     expect(source).toContain('rpc("get_place_external_info_context_v1"');
@@ -28,27 +37,31 @@ describe("Geoapifys platsdetaljer", () => {
   test("sparar en verifierad global snapshot endast genom serverrollen", () => {
     expect(source).toContain('import("@/integrations/supabase/client.server")');
     expect(source).toContain("supabaseAdmin.rpc.bind(supabaseAdmin)");
+    expect(source).toContain('rpc("save_place_external_info_snapshot_v3"');
     expect(source).toContain('rpc("save_place_external_info_snapshot_v2"');
     expect(source).toContain('rpc("save_place_external_info_snapshot_v1"');
     expect(source).toContain("await saveVerifiedSnapshot(");
   });
 
   test("API-nyckeln stannar på servern och rådata returneras inte", () => {
-    expect(source).toContain("process.env.GEOAPIFY_API_KEY");
-    expect(source).toContain('new URL("https://api.geoapify.com/v2/place-details")');
-    expect(source).toContain("openingHours: parseOpeningHours(openingHours)");
-    expect(source).toContain("location: normalizeExternalLocation(properties)");
-    expect(source).not.toContain("return properties");
-    expect(source).not.toContain("return parsed.data");
+    // Leverantörsanropet ligger i en servermodul som bara laddas inne i handlers.
+    expect(source).toContain('await import("./place-details-provider.server")');
+    expect(source).not.toContain("GEOAPIFY_API_KEY");
+    expect(provider).toContain("process.env.GEOAPIFY_API_KEY");
+    expect(provider).toContain('new URL("https://api.geoapify.com/v2/place-details")');
+    expect(provider).toContain("parseOpeningHours(rawOpeningHours)");
+    expect(provider).toContain("location: normalizeExternalLocation(properties)");
+    expect(provider).not.toContain("return properties");
+    expect(source).not.toContain("return parsed.data;");
   });
 
   test("svaret är begränsat till normaliserade produktuppgifter", () => {
-    expect(source).toContain("openingHours: OpeningHoursSchedule | null");
-    expect(source).toContain("website: string | null");
-    expect(source).toContain("timezone: string | null");
-    expect(source).toContain("location: ExternalPlaceLocation | null");
-    expect(source).toContain("fetchedAt: string");
-    expect(source).toContain("attribution: string");
+    expect(shape).toContain("openingHours: OpeningHoursSchedule | null");
+    expect(shape).toContain("website: string | null");
+    expect(shape).toContain("timezone: string | null");
+    expect(shape).toContain("location: ExternalPlaceLocation | null");
+    expect(shape).toContain("fetchedAt: string");
+    expect(shape).toContain("attribution: string");
   });
 
   test("kanonisk adress ändras endast genom serverstyrd, uttrycklig handling", () => {
@@ -61,8 +74,8 @@ describe("Geoapifys platsdetaljer", () => {
   });
 
   test("namn-som-adress avvisas även vid detaljhämtning", () => {
-    expect(source).toContain("name: z.string().optional()");
-    expect(source).toContain("isCredibleStreetAddress(addressLine, placeName)");
-    expect(source).toContain("isUsableExternalLocation(location, placeName)");
+    expect(provider).toContain("const placeName = text(properties.name)");
+    expect(provider).toContain("isCredibleStreetAddress(addressLine, placeName)");
+    expect(provider).toContain("isUsableExternalLocation(location, placeName)");
   });
 });

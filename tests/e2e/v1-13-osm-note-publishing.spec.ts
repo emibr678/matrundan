@@ -20,10 +20,13 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
 
 async function openMaintenanceItem(page: Page, name: string) {
   await page
-    .locator("section:not([aria-label='Underhållsdetalj']) button", { hasText: name })
+    .getByRole("region", { name: "Att göra" })
+    .getByRole("button", { name: new RegExp(name) })
     .first()
     .click();
-  await expect(page.getByRole("region", { name: "Underhållsdetalj" })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Ställe att kontrollera" }).getByRole("heading", { name }),
+  ).toBeVisible();
 }
 
 test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async ({ page }) => {
@@ -46,9 +49,7 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
   await expect(page.getByRole("heading", { name: "Om stället", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Rapportera felaktig information" }).click();
   const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig uppgift" });
-  await expect(
-    reportDialog.getByText(/Du skickar en privat rapport till gruppens ägare och administratörer/),
-  ).toBeVisible();
+  await expect(reportDialog.getByText(/Din beskrivning stannar i gruppen/)).toBeVisible();
   await reportDialog.getByLabel("Vad gäller uppgiften?").selectOption("wrong_website");
   await reportDialog
     .getByLabel("Vad har du sett?")
@@ -72,15 +73,16 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
 
   await page.goto("/platsunderhall?demo=1");
   await expect(page.getByRole("heading", { name: "Platsunderhåll" })).toBeVisible();
-  await expect(page.getByText(/neutral platsdata.*aldrig gruppnamn/)).toBeVisible();
+  await expect(
+    page.getByText(/Här visas aldrig grupper, medlemmar eller privata kommentarer/),
+  ).toBeVisible();
 
-  await page.getByRole("button", { name: /^OSM-arbete(?: \d+)?$/ }).click();
-  await page.getByRole("button", { name: "Användarrapporter", exact: true }).click();
   await openMaintenanceItem(page, "Bryggans Bageri");
 
-  const detail = page.getByRole("region", { name: "Underhållsdetalj" });
-  await expect(detail.getByRole("link", { name: "Öppna OSM-not" })).toBeVisible();
-  await expect(detail.getByText(/Rätta uppgiften i OpenStreetMap eller Every Door/)).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Markera som löst" })).toBeVisible();
+  const detail = page.getByRole("region", { name: "Ställe att kontrollera" });
+  await expect(detail.getByText(/Markera som klart när ändringen syns i kartdatan/)).toBeVisible();
+  await expect(
+    detail.getByRole("link", { name: "Visa anteckningen i OpenStreetMap" }),
+  ).toHaveAttribute("href", "https://www.openstreetmap.org/note/123456");
   await expectNoHorizontalOverflow(page, "Central platsunderhållsdetalj");
 });

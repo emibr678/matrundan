@@ -4,6 +4,18 @@ import { isOpeningHoursSchedule, type OpeningHoursSchedule } from "./opening-hou
 import { normalizeWebsiteUrl } from "./place-links";
 import { rpcClient } from "./rpc-client";
 
+export interface SharedPlaceFact<T> {
+  value: T;
+  enteredAt: string;
+  expiresAt?: string | null;
+  confirmed: boolean;
+}
+
+export interface SharedPlaceFacts {
+  website: SharedPlaceFact<string> | null;
+  openingHours: SharedPlaceFact<OpeningHoursSchedule> | null;
+}
+
 export interface GroupPlacePracticalInfo {
   websiteOverride: string | null;
   openingHoursOverride: OpeningHoursSchedule | null;
@@ -12,6 +24,11 @@ export interface GroupPlacePracticalInfo {
   updatedBy: string | null;
   updatedByName: string | null;
   updatedAt: string | null;
+  /** När gruppen senast ändrade respektive fält. */
+  websiteUpdatedAt: string | null;
+  openingHoursUpdatedAt: string | null;
+  /** Gemensamma uppgifter för stället, utan källa, grupp eller medlem. */
+  sharedFacts: SharedPlaceFacts;
 }
 
 export interface GroupPlacePracticalInfoHistoryEntry {
@@ -31,29 +48,71 @@ export interface UpdateGroupPlacePracticalInfoInput {
   sourceNote: string | null;
 }
 
-export type CrossGroupPracticalInfoSuggestionStatus = "none" | "available" | "conflicting";
-export type CrossGroupPracticalInfoField = "website" | "opening_hours";
+export type PracticalInfoField = "website" | "opening_hours";
+/** Fält som en sparning skriver. Endast de fält användaren ändrat skickas. */
+export type PracticalInfoWriteField = PracticalInfoField | "source";
 
-export interface CrossGroupWebsiteSuggestion {
-  status: CrossGroupPracticalInfoSuggestionStatus;
-  fingerprint: string | null;
-  website: string | null;
-  changedAt: string | null;
+/**
+ * Utfall per fält när gruppen sparar. Gruppens ändring sparas alltid; delningen
+ * är ett tillägg som servern avgör under lås mot exakt det värde som sparades.
+ */
+export type PracticalInfoSaveOutcome =
+  | "unchanged"
+  | "cleared"
+  | "local"
+  | "shared"
+  | "already_known"
+  | "local_conflict"
+  | "local_insufficient";
+
+export interface PracticalInfoSaveResult {
+  website: PracticalInfoSaveOutcome;
+  openingHours: PracticalInfoSaveOutcome;
+  updatedAt: string | null;
 }
 
-export interface CrossGroupOpeningHoursSuggestion {
-  status: CrossGroupPracticalInfoSuggestionStatus;
-  fingerprint: string | null;
-  openingHours: OpeningHoursSchedule | null;
-  changedAt: string | null;
-}
-
-export interface CrossGroupPracticalInfoSuggestions {
-  website: CrossGroupWebsiteSuggestion;
-  openingHours: CrossGroupOpeningHoursSuggestion;
+export interface PracticalInfoSaveOptions {
+  /** De fält som skrivs. Övriga fält lämnas exakt som de är. */
+  fields: PracticalInfoWriteField[];
+  shareFields: PracticalInfoField[];
+  /**
+   * Den offentliga länk som uttryckligen angetts för att dela öppettider.
+   * Gruppens egen webbplats eller tidigare källa används aldrig i smyg.
+   */
+  shareSourceUrl: string | null;
+  /** Ändringstiden när formuläret öppnades; ett äldre formulär avvisas. */
+  expectedUpdatedAt: string | null;
 }
 
 const openingHoursSchema = z.custom<OpeningHoursSchedule>(isOpeningHoursSchedule);
+function emptySharedFacts(): SharedPlaceFacts {
+  return { website: null, openingHours: null };
+}
+
+const sharedFactsSchema = z
+  .object({
+    website: z
+      .object({
+        value: z.string(),
+        enteredAt: z.string(),
+        confirmed: z.boolean().default(false),
+      })
+      .nullable()
+      .default(null),
+    openingHours: z
+      .object({
+        value: openingHoursSchema,
+        enteredAt: z.string(),
+        expiresAt: z.string().nullable().default(null),
+        confirmed: z.boolean().default(false),
+      })
+      .nullable()
+      .default(null),
+  })
+  .nullable()
+  .default(null)
+  .transform((value): SharedPlaceFacts => value ?? emptySharedFacts());
+
 const practicalInfoSchema = z.object({
   websiteOverride: z.string().nullable().default(null),
   openingHoursOverride: openingHoursSchema.nullable().default(null),
@@ -62,7 +121,25 @@ const practicalInfoSchema = z.object({
   updatedBy: z.string().nullable().default(null),
   updatedByName: z.string().nullable().default(null),
   updatedAt: z.string().nullable().default(null),
+  websiteUpdatedAt: z.string().nullable().default(null),
+  openingHoursUpdatedAt: z.string().nullable().default(null),
+  sharedFacts: sharedFactsSchema,
 });
+const saveOutcomeSchema = z.enum([
+  "unchanged",
+  "cleared",
+  "local",
+  "shared",
+  "already_known",
+  "local_conflict",
+  "local_insufficient",
+]);
+const saveResultSchema = z.object({
+  website: saveOutcomeSchema,
+  openingHours: saveOutcomeSchema,
+  updatedAt: z.string().nullable().default(null),
+});
+
 const historySchema = z.array(
   z.object({
     id: z.string().uuid(),
@@ -74,30 +151,6 @@ const historySchema = z.array(
     changedAt: z.string(),
   }),
 );
-const suggestionStatusSchema = z.enum(["none", "available", "conflicting"]);
-const crossGroupSuggestionsSchema = z.object({
-  website: z.object({
-    status: suggestionStatusSchema,
-    fingerprint: z
-      .string()
-      .regex(/^[0-9a-f]{32}$/)
-      .nullable()
-      .default(null),
-    website: z.string().nullable().default(null),
-    changedAt: z.string().nullable().default(null),
-  }),
-  openingHours: z.object({
-    status: suggestionStatusSchema,
-    fingerprint: z
-      .string()
-      .regex(/^[0-9a-f]{32}$/)
-      .nullable()
-      .default(null),
-    openingHours: openingHoursSchema.nullable().default(null),
-    changedAt: z.string().nullable().default(null),
-  }),
-});
-
 const LOCAL_PREFIX = "matrundan.group-place-practical-info.v1";
 const LOCAL_HISTORY_PREFIX = "matrundan.group-place-practical-info-history.v1";
 
@@ -119,11 +172,9 @@ export function normalizeGroupPlacePracticalInfoUpdate(
 ): UpdateGroupPlacePracticalInfoInput {
   const websiteOverride = normalizeWebsiteUrl(input.websiteOverride) ?? null;
   const sourceNote = input.sourceNote?.trim() || null;
-  const hasExplicitSourceUrl = Boolean(input.sourceUrl?.trim());
-  const normalizedExplicitSourceUrl = normalizeWebsiteUrl(input.sourceUrl) ?? null;
-  const sourceUrl =
-    normalizedExplicitSourceUrl ??
-    (!hasExplicitSourceUrl && !sourceNote && websiteOverride ? websiteOverride : null);
+  // Källan anges uttryckligen. Webbplatsen blir aldrig sin egen källa i
+  // smyg; delning är ett synligt val i formuläret.
+  const sourceUrl = normalizeWebsiteUrl(input.sourceUrl) ?? null;
 
   return {
     websiteOverride,
@@ -142,23 +193,9 @@ export function emptyGroupPlacePracticalInfo(): GroupPlacePracticalInfo {
     updatedBy: null,
     updatedByName: null,
     updatedAt: null,
-  };
-}
-
-export function emptyCrossGroupPracticalInfoSuggestions(): CrossGroupPracticalInfoSuggestions {
-  return {
-    website: {
-      status: "none",
-      fingerprint: null,
-      website: null,
-      changedAt: null,
-    },
-    openingHours: {
-      status: "none",
-      fingerprint: null,
-      openingHours: null,
-      changedAt: null,
-    },
+    websiteUpdatedAt: null,
+    openingHoursUpdatedAt: null,
+    sharedFacts: emptySharedFacts(),
   };
 }
 
@@ -167,7 +204,7 @@ export async function getGroupPlacePracticalInfo(
   placeId: string,
 ): Promise<GroupPlacePracticalInfo> {
   return rpcClient.call(
-    "get_group_place_practical_info_v1",
+    "get_group_place_practical_info_v2",
     { _group_id: groupId, _place_id: placeId },
     practicalInfoSchema,
     "Servern returnerade ett oväntat format för gruppens platsinformation.",
@@ -178,16 +215,26 @@ export async function updateGroupPlacePracticalInfo(
   groupId: string,
   placeId: string,
   input: UpdateGroupPlacePracticalInfoInput,
-): Promise<void> {
+  options: PracticalInfoSaveOptions,
+): Promise<PracticalInfoSaveResult> {
   const normalized = normalizeGroupPlacePracticalInfoUpdate(input);
-  await rpcClient.callVoid("update_group_place_practical_info_v1", {
-    _group_id: groupId,
-    _place_id: placeId,
-    _website_override: normalized.websiteOverride,
-    _opening_hours_override: normalized.openingHoursOverride,
-    _source_url: normalized.sourceUrl,
-    _source_note: normalized.sourceNote,
-  });
+  return rpcClient.call(
+    "update_group_place_practical_info_v3",
+    {
+      _group_id: groupId,
+      _place_id: placeId,
+      _fields: options.fields,
+      _website_override: normalized.websiteOverride,
+      _opening_hours_override: normalized.openingHoursOverride,
+      _source_url: normalized.sourceUrl,
+      _source_note: normalized.sourceNote,
+      _share_fields: options.shareFields.filter((field) => options.fields.includes(field)),
+      _share_source_url: normalizeWebsiteUrl(options.shareSourceUrl) ?? null,
+      _expected_updated_at: options.expectedUpdatedAt,
+    },
+    saveResultSchema,
+    "Servern returnerade ett oväntat format när uppgifterna sparades.",
+  );
 }
 
 export async function listGroupPlacePracticalInfoHistory(
@@ -201,32 +248,6 @@ export async function listGroupPlacePracticalInfoHistory(
     historySchema,
     "Servern returnerade ett oväntat format för ändringshistoriken.",
   );
-}
-
-export async function getCrossGroupPracticalInfoSuggestions(
-  groupId: string,
-  placeId: string,
-): Promise<CrossGroupPracticalInfoSuggestions> {
-  return rpcClient.call(
-    "get_cross_group_practical_info_suggestions_v1",
-    { _group_id: groupId, _place_id: placeId },
-    crossGroupSuggestionsSchema,
-    "Servern returnerade ett oväntat format för anonyma platsförslag.",
-  );
-}
-
-export async function applyCrossGroupPracticalInfoSuggestion(
-  groupId: string,
-  placeId: string,
-  field: CrossGroupPracticalInfoField,
-  fingerprint: string,
-): Promise<void> {
-  await rpcClient.callVoid("apply_cross_group_practical_info_suggestion_v1", {
-    _group_id: groupId,
-    _place_id: placeId,
-    _field: field,
-    _fingerprint: fingerprint,
-  });
 }
 
 export function getLocalGroupPlacePracticalInfo(
@@ -250,16 +271,48 @@ export function updateLocalGroupPlacePracticalInfo(
   input: UpdateGroupPlacePracticalInfoInput,
   actor: { id: string; name: string },
   kind: "local" | "session",
+  fields: PracticalInfoWriteField[] = ["website", "opening_hours", "source"],
 ): GroupPlacePracticalInfo {
   const normalized = normalizeGroupPlacePracticalInfoUpdate(input);
+  const current = getLocalGroupPlacePracticalInfo(groupId, placeId, kind);
+  const now = new Date().toISOString();
+  const writeWebsite = fields.includes("website");
+  const writeHours = fields.includes("opening_hours");
+  const websiteOverride = writeWebsite ? normalized.websiteOverride : current.websiteOverride;
+  const openingHoursOverride = writeHours
+    ? normalized.openingHoursOverride
+    : current.openingHoursOverride;
+  const hasOverride = Boolean(websiteOverride || openingHoursOverride);
   const next: GroupPlacePracticalInfo = {
-    websiteOverride: normalized.websiteOverride,
-    openingHoursOverride: normalized.openingHoursOverride,
-    sourceUrl: normalized.sourceUrl,
-    sourceNote: normalized.sourceNote,
+    websiteOverride,
+    openingHoursOverride,
+    sourceUrl: !hasOverride
+      ? null
+      : fields.includes("source")
+        ? normalized.sourceUrl
+        : current.sourceUrl,
+    sourceNote: !hasOverride
+      ? null
+      : fields.includes("source")
+        ? normalized.sourceNote
+        : current.sourceNote,
     updatedBy: actor.id,
     updatedByName: actor.name,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
+    websiteUpdatedAt:
+      writeWebsite && websiteOverride !== current.websiteOverride
+        ? websiteOverride
+          ? now
+          : null
+        : current.websiteUpdatedAt,
+    openingHoursUpdatedAt:
+      writeHours &&
+      JSON.stringify(openingHoursOverride) !== JSON.stringify(current.openingHoursOverride)
+        ? openingHoursOverride
+          ? now
+          : null
+        : current.openingHoursUpdatedAt,
+    sharedFacts: emptySharedFacts(),
   };
   storage(kind)?.setItem(localKey(groupId, placeId), JSON.stringify(next));
 

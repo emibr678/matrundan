@@ -18,117 +18,105 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
   ).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
-async function openItem(page: Page, name: string) {
+function detailPanel(page: Page) {
+  return page.getByRole("region", { name: "Ställe att kontrollera" });
+}
+
+async function openPlace(page: Page, name: string) {
   await closeMobileDetail(page);
   await page
-    .locator("section:not([aria-label='Underhållsdetalj']) button", { hasText: name })
+    .getByRole("region", { name: "Att göra" })
+    .getByRole("button", { name: new RegExp(name) })
     .first()
     .click();
-  await expect(page.getByRole("region", { name: "Underhållsdetalj" })).toBeVisible();
+  await expect(detailPanel(page).getByRole("heading", { name })).toBeVisible();
 }
 
 async function closeMobileDetail(page: Page) {
-  const detail = page.getByRole("region", { name: "Underhållsdetalj" });
-  const back = page.getByRole("button", { name: "Tillbaka till listan" });
+  const back = page.getByRole("button", { name: "Till listan" });
   if (await back.isVisible()) await back.click();
   await expect(back).toBeHidden();
-  await expect(detail).toBeHidden();
 }
 
-test("Arbetsstatusknapparna trunkeras inte och detaljen är nåbar utan horisontell overflow", async ({
+test("arbetslistan visar ett ställe per rad och detaljen är nåbar utan horisontell overflow", async ({
   page,
 }) => {
   await page.goto("/platsunderhall?demo=1");
 
-  const inboxQueue = page.getByRole("button", { name: /^Att hantera(?: \d+)?$/ });
-  const osmQueue = page.getByRole("button", { name: /^OSM-arbete(?: \d+)?$/ });
-  const closedQueue = page.getByRole("button", { name: /^Avslutade(?: \d+)?$/ });
-  const allFilter = page.getByRole("button", { name: "Alla", exact: true });
-  const reportsFilter = page.getByRole("button", { name: "Användarrapporter", exact: true });
-  const manualFilter = page.getByRole("button", { name: "Manuellt tillagda", exact: true });
-  const detail = page.getByRole("region", { name: "Underhållsdetalj" });
+  const todoTab = page.getByRole("tab", { name: /^Att göra/ });
+  const historyTab = page.getByRole("tab", { name: "Historik" });
+  const detail = detailPanel(page);
 
   await expect(page.getByRole("heading", { name: "Platsunderhåll" })).toBeVisible();
   await expect(page.getByText("Fiktiv demodata för utveckling")).toBeVisible();
-  await expect(page.getByText(/Granska platser där kartdatan behöver kontrolleras/)).toBeVisible();
-  await expect(inboxQueue).toBeVisible();
-  await expect(osmQueue).toBeVisible();
-  await expect(closedQueue).toBeVisible();
-  await expect(allFilter).toBeVisible();
-  await expect(reportsFilter).toBeVisible();
-  await expect(manualFilter).toBeVisible();
+  await expect(
+    page.getByText(/Här visas aldrig grupper, medlemmar eller privata kommentarer/),
+  ).toBeVisible();
+  await expect(todoTab).toHaveAttribute("aria-selected", "true");
+  await expect(historyTab).toBeVisible();
 
-  for (const label of ["Att hantera", "OSM-arbete", "Avslutade"]) {
-    const overflow = await page
-      .locator("[aria-label='Arbetsstatus'] button", { hasText: label })
-      .first()
-      .evaluate((element) => {
-        const labelSpan = element.querySelector("span span");
-        if (!labelSpan) return 0;
-        return labelSpan.scrollWidth - labelSpan.clientWidth;
-      });
-    expect(overflow, `${label} får inte trunkeras`).toBeLessThanOrEqual(0);
-  }
+  const todo = page.getByRole("region", { name: "Att göra" });
+  await expect(todo.getByRole("button", { name: /Kajkanten/ })).toHaveCount(1);
+  await expect(todo.getByText("2 rapporter: webbplatsen stämmer inte.")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Platsunderhåll – lista");
 
-  await openItem(page, "Kajkanten");
-  await expect(detail.getByText("Fel webbplats", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Markera för OSM-arbete" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Markera som löst" })).toBeVisible();
-  await expectNoHorizontalOverflow(page, "Platsunderhåll – att hantera");
-  await closeMobileDetail(page);
-
-  await manualFilter.click();
-  await openItem(page, "Bistro Malma Kvarn");
-  await expect(detail.getByText("Behöver kartkontroll", { exact: true })).toBeVisible();
-  const dismissManual = page.getByRole("button", { name: "Avfärda ärendet" });
-  await dismissManual.scrollIntoViewIfNeeded();
-  await expect(dismissManual).toBeVisible();
+  await openPlace(page, "Kajkanten");
+  // Rapportörens fritext stannar i gruppen och visas aldrig här.
+  await expect(detail.getByText("Länken går till en gammal sida.", { exact: false })).toHaveCount(
+    0,
+  );
+  await expect(detail.getByRole("link", { name: "Öppna i OpenStreetMap" })).toBeVisible();
+  // Den aktuella offentliga webbadressen går att se och öppna direkt i ärendet.
+  await expect(detail.getByText("Webbplats nu")).toBeVisible();
+  await expect(detail.getByRole("link", { name: "https://example.com/gammal" })).toHaveAttribute(
+    "href",
+    "https://example.com/gammal",
+  );
+  // Avvikande dagar visas först; de båda hela veckorna ligger bakom en knapp.
+  await expect(detail.getByText("Skiljer sig", { exact: true })).toBeVisible();
+  const fullWeek = detail.getByText("Visa hela veckan");
+  await expect(fullWeek).toBeVisible();
+  await expect(detail.getByText("OpenStreetMap", { exact: true })).toBeHidden();
+  await fullWeek.click();
+  await expect(detail.getByText("OpenStreetMap", { exact: true })).toBeVisible();
+  const decide = detail.getByRole("button", { name: "Matrundans uppgift stämmer" });
+  await decide.scrollIntoViewIfNeeded();
+  await expect(decide).toBeVisible();
   const mobileNav = page.getByRole("navigation", { name: "Huvudmeny" }).last();
-  const dismissBox = await dismissManual.boundingBox();
+  const decideBox = await decide.boundingBox();
   const navBox = await mobileNav.boundingBox();
-  expect(dismissBox, "Avfärda ärendet ska ha en mätbar position").not.toBeNull();
+  expect(decideBox, "Beslutsknappen ska ha en mätbar position").not.toBeNull();
   expect(navBox, "Mobilnavigationen ska ha en mätbar position").not.toBeNull();
-  expect(
-    dismissBox!.y + dismissBox!.height,
-    "Avfärda ärendet får inte hamna under mobilnavigationen",
-  ).toBeLessThanOrEqual(navBox!.y);
-  await page.getByRole("button", { name: "Sök efter kartträff" }).click();
-  await expect(page.getByText("Möjliga kartträffar")).toBeVisible();
-  await expect(page.getByText("Bistro Malma Kvarn & Krog")).toBeVisible();
-  await page.getByRole("button", { name: "Koppla till stället" }).click();
+  const covered = await page.evaluate(
+    ([x, y]) => document.elementFromPoint(x, y)?.closest("nav[aria-label='Huvudmeny']") != null,
+    [decideBox!.x + decideBox!.width / 2, decideBox!.y + decideBox!.height / 2],
+  );
+  expect(covered, "Detaljarket ska ligga över mobilnavigationen").toBe(false);
+  await expectNoHorizontalOverflow(page, "Platsunderhåll – detalj");
+  await decide.click();
+  await expect(page.getByText("Matrundans uppgift gäller nu för stället.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Matrundans uppgift stämmer" })).toHaveCount(0);
+
+  await openPlace(page, "Bistro Malma Kvarn");
+  await detail.getByRole("button", { name: "Sök kartträff att koppla" }).click();
+  await expect(detail.getByText("Bistro Malma Kvarn & Krog")).toBeVisible();
+  await detail.getByRole("button", { name: "Koppla", exact: true }).click();
   const linkDialog = page.getByRole("alertdialog");
   await expect(linkDialog).toContainText("Koppla kartträffen?");
   await expect(linkDialog).toContainText("Besök och gruppdata påverkas inte");
   await linkDialog.getByRole("button", { name: "Avbryt" }).click();
   await expect(linkDialog).toBeHidden();
   await expectNoHorizontalOverflow(page, "Platsunderhåll – kartträff");
+
+  await openPlace(page, "Skärgårdsköket");
+  await detail.getByRole("button", { name: "Avstå" }).click();
+  await expect(detail.getByText("Varför avstår du?")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Platsunderhåll – avstå");
   await closeMobileDetail(page);
 
-  await osmQueue.click();
-  await openItem(page, "Sjöstugan");
-  await expect(page.getByText(/När det finns som en tydlig kartträff/)).toBeVisible();
-  await expect(page.getByRole("link", { name: "Öppna OpenStreetMap" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Kopiera platsinfo" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sök efter kartträff igen" })).toBeVisible();
-  await expectNoHorizontalOverflow(page, "Platsunderhåll – manuellt OSM-arbete");
-  await closeMobileDetail(page);
-
-  await reportsFilter.click();
-  await openItem(page, "Bryggans Bageri");
-  await expect(page.getByRole("link", { name: "Öppna OSM-not" })).toBeVisible();
-  await expect(page.getByText(/Rätta uppgiften i OpenStreetMap eller Every Door/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Markera som löst" })).toBeVisible();
-  await expectNoHorizontalOverflow(page, "Platsunderhåll – rapport i OSM-arbete");
-  await closeMobileDetail(page);
-
-  await closedQueue.click();
-  await openItem(page, "Hamnboden");
-  await expect(detail.getByText("Avfärdat", { exact: true }).last()).toBeVisible();
-  await closeMobileDetail(page);
-
-  await manualFilter.click();
-  await openItem(page, "Hamnkrogen");
-  await expect(detail.getByText("Löst", { exact: true }).last()).toBeVisible();
-  await expect(page.getByText("En kartkälla är kopplad och ärendet är avslutat.")).toBeVisible();
-  await expectNoHorizontalOverflow(page, "Platsunderhåll – avslutade");
+  await historyTab.click();
+  await expect(historyTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Hamnkrogen")).toBeVisible();
+  await expect(page.getByText(/^Avstått /).first()).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Platsunderhåll – historik");
 });

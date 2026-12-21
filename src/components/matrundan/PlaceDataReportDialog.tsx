@@ -116,7 +116,7 @@ export function PlaceDataReportDialog({
       window.dispatchEvent(new Event("matrundan:place-data-reports-changed"));
       toast.success(
         result.created
-          ? "Rapporten har skickats till gruppens ägare och administratörer."
+          ? "Tack! Rapporten har skickats till Matrundans platsunderhåll."
           : "Du har redan en öppen rapport av den här typen för stället.",
       );
       setOpen(false);
@@ -162,8 +162,9 @@ export function PlaceDataReportDialog({
             {compact ? "Komplettera platsinformation" : "Rapportera felaktig uppgift"}
           </DialogTitle>
           <DialogDescription id="place-data-report-description">
-            Du skickar en privat rapport till gruppens ägare och administratörer. Inget publiceras
-            automatiskt. Gruppens namn, medlemmar och privata kommentarer skickas inte vidare.
+            Matrundans platsunderhåll får veta vilket ställe och vilken uppgift det gäller, utan
+            gruppens namn eller ditt namn. Din beskrivning stannar i gruppen. Inget publiceras
+            automatiskt.
           </DialogDescription>
         </DialogHeader>
 

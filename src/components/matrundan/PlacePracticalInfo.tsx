@@ -1,32 +1,21 @@
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
-import { ChevronDown, Clock3, Globe2, Loader2, MapPin, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronDown, Clock3, Globe2, Loader2, MapPin, Pencil, Plus } from "lucide-react";
 
-import { CrossGroupPracticalInfoSuggestions } from "./CrossGroupPracticalInfoSuggestions";
 import { PlaceExternalLink } from "./PlaceExternalLink";
 import { PlaceLocationRefresh } from "./PlaceLocationRefresh";
 import { PlacePracticalInfoDialog } from "./PlacePracticalInfoDialog";
 import { PlacePracticalInfoProvider, usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
   openingHoursDaySummary,
   openingHoursForDate,
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
-import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
+import {
+  groupOpeningHoursLookStale,
+  practicalSourceLabel,
+} from "@/lib/matrundan/practical-info-resolution";
 import { googleMapsUrl } from "@/lib/matrundan/store";
 import { useSession } from "@/lib/matrundan/session";
 import { cn } from "@/lib/utils";
@@ -66,35 +55,11 @@ export function OpeningHoursScheduleList({
   );
 }
 
-function AddWebsiteDialog({ compact = false }: { compact?: boolean }) {
-  const { place, saveWebsite } = usePlacePracticalInfo();
-  const [open, setOpen] = React.useState(false);
-  const [website, setWebsite] = React.useState("");
-  const [sourceNote, setSourceNote] = React.useState("");
-  const [saving, setSaving] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!open) return;
-    setWebsite("");
-    setSourceNote("");
-  }, [open]);
-
-  async function submit() {
-    if (saving) return;
-    setSaving(true);
-    try {
-      await saveWebsite(website, sourceNote);
-      setOpen(false);
-    } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Webbplatsen kunde inte sparas.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
+function AddWebsiteButton({ compact = false }: { compact?: boolean }) {
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <PlacePracticalInfoDialog
+      focus="website"
+      trigger={
         <Button
           type="button"
           variant="ghost"
@@ -108,55 +73,14 @@ function AddWebsiteDialog({ compact = false }: { compact?: boolean }) {
           <Plus className="h-4 w-4 shrink-0" />
           <span className="truncate">Webbplats</span>
         </Button>
-      </DialogTrigger>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Lägg till webbplats</DialogTitle>
-          <DialogDescription>
-            Webbplatsen visas direkt för gruppen. Länken sparas också i en privat rapport till
-            granskning, men publiceras aldrig externt automatiskt.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor={`place-website-${place.id}`}>Webbplats</Label>
-            <Input
-              id={`place-website-${place.id}`}
-              inputMode="url"
-              autoFocus
-              value={website}
-              onChange={(event) => setWebsite(event.target.value)}
-              placeholder="https://…"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`place-website-note-${place.id}`}>Kommentar till rapporten</Label>
-            <Textarea
-              id={`place-website-note-${place.id}`}
-              rows={3}
-              maxLength={1000}
-              value={sourceNote}
-              onChange={(event) => setSourceNote(event.target.value)}
-              placeholder="Valfritt, till exempel var du hittade länken."
-            />
-          </div>
-        </div>
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-          <Button type="button" variant="ghost" disabled={saving} onClick={() => setOpen(false)}>
-            Avbryt
-          </Button>
-          <Button type="button" disabled={saving || !website.trim()} onClick={() => void submit()}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Lägg till för gruppen
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      }
+    />
   );
 }
 
 export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
-  const { place, websiteUrl, canEdit, websitePending } = usePlacePracticalInfo();
+  const { place, websiteUrl, canEdit, websitePending, practicalInfoError, loadPracticalInfo } =
+    usePlacePracticalInfo();
 
   if (websitePending) {
     return (
@@ -168,20 +92,61 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
   }
 
   if (websiteUrl) {
-    return (
+    // I den kompakta raden med penna ryms inte en extra extern-symbol: den
+    // hamnade i pennans tryckyta. Länken klipper i stället för att flöda över.
+    const withEdit = canEdit;
+    const link = (
       <PlaceExternalLink
         href={websiteUrl}
         target="_blank"
         rel="noreferrer"
         icon={Globe2}
         tail="Webbplats"
-        className={compact ? "w-full px-3" : undefined}
+        hideExternalIcon={compact && withEdit}
+        className={cn(
+          "min-w-0 flex-1 overflow-hidden",
+          compact ? (withEdit ? "gap-1 pl-2 pr-0" : "px-3") : null,
+        )}
         aria-label={`Öppna webbplatsen för ${place.name}`}
       />
     );
+    if (!canEdit) return <div className="flex min-w-0 items-center">{link}</div>;
+    // Webbplatsen har en egen ingång; formuläret öppnas med fokus på den.
+    return (
+      <div className="flex min-w-0 items-center">
+        {link}
+        <PlacePracticalInfoDialog
+          focus="website"
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-none text-muted-foreground"
+              aria-label="Ändra webbplats"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          }
+        />
+      </div>
+    );
   }
 
-  if (canEdit) return <AddWebsiteDialog compact={compact} />;
+  if (canEdit) return <AddWebsiteButton compact={compact} />;
+
+  if (practicalInfoError) {
+    return (
+      <button
+        type="button"
+        onClick={() => void loadPracticalInfo()}
+        className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-muted-foreground"
+      >
+        <Globe2 className="h-4 w-4 shrink-0" />
+        <span className="min-w-0">Kunde inte läsa uppgifter. Försök igen</span>
+      </button>
+    );
+  }
 
   return (
     <div className="flex min-h-11 items-center gap-2 px-3 text-sm text-muted-foreground">
@@ -191,27 +156,47 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Diskret källa och datum per fält. Visar aldrig grupp eller medlem. */
+function PracticalInfoProvenance() {
+  const { resolved } = usePlacePracticalInfo();
+  const rows = [
+    { label: "Webbplats", text: practicalSourceLabel(resolved.website) },
+    { label: "Öppettider", text: practicalSourceLabel(resolved.openingHours) },
+  ].filter((row): row is { label: string; text: string } => Boolean(row.text));
+  if (rows.length === 0) return null;
+  return (
+    <dl className="space-y-0.5 text-[11px] leading-relaxed text-muted-foreground">
+      {rows.map((row) => (
+        <div key={row.label} className="flex min-w-0 flex-wrap gap-x-1">
+          <dt>{row.label}:</dt>
+          <dd className="min-w-0 [overflow-wrap:anywhere]">{row.text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }) {
   const {
-    place,
-    groupId,
-    practicalInfo,
     details,
+    resolved,
     openingHours,
     todaySummary,
     hasExternalSource,
     canEdit,
     loading,
-    refreshing,
     error,
     practicalInfoError,
     loadPracticalInfo,
-    loadExternalDetails,
-    setPracticalInfo,
   } = usePlacePracticalInfo();
-  const summary = loading ? "Hämtar…" : (todaySummary ?? "Saknas");
   const contentError =
     practicalInfoError ?? (hasExternalSource && error && !details ? error : null);
+  // "Saknas" sägs bara när vi vet det; ett fel är inte detsamma som att
+  // tiderna saknas.
+  const summary = loading
+    ? "Hämtar…"
+    : (todaySummary ?? (contentError ? "Kunde inte kontrollera" : "Saknas"));
+  const keptAfterRemoval = Boolean(openingHours && resolved.openingHours.missingFromSource);
   const canExpand = Boolean(openingHours || canEdit || contentError);
 
   const summaryContent = (
@@ -219,7 +204,7 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
       <Clock3 className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[11px] font-medium text-muted-foreground">
-          Öppettider
+          {keptAfterRemoval ? "Öppettider · ej bekräftade" : "Öppettider"}
         </span>
         <span className="block truncate font-medium">{summary}</span>
       </span>
@@ -252,31 +237,13 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
           "flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm marker:content-none transition-colors hover:bg-background/35",
           compact ? "rounded-none" : "rounded-xl",
         )}
-        aria-label={`Öppettider: ${summary}`}
+        aria-label={`Öppettider: ${summary}${keptAfterRemoval ? ", inte längre bekräftade i källan" : ""}`}
       >
         {summaryContent}
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
 
       <div className="space-y-3 border-t border-border/60 px-3 pb-3 pt-3">
-        {canEdit ? (
-          <div className="flex min-h-9 items-center justify-end">
-            <PlacePracticalInfoDialog
-              place={place}
-              groupId={groupId}
-              practicalInfo={practicalInfo}
-              externalWebsite={
-                details?.website ?? normalizeWebsiteUrl(place.canonicalWebsite) ?? null
-              }
-              externalOpeningHours={details?.openingHours ?? null}
-              canRefreshExternal={hasExternalSource}
-              refreshingExternal={refreshing || loading}
-              onRefreshExternal={() => loadExternalDetails(true)}
-              onSaved={setPracticalInfo}
-            />
-          </div>
-        ) : null}
-
         {openingHours ? (
           <div className="rounded-xl bg-background/45 px-3 py-3">
             <OpeningHoursScheduleList
@@ -286,17 +253,51 @@ export function PlaceOpeningHoursInfo({ compact = false }: { compact?: boolean }
           </div>
         ) : null}
 
-        <CrossGroupPracticalInfoSuggestions
-          groupId={groupId}
-          placeId={place.id}
-          enabled={canEdit}
-          onApplied={loadPracticalInfo}
-        />
+        <PracticalInfoProvenance />
+
+        {groupOpeningHoursLookStale(resolved.openingHours) ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Gruppens öppettider ändrades för över ett halvår sedan. Stämmer de fortfarande?
+          </p>
+        ) : null}
+
+        {canEdit ? (
+          <PlacePracticalInfoDialog
+            focus="opening_hours"
+            trigger={
+              <Button type="button" variant="outline" size="sm" className="min-h-11 w-full">
+                {openingHours ? (
+                  <>
+                    <Pencil className="h-3.5 w-3.5" /> Ändra öppettider
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" /> Lägg till öppettider
+                  </>
+                )}
+              </Button>
+            }
+          />
+        ) : null}
 
         {contentError ? (
-          <p role="status" className="text-xs leading-relaxed text-muted-foreground">
-            {contentError}
-          </p>
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-x-3 text-xs leading-relaxed text-muted-foreground"
+          >
+            <span className="min-w-0">{contentError}</span>
+            {practicalInfoError ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() => void loadPracticalInfo()}
+              >
+                Försök igen
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </details>

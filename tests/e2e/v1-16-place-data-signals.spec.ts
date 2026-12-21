@@ -57,7 +57,7 @@ test("begränsad platsinformation visas först i öppnad träff och egen rapport
   ).toHaveCount(0);
   await expect(
     resultDialog.getByText(
-      "Rapportera till gruppens ägare och administratörer eller dölj träffen för gruppen.",
+      "Rapportera till Matrundans platsunderhåll eller dölj träffen för gruppen.",
       {
         exact: true,
       },
