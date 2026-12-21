@@ -864,14 +864,23 @@ och avvisas om ärendet, källans värde eller den gemensamma uppgiften har
 Ärendens fingeravtryck bortser från tidsstämplar och källänk, så att samma
 sakuppgift med nya tider varken återskapar ett avfärdat ärende eller ändrar ett
 öppet. En källkonflikt avslutas automatiskt när källan börjar visa det
-föreslagna värdet.
+föreslagna värdet. Saknas en aktiv gemensam uppgift och källan byter värde,
+jämförs ett öppet källkonfliktärende med källans nya värde. Ärendet får då en
+ny version och kan avgöras efter omladdning.
 
 När källan kontrolleras om ersätter ett svar som hämtades före det sparade
-aldrig nyare data, och ett schema ersätter det sparade bara om det har ett
-strikt nyare kontrolldatum eller minst samma tolkningskvalitet (kända dagar och
-fullständig tolkning). Ett svar måste gälla exakt det begärda provider-id:t och
-innehålla källans taggar för att ett fält ska kunna markeras som borttaget;
-annars behandlas det som tillfälligt otillgängligt. En ny bekräftad
+aldrig nyare data. Ett helt tolkat schema ersätter det sparade om det inte har
+ett uttryckligen äldre kontrolldatum, även om det anger färre dagar: det är
+källans aktuella uppgift. Ett delvis tolkat schema ersätter bara ett schema som
+är minst lika fullständigt (kända dagar och fullständig tolkning), oavsett
+kontrolldatum. Behålls det sparade schemat behåller det också sitt
+bekräftelse- och kontrolldatum, så att gamla tider aldrig märks som
+nybekräftade. Ett svar måste gälla det begärda stället och innehålla källans
+taggar för att ett fält ska kunna markeras som borttaget; annars behandlas det
+som tillfälligt otillgängligt. Geoapifys `place_id` kodar koordinater följt av
+OSM-typ och OSM-id, och koordinatdelen kan skilja sig i sista decimalerna
+mellan två svar för samma objekt. Identiteten jämförs därför på OSM-objektet;
+ett id som inte går att avkoda kräver exakt likhet. En ny bekräftad
 källwebbplats ersätter källans tidigare värde, men gruppens egna och bekräftade
 gemensamma uppgifter har fortsatt företräde. Går en sammanslagning inte att
 spara visas det senast sparade läget, aldrig ett obearbetat leverantörssvar.

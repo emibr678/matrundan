@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   ExternalLink,
   Globe2,
@@ -207,6 +208,56 @@ function ScheduleDeviations({
   );
 }
 
+/** Hela veckan ligger bakom en knapp när avvikande dagar redan visas. */
+function hasScheduleDeviations(
+  field: MaintenanceIssue["field"],
+  left: PlaceMaintenanceFactValue | undefined,
+  right: PlaceMaintenanceFactValue | undefined,
+) {
+  if (field !== "opening_hours") return false;
+  const a = asSchedule(left?.openingHours);
+  const b = asSchedule(right?.openingHours);
+  return Boolean(a && b && groupedOpeningHoursDeviations(a, b).length > 0);
+}
+
+function FullWeek({ collapsed, children }: { collapsed: boolean; children: React.ReactNode }) {
+  if (!collapsed) return <>{children}</>;
+  return (
+    <details className="group rounded-xl border border-border/70 bg-background/50">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+        Visa hela veckan
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * Den offentliga webbadress som gäller nu: gemensam uppgift eller kartdata.
+ * Gruppers egna länkar och rapporttext ingår aldrig i ärendet.
+ */
+function currentPublicWebsite(item: PlaceMaintenanceWorkItem) {
+  const facts = item.currentFacts?.website;
+  const shared = typeof facts?.shared?.value === "string" ? facts.shared.value : null;
+  if (shared) return { url: shared, label: "Gemensam uppgift i Matrundan" };
+  const source = typeof facts?.source?.value === "string" ? facts.source.value : null;
+  if (source) return { url: source, label: "Från kartdata" };
+  return item.website ? { url: item.website, label: "I Matrundan" } : null;
+}
+
+function CurrentWebsite({ item }: { item: PlaceMaintenanceWorkItem }) {
+  const current = currentPublicWebsite(item);
+  return (
+    <FactColumn
+      title="Webbplats nu"
+      meta={current?.label ?? null}
+      field="website"
+      value={current ? { website: current.url } : null}
+    />
+  );
+}
+
 function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
   const details = issue.items[0].details;
   const entered = (value?: PlaceMaintenanceFactValue) =>
@@ -237,20 +288,24 @@ function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
             leftLabel="Matrundan"
             rightLabel="OpenStreetMap"
           />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <FactColumn
-              title="Matrundan"
-              meta={entered(details?.matrundan)}
-              field={issue.field}
-              value={details?.matrundan}
-            />
-            <FactColumn
-              title="OpenStreetMap"
-              meta={verified(details?.source)}
-              field={issue.field}
-              value={details?.source}
-            />
-          </div>
+          <FullWeek
+            collapsed={hasScheduleDeviations(issue.field, details?.matrundan, details?.source)}
+          >
+            <div className="grid gap-2 sm:grid-cols-2">
+              <FactColumn
+                title="Matrundan"
+                meta={entered(details?.matrundan)}
+                field={issue.field}
+                value={details?.matrundan}
+              />
+              <FactColumn
+                title="OpenStreetMap"
+                meta={verified(details?.source)}
+                field={issue.field}
+                value={details?.source}
+              />
+            </div>
+          </FullWeek>
           {sourceLink(details?.matrundan)}
         </div>
       );
@@ -264,20 +319,24 @@ function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
             leftLabel="Nu"
             rightLabel="Ny"
           />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <FactColumn
-              title="Gäller nu"
-              meta={entered(details?.current)}
-              field={issue.field}
-              value={details?.current}
-            />
-            <FactColumn
-              title="Ny uppgift"
-              meta={entered(details?.proposed)}
-              field={issue.field}
-              value={details?.proposed}
-            />
-          </div>
+          <FullWeek
+            collapsed={hasScheduleDeviations(issue.field, details?.current, details?.proposed)}
+          >
+            <div className="grid gap-2 sm:grid-cols-2">
+              <FactColumn
+                title="Gäller nu"
+                meta={entered(details?.current)}
+                field={issue.field}
+                value={details?.current}
+              />
+              <FactColumn
+                title="Ny uppgift"
+                meta={entered(details?.proposed)}
+                field={issue.field}
+                value={details?.proposed}
+              />
+            </div>
+          </FullWeek>
           {sourceLink(details?.proposed)}
         </div>
       );
@@ -290,6 +349,8 @@ function IssueComparison({ issue }: { issue: MaintenanceIssue }) {
           value={details?.source}
         />
       );
+    case "wrong_website":
+      return <CurrentWebsite item={issue.items[0]} />;
     default:
       break;
   }

@@ -84,6 +84,7 @@ export interface ReverificationDeps {
         websiteAbsent: boolean;
         openingHoursAbsent: boolean;
         openingHoursCheckDate: string | null;
+        providerIdVariant?: boolean;
         cuisines: string[];
       }
   >;
@@ -99,6 +100,16 @@ export interface BatchSummary {
   claimed: number;
   done: boolean;
   outcomes: Record<string, number>;
+  /** Felkategorier för misslyckade kontroller, utan platsdata. */
+  failures: Record<string, number>;
+  /** Svar för samma OSM-objekt där leverantörens id hade annan koordinatdel. */
+  idVariants: number;
+}
+
+/** Felkategori från leverantörsfelet (utan att läsa platsdata eller meddelande). */
+export function failureCode(error: unknown): string {
+  const code = error && typeof error === "object" ? (error as { code?: unknown }).code : null;
+  return typeof code === "string" && /^[a-z_]{1,40}$/.test(code) ? code : "other";
 }
 
 /** En omgång: reservera, hämta och slutför högst tio ställen. */
@@ -113,6 +124,8 @@ export async function runPlaceReverificationBatch(
     }),
   );
   const outcomes: Record<string, number> = {};
+  const failures: Record<string, number> = {};
+  let idVariants = 0;
   for (const item of claimed) {
     let args: Record<string, unknown>;
     try {
@@ -131,9 +144,12 @@ export async function runPlaceReverificationBatch(
               _cuisines: result.cuisines,
               _fetched_at: result.details.fetchedAt,
             };
-    } catch {
+      if (result.status === "ok" && result.providerIdVariant) idVariants += 1;
+    } catch (error) {
       // Tillfälligt fel, kvotgräns eller oväntat svar: inga fält ändras.
       args = { _outcome: "failed" };
+      const code = failureCode(error);
+      failures[code] = (failures[code] ?? 0) + 1;
     }
     const completed = (await call(deps.rpc, "complete_place_reverification_v1", {
       _run_id: runId,
@@ -148,6 +164,8 @@ export async function runPlaceReverificationBatch(
     claimed: claimed.length,
     done: claimed.length < PLACE_REVERIFICATION_BATCH_SIZE,
     outcomes,
+    failures,
+    idVariants,
   };
 }
 

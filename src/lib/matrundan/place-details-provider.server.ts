@@ -56,16 +56,71 @@ export interface ProviderPlaceDetails {
   openingHoursAbsent: boolean;
   openingHoursCheckDate: string | null;
   cuisines: string[];
+  /** Svaret gällde samma OSM-objekt men med annan koordinatdel i id:t. */
+  providerIdVariant?: boolean;
 }
 
 export type ProviderPlaceDetailsResult =
   ({ status: "ok" } & ProviderPlaceDetails) | { status: "not_found" };
 
+/** Felkategori för loggning och sammanställning. Innehåller inga platsdata. */
+export type ProviderFailureCode =
+  | "identity_mismatch"
+  | "unexpected_response"
+  | "incomplete_response"
+  | "rate_limited"
+  | "provider_error"
+  | "http_error"
+  | "timeout"
+  | "network";
+
 export class ProviderTemporarilyUnavailableError extends Error {
-  constructor(message = "Kartdata kan inte hämtas just nu. Försök igen om en stund.") {
+  readonly code: ProviderFailureCode;
+  constructor(
+    message = "Kartdata kan inte hämtas just nu. Försök igen om en stund.",
+    code: ProviderFailureCode = "provider_error",
+  ) {
     super(message);
     this.name = "ProviderTemporarilyUnavailableError";
+    this.code = code;
   }
+}
+
+const GEOAPIFY_OSM_TYPES: Record<number, string> = {
+  1: "node",
+  2: "way",
+  3: "node",
+  4: "relation",
+};
+
+/**
+ * Geoapifys place_id kodar koordinater följt av OSM-typ och OSM-id. Koordinatdelen
+ * kan skilja sig i sista decimalerna mellan två svar för samma objekt, så
+ * identiteten jämförs på OSM-objektet. Returnerar null för id som inte följer
+ * det kända formatet; då krävs exakt likhet.
+ */
+export function geoapifyOsmIdentity(providerPlaceId: string): string | null {
+  const hex = providerPlaceId.trim();
+  if (!/^[0-9a-f]+$/i.test(hex) || hex.length < 62 || hex.length % 2 !== 0) return null;
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  if (bytes[0] !== 0x51 || bytes[9] !== 0x59) return null;
+  if (bytes[18] !== 0xf0 || bytes[19] !== 0x01 || bytes[21] !== 0xf9 || bytes[22] !== 0x01) {
+    return null;
+  }
+  const type = GEOAPIFY_OSM_TYPES[bytes[20]];
+  if (!type) return null;
+  let id = 0n;
+  for (let i = 30; i >= 23; i -= 1) id = (id << 8n) | BigInt(bytes[i]);
+  return id > 0n ? `${type}:${id}` : null;
+}
+
+/** Samma ställe: exakt samma id, eller samma OSM-objekt när båda id:n går att läsa. */
+export function isSameProviderPlace(received: string, expected: string): boolean {
+  if (received.trim() === expected.trim()) return true;
+  const a = geoapifyOsmIdentity(received);
+  const b = geoapifyOsmIdentity(expected);
+  return a !== null && a === b;
 }
 
 function text(value: unknown): string {
@@ -161,9 +216,10 @@ function selectDetailsFeature(features: unknown[]): Properties | null {
 /**
  * Ren tolkning av ett Place Details-svar. Exporteras för tester.
  *
- * Svaret måste gälla exakt det begärda id:t. Ett svar för ett annat id (till
- * exempel ett omgenererat id hos leverantören) eller ett svar utan läsbara
- * egenskaper behandlas som tillfälligt otillgängligt och skriver ingenting.
+ * Svaret måste gälla det begärda stället: samma id, eller samma OSM-objekt när
+ * bara koordinatdelen i Geoapifys id skiljer sig. Ett svar för ett annat objekt
+ * eller ett svar utan läsbara egenskaper behandlas som tillfälligt otillgängligt
+ * och skriver ingenting.
  * Ett fält markeras som saknat i källan bara när svaret innehåller källans
  * fullständiga taggar; annars är det okänt.
  */
@@ -175,21 +231,28 @@ export function parseProviderPlaceDetailsPayload(
   const features =
     payload && typeof payload === "object" ? (payload as { features?: unknown }).features : null;
   if (!Array.isArray(features)) {
-    throw new ProviderTemporarilyUnavailableError("Karttjänsten returnerade ett oväntat svar.");
+    throw new ProviderTemporarilyUnavailableError(
+      "Karttjänsten returnerade ett oväntat svar.",
+      "unexpected_response",
+    );
   }
   if (features.length === 0) return { status: "not_found" };
   const properties = selectDetailsFeature(features);
   if (!properties) {
-    throw new ProviderTemporarilyUnavailableError("Karttjänsten returnerade ett oväntat svar.");
+    throw new ProviderTemporarilyUnavailableError(
+      "Karttjänsten returnerade ett oväntat svar.",
+      "unexpected_response",
+    );
   }
 
   if (
     expectedProviderPlaceId !== undefined &&
     (typeof properties.place_id !== "string" ||
-      properties.place_id.trim() !== expectedProviderPlaceId.trim())
+      !isSameProviderPlace(properties.place_id, expectedProviderPlaceId))
   ) {
     throw new ProviderTemporarilyUnavailableError(
       "Kartdatan gällde inte det här stället. Försök igen senare.",
+      "identity_mismatch",
     );
   }
   const rawValue = properties.datasource?.raw;
@@ -201,6 +264,7 @@ export function parseProviderPlaceDetailsPayload(
   if (!hasIdentity) {
     throw new ProviderTemporarilyUnavailableError(
       "Karttjänsten returnerade ett ofullständigt svar.",
+      "incomplete_response",
     );
   }
   const raw: Raw = hasRaw ? (rawValue as Raw) : {};
@@ -226,6 +290,10 @@ export function parseProviderPlaceDetailsPayload(
     cuisines: cuisinesFromGeoapify(
       properties as unknown as Parameters<typeof cuisinesFromGeoapify>[0],
     ),
+    providerIdVariant:
+      expectedProviderPlaceId !== undefined &&
+      typeof properties.place_id === "string" &&
+      properties.place_id.trim() !== expectedProviderPlaceId.trim(),
   };
 }
 
@@ -252,10 +320,13 @@ export async function fetchProviderPlaceDetails(
       signal: controller.signal,
     });
     if (response.status === 404) return { status: "not_found" };
-    if (response.status === 429 || response.status >= 500) {
-      throw new ProviderTemporarilyUnavailableError();
+    if (response.status === 429) {
+      throw new ProviderTemporarilyUnavailableError(undefined, "rate_limited");
     }
-    if (!response.ok) throw new ProviderTemporarilyUnavailableError("Kartdata kunde inte hämtas.");
+    if (response.status >= 500) throw new ProviderTemporarilyUnavailableError();
+    if (!response.ok) {
+      throw new ProviderTemporarilyUnavailableError("Kartdata kunde inte hämtas.", "http_error");
+    }
     return parseProviderPlaceDetailsPayload(
       await response.json(),
       new Date().toISOString(),
@@ -265,7 +336,18 @@ export async function fetchProviderPlaceDetails(
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ProviderTemporarilyUnavailableError(
         "Kartdatan tog för lång tid att hämta. Försök igen.",
+        "timeout",
       );
+    }
+    if (error instanceof ProviderTemporarilyUnavailableError) throw error;
+    if (error instanceof SyntaxError) {
+      throw new ProviderTemporarilyUnavailableError(
+        "Karttjänsten returnerade ett oväntat svar.",
+        "unexpected_response",
+      );
+    }
+    if (error instanceof TypeError) {
+      throw new ProviderTemporarilyUnavailableError(undefined, "network");
     }
     throw error instanceof Error ? error : new ProviderTemporarilyUnavailableError();
   } finally {

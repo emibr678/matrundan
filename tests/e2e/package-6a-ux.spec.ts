@@ -265,6 +265,11 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   await expect(checkSheet.getByText("Adress och kartposition", { exact: true })).toBeVisible();
   await expect(checkSheet.getByText("Webbplats", { exact: true })).toBeVisible();
   await expect(checkSheet.getByText("Öppettider", { exact: true })).toBeVisible();
+  // En bekräftelse per oförändrat fält, aldrig två olika formuleringar.
+  await expect(checkSheet.getByText("Samma uppgift hittad")).toHaveCount(0);
+  await expect(checkSheet.getByText(/samma som i kartdatan/i)).toHaveCount(
+    await checkSheet.getByText("Samma som i kartdatan", { exact: true }).count(),
+  );
   await expectNoHorizontalOverflow(page, "Kontrollera uppgifter i exempelgruppen");
 });
 

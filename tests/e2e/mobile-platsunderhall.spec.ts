@@ -66,6 +66,19 @@ test("arbetslistan visar ett ställe per rad och detaljen är nåbar utan horiso
     0,
   );
   await expect(detail.getByRole("link", { name: "Öppna i OpenStreetMap" })).toBeVisible();
+  // Den aktuella offentliga webbadressen går att se och öppna direkt i ärendet.
+  await expect(detail.getByText("Webbplats nu")).toBeVisible();
+  await expect(detail.getByRole("link", { name: "https://example.com/gammal" })).toHaveAttribute(
+    "href",
+    "https://example.com/gammal",
+  );
+  // Avvikande dagar visas först; de båda hela veckorna ligger bakom en knapp.
+  await expect(detail.getByText("Skiljer sig", { exact: true })).toBeVisible();
+  const fullWeek = detail.getByText("Visa hela veckan");
+  await expect(fullWeek).toBeVisible();
+  await expect(detail.getByText("OpenStreetMap", { exact: true })).toBeHidden();
+  await fullWeek.click();
+  await expect(detail.getByText("OpenStreetMap", { exact: true })).toBeVisible();
   const decide = detail.getByRole("button", { name: "Matrundans uppgift stämmer" });
   await decide.scrollIntoViewIfNeeded();
   await expect(decide).toBeVisible();

@@ -183,7 +183,23 @@ describe("återverifieringens omgångar", () => {
       _provider_place_id: "geo-1",
       _outcome: "failed",
     });
-    expect(result).toMatchObject({ claimed: 1, done: true, outcomes: { failed: 1 } });
+    expect(result).toMatchObject({
+      claimed: 1,
+      done: true,
+      outcomes: { failed: 1 },
+      failures: { other: 1 },
+    });
+  });
+
+  test("felkategorin räknas utan platsdata", async () => {
+    const { deps } = fakeDeps([{ placeId, providerPlaceId: "geo-1", reason: "due" }], async () => {
+      throw Object.assign(new Error("Kartdatan gällde inte det här stället."), {
+        code: "identity_mismatch",
+      });
+    });
+    const result = await handlePlaceReverificationRequest({ action: "batch", runId }, deps);
+    expect(result).toMatchObject({ failures: { identity_mismatch: 1 }, idVariants: 0 });
+    expect(JSON.stringify(result)).not.toContain("geo-1");
   });
 
   test("skickar fältvisa saknat-flaggor och kök vidare", async () => {

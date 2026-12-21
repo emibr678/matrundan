@@ -85,9 +85,14 @@ finish() {
   checked="$(jq -r '.summary.checked // 0' <<<"$result")"
   failed="$(jq -r '.summary.failed // 0' <<<"$result")"
   # "Förbättrade" räknar ställen, inte fält.
-  # En körning där inget ställe kunde kontrolleras är ett fel, inte ett lugnt utfall.
+  # En körning där inget ställe, eller de flesta, inte kunde kontrolleras är ett
+  # fel, inte ett lugnt utfall. Enstaka fel ger en varning.
   if (( failed > 0 && checked == 0 )); then
     echo "::error::Inget ställe kunde kontrolleras (${failed} misslyckades)." >&2
+    exit 1
+  fi
+  if (( failed * 2 > failed + checked )); then
+    echo "::error::De flesta ställen kunde inte kontrolleras (${failed} av $((failed + checked)))." >&2
     exit 1
   fi
   if (( failed > 0 )); then
@@ -100,6 +105,6 @@ trap finish EXIT
 max_batches=$(( (BUDGET + 9) / 10 + 1 ))
 for (( batch = 1; batch <= max_batches; batch++ )); do
   result="$(hook "$(jq -nc --arg id "$run_id" '{action:"batch",runId:$id}')")"
-  echo "Omgång ${batch}: $(jq -c '{claimed, outcomes}' <<<"$result")"
+  echo "Omgång ${batch}: $(jq -c '{claimed, outcomes, failures, idVariants}' <<<"$result")"
   [[ "$(jq -r '.done' <<<"$result")" == true ]] && break
 done

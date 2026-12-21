@@ -22,7 +22,7 @@ function FieldStatus({ kind }: { kind: "current" | "group" | "available" | "miss
   const content = {
     current: {
       icon: CheckCircle2,
-      label: "Samma uppgift hittad",
+      label: "Samma som i kartdatan",
       className: "text-muted-foreground",
     },
     group: {
@@ -51,10 +51,10 @@ function FieldStatus({ kind }: { kind: "current" | "group" | "available" | "miss
   );
 }
 
-function ComparisonValue({ label, value }: { label: string; value: React.ReactNode }) {
+function ComparisonValue({ label, value }: { label?: string; value: React.ReactNode }) {
   return (
     <div>
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+      {label ? <div className="text-[11px] font-medium text-muted-foreground">{label}</div> : null}
       <div className="mt-0.5 text-sm [overflow-wrap:anywhere]">{value}</div>
     </div>
   );
@@ -254,7 +254,7 @@ export function PlaceLocationRefresh() {
                     <ComparisonValue label="Hittad adress" value={externalLocationLabel} />
                   </>
                 ) : (
-                  <ComparisonValue label="Samma som i kartdatan" value={currentLocationLabel} />
+                  <ComparisonValue value={currentLocationLabel} />
                 )}
               </InfoSection>
 
@@ -301,7 +301,7 @@ export function PlaceLocationRefresh() {
                     <ComparisonValue label="Hittad webbplats" value={externalWebsiteLabel} />
                   </>
                 ) : (
-                  <ComparisonValue label="Samma som i kartdatan" value={currentWebsiteLabel} />
+                  <ComparisonValue value={currentWebsiteLabel} />
                 )}
               </InfoSection>
 
@@ -388,10 +388,7 @@ export function PlaceLocationRefresh() {
                     </details>
                   </>
                 ) : currentOpeningHoursLabel === externalOpeningHoursLabel ? (
-                  <ComparisonValue
-                    label="I dag, samma som i kartdatan"
-                    value={currentOpeningHoursLabel}
-                  />
+                  <ComparisonValue label="I dag" value={currentOpeningHoursLabel} />
                 ) : (
                   <>
                     <ComparisonValue

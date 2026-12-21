@@ -537,11 +537,14 @@ produktion `refs/heads/main`. Ingen delad hemlighet behövs; jobbet har
   väntar tills `/api/health` rapporterar PR:ens exakta commit innan något körs.
 - Nästa kontroll: 30 dagar efter ett lyckat svar, 90 dagar för OSM-kopplade
   ställen och 7 dagar när källan inte hittar stället. "Förbättrade" räknar
-  ställen. En körning där inget ställe gick att kontrollera får jobbet att
-  misslyckas; enstaka fel ger en varning.
-- Ett svar som gäller ett annat provider-id än det begärda (till exempel ett
-  omgenererat id) skriver ingenting och räknas som misslyckat; stället behöver
-  då kopplas om i Platsunderhåll.
+  ställen. En körning där inget ställe, eller de flesta, gick att kontrollera
+  får jobbet att misslyckas; enstaka fel ger en varning. Varje omgång loggar
+  felkategorier (`failures`, till exempel `identity_mismatch`, `rate_limited`
+  eller `timeout`) och `idVariants`, utan platsdata.
+- Ett svar för samma OSM-objekt godtas även när koordinatdelen i Geoapifys id
+  skiljer sig (`idVariants`). Ett svar för ett annat objekt skriver ingenting
+  och räknas som `identity_mismatch`; stället behöver då kopplas om i
+  Platsunderhåll.
 - Produktionsaktivering är ett eget beslut. Förutsättningar: kvotkontroll för
   Geoapify (högst 120 Place Details-anrop per dygn och miljö utöver vanlig
   användning), Worker-anrop och Actions-minuter, en lyckad torrkörning (`plan`)
