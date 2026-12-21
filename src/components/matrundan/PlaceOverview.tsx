@@ -129,8 +129,8 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
 
 /**
  * Gruppens beskrivning utan egen ram: kök som neutrala pills och typ av
- * upplevelse som gula pills (Matrundans egen dimension) på samma radbrytande
- * rad, och anteckningen som vanlig text. Ändra finns i sidans
+ * upplevelse som gula pills (Matrundans egen dimension) på var sin rad, och
+ * anteckningen som vanlig text. Ändra finns i sidans
  * topprad; här visas bara en inbjudan när beskrivningen saknas.
  */
 function PlaceGroupDescription({ place }: { place: Place }) {
@@ -165,45 +165,41 @@ function PlaceGroupDescription({ place }: { place: Place }) {
     <section
       data-testid="place-group-description"
       aria-label="Gruppens beskrivning av stället"
-      className="mt-4 space-y-3"
+      className="mt-4 space-y-2"
     >
-      {place.cuisines.length > 0 || occasions.length > 0 ? (
-        // Kök och upplevelse delar en radbrytande rad så att få val inte tar två
-        // rader. Hjälpknappen behåller sin tryckyta utan att göra raden högre.
-        <div className="flex flex-wrap items-center gap-1.5 [&>button]:-my-3 [&>button]:-ml-1">
-          {place.cuisines.length > 0 ? (
-            <ul aria-label="Kök och inriktning" className="contents">
-              {place.cuisines.map((cuisine) => (
-                <li
-                  key={cuisine}
-                  className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"
-                >
-                  {cuisine}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {occasions.length > 0 ? (
-            <>
-              <ul aria-label="Typ av upplevelse" className="contents">
-                {occasions.map((occasion) => (
-                  <li
-                    key={occasion}
-                    title={OCCASION_DESCRIPTION[occasion]}
-                    className="rounded-full border border-mustard/60 bg-mustard/25 px-2.5 py-0.5 text-xs font-semibold text-mustard-foreground"
-                  >
-                    {OCCASION_LABEL[occasion]}
-                  </li>
-                ))}
-              </ul>
-              <OccasionGuide compact />
-            </>
-          ) : null}
+      {place.cuisines.length > 0 ? (
+        <ul aria-label="Kök och inriktning" className="flex flex-wrap gap-1.5">
+          {place.cuisines.map((cuisine) => (
+            <li
+              key={cuisine}
+              className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"
+            >
+              {cuisine}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {occasions.length > 0 ? (
+        // Hjälpknappen behåller sin tryckyta utan att göra raden högre.
+        <div className="flex flex-wrap items-center gap-x-0.5 [&>button]:-my-3">
+          <ul aria-label="Typ av upplevelse" className="mr-1 flex flex-wrap gap-1.5">
+            {occasions.map((occasion) => (
+              <li
+                key={occasion}
+                title={OCCASION_DESCRIPTION[occasion]}
+                className="rounded-full border border-mustard/60 bg-mustard/25 px-2.5 py-0.5 text-xs font-semibold text-mustard-foreground"
+              >
+                {OCCASION_LABEL[occasion]}
+              </li>
+            ))}
+          </ul>
+          <OccasionGuide compact />
         </div>
       ) : null}
 
       {note ? (
-        <p className="whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">
+        <p className="!mt-3 whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">
           {note}
         </p>
       ) : null}

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Star } from "lucide-react";
 import { VisitRow } from "@/components/matrundan/VisitRow";
 import { hasPlaceRatingAspects, placeRatingAspects } from "@/lib/matrundan/place-rating-aspects";
 import { formatRecentDate } from "@/lib/matrundan/recent-visits";
@@ -30,17 +30,20 @@ export function PlaceVisitHistory({
       <h2 id="place-visits-heading" className="font-display text-lg">
         Besök ({visits.length})
       </h2>
-      {hasPlaceRatingAspects(aspects) ? (
-        <dl aria-label="Betygsdetaljer" className="mt-2 flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-10">
-          <RatingAspect label="Smak" value={aspects.taste} />
-          <RatingAspect label="Prisvärd" value={aspects.value} />
-          <RatingAspect label="Service" value={aspects.service} />
-          {aspects.atmosphere > 0 ? (
-            <RatingAspect label="Atmosfär" value={aspects.atmosphere} />
-          ) : null}
-        </dl>
-      ) : null}
       <div className="mt-3 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+        {hasPlaceRatingAspects(aspects) ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-secondary/40 px-4 py-2.5 text-xs">
+            <span className="font-medium text-muted-foreground">Gruppens snitt</span>
+            <dl aria-label="Betygsdetaljer" className="flex flex-wrap gap-x-4 gap-y-1">
+              <RatingAspect label="Smak" value={aspects.taste} />
+              <RatingAspect label="Prisvärd" value={aspects.value} />
+              <RatingAspect label="Service" value={aspects.service} />
+              {aspects.atmosphere > 0 ? (
+                <RatingAspect label="Atmosfär" value={aspects.atmosphere} />
+              ) : null}
+            </dl>
+          </div>
+        ) : null}
         {visits.map((visit) => {
           const date = formatRecentDate(visit.date);
           const context = formatVisitContext(visit);
@@ -78,12 +81,12 @@ export function PlaceVisitHistory({
   );
 }
 
-/** Ett nyckeltal: vikt genom typografi, utan egen ram eller stjärnor. */
 function RatingAspect({ label, value }: { label: string; value: number }) {
   return (
-    <div>
-      <dt className=" text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-display text-xl font-semibold leading-tight">
+    <div className="flex items-center gap-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="inline-flex items-center gap-0.5 font-medium">
+        <Star aria-hidden="true" className="size-3.5 fill-mustard text-mustard-foreground" />
         {value > 0 ? formatRating(value) : "–"}
       </dd>
     </div>

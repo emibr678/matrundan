@@ -48,9 +48,13 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
 
   await expect(page.getByTestId("place-group-description")).toBeVisible();
   await page.getByRole("button", { name: "Rapportera felaktig information" }).click();
-  const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig uppgift" });
-  await expect(reportDialog.getByText(/Din beskrivning stannar i gruppen/)).toBeVisible();
-  await reportDialog.getByLabel("Vad gäller uppgiften?").selectOption("wrong_website");
+  const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig information" });
+  await expect(
+    reportDialog.getByText(
+      /ser bara ställe och typ av fel – inte vem du är, gruppen eller det du skriver/,
+    ),
+  ).toBeVisible();
+  await reportDialog.getByLabel("Vad gäller det?").selectOption("wrong_website");
   await reportDialog
     .getByLabel("Vad har du sett?")
     .fill("Verksamhetens egen skylt visar en annan webbplats än den som är sparad.");
