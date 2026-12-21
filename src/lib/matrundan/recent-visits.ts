@@ -14,7 +14,12 @@ export function previewComment(visit: Visit, viewerId: string) {
   const selected = comments?.find((review) => review.userId !== viewerId) ?? comments?.[0];
   if (selected) return { text: selected.comment?.trim(), author: selected.userId, id: selected.id };
   if (!visit.visibleReviews && visit.linkType !== "shared" && visit.comment?.trim()) {
-    return { text: visit.comment.trim(), author: undefined, id: undefined };
+    // Den aggregerade kommentaren bär sitt upphov när det är en faktisk deltagare.
+    const author =
+      visit.commentAuthorId && visit.participantIds.includes(visit.commentAuthorId)
+        ? visit.commentAuthorId
+        : undefined;
+    return { text: visit.comment.trim(), author, id: undefined };
   }
 }
 

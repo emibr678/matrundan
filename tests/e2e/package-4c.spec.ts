@@ -110,7 +110,7 @@ test("ställe med besök behåller historiken när det tas bort", async ({ page 
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Besök (3)" })).toBeVisible();
   await page
-    .getByRole("button", { name: /Öppna besöket/ })
+    .getByRole("link", { name: /Öppna besöket/ })
     .first()
     .click();
   await expect(

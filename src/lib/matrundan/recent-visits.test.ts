@@ -87,3 +87,16 @@ test("deltagarsammanfattning: högst två namn, +N räknar även utomstående, f
   expect(many.accessible).toBe("Karin Blezell, Emil B.B, Olle Nord, Pia Syd, 2 utanför gruppen");
   expect(summarizeVisitPeople([], 1, group).more).toBe(1);
 });
+
+test("aggregerad kommentar utan omdömeslista bär bara upphov från en faktisk deltagare", () => {
+  const withComment = { ...visit, comment: " Saras minne ", commentAuthorId: "b" };
+  expect(previewComment(withComment, "a")).toEqual({
+    text: "Saras minne",
+    author: "b",
+    id: undefined,
+  });
+  expect(previewComment({ ...withComment, commentAuthorId: "x" }, "a")?.author).toBeUndefined();
+  expect(
+    previewComment({ ...withComment, commentAuthorId: undefined }, "a")?.author,
+  ).toBeUndefined();
+});

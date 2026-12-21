@@ -269,9 +269,9 @@ function PlaceDetail() {
       </PlacePracticalInfoProvider>
 
       <PlaceVisitHistory
+        place={place}
         visits={visits}
         pendingReviewVisitIds={canCompleteReview ? pendingReviewVisitIds : new Set<string>()}
-        onOpenVisit={openVisit}
       />
 
       <footer className="space-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">

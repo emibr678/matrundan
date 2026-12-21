@@ -259,7 +259,9 @@ export function OccasionPicker({
 
   return (
     <div className="space-y-2">
-      <div className="flex min-h-11 items-center justify-between gap-2">
+      {/* Hjälpknappen behåller sin tryckyta men får inte trycka isär etiketten och
+          beskrivningen; fältet ska ha samma rytm som formulärets övriga fält. */}
+      <div className="flex min-h-5 items-center justify-between gap-2 [&>button]:-my-3">
         <Label id={`${id}-label`}>{label}</Label>
         {showGuide ? (
           guideMode === "inline" ? (

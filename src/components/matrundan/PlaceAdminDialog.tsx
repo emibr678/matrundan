@@ -139,13 +139,15 @@ export function PlaceAdminDialog({
             </Button>
           )}
         </DialogTrigger>
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg">
-          <DialogHeader className="pr-8 text-left">
+        {/* Rubrik och knappar ligger fast; bara fälten scrollar. dvh följer den
+            synliga ytan i mobilwebbläsare så att toppen inte hamnar under adressfältet. */}
+        <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 border-b border-border/60 px-5 pb-3 pr-12 pt-5 text-left">
             <DialogTitle>Ändra gruppens uppgifter om stället</DialogTitle>
             <DialogDescription>Ändringarna gäller bara i {state.group.name}.</DialogDescription>
           </DialogHeader>
 
-          <div className="min-w-0 space-y-5">
+          <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
             <FoodTagMultiSelect
               id="place-food-tags"
               value={cuisines}
@@ -229,10 +231,13 @@ export function PlaceAdminDialog({
             </div>
 
             {canAdmin ? (
-              <div className="rounded-2xl border border-border/70 p-3">
-                <div className="font-medium">
+              <section
+                aria-labelledby="place-admin-collection"
+                className="border-t border-border/60 pt-4"
+              >
+                <h3 id="place-admin-collection" className="font-sans text-sm font-medium">
                   {placeRemoved ? "Inte längre i gruppens lista" : "I gruppens lista"}
-                </div>
+                </h3>
                 <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                   {placeRemoved
                     ? "Tidigare besök och omdömen finns kvar i historiken. Lägg tillbaka stället för nya besök och planering."
@@ -242,7 +247,7 @@ export function PlaceAdminDialog({
                   <Button
                     type="button"
                     variant="outline"
-                    className="mt-3 w-full"
+                    className="mt-3 min-h-11 w-full"
                     disabled={submitting}
                     onClick={() => void changeCollectionState("restore")}
                   >
@@ -252,18 +257,18 @@ export function PlaceAdminDialog({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="mt-3 w-full text-destructive hover:text-destructive"
+                    className="-ml-3 mt-1 min-h-11 text-destructive hover:text-destructive"
                     disabled={submitting}
                     onClick={() => setConfirmRemove(true)}
                   >
                     <Trash2 className="h-4 w-4" /> Ta bort från gruppen
                   </Button>
                 )}
-              </div>
+              </section>
             ) : null}
           </div>
 
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-5 py-3 sm:flex-row">
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Avbryt
             </Button>

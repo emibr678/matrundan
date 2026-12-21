@@ -128,8 +128,11 @@ test("exempelgruppens centrala scenarier går att nå utan privat dataläckage",
   await expect(page.getByRole("heading", { name: "Kardemummaköket" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Besök (2)" })).toBeVisible();
   await page
-    .getByRole("button", { name: /Öppna besöket/ })
-    .filter({ has: page.locator("img") })
+    .locator("article")
+    .filter({ has: page.getByRole("link", { name: /Öppna besöket/ }) })
+    // Besöksbilden, inte deltagarnas avatarer.
+    .filter({ has: page.locator("img.rounded-xl") })
+    .getByRole("link", { name: /Öppna besöket/ })
     .click();
   const photoGallery = page.getByRole("region", { name: "Bilder från besöket" });
   await expect(photoGallery).toBeVisible();

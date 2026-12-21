@@ -76,18 +76,22 @@ test("Ändra-dialogen börjar med kök och anteckning och fäller ut symbolerna 
   await expectNoHorizontalOverflow(page, "Ändra-dialogen");
 });
 
-test("besöken samlar faktiska deltagare, kommentarens upphov och betygsdetaljer", async ({
+test("besöken använder Hems besöksrad med kommentarens upphov och betygsdetaljer", async ({
   page,
 }) => {
   await page.goto("/matstallen/p2?demo=1");
 
   await expect(page.getByRole("heading", { name: "Besök (3)" })).toBeVisible();
-  const rows = page.getByRole("button", { name: /Öppna besöket/ });
+  // Samma besöksrad som Senaste besöken på Hem: tillfälle, när, betyg,
+  // deltagare och kommentaren med sitt upphov.
+  const rows = page
+    .locator("article")
+    .filter({ has: page.getByRole("link", { name: /Öppna besöket/ }) });
   await expect(rows).toHaveCount(3);
   await expect(rows.filter({ hasText: "Tredje rundan" })).toContainText(
-    "Sara: Tredje rundan bekräftade",
+    "Sara · Tredje rundan bekräftade",
   );
-  await expect(rows.first()).toContainText(/^Fika · /);
+  await expect(rows.first().getByRole("heading", { level: 3 })).toHaveText("Fika");
 
   // Snittet per del är en kort rad före besöken, inte ett eget kort.
   const details = page.getByLabel("Betygsdetaljer");

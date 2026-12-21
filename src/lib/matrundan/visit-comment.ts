@@ -28,20 +28,3 @@ export function selectVisitComment(
   );
   return review?.comment ? { text: review.comment, authorId: review.userId } : null;
 }
-
-/**
- * Namnet på kommentarens författare, endast när det redan är synligt i
- * gruppen som deltagare eller medlem. Saknas namnet visas kommentaren utan
- * namn hellre än med en gissning.
- */
-export function visitCommentAuthorName(
-  visit: Pick<Visit, "participants" | "participantIds" | "commentAuthorId">,
-  memberName: (memberId: string) => string | null | undefined,
-): string | null {
-  const authorId = visit.commentAuthorId;
-  if (!authorId || !visit.participantIds.includes(authorId)) return null;
-  const participant = visit.participants?.find(
-    (item) => item.id === authorId && item.status !== "guest",
-  );
-  return participant?.name?.trim() || memberName(authorId)?.trim() || null;
-}

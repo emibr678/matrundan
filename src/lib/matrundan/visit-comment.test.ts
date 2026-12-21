@@ -1,7 +1,8 @@
 import { describe, expect, mock, test } from "bun:test";
 
 import type { VisibleReview, Visit } from "./types";
-import { selectVisitComment, visitCommentAuthorName } from "./visit-comment";
+import { previewComment } from "./recent-visits";
+import { selectVisitComment } from "./visit-comment";
 
 function review(overrides: Partial<VisibleReview> & Pick<VisibleReview, "userId">): VisibleReview {
   return {
@@ -51,34 +52,6 @@ describe("selectVisitComment", () => {
   test("returnerar null utan omdömen", () => {
     expect(selectVisitComment(undefined, ["a"])).toBeNull();
     expect(selectVisitComment([], ["a"])).toBeNull();
-  });
-});
-
-describe("visitCommentAuthorName", () => {
-  const base: Pick<Visit, "participants" | "participantIds" | "commentAuthorId"> = {
-    participantIds: ["sara", "emilia"],
-    participants: [
-      { id: "emilia", name: "Emilia", status: "active" },
-      { id: "sara", name: "Sara", status: "left" },
-      { id: "guest:1", name: "Gästen", status: "guest" },
-    ],
-    commentAuthorId: "sara",
-  };
-
-  test("använder deltagarens namn i gruppen", () => {
-    expect(visitCommentAuthorName(base, () => "Fel")).toBe("Sara");
-  });
-
-  test("faller tillbaka på medlemsnamn och annars inget namn", () => {
-    expect(visitCommentAuthorName({ ...base, participants: [] }, () => "Sara M")).toBe("Sara M");
-    expect(visitCommentAuthorName({ ...base, participants: [] }, () => undefined)).toBeNull();
-    expect(visitCommentAuthorName({ ...base, participants: [] }, () => "  ")).toBeNull();
-  });
-
-  test("gissar aldrig och visar aldrig namn för någon utanför deltagarna", () => {
-    expect(visitCommentAuthorName({ ...base, commentAuthorId: undefined }, () => "X")).toBeNull();
-    expect(visitCommentAuthorName({ ...base, commentAuthorId: "guest:1" }, () => "X")).toBeNull();
-    expect(visitCommentAuthorName({ ...base, commentAuthorId: "outside" }, () => "X")).toBeNull();
   });
 });
 
@@ -168,7 +141,8 @@ describe("live-urvalet", () => {
     expect(visit.comment).toBe("Saras minne");
     expect(visit.commentAuthorId).toBe("sara");
     expect(visit.overall).toBe(3);
-    expect(visitCommentAuthorName(visit, () => null)).toBe("Sara");
+    // Raden på Hem och i platsdetaljen visar samma kommentar med rätt upphov.
+    expect(previewComment(visit, "viewer")).toMatchObject({ text: "Saras minne", author: "sara" });
     expect(visit.externalParticipantCount).toBe(2);
     read.dispose();
   });

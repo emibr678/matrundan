@@ -128,8 +128,8 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
 }
 
 /**
- * Gruppens beskrivning utan egen ram: kök som en lugn textrad, typ av upplevelse
- * som de enda chipsen och anteckningen som vanlig text. Ändra finns i sidans
+ * Gruppens beskrivning utan egen ram: kök och typ av upplevelse som två textrader
+ * med samma vänsterkant och anteckningen som vanlig text. Ändra finns i sidans
  * topprad; här visas bara en inbjudan när beskrivningen saknas.
  */
 function PlaceGroupDescription({ place }: { place: Place }) {
@@ -183,13 +183,16 @@ function PlaceGroupDescription({ place }: { place: Place }) {
       ) : null}
 
       {occasions.length > 0 ? (
-        <div className="-my-1.5 flex flex-wrap items-center gap-x-1.5">
-          <ul aria-label="Typ av upplevelse" className="flex flex-wrap gap-1.5">
+        <div className="-my-3 flex flex-wrap items-center gap-x-0.5">
+          <ul
+            aria-label="Typ av upplevelse"
+            className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground"
+          >
             {occasions.map((occasion) => (
               <li
                 key={occasion}
                 title={OCCASION_DESCRIPTION[occasion]}
-                className="rounded-full border border-mustard/60 bg-mustard/25 px-2.5 py-0.5 text-xs font-semibold text-mustard-foreground"
+                className="before:mr-1.5 before:content-['·'] first:before:content-none"
               >
                 {OCCASION_LABEL[occasion]}
               </li>
