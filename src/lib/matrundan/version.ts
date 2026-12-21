@@ -3,6 +3,29 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_48_0_CHANGELOG: ChangelogEntry = {
+  version: "1.48.0",
+  date: "2026-12-21",
+  summary: "Bättre platsuppgifter, enklare platsunderhåll och färre dubbletter.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Webbplats och öppettider kan delas med andra grupper som har samma matställe. Du ser var uppgifterna kommer ifrån.",
+        "Föreslå att två matställen är samma ställe. Gruppens administratörer kan granska skillnader och slå ihop ställena med besök och omdömen kvar.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Platsuppgifter kan kontrolleras regelbundet mot kartkällan, med skydd för tidigare uppgifter.",
+        "Rapporter om fel går till Matrundans platsunderhåll, som har fått en enklare arbetslista per ställe.",
+        "Senaste besöken på Hem visar betyg och vilka som var med även för de två äldre besöken.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_47_0_CHANGELOG: ChangelogEntry = {
   version: "1.47.0",
   date: "2026-12-18",
@@ -639,6 +662,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_48_0_CHANGELOG,
   VERSION_1_47_0_CHANGELOG,
   VERSION_1_46_0_CHANGELOG,
   VERSION_1_45_2_CHANGELOG,
