@@ -69,7 +69,7 @@ export function PlaceOverview({
             <span>{CATEGORY_LABEL[place.category]}</span>
             {planningStatus ? <PlanningStatusChip status={planningStatus} /> : null}
           </div>
-          <h1 className="font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] md:text-3xl">
+          <h1 className="font-display text-[1.375rem] font-semibold leading-tight hyphens-auto [overflow-wrap:anywhere] min-[380px]:text-2xl md:text-3xl">
             {place.name}
           </h1>
           <PlaceVisitSummaryLine summary={summary} />
@@ -108,7 +108,7 @@ function PlaceVisitSummaryLine({ summary }: { summary: PlaceVisitSummary }) {
           ) : null}
           <span>{visitCount} besök</span>
           <span aria-hidden="true">·</span>
-          <span>senast {formatDate(latestVisitDate)}</span>
+          <span>senast {formatDate(latestVisitDate.slice(0, 10))}</span>
         </>
       )}
     </div>

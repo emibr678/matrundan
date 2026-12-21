@@ -32,9 +32,16 @@ export function PlaceVisitHistory({
       </h2>
       <div className="mt-3 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         {hasPlaceRatingAspects(aspects) ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-secondary/40 px-4 py-2.5 text-xs">
+          <div className="flex flex-col gap-1 bg-secondary/40 px-4 py-2.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
             <span className="font-medium text-muted-foreground">Gruppens snitt</span>
-            <dl aria-label="Betygsdetaljer" className="flex flex-wrap gap-x-4 gap-y-1">
+            <dl
+              aria-label="Betygsdetaljer"
+              className={
+                aspects.atmosphere > 0
+                  ? "grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-1 sm:flex sm:flex-wrap sm:gap-x-4"
+                  : "flex flex-wrap gap-x-4 gap-y-1"
+              }
+            >
               <RatingAspect label="Smak" value={aspects.taste} />
               <RatingAspect label="Prisvärd" value={aspects.value} />
               <RatingAspect label="Service" value={aspects.service} />

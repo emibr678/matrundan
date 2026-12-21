@@ -51,8 +51,8 @@ export function PlaceDetailActions({
             </span>
             <span className="block text-xs text-muted-foreground">
               {pendingReviewVisits.length === 1
-                ? `Från besöket ${formatDate(nextPendingReview.date)}.`
-                : `Öppna det senaste, från ${formatDate(nextPendingReview.date)}.`}
+                ? `Från besöket ${formatDate(nextPendingReview.date.slice(0, 10))}.`
+                : `Öppna det senaste, från ${formatDate(nextPendingReview.date.slice(0, 10))}.`}
             </span>
           </p>
           <Button

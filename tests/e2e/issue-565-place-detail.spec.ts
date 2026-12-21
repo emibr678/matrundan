@@ -128,3 +128,54 @@ test("ägare når fortfarande Ändra för att lägga tillbaka ett borttaget stä
   await dialog.getByRole("button", { name: "Lägg tillbaka i gruppen" }).click();
   await expect(page.getByRole("button", { name: "Registrera besök" })).toBeVisible();
 });
+
+test("gruppens snitt räknar nya omdömen och visar atmosfär först när underlag finns", async ({
+  page,
+}) => {
+  await page.goto("/exempel");
+  await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
+  await page.goto("/matstallen/p9");
+
+  // Kvartersbordets historiska omdöme är tredimensionellt och saknar atmosfär.
+  const details = page.getByLabel("Betygsdetaljer");
+  await expect(details).toContainText("Smak4,0");
+  await expect(details).not.toContainText("Atmosfär");
+
+  await page.getByRole("button", { name: "Registrera besök" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Registrera besök" });
+  for (const [dimension, value] of [
+    ["Smak", 5],
+    ["Service", 3],
+    ["Prisvärdhet", 4],
+    ["Atmosfär", 2],
+  ] as const) {
+    await dialog.getByRole("button", { name: `${dimension}: ${value} av 5` }).click();
+  }
+  await dialog.getByRole("button", { name: "Spara besök" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Snittet omfattar alla besök; atmosfär kommer bara från det nya omdömet.
+  await expect(details).toContainText("Smak4,5");
+  await expect(details).toContainText("Service3,5");
+  await expect(details).toContainText("Atmosfär2,0");
+  await expect(page.getByTestId("place-visit-summary")).toContainText("senast idag");
+
+  // Varje rad visar sitt eget besöks betyg.
+  const rows = page
+    .locator("article")
+    .filter({ has: page.getByRole("link", { name: /Öppna besöket/ }) });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Idag");
+  await expect(rows.first().getByText("Betyg 3,5 av 5")).toBeAttached();
+  await expect(rows.nth(1).getByText("Betyg 4,0 av 5")).toBeAttached();
+
+  // Fyra delbetyg står två och två på smal mobil.
+  const items = details.locator(":scope > div");
+  const [smak, prisvard, service] = await Promise.all(
+    [0, 1, 2].map(async (index) => (await items.nth(index).boundingBox())!),
+  );
+  expect(Math.round(prisvard.y)).toBe(Math.round(smak.y));
+  expect(service.y).toBeGreaterThan(smak.y);
+  expect(Math.round(service.x)).toBe(Math.round(smak.x));
+  await expectNoHorizontalOverflow(page, "Gruppens snitt med fyra delbetyg");
+});
