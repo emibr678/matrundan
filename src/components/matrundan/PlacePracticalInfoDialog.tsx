@@ -24,7 +24,7 @@ import {
   type OpeningHoursDayCode,
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
-import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
+import { normalizeWebsiteUrl, websiteLabel } from "@/lib/matrundan/place-links";
 import type { PracticalInfoField, PracticalInfoWriteField } from "@/lib/matrundan/practical-info";
 import { sameOpeningHours } from "@/lib/matrundan/practical-info-resolution";
 import { practicalInfoSaveMessage } from "@/lib/matrundan/practical-info-save-message";
@@ -58,23 +58,35 @@ function ShareChoice({
   onChange,
   groupName,
   fields,
+  hasSourceLink,
 }: {
   share: boolean;
   onChange: (share: boolean) => void;
   groupName: string;
   fields: PracticalInfoField[];
+  /** En giltig publik länk är angiven för öppettiderna. */
+  hasSourceLink: boolean;
 }) {
+  const hasWebsite = fields.includes("website");
+  const hasHours = fields.includes("opening_hours");
   const what =
-    fields.length === 2
+    hasWebsite && hasHours
       ? "Webbplatsen och öppettiderna"
-      : fields[0] === "website"
+      : hasWebsite
         ? "Webbplatsen"
         : "Öppettiderna";
+  // Texten säger vad som faktiskt kan delas, så att valet går att förstå före Spara.
+  let shareBody = `${what} kan visas för samma ställe i andra grupper. Inget om er grupp följer med.`;
+  if (hasHours && !hasSourceLink) {
+    shareBody = hasWebsite
+      ? "Webbplatsen kan delas. Öppettiderna sparas bara för gruppen tills du anger en länk."
+      : "Lägg till en länk för att dela öppettiderna. Annars sparas de bara för gruppen.";
+  }
   const options = [
     {
       value: true,
       title: "Dela med andra grupper",
-      body: `${what} kan visas för samma ställe i andra grupper. Inget om er grupp följer med.`,
+      body: shareBody,
     },
     {
       value: false,
@@ -143,13 +155,23 @@ function sameDayInputs(
   return OPENING_HOURS_DAY_CODES.every((code) => left[code].trim() === right[code].trim());
 }
 
+/** Adress utan protokoll, avslutande snedstreck och skillnader i versaler. */
+function compactUrl(value: string): string {
+  return value
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/$/, "")
+    .toLowerCase();
+}
+
 function dayInputError(code: OpeningHoursDayCode, value: string): string | null {
   if (!value.trim()) return null;
   try {
     buildOpeningHoursScheduleFromInputs({ ...emptyDayInputs(), [code]: value });
     return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : "Kontrollera öppettiderna.";
+  } catch {
+    // Dagen framgår redan av raden, så felet behöver bara visa hur det kan skrivas.
+    return "Skriv till exempel 11–22, 11:30–14 eller Stängt.";
   }
 }
 
@@ -277,6 +299,9 @@ export function PlacePracticalInfoDialog({
   const sharingHours = showShareChoice && share && shareableFields.includes("opening_hours");
   const sharingWebsite = showShareChoice && share && shareableFields.includes("website");
   const showSourceInput = hoursChanged && Boolean(nextHoursOverride);
+  const websiteChangedByNormalizing = Boolean(
+    normalizedWebsite && compactUrl(normalizedWebsite) !== compactUrl(website),
+  );
   const suggestedSource = normalizedWebsite ?? resolved.website.value;
   const normalizedSource = normalizeWebsiteUrl(sourceUrl) ?? null;
   const versionChanged = Boolean(opening && !saving && practicalInfo.updatedAt !== opening.version);
@@ -321,7 +346,7 @@ export function PlacePracticalInfoDialog({
     if (saving || !opening) return;
     if (versionChanged) return;
     if (websiteDirty && website.trim() && !normalizedWebsite) {
-      setWebsiteError("Ange en giltig webbplats, till exempel exempel.se.");
+      setWebsiteError("Ange en giltig webbadress, till exempel restaurangen.se.");
       websiteRef.current?.focus();
       return;
     }
@@ -425,7 +450,7 @@ export function PlacePracticalInfoDialog({
         </p>
       ) : baseWebsite && website.trim() === "" ? (
         <p id={`${idPrefix}-website-hint`} className="text-xs text-muted-foreground">
-          Tomt fält visar den gemensamma uppgiften.
+          Lämna tomt för att använda den gemensamma webbplatsen.
         </p>
       ) : null}
     </div>
@@ -439,7 +464,7 @@ export function PlacePracticalInfoDialog({
           id={`${idPrefix}-hours-label`}
           tabIndex={-1}
           className={cn(
-            "text-sm font-medium leading-none focus:outline-none",
+            "font-sans text-sm font-medium leading-none focus:outline-none",
             !bothOpen && "sr-only",
           )}
         >
@@ -535,7 +560,9 @@ export function PlacePracticalInfoDialog({
         }}
       >
         <DialogHeader className="shrink-0 gap-1 space-y-0 px-4 pb-3 pr-14 pt-5 text-left sm:px-6 sm:pr-16 sm:pt-6 sm:text-left">
-          <DialogTitle className="font-display text-2xl">{title}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {bothOpen ? "Webbplats och öppettider" : title}
+          </DialogTitle>
           <DialogDescription className="break-words">{place.name}</DialogDescription>
           {versionChanged ? (
             <p
@@ -577,11 +604,13 @@ export function PlacePracticalInfoDialog({
               onChange={setShare}
               groupName={state.group.name}
               fields={shareableFields}
+              hasSourceLink={Boolean(normalizedSource)}
             />
           ) : null}
-          {sharingWebsite && nextWebsiteOverride ? (
+          {sharingWebsite && nextWebsiteOverride && websiteChangedByNormalizing ? (
+            // Adressen i fältet upprepas inte; en justerad adress visas så att man ser vad som delas.
             <p className="-mt-3 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-              Webbplatsen som delas: {nextWebsiteOverride}
+              Delas som {compactUrl(nextWebsiteOverride)}
             </p>
           ) : null}
           {showSourceInput ? (
@@ -621,7 +650,8 @@ export function PlacePracticalInfoDialog({
                     setSourceError(null);
                   }}
                 >
-                  Tiderna står på {suggestedSource.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                  Använd ställets webbplats (
+                  {websiteLabel(suggestedSource) ?? compactUrl(suggestedSource)})
                 </button>
               ) : null}
               <p
@@ -634,8 +664,8 @@ export function PlacePracticalInfoDialog({
                 {sourceError ??
                   (sharingHours
                     ? normalizedSource
-                      ? `Andra grupper ser att tiderna kommer från ${normalizedSource}.`
-                      : "Utan länk sparas öppettiderna bara för gruppen."
+                      ? `Andra grupper ser att tiderna kommer från ${websiteLabel(normalizedSource) ?? compactUrl(normalizedSource)}.`
+                      : "Krävs för att dela öppettiderna."
                     : "Valfritt. Hjälper gruppen att se var tiderna kommer ifrån.")}
               </p>
             </div>
