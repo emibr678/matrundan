@@ -130,12 +130,12 @@ WITH checks(name, ok) AS (
       'isolation:settings-authenticated-only',
       has_function_privilege(
         'authenticated',
-        'public.replace_group_search_settings(uuid,jsonb,integer)',
+        'public.replace_group_search_settings_checked(uuid,jsonb,integer,text[],integer)',
         'EXECUTE'
       )
       AND NOT has_function_privilege(
         'anon',
-        'public.replace_group_search_settings(uuid,jsonb,integer)',
+        'public.replace_group_search_settings_checked(uuid,jsonb,integer,text[],integer)',
         'EXECUTE'
       )
     )
