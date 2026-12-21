@@ -379,7 +379,7 @@ test("saknad webbplats och öppettider behåller två kompakta celler", async ({
   expect(registerBox!.y).toBeLessThan(proposeBox!.y);
 
   await addWebsite.click();
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: "Lägg till webbplats" });
   await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   await expectNoHorizontalOverflow(page);
   await dialog.getByRole("button", { name: "Avbryt" }).click();

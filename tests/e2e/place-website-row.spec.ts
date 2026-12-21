@@ -21,6 +21,20 @@ for (const [width, height] of [
     await expect(pen).toBeVisible();
     await expect(row.getByLabel(/^Öppettider:/)).toBeVisible();
 
+    // Webbplatsens och adressens symboler och texter står i samma vänsterkant.
+    const mapsLink = page.getByRole("link", { name: /i Google Maps$/ }).first();
+    const leftOf = (locator: typeof link, selector: string) =>
+      locator.evaluate(
+        (element, query) => element.querySelector(query)!.getBoundingClientRect().left,
+        selector,
+      );
+    expect(Math.abs((await leftOf(link, "svg")) - (await leftOf(mapsLink, "svg")))).toBeLessThan(
+      0.5,
+    );
+    expect(Math.abs((await leftOf(link, "span")) - (await leftOf(mapsLink, "span")))).toBeLessThan(
+      0.5,
+    );
+
     const linkBox = (await link.boundingBox())!;
     const penBox = (await pen.boundingBox())!;
     expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(penBox.x + 0.5);
@@ -52,7 +66,7 @@ for (const [width, height] of [
     expect(popup.url()).toBe(href);
     await popup.close();
     await pen.click();
-    const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+    const dialog = page.getByRole("dialog", { name: "Ändra webbplats" });
     await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   });
 }

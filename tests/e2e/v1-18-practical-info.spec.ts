@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -277,6 +277,9 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(widths.bodyScroll).toBeLessThanOrEqual(widths.bodyClient);
 }
 
+// Rubriken går från uppgiftens namn till den gemensamma när båda fälten visas.
+const COMBINED_OR_HOURS_TITLE = /^(Ändra öppettider|Webbplats och öppettider)$/;
+
 async function openPracticalInfo(page: Page) {
   const openingHours = page.getByText("Öppettider", { exact: true });
   await expect(openingHours).toBeVisible();
@@ -307,22 +310,44 @@ test("en aktiv medlem uppdaterar gruppens webbplats och öppettider utan teknisk
   await openPracticalInfo(page);
   await page.getByRole("button", { name: "Ändra öppettider" }).click();
 
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: COMBINED_OR_HOURS_TITLE });
   await expect(dialog.getByRole("radiogroup", { name: "Vem ska se ändringen?" })).toHaveCount(0);
+  // Öppettidsuppgiften visar tiderna; webbplatsen läggs till uttryckligen.
+  await expect(dialog.getByLabel("Webbplats")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Ändra webbplatsen också" }).click();
+  // Rubriken följer med när båda uppgifterna visas.
+  await expect(page.getByRole("dialog", { name: "Webbplats och öppettider" })).toBeVisible();
+  await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   await dialog.getByLabel("Webbplats").fill("https://gruppen.example");
   for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
     await dialog.getByLabel(day).fill("12–23");
   }
   const share = dialog.getByRole("radio", { name: /Dela med andra grupper/ });
   await expect(share).toHaveAttribute("aria-checked", "true");
-  await expect(dialog.getByText("Inget om er grupp följer med.", { exact: false })).toBeVisible();
-  await expect(dialog.getByText("Webbplatsen som delas: https://gruppen.example/")).toBeVisible();
+  // Valet säger vad som faktiskt kan delas innan en länk finns.
+  await expect(
+    dialog.getByText(
+      "Webbplatsen kan delas. Öppettiderna sparas bara för gruppen tills du anger en länk.",
+    ),
+  ).toBeVisible();
+  // Adressen i fältet upprepas inte under valet.
+  await expect(dialog.getByText(/Delas som/)).toHaveCount(0);
   // Källan för delade tider anges uttryckligen; den gissas aldrig fram.
   const source = dialog.getByLabel("Var står tiderna?");
   await expect(source).toHaveValue("");
-  await expect(dialog.getByText("Utan länk sparas öppettiderna bara för gruppen.")).toBeVisible();
+  await expect(dialog.getByText("Krävs för att dela öppettiderna.")).toBeVisible();
+  await dialog.getByRole("radiogroup", { name: "Vem ska se ändringen?" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "visual-review/issue-563-combined-share-no-link.png" });
+  await expect(
+    dialog.getByRole("button", { name: "Använd ställets webbplats (gruppen.example)" }),
+  ).toBeVisible();
   await source.fill("https://gruppen.example/oppettider");
+  await expect(
+    dialog.getByText("Webbplatsen och öppettiderna kan visas för samma ställe", { exact: false }),
+  ).toBeVisible();
+  await expect(dialog.getByText("Inget om er grupp följer med.", { exact: false })).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-563-combined-share-link.png" });
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Sparat och delat", { exact: true })).toBeVisible();
@@ -361,8 +386,10 @@ test("en ändring kan sparas bara för gruppen utan att delas", async ({ page })
   await page.goto(`/matstallen/${PLACE_ID}`);
   // Webbplatsen har en egen ingång och bara webbplatsen skickas.
   await page.getByRole("button", { name: "Ändra webbplats" }).click();
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: "Ändra webbplats" });
   await expect(dialog.getByLabel("Webbplats")).toBeFocused();
+  // Webbplatsuppgiften visar bara webbplatsen.
+  await expect(dialog.getByLabel("Måndag")).toHaveCount(0);
   await dialog.getByLabel("Webbplats").fill("https://egen.example");
   await dialog.getByRole("radio", { name: /Bara för gruppen/ }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
@@ -406,6 +433,25 @@ test("nya uppgifter jämförs med verkliga värden innan gruppen väljer", async
   await expect(comparison.getByText("Gruppen: 12–23 · Hittat: 11–22").first()).toBeVisible();
   await expect(comparison.getByText("Visa hela veckan")).toBeVisible();
   await expect(comparison.getByRole("button", { name: "Ändra" }).first()).toBeVisible();
+  // Ändra i kontrollen öppnar samma uppgiftsanpassade dialog och återgår till kontrollen.
+  await comparison.getByRole("button", { name: "Ändra" }).first().click();
+  const websiteDialog = page.getByRole("dialog", { name: "Ändra webbplats" });
+  await expect(websiteDialog.getByLabel("Webbplats")).toHaveValue("https://gruppen.example/");
+  await expect(websiteDialog.getByLabel("Måndag")).toHaveCount(0);
+  await websiteDialog.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await page.screenshot({ path: "visual-review/issue-563-check-website.png" });
+  await websiteDialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(websiteDialog).toBeHidden();
+  await comparison.getByRole("button", { name: "Ändra" }).nth(1).click();
+  const hoursDialog = page.getByRole("dialog", { name: "Ändra öppettider" });
+  await expect(hoursDialog.getByLabel("Måndag")).toHaveValue("12–23");
+  await expect(hoursDialog.getByLabel("Webbplats")).toHaveCount(0);
+  await hoursDialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(hoursDialog).toBeHidden();
+  await expect(comparison).toBeVisible();
+  expect(mocked.updates).toHaveLength(0);
   await comparison.getByRole("button", { name: "Använd hittad webbplats" }).click();
   await comparison.getByRole("button", { name: "Använd hittade öppettider" }).click();
   await page.keyboard.press("Escape");
@@ -437,7 +483,8 @@ test("återgång till hittade uppgifter skapar inget nytt granskningsunderlag", 
   await page.goto(`/matstallen/${PLACE_ID}`);
   await openPracticalInfo(page);
   await page.getByRole("button", { name: "Ändra öppettider" }).click();
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: COMBINED_OR_HOURS_TITLE });
+  await dialog.getByRole("button", { name: "Ändra webbplatsen också" }).click();
   await dialog.getByLabel("Webbplats").fill("https://kartdata.example/");
   for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
     await dialog.getByLabel(day).fill("11–22");
@@ -513,7 +560,7 @@ test("delade öppettider utan länk sparas bara för gruppen och en gammal käll
   await page.goto(`/matstallen/${PLACE_ID}`);
   await openPracticalInfo(page);
   await page.getByRole("button", { name: "Ändra öppettider" }).click();
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: "Ändra öppettider" });
   for (const day of ["Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag", "Söndag"]) {
     await dialog.getByLabel(day).fill("10–15");
   }
@@ -550,7 +597,7 @@ test("ett formulär som blivit inaktuellt kan inte spara över en nyare ändring
 
   await page.goto(`/matstallen/${PLACE_ID}`);
   await page.getByRole("button", { name: "Ändra webbplats" }).click();
-  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+  const dialog = page.getByRole("dialog", { name: "Ändra webbplats" });
   await dialog.getByLabel("Webbplats").fill("https://min.example");
   // En annan medlem sparar medan formuläret är öppet.
   mocked.practical.websiteOverride = "https://annan.example/";
@@ -561,4 +608,272 @@ test("ett formulär som blivit inaktuellt kan inte spara över en nyare ändring
   await expect(dialog.getByLabel("Webbplats")).toHaveValue("https://min.example");
   expect(mocked.updates).toHaveLength(0);
   await expectNoHorizontalOverflow(page);
+});
+
+// Android krymper normalt bara den visuella ytan när tangentbordet visas, inte
+// layoutytan. Simuleringen gör samma sak och ritar en märkt platshållare; den
+// ersätter inte ett prov med verkligt mjukvarutangentbord (#563).
+async function installSimulatedKeyboard(page: Page) {
+  await page.addInitScript(() => {
+    const target = new EventTarget();
+    let keyboard = 0;
+    const viewport = {
+      get height() {
+        return window.innerHeight - keyboard;
+      },
+      get width() {
+        return window.innerWidth;
+      },
+      offsetTop: 0,
+      offsetLeft: 0,
+      pageTop: 0,
+      pageLeft: 0,
+      scale: 1,
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+      dispatchEvent: target.dispatchEvent.bind(target),
+    };
+    Object.defineProperty(window, "visualViewport", { get: () => viewport, configurable: true });
+    (window as unknown as { setSimulatedKeyboard: (height: number) => void }).setSimulatedKeyboard =
+      (height) => {
+        keyboard = height;
+        let element = document.getElementById("simulated-keyboard");
+        if (!element) {
+          element = document.createElement("div");
+          element.id = "simulated-keyboard";
+          element.textContent = "Simulerat tangentbord";
+          element.style.cssText =
+            "position:fixed;inset:auto 0 0 0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(32,32,40,.92);color:#ddd;font:13px sans-serif;pointer-events:none";
+          document.documentElement.appendChild(element);
+        }
+        element.style.height = `${height}px`;
+        element.style.display = height > 0 ? "flex" : "none";
+        target.dispatchEvent(new Event("resize"));
+      };
+  });
+}
+
+async function setSimulatedKeyboard(page: Page, height: number) {
+  await page.evaluate((value) => {
+    (window as unknown as { setSimulatedKeyboard: (height: number) => void }).setSimulatedKeyboard(
+      value,
+    );
+  }, height);
+}
+
+async function expectAboveSimulatedKeyboard(page: Page, locator: Locator, keyboard: number) {
+  const box = await locator.boundingBox();
+  const visibleBottom = (page.viewportSize()?.height ?? 0) - keyboard;
+  expect(box, "elementet ska renderas").not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(visibleBottom);
+}
+
+test("webbplatsen redigeras i en kompakt dialog som stannar ovanför tangentbordet (#563)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installSimulatedKeyboard(page);
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await page.getByRole("button", { name: "Ändra webbplats" }).click();
+  const dialog = page.getByTestId("practical-info-dialog");
+  await expect(dialog.getByRole("heading", { name: "Ändra webbplats" })).toBeVisible();
+  const website = dialog.getByLabel("Webbplats");
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  await expect(website).toBeFocused();
+  await expect(dialog.getByText("Testköket", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Måndag")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Ändra öppettiderna också" })).toBeVisible();
+  // Webbplatsen visas i fältet och upprepas inte i valet. Tomt fält förklaras.
+  await dialog.getByRole("button", { name: "Ändra öppettiderna också" }).click();
+  await expect(page.getByRole("dialog", { name: "Webbplats och öppettider" })).toBeVisible();
+  await expect(dialog.getByLabel("Måndag")).toBeVisible();
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Ändra webbplats" }).click();
+  // Rundade hörn även på mobil, som övriga dialoger.
+  const radius = await dialog.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
+  );
+  expect(radius).toBeGreaterThanOrEqual(16);
+
+  await setSimulatedKeyboard(page, 330);
+  const longUrl =
+    "https://en-mycket-lang-adress-till-stallets-egen-sida.example.se/meny-och-oppettider-for-hela-veckan";
+  await website.fill(longUrl);
+  await expect(dialog.getByRole("radio", { name: /Dela med andra grupper/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expectAboveSimulatedKeyboard(page, website, 330);
+  await expectAboveSimulatedKeyboard(page, save, 330);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-563-website-keyboard-simulated.png" });
+
+  // Enter och ett tryck utanför döljer tangentbordet utan att spara eller slänga utkastet.
+  await website.press("Enter");
+  await expect(website).not.toBeFocused();
+  await page.mouse.click(180, 760);
+  await expect(dialog).toBeVisible();
+  await expect(website).toHaveValue(longUrl);
+  expect(mocked.updates).toHaveLength(0);
+  await setSimulatedKeyboard(page, 0);
+  await page.screenshot({ path: "visual-review/issue-563-website-share.png" });
+
+  // Avbryt sparar aldrig.
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.updates).toHaveLength(0);
+
+  // En ogiltig adress visas vid fältet och sparas inte.
+  await page.getByRole("button", { name: "Ändra webbplats" }).click();
+  await website.fill("inte en adress");
+  await save.click();
+  await expect(
+    dialog.getByText("Ange en giltig webbadress, till exempel restaurangen.se."),
+  ).toBeVisible();
+  await expect(website).toBeFocused();
+  await expect(website).toHaveAttribute("aria-invalid", "true");
+  expect(mocked.updates).toHaveLength(0);
+  await page.screenshot({ path: "visual-review/issue-563-website-error.png" });
+
+  await website.fill("https://egen.example");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.updates[0]).toMatchObject({
+    _fields: ["website"],
+    _website_override: "https://egen.example/",
+    _share_fields: ["website"],
+  });
+  expect(mocked.updates[0]._opening_hours_override ?? null).toBeNull();
+});
+
+test("öppettider visar veckan först och håller aktiv dag och Spara synliga (#563)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await installSimulatedKeyboard(page);
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: "https://privat.example/",
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: USER_ID,
+    updatedByName: "Testanvändare",
+    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: "Ändra öppettider" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ändra öppettider" });
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  // Inget dagsfält tar fokus direkt, så tangentbordet döljer inte veckan vid öppning.
+  await expect(dialog).toBeFocused();
+  await expect(dialog.getByLabel("Webbplats")).toHaveCount(0);
+  await expect(dialog.getByText("Till exempel 11–22, 11–14, 17–22 eller Stängt.")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-563-hours.png" });
+
+  const saturday = dialog.getByLabel("Lördag");
+  await saturday.click();
+  await setSimulatedKeyboard(page, 330);
+  await expectAboveSimulatedKeyboard(page, saturday, 330);
+  await expectAboveSimulatedKeyboard(page, save, 330);
+  await saturday.fill("12–01");
+  // Enter går vidare till nästa dag.
+  await saturday.press("Enter");
+  const sunday = dialog.getByLabel("Söndag");
+  await expect(sunday).toBeFocused();
+  await sunday.fill("12");
+  await expect(dialog.getByText(/Skriv till exempel 11–22, 11:30–14 eller Stängt\./)).toHaveCount(
+    0,
+  );
+  await sunday.press("Enter");
+  await expect(sunday).not.toBeFocused();
+  await expect(dialog.getByText(/Skriv till exempel 11–22, 11:30–14 eller Stängt\./)).toBeVisible();
+  await save.click();
+  await expect(sunday).toBeFocused();
+  await expect(sunday).toHaveAttribute("aria-invalid", "true");
+  await expectAboveSimulatedKeyboard(page, sunday, 330);
+  expect(mocked.updates).toHaveLength(0);
+  await page.screenshot({ path: "visual-review/issue-563-hours-error-keyboard-simulated.png" });
+
+  await sunday.fill("Stängt");
+  // Enbart tider och ingen länk än: valet säger vad som krävs för att dela.
+  await expect(
+    dialog.getByText(
+      "Lägg till en länk för att dela öppettiderna. Annars sparas de bara för gruppen.",
+    ),
+  ).toBeVisible();
+  await page.screenshot({ path: "visual-review/issue-563-hours-share-no-link.png" });
+  const source = dialog.getByLabel("Var står tiderna?");
+  await source.focus();
+  await expectAboveSimulatedKeyboard(page, source, 330);
+  await expectAboveSimulatedKeyboard(page, save, 330);
+  await source.fill("https://privat.example/oppettider-med-en-ganska-lang-sokvag-for-hela-veckan");
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-563-hours-source-keyboard-simulated.png" });
+  await setSimulatedKeyboard(page, 0);
+  await page.screenshot({ path: "visual-review/issue-563-hours-share.png" });
+
+  await save.click();
+  await expect(dialog).toBeHidden();
+  // Bara öppettiderna och deras källa skickas; webbplatsen lämnas orörd.
+  expect(mocked.updates).toHaveLength(1);
+  expect(mocked.updates[0]).toMatchObject({
+    _fields: ["opening_hours", "source"],
+    _share_fields: ["opening_hours"],
+    _share_source_url:
+      "https://privat.example/oppettider-med-en-ganska-lang-sokvag-for-hela-veckan",
+  });
+  expect(mocked.practical.websiteOverride).toBe("https://privat.example/");
+});
+
+test("webbplatsen kan läggas till i en öppettidsändring utan att tiderna skickas (#563)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    sourceUrl: null,
+    sourceNote: null,
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: "Ändra öppettider" }).click();
+  const dialog = page.getByRole("dialog", { name: COMBINED_OR_HOURS_TITLE });
+  await dialog.getByRole("button", { name: "Ändra webbplatsen också" }).click();
+  const website = dialog.getByLabel("Webbplats");
+  await expect(website).toBeFocused();
+  await website.fill("https://gruppen.example");
+  await dialog.getByRole("radio", { name: /Bara för gruppen/ }).click();
+  await expect(dialog.getByText(new RegExp(`Syns bara för ${GROUP_NAME}`))).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-563-hours-with-website.png" });
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.updates[0]).toMatchObject({
+    _fields: ["website"],
+    _website_override: "https://gruppen.example/",
+    _share_fields: [],
+  });
 });
