@@ -15,7 +15,11 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { PlaceDataReportDialog } from "@/components/matrundan/PlaceDataReportDialog";
 import { PlaceDetailActions } from "@/components/matrundan/PlaceDetailActions";
-import { PlaceOverview, type PlacePlanningStatus } from "@/components/matrundan/PlaceOverview";
+import {
+  PlaceEditButton,
+  PlaceOverview,
+  type PlacePlanningStatus,
+} from "@/components/matrundan/PlaceOverview";
 import {
   PlacePracticalInfoPanel,
   PlacePracticalInfoProvider,
@@ -141,24 +145,6 @@ function PlaceDetail() {
   const nextStopWritable = writable && backendReady;
   const canCompleteReview = !groupArchived && !demoReadOnly;
   const latestVisit = visits[0] ?? null;
-  const latestParticipantNames = latestVisit
-    ? Array.from(
-        new Set(
-          latestVisit.participants?.length
-            ? latestVisit.participants
-                .filter((participant) => participant.status !== "guest")
-                .map((participant) => participant.name)
-            : latestVisit.participantIds
-                .map((participantId) => memberById(participantId)?.name)
-                .filter((name): name is string => Boolean(name)),
-        ),
-      )
-    : [];
-  const latestParticipantSummary = latestParticipantNames.length
-    ? `${latestParticipantNames.slice(0, 2).join(", ")}${
-        latestParticipantNames.length > 2 ? ` +${latestParticipantNames.length - 2}` : ""
-      }`
-    : null;
 
   const openVisit = (visitId: string) =>
     navigate({ params: { placeId }, search: { visit: visitId } });
@@ -219,21 +205,24 @@ function PlaceDetail() {
         >
           <ArrowLeft className="h-4 w-4" /> Tillbaka
         </Button>
-        {writable ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => void toggleFavorite(place.id)}
-            aria-pressed={fav}
-            aria-label={fav ? "Ta bort favorit" : "Markera som favorit"}
-            className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/70 shadow-sm backdrop-blur hover:bg-background"
-          >
-            <Heart
-              className={fav ? "h-5 w-5 fill-primary stroke-primary" : "h-5 w-5 text-foreground"}
-            />
-          </Button>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {!groupArchived ? <PlaceEditButton place={place} /> : null}
+          {writable ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => void toggleFavorite(place.id)}
+              aria-pressed={fav}
+              aria-label={fav ? "Ta bort favorit" : "Markera som favorit"}
+              className="h-11 w-11 shrink-0 rounded-full border border-border/70 bg-background/70 shadow-sm backdrop-blur hover:bg-background"
+            >
+              <Heart
+                className={fav ? "h-5 w-5 fill-primary stroke-primary" : "h-5 w-5 text-foreground"}
+              />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <PlacePracticalInfoProvider place={place} groupId={state.group.id} canReport={writable}>
@@ -246,34 +235,36 @@ function PlaceDetail() {
               place={place}
               planningStatus={planningStatus}
               canChangeSymbol={writable}
+              summary={{
+                visitCount: visits.length,
+                rating,
+                latestVisitDate: latestVisit?.date ?? null,
+              }}
             />
             <PlacePracticalInfoPanel />
             {!groupArchived && <PlaceMergeAction placeIds={[place.id]} />}
-          </div>
 
-          <PlaceDetailActions
-            visitCount={visits.length}
-            rating={rating}
-            latestVisit={latestVisit}
-            latestParticipantSummary={latestParticipantSummary}
-            pendingReviewVisits={canCompleteReview ? pendingReviewVisits : []}
-            onOpenPendingReview={openVisit}
-            writable={writable}
-            readOnlyNotice={readOnlyNotice}
-            planned={isNext || isProposed}
-            canPropose={nextStopWritable}
-            proposing={nextBusy}
-            onRegister={() => setVisitOpen(true)}
-            onPropose={() =>
-              void runNextStop(
-                () => propose(place.id),
-                hasNextStop
-                  ? `${place.name} lades till bland förslagen på nästa stopp.`
-                  : `${place.name} är gruppens nästa stopp.`,
-                place.id,
-              )
-            }
-          />
+            <PlaceDetailActions
+              visitCount={visits.length}
+              pendingReviewVisits={canCompleteReview ? pendingReviewVisits : []}
+              onOpenPendingReview={openVisit}
+              writable={writable}
+              readOnlyNotice={readOnlyNotice}
+              planned={isNext || isProposed}
+              canPropose={nextStopWritable}
+              proposing={nextBusy}
+              onRegister={() => setVisitOpen(true)}
+              onPropose={() =>
+                void runNextStop(
+                  () => propose(place.id),
+                  hasNextStop
+                    ? `${place.name} lades till bland förslagen på nästa stopp.`
+                    : `${place.name} är gruppens nästa stopp.`,
+                  place.id,
+                )
+              }
+            />
+          </div>
         </Card>
       </PlacePracticalInfoProvider>
 

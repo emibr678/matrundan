@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Issue #565: platsdetaljen svarar på vad stället är, vad gruppen kan göra
-// härnäst och vad gruppen har upplevt – i den ordningen.
+// Issue #565: platsdetaljen svarar på vad stället är och hur det varit för
+// gruppen, vad gruppen kan göra härnäst och vilka besök som finns – i den
+// ordningen, med Ändra i sidans topprad.
 
 async function expectNoHorizontalOverflow(page: Page, context: string) {
   const metrics = await page.evaluate(() => ({
@@ -29,11 +30,10 @@ test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan t
 
   const description = page.getByTestId("place-group-description");
   await expect(description.getByRole("list", { name: "Kök och inriktning" })).toBeVisible();
-  await expect(description.getByText("Gruppens anteckning", { exact: true })).toBeVisible();
   const note = description.getByText(/Menyn ser ut att passa hela gänget/);
   await expect(note).toBeInViewport();
 
-  const edit = description.getByRole("button", { name: "Ändra gruppens uppgifter om stället" });
+  const edit = page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" });
   await expect(edit).toBeInViewport();
   const [editBox, practicalBox] = await Promise.all([
     edit.boundingBox(),
@@ -41,7 +41,7 @@ test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan t
   ]);
   expect(editBox!.y).toBeLessThan(practicalBox!.y);
 
-  await expect(page.getByText("Inga besök registrerade än", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("place-visit-summary")).toHaveText("Inga besök än");
   await expect(page.getByRole("heading", { name: /^Besök/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Om stället" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Registrera besök" })).toBeInViewport();
@@ -52,10 +52,7 @@ test("Ändra-dialogen börjar med kök och anteckning och fäller ut symbolerna 
   page,
 }) => {
   await page.goto("/matstallen/p2?demo=1");
-  await page
-    .getByTestId("place-group-description")
-    .getByRole("button", { name: "Ändra gruppens uppgifter om stället" })
-    .click();
+  await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
   const dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
   await expect(dialog).toBeVisible();
 
@@ -92,15 +89,16 @@ test("besöken samlar faktiska deltagare, kommentarens upphov och betygsdetaljer
   );
   await expect(rows.first()).toContainText(/^Fika · /);
 
-  const details = page.getByRole("heading", { name: "Betygsdetaljer" });
-  await expect(details).toBeVisible();
-  expect((await details.boundingBox())!.y).toBeGreaterThan((await rows.last().boundingBox())!.y);
+  // Snittet per del är en kort rad före besöken, inte ett eget kort.
+  const details = page.getByLabel("Betygsdetaljer");
+  await expect(details).toContainText("Smak5,0");
+  expect((await details.boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
   await expectNoHorizontalOverflow(page, "Besökt ställe");
 
   // Helhetsbetyg utan delbetyg: sammanfattningen finns men inget tomt detaljblock.
   await page.goto("/matstallen/p7?demo=1");
   await expect(page.getByTestId("place-visit-summary")).toContainText("4,0");
-  await expect(page.getByRole("heading", { name: "Betygsdetaljer" })).toHaveCount(0);
+  await expect(page.getByLabel("Betygsdetaljer")).toHaveCount(0);
 });
 
 test("ägare når fortfarande Ändra för att lägga tillbaka ett borttaget ställe", async ({

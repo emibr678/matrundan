@@ -3,8 +3,10 @@ import { OccasionGuide } from "@/components/matrundan/OccasionPicker";
 import { PlaceAdminDialog } from "@/components/matrundan/PlaceAdminDialog";
 import { PlaceThumb } from "@/components/matrundan/PlaceCard";
 import { PlaceSymbolDialog } from "@/components/matrundan/PlaceSymbolDialog";
+import { RatingStars } from "@/components/matrundan/Rating";
 import { Button } from "@/components/ui/button";
 import { normalizeOccasionClassification } from "@/lib/matrundan/occasions";
+import { formatDate } from "@/lib/matrundan/store";
 import { usePlaceAdminAccess } from "@/lib/matrundan/use-place-admin-access";
 import {
   CATEGORY_LABEL,
@@ -12,22 +14,31 @@ import {
   OCCASION_LABEL,
   type Place,
 } from "@/lib/matrundan/types";
+import { formatRating } from "@/lib/matrundan/version";
 
 export type PlacePlanningStatus = "next" | "queued" | null;
 
+export type PlaceVisitSummary = {
+  visitCount: number;
+  rating: { overall: number; count: number };
+  latestVisitDate: string | null;
+};
+
 /**
- * Vad är det här för ställe? Identitet, planeringsstatus och gruppens egen
- * beskrivning (kök, typ av upplevelse och anteckning) med Ändra i samma ruta.
- * Gemensamma praktiska uppgifter renderas separat med sina egna handlingar.
+ * Vad är det här för ställe och hur har det varit för oss? Identitet,
+ * planeringsstatus, gruppens samlade betyg direkt under namnet och gruppens
+ * egen beskrivning. Typografi och luft grupperar i stället för inre ramar.
  */
 export function PlaceOverview({
   place,
   planningStatus,
   canChangeSymbol,
+  summary,
 }: {
   place: Place;
   planningStatus: PlacePlanningStatus;
   canChangeSymbol: boolean;
+  summary: PlaceVisitSummary;
 }) {
   const placeRemoved = place.collectionStatus === "archived";
 
@@ -61,6 +72,7 @@ export function PlaceOverview({
           <h1 className="font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] md:text-3xl">
             {place.name}
           </h1>
+          <PlaceVisitSummaryLine summary={summary} />
         </div>
       </div>
 
@@ -73,6 +85,33 @@ export function PlaceOverview({
 
       <PlaceGroupDescription place={place} />
     </>
+  );
+}
+
+function PlaceVisitSummaryLine({ summary }: { summary: PlaceVisitSummary }) {
+  const { visitCount, rating, latestVisitDate } = summary;
+  return (
+    <div
+      data-testid="place-visit-summary"
+      className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground"
+    >
+      {visitCount === 0 || !latestVisitDate ? (
+        <span>Inga besök än</span>
+      ) : (
+        <>
+          {rating.count > 0 ? (
+            <span className="inline-flex items-center gap-1.5">
+              <RatingStars value={rating.overall} size={13} />
+              <span className="font-semibold text-foreground">{formatRating(rating.overall)}</span>
+              <span aria-hidden="true">·</span>
+            </span>
+          ) : null}
+          <span>{visitCount} besök</span>
+          <span aria-hidden="true">·</span>
+          <span>senast {formatDate(latestVisitDate)}</span>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -89,8 +128,9 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
 }
 
 /**
- * Gruppens beskrivning. Ändra ligger i rutans övre hörn så att den uppfattas
- * gälla hela rutan: kök, typ av upplevelse och anteckning.
+ * Gruppens beskrivning utan egen ram: kök som en lugn textrad, typ av upplevelse
+ * som de enda chipsen och anteckningen som vanlig text. Ändra finns i sidans
+ * topprad; här visas bara en inbjudan när beskrivningen saknas.
  */
 function PlaceGroupDescription({ place }: { place: Place }) {
   const { canOpen } = usePlaceAdminAccess(place);
@@ -98,30 +138,21 @@ function PlaceGroupDescription({ place }: { place: Place }) {
   const note = place.notes?.trim() ? place.notes : null;
   const empty = place.cuisines.length === 0 && occasions.length === 0 && !note;
 
-  if (empty && !canOpen) return null;
-
   if (empty) {
+    if (!canOpen || place.collectionStatus === "archived") return null;
     return (
-      <div data-testid="place-group-description" className="mt-4">
+      <div data-testid="place-group-description" className="mt-3 -ml-3">
         <PlaceAdminDialog
           place={place}
           trigger={
             <Button
               type="button"
-              variant="outline"
-              className="min-h-11 w-full justify-start whitespace-normal rounded-2xl border-dashed bg-background/35 text-left font-medium text-primary hover:bg-background/60"
+              variant="ghost"
+              aria-label="Lägg till kök, upplevelse och anteckning"
+              className="min-h-11 whitespace-normal rounded-full px-3 text-left font-medium text-primary hover:bg-background/60 hover:text-primary"
             >
-              {place.collectionStatus === "archived" ? (
-                <>
-                  <Pencil className="h-4 w-4 shrink-0" />
-                  Ändra
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4 shrink-0" />
-                  Lägg till kök, upplevelse och anteckning
-                </>
-              )}
+              <Plus className="h-4 w-4 shrink-0" />
+              Lägg till kök, upplevelse och anteckning
             </Button>
           }
         />
@@ -133,71 +164,67 @@ function PlaceGroupDescription({ place }: { place: Place }) {
     <section
       data-testid="place-group-description"
       aria-label="Gruppens beskrivning av stället"
-      className="mt-4 flow-root rounded-2xl border border-border/60 bg-background/35 p-3"
+      className="mt-4 space-y-2.5"
     >
-      {canOpen ? (
-        // Flyter i rutans övre hörn så att chipsen bryts runt knappen i stället
-        // för att hela första raden smalnar av.
-        <div className="float-right -mr-2 -mt-2 ml-1">
-          <PlaceAdminDialog
-            place={place}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="min-h-11 rounded-full px-3 text-muted-foreground hover:text-foreground"
-              >
-                <Pencil className="h-4 w-4" />
-                Ändra
-              </Button>
-            }
-          />
-        </div>
+      {place.cuisines.length > 0 ? (
+        <ul
+          aria-label="Kök och inriktning"
+          className="flex flex-wrap gap-x-1.5 text-sm font-medium text-foreground/80"
+        >
+          {place.cuisines.map((cuisine) => (
+            <li
+              key={cuisine}
+              className="before:mr-1.5 before:text-muted-foreground before:content-['·'] first:before:content-none"
+            >
+              {cuisine}
+            </li>
+          ))}
+        </ul>
       ) : null}
 
-      <div className="space-y-2">
-        {place.cuisines.length > 0 ? (
-          <ul aria-label="Kök och inriktning" className="-mb-1.5 pt-0.5">
-            {place.cuisines.map((cuisine) => (
+      {occasions.length > 0 ? (
+        <div className="-my-1.5 flex flex-wrap items-center gap-x-1.5">
+          <ul aria-label="Typ av upplevelse" className="flex flex-wrap gap-1.5">
+            {occasions.map((occasion) => (
               <li
-                key={cuisine}
-                className="mb-1.5 mr-1.5 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"
+                key={occasion}
+                title={OCCASION_DESCRIPTION[occasion]}
+                className="rounded-full border border-mustard/60 bg-mustard/25 px-2.5 py-0.5 text-xs font-semibold text-mustard-foreground"
               >
-                {cuisine}
+                {OCCASION_LABEL[occasion]}
               </li>
             ))}
           </ul>
-        ) : null}
+          <OccasionGuide compact />
+        </div>
+      ) : null}
 
-        {occasions.length > 0 ? (
-          <div className={place.cuisines.length > 0 ? "-my-1.5 clear-right" : "-my-1.5"}>
-            <ul aria-label="Typ av upplevelse" className="inline">
-              {occasions.map((occasion) => (
-                <li
-                  key={occasion}
-                  title={OCCASION_DESCRIPTION[occasion]}
-                  className="mr-1.5 inline-block rounded-full border border-mustard/60 bg-mustard/25 px-2.5 py-0.5 align-middle text-xs font-semibold text-mustard-foreground"
-                >
-                  {OCCASION_LABEL[occasion]}
-                </li>
-              ))}
-            </ul>
-            <span className="inline-block align-middle">
-              <OccasionGuide compact />
-            </span>
-          </div>
-        ) : null}
-
-        {note ? (
-          <div>
-            <div className="text-[11px] font-medium text-muted-foreground">Gruppens anteckning</div>
-            <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">
-              {note}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      {note ? (
+        <p className="whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">
+          {note}
+        </p>
+      ) : null}
     </section>
+  );
+}
+
+/** Ändra i sidans topprad: gäller hela stället, inte en enskild ruta. */
+export function PlaceEditButton({ place }: { place: Place }) {
+  const { canOpen } = usePlaceAdminAccess(place);
+  if (!canOpen) return null;
+  return (
+    <PlaceAdminDialog
+      place={place}
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11 rounded-full border border-border/70 bg-background/70 px-4 shadow-sm backdrop-blur hover:bg-background"
+        >
+          <Pencil className="h-4 w-4" />
+          Ändra
+        </Button>
+      }
+    />
   );
 }

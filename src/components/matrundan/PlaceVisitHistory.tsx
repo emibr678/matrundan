@@ -1,7 +1,6 @@
 import { MessageCircle } from "lucide-react";
 import { RatingStars } from "@/components/matrundan/Rating";
 import { VisitParticipantChips, VisitPhotoThumb } from "@/components/matrundan/VisitListParts";
-import { Card } from "@/components/ui/card";
 import { hasPlaceRatingAspects, placeRatingAspects } from "@/lib/matrundan/place-rating-aspects";
 import { formatDate, useStore } from "@/lib/matrundan/store";
 import type { Visit } from "@/lib/matrundan/types";
@@ -11,9 +10,9 @@ import { visitDisplayParticipants } from "@/lib/matrundan/visit-display";
 import { formatRating } from "@/lib/matrundan/version";
 
 /**
- * Vad har gruppen upplevt här? Gruppens besök med det senaste först och
- * därefter snittet per del från samma underlag. Renderas bara när det finns
- * besök; tomläget bärs av platskortets sammanfattning.
+ * Vad har gruppen upplevt här? Snittet per del som en kort rad och därefter
+ * gruppens besök, det senaste först, i en gemensam lista. Renderas bara när det
+ * finns besök; tomläget bärs av sammanfattningen under namnet.
  */
 export function PlaceVisitHistory({
   visits,
@@ -32,10 +31,23 @@ export function PlaceVisitHistory({
 
   return (
     <section aria-labelledby="place-visits-heading">
-      <h2 id="place-visits-heading" className="mb-2 font-display text-lg">
+      <h2 id="place-visits-heading" className="font-display text-lg">
         Besök ({visits.length})
       </h2>
-      <div className="space-y-2">
+      {hasPlaceRatingAspects(aspects) ? (
+        <dl
+          aria-label="Betygsdetaljer"
+          className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
+        >
+          <RatingAspect label="Smak" value={aspects.taste} />
+          <RatingAspect label="Prisvärd" value={aspects.value} />
+          <RatingAspect label="Service" value={aspects.service} />
+          {aspects.atmosphere > 0 ? (
+            <RatingAspect label="Atmosfär" value={aspects.atmosphere} />
+          ) : null}
+        </dl>
+      ) : null}
+      <div className="mt-2 divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/70 bg-card">
         {visits.map((visit) => {
           const commentAuthor = visit.comment ? visitCommentAuthorName(visit, memberName) : null;
           return (
@@ -43,11 +55,11 @@ export function PlaceVisitHistory({
               key={visit.id}
               type="button"
               onClick={() => onOpenVisit(visit.id)}
-              className="w-full rounded-2xl border border-border/70 bg-card p-3 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus:ring-2 focus:ring-ring"
+              className="block w-full p-3 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={`Öppna besöket ${formatDate(visit.date)} · ${formatVisitContext(visit)}`}
             >
               <div className="flex items-start gap-3">
-                <VisitPhotoThumb visit={visit} className="h-16 w-20" />
+                <VisitPhotoThumb visit={visit} className="h-14 w-14" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 text-sm">
@@ -91,36 +103,15 @@ export function PlaceVisitHistory({
           );
         })}
       </div>
-
-      {hasPlaceRatingAspects(aspects) ? (
-        <div className="mt-4">
-          <h3 className="mb-2 text-sm font-medium text-muted-foreground">Betygsdetaljer</h3>
-          <Card
-            className={`grid gap-3 rounded-2xl border-border/70 p-4 ${
-              aspects.atmosphere > 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
-            }`}
-          >
-            <RatingCell label="Smak" value={aspects.taste} />
-            <RatingCell label="Prisvärd" value={aspects.value} />
-            <RatingCell label="Service" value={aspects.service} />
-            {aspects.atmosphere > 0 ? (
-              <RatingCell label="Atmosfär" value={aspects.atmosphere} />
-            ) : null}
-          </Card>
-        </div>
-      ) : null}
     </section>
   );
 }
 
-function RatingCell({ label, value }: { label: string; value: number }) {
+function RatingAspect({ label, value }: { label: string; value: number }) {
   return (
-    <div className="text-center">
-      <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
-      <div className="mt-1 font-display text-xl font-semibold">
-        {value > 0 ? formatRating(value) : "–"}
-      </div>
-      <RatingStars value={value} size={11} className="mt-1 justify-center" />
+    <div className="flex gap-1">
+      <dt>{label}</dt>
+      <dd className="font-semibold text-foreground">{value > 0 ? formatRating(value) : "–"}</dd>
     </div>
   );
 }
