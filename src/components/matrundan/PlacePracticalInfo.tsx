@@ -65,8 +65,8 @@ function AddWebsiteButton({ compact = false }: { compact?: boolean }) {
           variant="ghost"
           size="sm"
           className={cn(
-            "min-h-11 justify-start gap-2 text-sm font-medium text-primary",
-            compact ? "h-full w-full rounded-none px-3" : "px-2",
+            "min-h-11 justify-start text-sm font-medium text-primary",
+            compact ? "h-full w-full gap-1 rounded-none pl-2 pr-3" : "gap-2 px-2",
           )}
           aria-label="Lägg till webbplats"
         >
@@ -105,7 +105,7 @@ export function PlaceWebsiteInfo({ compact = false }: { compact?: boolean }) {
         hideExternalIcon={compact && withEdit}
         className={cn(
           "min-w-0 flex-1 overflow-hidden",
-          compact ? (withEdit ? "gap-1 pl-2 pr-0" : "px-3") : null,
+          compact ? (withEdit ? "gap-1 pl-2 pr-0" : "gap-1 pl-2 pr-3") : null,
         )}
         aria-label={`Öppna webbplatsen för ${place.name}`}
       />
@@ -321,12 +321,13 @@ export function PlacePracticalInfoPanel() {
       <div
         data-testid="place-address-row"
         className={cn(
-          "relative flex min-h-11 items-center px-3",
+          // Samma vänsterkant som webbplatsraden: symboler och text linjerar.
+          "relative flex min-h-11 items-center pl-2",
           hasExternalSource ? "pr-14" : "pr-3",
         )}
       >
         {unverifiedLocation ? (
-          <div className="flex min-w-0 flex-1 items-start gap-2 py-2 text-sm">
+          <div className="flex min-w-0 flex-1 items-start gap-1 py-2 text-sm">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0">
               <span className="block truncate">{locationLabel}</span>
@@ -343,7 +344,7 @@ export function PlacePracticalInfoPanel() {
             icon={MapPin}
             prefix={`${effectivePlace.address}, `}
             tail={effectivePlace.city}
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 gap-1"
             aria-label={`Öppna ${effectivePlace.name} i Google Maps`}
           />
         )}
