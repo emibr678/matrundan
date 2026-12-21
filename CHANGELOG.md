@@ -14,6 +14,19 @@ Tidigare historik är bevarad i:
 
 Inga ändringar ännu.
 
+## [1.48.0] – 2026-12-21
+
+### Nytt
+
+- Webbplats och öppettider kan delas med andra grupper som har samma matställe. Du ser var uppgifterna kommer ifrån.
+- Föreslå att två matställen är samma ställe. Gruppens administratörer kan granska skillnader och slå ihop ställena med besök och omdömen kvar.
+
+### Förbättrat
+
+- Platsuppgifter kan kontrolleras regelbundet mot kartkällan, med skydd för tidigare uppgifter.
+- Rapporter om fel går till Matrundans platsunderhåll, som har fått en enklare arbetslista per ställe.
+- Senaste besöken på Hem visar betyg och vilka som var med även för de två äldre besöken.
+
 ## [1.47.0] – 2026-12-18
 
 ### Nytt
