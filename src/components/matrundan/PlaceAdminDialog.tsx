@@ -164,17 +164,6 @@ export function PlaceAdminDialog({
             />
 
             <div className="space-y-1.5">
-              <Label htmlFor="place-group-note">Gruppens anteckning</Label>
-              <Textarea
-                id="place-group-note"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                rows={3}
-                placeholder="En privat anteckning för gruppen…"
-              />
-            </div>
-
-            <div className="space-y-1.5">
               <Label htmlFor="place-admin-category">Typ av ställe</Label>
               <Select
                 value={category}
@@ -230,41 +219,43 @@ export function PlaceAdminDialog({
               ) : null}
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="place-group-note">Gruppens anteckning</Label>
+              <Textarea
+                id="place-group-note"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                placeholder="En privat anteckning för gruppen…"
+              />
+            </div>
+
+            {/* Sällan använd administration: en lågmäld handling sist. Bekräftelsen
+                förklarar att besök och omdömen finns kvar. */}
             {canAdmin ? (
-              <section
-                aria-labelledby="place-admin-collection"
-                className="border-t border-border/60 pt-4"
-              >
-                <h3 id="place-admin-collection" className="font-sans text-sm font-medium">
-                  {placeRemoved ? "Inte längre i gruppens lista" : "I gruppens lista"}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {placeRemoved
-                    ? "Tidigare besök och omdömen finns kvar i historiken. Lägg tillbaka stället för nya besök och planering."
-                    : "Du kan ta bort stället från gruppens lista utan att radera tidigare besök eller omdömen."}
-                </p>
+              <div className="border-t border-border/60 pt-3">
                 {placeRemoved ? (
                   <Button
                     type="button"
                     variant="outline"
-                    className="mt-3 min-h-11 w-full"
+                    className="min-h-11 w-full"
                     disabled={submitting}
                     onClick={() => void changeCollectionState("restore")}
                   >
-                    <RotateCcw className="h-4 w-4" /> Lägg tillbaka i gruppen
+                    <RotateCcw className="h-4 w-4" /> Lägg tillbaka i gruppens lista
                   </Button>
                 ) : (
                   <Button
                     type="button"
                     variant="ghost"
-                    className="-ml-3 mt-1 min-h-11 text-destructive hover:text-destructive"
+                    className="-ml-3 min-h-11 text-destructive hover:text-destructive"
                     disabled={submitting}
                     onClick={() => setConfirmRemove(true)}
                   >
-                    <Trash2 className="h-4 w-4" /> Ta bort från gruppen
+                    <Trash2 className="h-4 w-4" /> Ta bort från gruppens lista
                   </Button>
                 )}
-              </section>
+              </div>
             ) : null}
           </div>
 
@@ -283,7 +274,7 @@ export function PlaceAdminDialog({
         <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
           <AlertDialogContent className="w-[calc(100vw-1rem)] sm:max-w-lg">
             <AlertDialogHeader>
-              <AlertDialogTitle>Ta bort {place.name} från gruppen?</AlertDialogTitle>
+              <AlertDialogTitle>Ta bort {place.name} från gruppens lista?</AlertDialogTitle>
               <AlertDialogDescription>
                 {hasVisits
                   ? "Stället tas bort från gruppens lista. Tidigare besök och omdömen finns kvar i historiken, och du kan lägga till stället igen senare."
@@ -296,7 +287,7 @@ export function PlaceAdminDialog({
                 onClick={() => void changeCollectionState("remove")}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
-                Ta bort från gruppen
+                Ta bort från gruppens lista
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

@@ -48,7 +48,7 @@ test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan t
   await expectNoHorizontalOverflow(page, "Obesökt Nästa stopp");
 });
 
-test("Ändra-dialogen börjar med kök och anteckning och fäller ut symbolerna vid behov", async ({
+test("Ändra-dialogen börjar med kök, slutar med anteckningen och fäller ut symbolerna vid behov", async ({
   page,
 }) => {
   await page.goto("/matstallen/p2?demo=1");
@@ -68,7 +68,10 @@ test("Ändra-dialogen börjar med kök och anteckning och fäller ut symbolerna 
   const category = dialog.getByRole("combobox", { name: "Typ av ställe" });
   await expect(cuisines).toBeInViewport();
   await expect(dialog.getByLabel("Gruppens anteckning")).toBeVisible();
+  // Det som beskriver stället först, gruppens fria anteckning sist.
+  const note = dialog.getByLabel("Gruppens anteckning");
   expect((await cuisines.boundingBox())!.y).toBeLessThan((await category.boundingBox())!.y);
+  expect((await category.boundingBox())!.y).toBeLessThan((await note.boundingBox())!.y);
 
   await expect(dialog.getByRole("button", { name: "Automatisk" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Byt symbol" }).click();

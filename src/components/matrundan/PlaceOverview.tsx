@@ -1,4 +1,5 @@
-import { Flag, ListX, Pencil, Plus } from "lucide-react";
+import type * as React from "react";
+import { Flag, ListX, NotebookPen, Pencil, Plus, Sparkles, UtensilsCrossed } from "lucide-react";
 import { OccasionGuide } from "@/components/matrundan/OccasionPicker";
 import { PlaceAdminDialog } from "@/components/matrundan/PlaceAdminDialog";
 import { PlaceThumb } from "@/components/matrundan/PlaceCard";
@@ -128,8 +129,8 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
 }
 
 /**
- * Gruppens beskrivning utan egen ram: kök och typ av upplevelse som två textrader
- * med samma vänsterkant och anteckningen som vanlig text. Ändra finns i sidans
+ * Gruppens beskrivning utan egen ram: kök, typ av upplevelse och anteckning som
+ * rader med en liten symbol och gemensam textkant. Ändra finns i sidans
  * topprad; här visas bara en inbjudan när beskrivningen saknas.
  */
 function PlaceGroupDescription({ place }: { place: Place }) {
@@ -164,50 +165,64 @@ function PlaceGroupDescription({ place }: { place: Place }) {
     <section
       data-testid="place-group-description"
       aria-label="Gruppens beskrivning av stället"
-      className="mt-4 space-y-2.5"
+      className="mt-4 space-y-2"
     >
       {place.cuisines.length > 0 ? (
-        <ul
-          aria-label="Kök och inriktning"
-          className="flex flex-wrap gap-x-1.5 text-sm font-medium text-foreground/80"
-        >
-          {place.cuisines.map((cuisine) => (
-            <li
-              key={cuisine}
-              className="before:mr-1.5 before:text-muted-foreground before:content-['·'] first:before:content-none"
-            >
-              {cuisine}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {occasions.length > 0 ? (
-        <div className="-my-3 flex flex-wrap items-center gap-x-0.5">
-          <ul
-            aria-label="Typ av upplevelse"
-            className="flex flex-wrap gap-x-1.5 text-sm text-muted-foreground"
-          >
-            {occasions.map((occasion) => (
+        <DescriptionRow icon={<UtensilsCrossed className="h-4 w-4 text-muted-foreground" />}>
+          <ul aria-label="Kök och inriktning" className="flex flex-wrap gap-x-1.5 font-medium">
+            {place.cuisines.map((cuisine) => (
               <li
-                key={occasion}
-                title={OCCASION_DESCRIPTION[occasion]}
-                className="before:mr-1.5 before:content-['·'] first:before:content-none"
+                key={cuisine}
+                className="before:mr-1.5 before:font-normal before:text-muted-foreground before:content-['·'] first:before:content-none"
               >
-                {OCCASION_LABEL[occasion]}
+                {cuisine}
               </li>
             ))}
           </ul>
-          <OccasionGuide compact />
-        </div>
+        </DescriptionRow>
+      ) : null}
+
+      {occasions.length > 0 ? (
+        <DescriptionRow icon={<Sparkles className="h-4 w-4 text-mustard" />}>
+          {/* Hjälpknappen behåller sin tryckyta utan att göra raden högre. */}
+          <div className="flex flex-wrap items-center gap-x-0.5 [&>button]:-my-3">
+            <ul aria-label="Typ av upplevelse" className="flex flex-wrap gap-x-1.5 font-medium">
+              {occasions.map((occasion) => (
+                <li
+                  key={occasion}
+                  title={OCCASION_DESCRIPTION[occasion]}
+                  className="before:mr-1.5 before:font-normal before:text-muted-foreground before:content-['·'] first:before:content-none"
+                >
+                  {OCCASION_LABEL[occasion]}
+                </li>
+              ))}
+            </ul>
+            <OccasionGuide compact />
+          </div>
+        </DescriptionRow>
       ) : null}
 
       {note ? (
-        <p className="whitespace-pre-line text-sm leading-relaxed [overflow-wrap:anywhere]">
-          {note}
-        </p>
+        <DescriptionRow icon={<NotebookPen className="h-4 w-4 text-muted-foreground" />}>
+          <p className="whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{note}</p>
+        </DescriptionRow>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * En rad i gruppens beskrivning: en liten symbol säger vad raden är och texten
+ * börjar på samma kant som de praktiska uppgifternas rader.
+ */
+function DescriptionRow({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-1 text-sm text-foreground/85">
+      <span aria-hidden="true" className="flex h-5 items-center">
+        {icon}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }
 
