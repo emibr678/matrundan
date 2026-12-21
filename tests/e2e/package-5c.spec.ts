@@ -55,7 +55,7 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await visitDialog.getByRole("button", { name: "Spara besök" }).click();
   await expect(visitDialog).toBeHidden();
 
-  const newestVisit = page.getByRole("button", { name: /Öppna besök av/ }).first();
+  const newestVisit = page.getByRole("button", { name: /Öppna besöket/ }).first();
   await expect(newestVisit).toBeVisible();
   await newestVisit.click();
   await expect(page.getByRole("heading", { name: "Bild från besöket" })).toBeVisible();
@@ -64,7 +64,7 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
 
   await page.goto("/matstallen/p2?demo=1");
   await page
-    .getByRole("button", { name: /Öppna besök av/ })
+    .getByRole("button", { name: /Öppna besöket/ })
     .first()
     .click();
   await expect(page.getByAltText(/Bild från/).first()).toBeVisible();

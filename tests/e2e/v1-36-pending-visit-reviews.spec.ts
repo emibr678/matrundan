@@ -116,7 +116,7 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
   await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
 
   const pendingVisitRow = page
-    .getByRole("button", { name: /Öppna besök av/ })
+    .getByRole("button", { name: /Öppna besöket/ })
     .filter({ hasText: "Lämna ditt omdöme" });
   await expect(pendingVisitRow).toHaveCount(1);
   await expectNoLocatorOverflow(pending, "pending-signalen på matstället");

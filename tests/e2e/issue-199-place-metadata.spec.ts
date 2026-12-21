@@ -28,26 +28,26 @@ test("platsmetadata använder enkla begrepp och återgår tyst till ställets ty
   await page.goto("/matstallen/p2?demo=1");
 
   await expect(page.getByText("Café", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Kök och inriktning", { exact: true })).toBeVisible();
-  await expect(page.getByText("Typ av upplevelse", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Kök och inriktning" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Typ av upplevelse" })).toBeVisible();
   await expect(page.getByText(/grundtyp|grunduppgift/i)).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Detaljsida med platsmetadata");
 
   await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
   let dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
   await expect(dialog.getByText("Typ av ställe", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("combobox").first()).toContainText("Café");
+  await expect(dialog.getByRole("combobox", { name: "Typ av ställe" })).toContainText("Café");
   await expect(dialog.getByText(/grundtyp|grunduppgift/i)).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Redigering av platsmetadata");
 
-  await dialog.getByRole("combobox").first().click();
+  await dialog.getByRole("combobox", { name: "Typ av ställe" }).click();
   await page.getByRole("option", { name: "Restaurang", exact: true }).click();
   await dialog.getByRole("button", { name: "Spara ändringar" }).click();
   await expect(page.getByText("Restaurang", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
   dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
-  await dialog.getByRole("combobox").first().click();
+  await dialog.getByRole("combobox", { name: "Typ av ställe" }).click();
   await page.getByRole("option", { name: "Café", exact: true }).click();
   await dialog.getByRole("button", { name: "Spara ändringar" }).click();
   await expect(page.getByText("Café", { exact: true }).first()).toBeVisible();

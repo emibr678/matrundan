@@ -41,7 +41,8 @@ test("ställe utan besök tas bort från aktiva flöden och kan läggas tillbaka
   page,
 }) => {
   test.setTimeout(45_000);
-  const note = "Nästa stopp? Menyn ser ut att passa hela gänget.";
+  const note =
+    "Menyn ser ut att passa hela gänget – flera vegetariska smårätter och grillat på vedeld. Öppnar först 17 på vardagar men har lunch på lördagar. Boka gärna bord till fredagar, det blir snabbt fullt.";
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/matstallen/p5?demo=1");
 
@@ -109,7 +110,7 @@ test("ställe med besök behåller historiken när det tas bort", async ({ page 
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Besök (3)" })).toBeVisible();
   await page
-    .getByRole("button", { name: /Öppna besök av/ })
+    .getByRole("button", { name: /Öppna besöket/ })
     .first()
     .click();
   await expect(

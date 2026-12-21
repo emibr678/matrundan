@@ -107,7 +107,8 @@ export const DEMO_STATE: AppState = {
       addedBy: "m1",
       addedAt: daysAgo(18),
       photo: "🔥",
-      notes: "Nästa stopp? Menyn ser ut att passa hela gänget.",
+      notes:
+        "Menyn ser ut att passa hela gänget – flera vegetariska smårätter och grillat på vedeld. Öppnar först 17 på vardagar men har lunch på lördagar. Boka gärna bord till fredagar, det blir snabbt fullt.",
       origin: "provider",
     },
     {

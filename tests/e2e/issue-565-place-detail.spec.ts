@@ -1,0 +1,125 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Issue #565: platsdetaljen svarar på vad stället är, vad gruppen kan göra
+// härnäst och vad gruppen har upplevt – i den ordningen.
+
+async function expectNoHorizontalOverflow(page: Page, context: string) {
+  const metrics = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+  expect(metrics.scrollWidth, `${context}: ingen horisontell overflow`).toBeLessThanOrEqual(
+    metrics.clientWidth,
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+});
+
+test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan tom besökssektion", async ({
+  page,
+}) => {
+  await page.goto("/matstallen/p5?demo=1");
+
+  const status = page.getByTestId("place-planning-status");
+  await expect(status).toHaveText("Nästa stopp");
+  await expect(page.getByRole("button", { name: "Nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+
+  const description = page.getByTestId("place-group-description");
+  await expect(description.getByRole("list", { name: "Kök och inriktning" })).toBeVisible();
+  await expect(description.getByText("Gruppens anteckning", { exact: true })).toBeVisible();
+  const note = description.getByText(/Menyn ser ut att passa hela gänget/);
+  await expect(note).toBeInViewport();
+
+  const edit = description.getByRole("button", { name: "Ändra gruppens uppgifter om stället" });
+  await expect(edit).toBeInViewport();
+  const [editBox, practicalBox] = await Promise.all([
+    edit.boundingBox(),
+    page.getByTestId("place-practical-info").boundingBox(),
+  ]);
+  expect(editBox!.y).toBeLessThan(practicalBox!.y);
+
+  await expect(page.getByText("Inga besök registrerade än", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Besök/ })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Om stället" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registrera besök" })).toBeInViewport();
+  await expectNoHorizontalOverflow(page, "Obesökt Nästa stopp");
+});
+
+test("Ändra-dialogen börjar med kök och anteckning och fäller ut symbolerna vid behov", async ({
+  page,
+}) => {
+  await page.goto("/matstallen/p2?demo=1");
+  await page
+    .getByTestId("place-group-description")
+    .getByRole("button", { name: "Ändra gruppens uppgifter om stället" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
+  await expect(dialog).toBeVisible();
+
+  const [title, close] = await Promise.all([
+    dialog.getByRole("heading", { name: "Ändra gruppens uppgifter om stället" }).boundingBox(),
+    dialog.getByRole("button", { name: /Close|Stäng/ }).boundingBox(),
+  ]);
+  expect(title!.x + title!.width, "titeln krockar inte med stängkrysset").toBeLessThanOrEqual(
+    close!.x,
+  );
+
+  const cuisines = dialog.getByRole("combobox", { name: "Kök och inriktning" });
+  const category = dialog.getByRole("combobox", { name: "Typ av ställe" });
+  await expect(cuisines).toBeInViewport();
+  await expect(dialog.getByLabel("Gruppens anteckning")).toBeVisible();
+  expect((await cuisines.boundingBox())!.y).toBeLessThan((await category.boundingBox())!.y);
+
+  await expect(dialog.getByRole("button", { name: "Automatisk" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Byt symbol" }).click();
+  await expect(dialog.getByRole("button", { name: "Automatisk" })).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Ändra-dialogen");
+});
+
+test("besöken samlar faktiska deltagare, kommentarens upphov och betygsdetaljer", async ({
+  page,
+}) => {
+  await page.goto("/matstallen/p2?demo=1");
+
+  await expect(page.getByRole("heading", { name: "Besök (3)" })).toBeVisible();
+  const rows = page.getByRole("button", { name: /Öppna besöket/ });
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: "Tredje rundan" })).toContainText(
+    "Sara: Tredje rundan bekräftade",
+  );
+  await expect(rows.first()).toContainText(/^Fika · /);
+
+  const details = page.getByRole("heading", { name: "Betygsdetaljer" });
+  await expect(details).toBeVisible();
+  expect((await details.boundingBox())!.y).toBeGreaterThan((await rows.last().boundingBox())!.y);
+  await expectNoHorizontalOverflow(page, "Besökt ställe");
+
+  // Helhetsbetyg utan delbetyg: sammanfattningen finns men inget tomt detaljblock.
+  await page.goto("/matstallen/p7?demo=1");
+  await expect(page.getByTestId("place-visit-summary")).toContainText("4,0");
+  await expect(page.getByRole("heading", { name: "Betygsdetaljer" })).toHaveCount(0);
+});
+
+test("ägare når fortfarande Ändra för att lägga tillbaka ett borttaget ställe", async ({
+  page,
+}) => {
+  await page.goto("/matstallen/p5?demo=1");
+  await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
+  await page
+    .getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" })
+    .getByRole("button", { name: "Ta bort från gruppen" })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ta bort från gruppen" }).click();
+
+  await expect(
+    page.getByText("Inte längre i gruppens lista", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Registrera besök" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
+  await dialog.getByRole("button", { name: "Lägg tillbaka i gruppen" }).click();
+  await expect(page.getByRole("button", { name: "Registrera besök" })).toBeVisible();
+});

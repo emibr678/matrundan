@@ -181,7 +181,8 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   const proposeNextStop = page.getByRole("button", { name: "Föreslå som nästa stopp" });
   await expect(registerVisit).toBeVisible();
   await expect(proposeNextStop).toBeVisible();
-  await expect(proposeNextStop).toHaveAttribute("aria-pressed", "false");
+  // Förslaget är en vanlig handling; planeringsläget visas som status (#565).
+  await expect(proposeNextStop).not.toHaveAttribute("aria-pressed");
 
   const favorite = page.getByRole("button", { name: "Markera som favorit" });
   const favoriteBox = await favorite.boundingBox();
@@ -241,10 +242,10 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   const registerVisitTopBefore = registerBoxBefore!.y;
   const practicalInfoTopBefore = practicalInfo.boundingBox().then((box) => box?.y ?? 0);
   await proposeNextStop.click();
-  const proposalStatus = page.getByRole("button", { name: "På förslag" });
-  await expect(proposalStatus).toBeVisible();
-  await expect(proposalStatus).toBeDisabled();
-  await expect(proposalStatus).toHaveAttribute("aria-pressed", "false");
+  // Planeringsläget är en status vid typen, inte en avaktiverad knapp (#565).
+  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
+  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "På förslag" })).toHaveCount(0);
   await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
 
   const [practicalInfoBoxWithNextStop, registerVisitBoxWithNextStop] = await Promise.all([

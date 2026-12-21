@@ -34,7 +34,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { normalizeFoodTags } from "@/lib/matrundan/food-tags";
-import { useSession } from "@/lib/matrundan/session";
+import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { usePlaceAdminAccess } from "@/lib/matrundan/use-place-admin-access";
 import { useStore } from "@/lib/matrundan/store";
 import {
   CATEGORY_LABEL,
@@ -49,16 +50,19 @@ function sameFoodTags(left: string[], right: string[]) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-export function PlaceAdminDialog({ place }: { place: Place }) {
-  const { activeGroupRole } = useSession();
+export function PlaceAdminDialog({
+  place,
+  trigger,
+}: {
+  place: Place;
+  /** Egen knapp; den får alltid dialogens tillgängliga namn. */
+  trigger?: React.ReactElement;
+}) {
+  const { canOpen, canAdmin } = usePlaceAdminAccess(place);
   const { state, submitting, archivePlace, restorePlace, updatePlaceMetadata, visitsFor } =
     useStore();
-  const canEdit =
-    activeGroupRole === "owner" || activeGroupRole === "admin" || activeGroupRole === "member";
-  const canAdmin = activeGroupRole === "owner" || activeGroupRole === "admin";
-  const groupArchived = state.group.lifecycleStatus === "archived";
   const placeRemoved = place.collectionStatus === "archived";
-  const canOpenEditor = !placeRemoved || canAdmin;
+  const [symbolPickerOpen, setSymbolPickerOpen] = React.useState(false);
   const hasVisits = visitsFor(place.id).length > 0;
   const baseCuisines = normalizeFoodTags(place.canonicalCuisines ?? place.cuisines);
   const [open, setOpen] = React.useState(false);
@@ -78,9 +82,10 @@ export function PlaceAdminDialog({ place }: { place: Place }) {
     setOccasions(place.occasions);
     setSymbolOverride(place.symbolOverride ?? null);
     setNotes(place.notes ?? "");
+    setSymbolPickerOpen(false);
   }, [open, place]);
 
-  if (!canEdit || groupArchived || !canOpenEditor) return null;
+  if (!canOpen) return null;
 
   async function save() {
     try {
@@ -122,53 +127,25 @@ export function PlaceAdminDialog({ place }: { place: Place }) {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-h-11 shrink-0 rounded-full px-3 text-muted-foreground hover:text-foreground"
-            aria-label="Ändra gruppens uppgifter om stället"
-          >
-            <Pencil className="h-4 w-4" />
-            Ändra
-          </Button>
+        <DialogTrigger asChild aria-label="Ändra gruppens uppgifter om stället">
+          {trigger ?? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11 shrink-0 rounded-full px-3 text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="h-4 w-4" />
+              Ändra
+            </Button>
+          )}
         </DialogTrigger>
         <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
+          <DialogHeader className="pr-8 text-left">
             <DialogTitle>Ändra gruppens uppgifter om stället</DialogTitle>
             <DialogDescription>Ändringarna gäller bara i {state.group.name}.</DialogDescription>
           </DialogHeader>
 
           <div className="min-w-0 space-y-5">
-            <div className="space-y-1.5">
-              <Label>Typ av ställe</Label>
-              <Select
-                value={category}
-                onValueChange={(value) => setCategory(value as PlaceCategory)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {CATEGORY_LABEL[item]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Symbol</Label>
-              <PlaceSymbolPicker
-                source={{ ...place, category, cuisines }}
-                value={symbolOverride}
-                onChange={setSymbolOverride}
-                disabled={submitting}
-              />
-            </div>
-
             <FoodTagMultiSelect
               id="place-food-tags"
               value={cuisines}
@@ -193,6 +170,62 @@ export function PlaceAdminDialog({ place }: { place: Place }) {
                 rows={3}
                 placeholder="En privat anteckning för gruppen…"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="place-admin-category">Typ av ställe</Label>
+              <Select
+                value={category}
+                onValueChange={(value) => setCategory(value as PlaceCategory)}
+              >
+                <SelectTrigger id="place-admin-category">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {CATEGORY_LABEL[item]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex min-h-11 items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-xl"
+                  >
+                    {resolvePlaceSymbol({ ...place, category, cuisines, symbolOverride })}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium leading-none">Symbol</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {symbolOverride ? "Vald för gruppen" : "Automatisk"}
+                    </span>
+                  </span>
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 shrink-0"
+                  aria-expanded={symbolPickerOpen}
+                  onClick={() => setSymbolPickerOpen((value) => !value)}
+                >
+                  {symbolPickerOpen ? "Klar" : "Byt symbol"}
+                </Button>
+              </div>
+              {symbolPickerOpen ? (
+                <PlaceSymbolPicker
+                  source={{ ...place, category, cuisines }}
+                  value={symbolOverride}
+                  onChange={setSymbolOverride}
+                  disabled={submitting}
+                />
+              ) : null}
             </div>
 
             {canAdmin ? (

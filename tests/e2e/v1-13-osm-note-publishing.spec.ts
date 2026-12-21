@@ -46,7 +46,7 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
   });
   await page.goto("/matstallen/p5?demo=1");
 
-  await expect(page.getByRole("heading", { name: "Om stället", exact: true })).toBeVisible();
+  await expect(page.getByTestId("place-group-description")).toBeVisible();
   await page.getByRole("button", { name: "Rapportera felaktig information" }).click();
   const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig uppgift" });
   await expect(reportDialog.getByText(/Din beskrivning stannar i gruppen/)).toBeVisible();

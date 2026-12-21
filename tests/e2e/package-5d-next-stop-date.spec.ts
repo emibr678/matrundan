@@ -100,7 +100,7 @@ test("ett nytt förslag läggs sist på tur men visas direkt som återkoppling",
 
   await page.goto("/matstallen/p2");
   await page.getByRole("button", { name: "Föreslå som nästa stopp" }).click();
-  await expect(page.getByRole("button", { name: "På förslag" })).toBeVisible();
+  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
   await page.goto("/exempel");
 
   const alternative = page.locator(

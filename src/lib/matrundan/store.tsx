@@ -58,6 +58,7 @@ import type {
   VisibleReview,
 } from "./types";
 import { APP_VERSION } from "./version";
+import { selectVisitComment } from "./visit-comment";
 import { visitHasScore, visitMealHasScore } from "./visit-context";
 import { canDeleteOriginalVisit } from "./visit-permissions";
 import {
@@ -99,9 +100,7 @@ function aggregateVisit(visit: Visit): Visit {
         return review.ratingVisible && overall != null ? [{ review, overall }] : [];
       })
     : [];
-  const comment = reviews.find(
-    (review) => review.commentVisible && Boolean(review.comment?.trim()),
-  )?.comment;
+  const comment = selectVisitComment(reviews, visit.participantIds);
 
   if (!rated.length) {
     return {
@@ -112,7 +111,8 @@ function aggregateVisit(visit: Visit): Visit {
       value: undefined,
       service: undefined,
       atmosphere: undefined,
-      comment: comment ?? undefined,
+      comment: comment?.text,
+      commentAuthorId: comment?.authorId,
     };
   }
 
@@ -139,7 +139,8 @@ function aggregateVisit(visit: Visit): Visit {
         .map((item) => item.review.atmosphere)
         .filter((value): value is number => value != null),
     ),
-    comment: comment ?? undefined,
+    comment: comment?.text,
+    commentAuthorId: comment?.authorId,
   };
 }
 

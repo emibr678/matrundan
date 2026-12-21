@@ -42,6 +42,7 @@ import {
 import { isSearchRadiusKm } from "./search-areas";
 import { APP_VERSION } from "./version";
 import { createDeliveredVisitPhotoUrls, createSignedVisitPhotoUrls } from "./visit-photo";
+import { selectVisitComment } from "./visit-comment";
 import { visitMealHasScore } from "./visit-context";
 
 const ROLE_LABEL: Record<string, Role> = {
@@ -482,7 +483,7 @@ export async function loadLiveGroup(groupId: string): Promise<LiveGroupRead> {
       )
       .map((item) => item.review.atmosphere)
       .filter((x): x is number => x != null);
-    const comment = visibleReviews.find((r) => r.commentVisible && r.comment?.trim())?.comment;
+    const comment = selectVisitComment(visibleReviews, participantIds);
     const currentUserParticipationStatus = resolveOwnVisitParticipationStatus(
       v.currentUserParticipationStatus,
       participantIds,
@@ -508,7 +509,8 @@ export async function loadLiveGroup(groupId: string): Promise<LiveGroupRead> {
       value: avg(value),
       service: avg(service),
       atmosphere: avg(atmosphere),
-      comment: comment ?? undefined,
+      comment: comment?.text,
+      commentAuthorId: comment?.authorId,
       createdBy: v.createdBy,
       photos,
       photo: photos[0] ?? null,

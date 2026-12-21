@@ -273,7 +273,8 @@ export function buildExampleState(nowInput: Date): AppState {
       addedBy: members.alex,
       addedAt: timestamp(now, -20),
       photo: "🌿",
-      notes: "Nästa stopp – utsikten och det vegetariska utbudet känns rätt för gänget.",
+      notes:
+        "Utsikten och det vegetariska utbudet känns rätt för gänget. Terrassen är öppen till sent på sommaren, men inomhus blir det trångt – boka gärna bord om vi är fler än fyra. Lunchen ska vara prisvärd.",
       origin: "manual",
     }),
     examplePlace({
