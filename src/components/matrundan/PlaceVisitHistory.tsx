@@ -31,10 +31,7 @@ export function PlaceVisitHistory({
         Besök ({visits.length})
       </h2>
       {hasPlaceRatingAspects(aspects) ? (
-        <dl
-          aria-label="Betygsdetaljer"
-          className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
-        >
+        <dl aria-label="Betygsdetaljer" className="mt-2 flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-10">
           <RatingAspect label="Smak" value={aspects.taste} />
           <RatingAspect label="Prisvärd" value={aspects.value} />
           <RatingAspect label="Service" value={aspects.service} />
@@ -43,7 +40,7 @@ export function PlaceVisitHistory({
           ) : null}
         </dl>
       ) : null}
-      <div className="mt-2 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+      <div className="mt-3 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
         {visits.map((visit) => {
           const date = formatRecentDate(visit.date);
           const context = formatVisitContext(visit);
@@ -80,11 +77,14 @@ export function PlaceVisitHistory({
   );
 }
 
+/** Ett nyckeltal: vikt genom typografi, utan egen ram eller stjärnor. */
 function RatingAspect({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex gap-1">
-      <dt>{label}</dt>
-      <dd className="font-semibold text-foreground">{value > 0 ? formatRating(value) : "–"}</dd>
+    <div>
+      <dt className=" text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-display text-xl font-semibold leading-tight">
+        {value > 0 ? formatRating(value) : "–"}
+      </dd>
     </div>
   );
 }
