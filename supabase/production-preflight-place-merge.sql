@@ -37,7 +37,7 @@ WITH helpers(signature) AS (VALUES
  FROM pg_class c WHERE c.relnamespace='private'::regnamespace
    AND c.relname IN ('place_merge_history','place_merges','place_merge_visit_pairs','place_merge_writes','place_merge_generation')
  UNION ALL
- SELECT 'place_merge_identity:references',count(*)=14 AND bool_and(EXISTS(
+ SELECT 'place_merge_identity:references',count(*)=16 AND bool_and(EXISTS(
     SELECT 1 FROM pg_trigger tr WHERE tr.tgrelid=c.conrelid AND tr.tgname='place_merge_current'
       AND tr.tgenabled='O' AND tr.tgfoid='private.reject_retired_place_v1()'::regprocedure))
  FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
