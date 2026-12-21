@@ -34,6 +34,8 @@ they are. Work autonomously within approval and minimise manual handovers.
   before choosing a solution and use them again in review. For rendered
   changes also follow [client guidance](src/AGENTS.md) and
   [visual review](docs/visual-review.md) from design through verification.
+  For interactive mobile review, use [`/ux-granskning`](DEVELOPMENT.md#interaktiv-ux-granskning-i-work)
+  on the branch preview before reporting that a mobile viewport is unavailable.
 - `docs/product-roadmap.md` — product direction, strategic themes and the
   backlog/label model.
 - `docs/architecture.md` — durable data, privacy and security decisions. Follow
