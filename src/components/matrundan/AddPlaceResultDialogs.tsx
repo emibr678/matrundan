@@ -53,6 +53,7 @@ import {
   formatOwnVisitDate,
   toggleAllSelection,
 } from "@/lib/matrundan/sharing-selection";
+import { useVisualViewportDialog } from "@/hooks/use-visual-viewport-dialog";
 import { useStore } from "@/lib/matrundan/store";
 import { CATEGORY_LABEL, type Occasion } from "@/lib/matrundan/types";
 import { usePlaceDataSignalForReportableSuggestion } from "@/lib/matrundan/use-place-data-signals";
@@ -233,34 +234,11 @@ export function AddPlaceResultDialogs({
 
   // Android keyboards can shrink the visual viewport without changing 100dvh.
   // Give the scrollable content a real height so the actions stay in view.
-  React.useLayoutEffect(() => {
-    if (!pending && !pendingNameHint) return;
-    const viewport = window.visualViewport;
-    const update = () => {
-      const dialog = pendingDialogRef.current ?? nameHintDialogRef.current;
-      if (!dialog) return;
-      if (window.innerWidth >= 1024) {
-        dialog.style.removeProperty("height");
-        dialog.style.removeProperty("max-height");
-        dialog.style.removeProperty("top");
-        return;
-      }
-      const visibleHeight = viewport?.height ?? window.innerHeight;
-      const availableHeight = Math.max(180, visibleHeight - 16);
-      dialog.style.maxHeight = `${availableHeight}px`;
-      if (pending) dialog.style.height = `${Math.min(visibleHeight * 0.9, availableHeight)}px`;
-      dialog.style.top = `${(viewport?.offsetTop ?? 0) + 8}px`;
-    };
-    update();
-    window.addEventListener("resize", update);
-    viewport?.addEventListener("resize", update);
-    viewport?.addEventListener("scroll", update);
-    return () => {
-      window.removeEventListener("resize", update);
-      viewport?.removeEventListener("resize", update);
-      viewport?.removeEventListener("scroll", update);
-    };
-  }, [pending, pendingNameHint]);
+  useVisualViewportDialog(
+    () => pendingDialogRef.current ?? nameHintDialogRef.current,
+    Boolean(pending || pendingNameHint),
+    { fillRatio: pending ? 0.9 : undefined },
+  );
 
   React.useEffect(() => {
     if (!pending) return;

@@ -52,7 +52,7 @@ for (const [width, height] of [
     expect(popup.url()).toBe(href);
     await popup.close();
     await pen.click();
-    const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+    const dialog = page.getByRole("dialog", { name: "Ändra webbplats" });
     await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   });
 }
