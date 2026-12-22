@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CopyCheck } from "lucide-react";
+import { ChevronRight, CopyCheck } from "lucide-react";
 import { toast } from "sonner";
 import { listPlaceMergeOptions } from "@/lib/matrundan/place-merge.repository";
 import { useStore } from "@/lib/matrundan/store";
@@ -16,9 +16,12 @@ import { PlaceMergeDialog } from "./PlaceMergeDialog";
 export function PlaceMergeAction({
   placeIds,
   onMerged,
+  layout = "link",
 }: {
   placeIds: string[];
   onMerged?: () => void;
+  /** `row` är platsdetaljens förklarande rad; `link` är sökningens kompakta länk. */
+  layout?: "link" | "row";
 }) {
   const { state, mode } = useStore();
   const { exampleMode, activeGroupId } = useSession();
@@ -37,6 +40,7 @@ export function PlaceMergeAction({
       ids={ids}
       example={mode === "demo"}
       onMerged={onMerged}
+      layout={layout}
     />
   );
 }
@@ -46,11 +50,13 @@ function ScopedAction({
   ids,
   example,
   onMerged,
+  layout,
 }: {
   groupId: string;
   ids: string;
   example: boolean;
   onMerged?: () => void;
+  layout: "link" | "row";
 }) {
   const { state, refreshAfterPlaceMerge } = useStore();
   const navigate = useNavigate();
@@ -140,22 +146,49 @@ function ScopedAction({
   if (!options.length) return null;
   return (
     <>
-      {options.map((option) => (
-        <button
-          type="button"
-          className="flex min-h-11 w-full min-w-0 items-center gap-2 py-2 text-left text-sm font-medium text-primary [overflow-wrap:anywhere]"
-          key={option.manualPlaceId + option.externalPlaceId}
-          disabled={busy}
-          onClick={() => void open(option)}
-        >
-          <CopyCheck className="size-4 shrink-0" aria-hidden />
-          {busy
-            ? "Kontrollerar ställena…"
-            : ids.includes(",") || options.length > 1
-              ? `Är ${option.name} samma ställe?`
-              : "Är det här samma ställe?"}
-        </button>
-      ))}
+      {options.map((option) =>
+        layout === "row" ? (
+          <button
+            type="button"
+            className="mt-2 flex min-h-12 w-full min-w-0 items-center gap-2 rounded-2xl bg-background/70 px-3 py-2.5 text-left transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+            key={option.manualPlaceId + option.externalPlaceId}
+            disabled={busy}
+            onClick={() => void open(option)}
+          >
+            <CopyCheck className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <span className="block text-sm font-medium">
+                {busy
+                  ? "Kontrollerar ställena…"
+                  : // Det här stället är gruppens eget: en motsvarighet finns i kartan.
+                    // Annars är det kartans ställe och gruppen har ett eget som liknar det.
+                    option.manualPlaceId === ids
+                    ? "Ett liknande ställe finns i kartan"
+                    : "Gruppen har ett liknande ställe"}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Jämför och avgör om det är samma. Besöken följer med.
+              </span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="flex min-h-11 w-full min-w-0 items-center gap-2 py-2 text-left text-sm font-medium text-primary [overflow-wrap:anywhere]"
+            key={option.manualPlaceId + option.externalPlaceId}
+            disabled={busy}
+            onClick={() => void open(option)}
+          >
+            <CopyCheck className="size-4 shrink-0" aria-hidden />
+            {busy
+              ? "Kontrollerar ställena…"
+              : ids.includes(",") || options.length > 1
+                ? `Är ${option.name} samma ställe?`
+                : "Är det här samma ställe?"}
+          </button>
+        ),
+      )}
       {review && (
         <PlaceMergeDialog
           key={review.version}

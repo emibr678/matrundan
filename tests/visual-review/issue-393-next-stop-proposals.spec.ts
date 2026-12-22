@@ -102,7 +102,7 @@ test("fånga nytt förslag sist på tur", async ({ page }, testInfo) => {
   await resetDemo(page);
   await page.goto("/matstallen/p2", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Föreslå som nästa stopp" }).click();
-  await expect(page.getByRole("button", { name: "På förslag" })).toBeVisible();
+  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
   await page.goto("/exempel", { waitUntil: "domcontentloaded" });
 
   await expect(page.getByText("3 på tur", { exact: true })).toBeVisible();

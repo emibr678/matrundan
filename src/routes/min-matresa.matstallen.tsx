@@ -267,7 +267,10 @@ function PersonalJourneyToplist() {
               {detail.data.cuisines.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {detail.data.cuisines.map((cuisine) => (
-                    <span key={cuisine} className="rounded-full bg-muted px-2 py-1 text-xs">
+                    <span
+                      key={cuisine}
+                      className="rounded-full border border-foreground/15 bg-muted px-2 py-1 text-xs"
+                    >
                       {cuisine}
                     </span>
                   ))}

@@ -7,11 +7,12 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { fallback, zodValidator } from "@tanstack/zod-adapter";
-import { ArrowLeft, CalendarDays, MessageCircle, Users2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, MessageCircle } from "lucide-react";
 import { z } from "zod";
 
 import { RatingStars } from "@/components/matrundan/Rating";
 import { VisitDetailSheet } from "@/components/matrundan/VisitDetailSheet";
+import { VisitParticipantChips, VisitPhotoThumb } from "@/components/matrundan/VisitListParts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { appPageTitle } from "@/lib/app-environment";
@@ -21,7 +22,7 @@ import { getPersonalJourneyNavigationState } from "@/lib/matrundan/personal-jour
 import { useSession } from "@/lib/matrundan/session";
 import { formatDate, useStore } from "@/lib/matrundan/store";
 import { formatVisitContext } from "@/lib/matrundan/visit-context";
-import { getVisitPhotos } from "@/lib/matrundan/visit-photo";
+import { visitDisplayParticipants } from "@/lib/matrundan/visit-display";
 import { formatRating } from "@/lib/matrundan/version";
 
 const VISIT_SEARCH_DEFAULTS = { visit: "" };
@@ -158,20 +159,7 @@ function VisitHistory() {
             const place = getPlace(visit.placeId);
             if (!place) return null;
             const ownReviewPending = pendingVisitIds.has(visit.id);
-            const photoCount = getVisitPhotos(visit).length;
-            const participants =
-              visit.participants && visit.participants.length > 0
-                ? visit.participants
-                : visit.participantIds.map((participantId) => {
-                    const member = memberById(participantId);
-                    return {
-                      id: participantId,
-                      name: member?.name ?? "Okänd",
-                      avatar: member?.avatar ?? null,
-                      avatarImage: member?.avatarImage ?? null,
-                      status: "active" as const,
-                    };
-                  });
+            const participants = visitDisplayParticipants(visit, memberById);
 
             return (
               <button
@@ -184,18 +172,7 @@ function VisitHistory() {
                 <Card className="overflow-hidden rounded-2xl border-border/70 p-0 transition-colors hover:bg-accent/35">
                   <div className="flex min-w-0 gap-3 p-3 sm:p-4">
                     {visit.photo?.url ? (
-                      <div className="relative h-20 w-24 shrink-0">
-                        <img
-                          src={visit.photo.url}
-                          alt=""
-                          className="h-full w-full rounded-xl border border-border/70 object-cover"
-                        />
-                        {photoCount > 1 ? (
-                          <span className="absolute bottom-1 right-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-medium shadow-sm">
-                            +{photoCount - 1}
-                          </span>
-                        ) : null}
-                      </div>
+                      <VisitPhotoThumb visit={visit} className="h-20 w-24" />
                     ) : (
                       <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-secondary text-3xl">
                         {resolvePlaceSymbol(place)}
@@ -232,23 +209,11 @@ function VisitHistory() {
                         </div>
                       </div>
 
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {participants.map((participant) => (
-                          <span
-                            key={participant.id}
-                            className="max-w-full truncate rounded-full bg-secondary px-2 py-0.5 text-[11px]"
-                          >
-                            {participant.avatar ?? "🙂"} {participant.name}
-                            {participant.status === "guest" ? " · Gäst" : ""}
-                          </span>
-                        ))}
-                        {(visit.externalParticipantCount ?? 0) > 0 ? (
-                          <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                            <Users2 className="mr-1 h-3 w-3" />+{visit.externalParticipantCount}{" "}
-                            utanför gruppen
-                          </span>
-                        ) : null}
-                      </div>
+                      <VisitParticipantChips
+                        participants={participants}
+                        externalParticipantCount={visit.externalParticipantCount}
+                        className="mt-2"
+                      />
 
                       {visit.comment ? (
                         <p className="mt-2 flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground">

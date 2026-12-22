@@ -57,7 +57,9 @@ import type {
   Visit,
   VisibleReview,
 } from "./types";
+import { placeOverallRating } from "./place-rating-aspects";
 import { APP_VERSION } from "./version";
+import { selectVisitComment } from "./visit-comment";
 import { visitHasScore, visitMealHasScore } from "./visit-context";
 import { canDeleteOriginalVisit } from "./visit-permissions";
 import {
@@ -99,9 +101,7 @@ function aggregateVisit(visit: Visit): Visit {
         return review.ratingVisible && overall != null ? [{ review, overall }] : [];
       })
     : [];
-  const comment = reviews.find(
-    (review) => review.commentVisible && Boolean(review.comment?.trim()),
-  )?.comment;
+  const comment = selectVisitComment(reviews, visit.participantIds);
 
   if (!rated.length) {
     return {
@@ -112,7 +112,8 @@ function aggregateVisit(visit: Visit): Visit {
       value: undefined,
       service: undefined,
       atmosphere: undefined,
-      comment: comment ?? undefined,
+      comment: comment?.text,
+      commentAuthorId: comment?.authorId,
     };
   }
 
@@ -139,7 +140,8 @@ function aggregateVisit(visit: Visit): Visit {
         .map((item) => item.review.atmosphere)
         .filter((value): value is number => value != null),
     ),
-    comment: comment ?? undefined,
+    comment: comment?.text,
+    commentAuthorId: comment?.authorId,
   };
 }
 
@@ -1250,20 +1252,10 @@ export function StoreProvider({
           .filter((visit) => visit.placeId === placeId)
           .sort((a, b) => (a.date < b.date ? 1 : -1)),
       avgRating: (placeId) => {
-        const ratings = state.visits
-          .filter((visit) => visit.placeId === placeId && visitHasScore(visit))
-          .flatMap((visit) =>
-            (visit.visibleReviews ?? []).flatMap((review) => {
-              if (!visit.participantIds.includes(review.userId) || !review.ratingVisible) {
-                return [];
-              }
-              const overall = effectiveReviewOverall(review, visit.isTakeaway === true);
-              return overall != null ? [overall] : [];
-            }),
-          );
-        if (!ratings.length) return { overall: 0, count: 0 };
-        const sum = ratings.reduce((total, overall) => total + overall, 0);
-        return { overall: sum / ratings.length, count: ratings.length };
+        const { overall, count } = placeOverallRating(
+          state.visits.filter((visit) => visit.placeId === placeId),
+        );
+        return { overall, count };
       },
       isFavorite: (placeId) =>
         state.favorites.some(
@@ -1352,15 +1344,22 @@ export function useStore() {
   return context;
 }
 
-export function formatDate(iso: string) {
-  const date = new Date(iso);
-  const now = new Date();
-  const days = Math.round((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function formatDate(iso: string, now = new Date()) {
+  // Ett besöksdatum är en kalenderdag: jämför med dagens datum, inte med tiden
+  // sedan midnatt UTC. Tidsstämplar behåller den förflutna tiden.
+  const dateOnly = DATE_ONLY.test(iso);
+  const date = new Date(dateOnly ? `${iso}T00:00:00Z` : iso);
+  const days = dateOnly
+    ? (Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - date.getTime()) / 86_400_000
+    : Math.round((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
   if (days <= 0) return "idag";
   if (days === 1) return "igår";
   if (days < 7) return `${days} dgr sedan`;
   if (days < 30) return `${Math.floor(days / 7)} v sedan`;
   return date.toLocaleDateString("sv-SE", {
+    ...(dateOnly ? { timeZone: "UTC" } : {}),
     year: "numeric",
     month: "short",
     day: "numeric",

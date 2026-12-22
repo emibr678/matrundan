@@ -150,6 +150,11 @@ export interface Visit {
   service?: number;
   atmosphere?: number;
   comment?: string;
+  /**
+   * Deltagaren som skrev `comment`, härledd från samma synliga omdöme.
+   * Saknas när kommentaren saknas eller när upphovet inte är känt.
+   */
+  commentAuthorId?: string;
   createdBy: string;
   /** Privata deltagarbilder som är uttryckligt synliga i den aktiva gruppen. */
   photos?: VisitPhoto[];

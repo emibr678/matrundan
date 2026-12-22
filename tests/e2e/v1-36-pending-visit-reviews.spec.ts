@@ -109,20 +109,23 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
   await enterExampleGroup(page);
   await page.goto("/matstallen/p3");
 
-  const pending = page.getByLabel("Omdöme att komplettera på matstället");
+  // En enda rad, som på Hem: hela raden öppnar besöket.
+  const pending = page.getByRole("button", { name: /^Lämna ditt omdöme från besöket/ });
   await expect(pending).toBeVisible();
-  await expect(pending.getByText("Lämna ditt omdöme", { exact: true })).toBeVisible();
-  await expect(pending.getByRole("button", { name: "Lämna omdöme" })).toBeVisible();
+  await expect(pending).toContainText("Lämna ditt omdöme");
+  await expect(pending).toContainText(/Vad tyckte du om besöket .+\?/);
   await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
 
   const pendingVisitRow = page
-    .getByRole("button", { name: /Öppna besök av/ })
+    .locator("article")
+    .filter({ has: page.getByRole("link", { name: /Öppna besöket/ }) })
     .filter({ hasText: "Lämna ditt omdöme" });
-  await expect(pendingVisitRow).toHaveCount(1);
+  // Ett enda väntande omdöme: påminnelsen i kortet räcker och upprepas inte på raden.
+  await expect(pendingVisitRow).toHaveCount(0);
   await expectNoLocatorOverflow(pending, "pending-signalen på matstället");
   await expectNoHorizontalOverflow(page, "matställe med pending-omdöme på 360 px");
 
-  await pending.getByRole("button", { name: "Lämna omdöme" }).click();
+  await pending.click();
   await expect(page).toHaveURL(/\/matstallen\/p3\?visit=v2$/);
 
   const visitDialog = page.getByRole("dialog").first();

@@ -18,6 +18,20 @@ export const VISIT_MEAL_LABEL: Record<VisitMeal, string> = {
   kväll: "Kväll",
 };
 
+/** Tillfällets symbol när ett besök saknar bild i en lista över samma ställe. */
+export const VISIT_MEAL_SYMBOL: Record<VisitMeal, string> = {
+  frukost: "🥐",
+  lunch: "🥗",
+  fika: "☕",
+  middag: "🍽️",
+  dryck: "🍷",
+  kväll: "🌙",
+};
+
+export function visitMealSymbol(meal: VisitMeal | string): string {
+  return VISIT_MEAL_SYMBOL[meal as VisitMeal] ?? "🍽️";
+}
+
 export function visitMealLabel(meal: VisitMeal | string): string {
   return VISIT_MEAL_LABEL[meal as VisitMeal] ?? meal;
 }
