@@ -278,7 +278,7 @@ test("#307 På plats visar Atmosfär och härlett helhetsbetyg", async ({ page }
   await expect(dialog.getByRole("button", { name: "Om betygen" })).toHaveCount(0);
   await experienceHelp.click();
   await expect(
-    page.getByText(/Typ av upplevelse gäller matstället/),
+    page.getByText(/Typ av upplevelse beskriver vilken sorts matupplevelse/),
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -411,16 +411,17 @@ test("#508 Typ av upplevelse kan väljas i registreringen", async ({
   await relaxed.click();
   await gate.getByRole("button", { name: "Så fungerar det" }).click();
   await expect(
-    gate.getByText(/Typ av upplevelse gäller matstället/),
+    gate.getByText(/Typ av upplevelse beskriver vilken sorts matupplevelse/),
   ).toBeVisible();
   await stabilize(page);
   await expectNoHorizontalOverflow(page, gate);
   await capture(page, testInfo, "issue-307-passar-for-forst");
 
   const dialog = gate;
-  await expect(dialog.getByText("Typ av upplevelse", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Avslappnat", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Atmosfär", { exact: true })).toBeVisible();
+  // The open help repeats the heading, so assert the field label itself.
+  await expect(dialog.getByText("Typ av upplevelse", { exact: true }).first()).toBeVisible();
+  await expect(relaxed).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("group", { name: "Atmosfär" })).toBeVisible();
   await expect(dialog.getByText("Spara besöket nu, omdömet kan vänta")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Spara besök utan omdöme" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page, dialog);

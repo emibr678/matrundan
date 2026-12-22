@@ -1,4 +1,8 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import {
+  CURRENT_GROUP_STATE_RPC,
+  PREVIOUS_GROUP_STATE_RPC,
+} from "../../src/lib/matrundan/read-model-version";
 import { captureScreens as capture } from "./capture";
 
 const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
@@ -76,17 +80,7 @@ async function installOwnerSession(
       return;
     }
 
-    if (
-      rpc === "get_group_app_state_v5n" ||
-      rpc === "get_group_app_state_v5m" ||
-      rpc === "get_group_app_state_v5l" ||
-      rpc === "get_group_app_state_v5k" ||
-      rpc === "get_group_app_state_v5j" ||
-      rpc === "get_group_app_state_v5i" ||
-      rpc === "get_group_app_state_v5h" ||
-      rpc === "get_group_app_state_v5g" ||
-      rpc === "get_group_app_state_v5f"
-    ) {
+    if (rpc === CURRENT_GROUP_STATE_RPC || rpc === PREVIOUS_GROUP_STATE_RPC) {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -203,7 +197,6 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
-
 test("fånga gruppinställningarnas nya informationsarkitektur", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await installOwnerSession(page);
@@ -272,9 +265,7 @@ test("behåller en äldre gruppsymbol utanför det kuraterade urvalet", async ({
   const symbols = basics.getByRole("group", { name: "Symbol" });
 
   await expect(symbols.getByRole("radio")).toHaveCount(36);
-  await expect(
-    symbols.getByRole("radio", { name: "Behåll nuvarande symbol 🐙" }),
-  ).toBeChecked();
+  await expect(symbols.getByRole("radio", { name: "Behåll nuvarande symbol 🐙" })).toBeChecked();
 });
 
 test("fånga skalbar intern gruppinbjudan", async ({ page }, testInfo) => {

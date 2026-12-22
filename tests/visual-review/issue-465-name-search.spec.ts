@@ -38,7 +38,9 @@ test("namnsökning för mobilt och desktop i exempelgruppen (#465)", async ({ pa
   if (viewport && viewport.width < 1024) {
     await dialog.getByRole("button", { name: "Ändra sökområden" }).click();
     await expect(dialog.getByRole("button", { name: "Lägg till sökområde" })).toBeVisible();
-    await expect(dialog.getByText("Avstånd", { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole("combobox", { name: "Avstånd runt adresser och platser" }),
+    ).toBeVisible();
     // The area editor intentionally hides the ordinary place-search field.
     await expect(input).toBeHidden();
     await expect(dialog.locator("#place-query")).toHaveValue("Päronträdets");
