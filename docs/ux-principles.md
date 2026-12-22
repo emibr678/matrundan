@@ -104,6 +104,10 @@ När en vy blir tät är första frågan vad som kan tas bort, härledas, slås 
 eller flyttas — inte vilket nytt kort, accordion eller meny som kan organisera
 allt.
 
+Förenkla det som skapar brus. Ge det användaren kom för tydlig visuell tyngd.
+Återkommande handlingar ska vara lätta att hitta, och samma information får
+finnas på flera ställen när det hjälper användaren i olika delar av en vy.
+
 Varje state bör ha en tydlig primär handling. Sekundära handlingar ska vara
 möjliga att hitta men visuellt underordnade huvuduppgiften.
 
@@ -119,9 +123,10 @@ kräver.
 
 ## 7. Gör härledda resultat och status begripliga
 
-Synliga resultat och systemstatus ska kunna förstås utifrån det användaren ser.
-Härledda värden kommer naturligt efter sitt underlag och ska vara tydliga utan att
-konkurrera med inputen.
+Vid inmatning ska användaren förstå hur de egna valen påverkar resultatet
+utan att resultatet tar över. När användaren läser en sammanfattning kan
+resultatet komma först med underlaget nära, exempelvis gruppens helhetsbetyg
+och hur många omdömen och besök det bygger på.
 
 Undvik dold viktning, automatiska slutsatser som presenteras som användarens
 sanning och statusfärger som överdriver ett problem. Ett tydligt exempel är
@@ -146,7 +151,12 @@ Fler möjligheter kräver tydligare prioritering.
 
 Gruppens gemensamma matresa är primär:
 **samla → välja → besöka → minnas → välja igen**. Sökning, karta, statistik,
-rekommendationer och gamification stödjer den resan men får inte ta över den.
+topplistor, rekommendationer och gamification stödjer den resan men får inte
+ta över den.
+
+Gruppens egna erfarenheter och betyg får ha en framträdande plats när de är
+centrala för användarens uppgift. Gränsen mot en publik recensionsplattform
+gäller offentlig exponering, externa omdömen och offentlig ranking.
 
 Mobil är en designförutsättning, inte en efterkontroll. Relevanta huvudflöden ska
 fungera vid 360 px med tangentbord, längre svensk text, realistiska namn och data
@@ -167,8 +177,6 @@ enskild feature:
 - **Ett visuellt attribut har en huvudsaklig betydelse.** Om färg betyder `vald`
   ska samma färg inte samtidigt behöva betyda `jag` när en lågmäld etikett kan
   uttrycka det senare.
-- **Härledda värden kommer efter sitt underlag.** Read-only-resultat ska vara
-  begripliga men inte konkurrera med det användaren faktiskt matar in.
 - **Tekniska implementationdetaljer stannar normalt under huven.** Exponera dem
   bara när användaren behöver dem för ett verkligt beslut eller en handling.
 
