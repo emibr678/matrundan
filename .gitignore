@@ -30,7 +30,7 @@ backups/
 # Test and visual review artifacts
 playwright-report/
 test-results/
-visual-review/
+/visual-review/
 
 # Wrangler / Cloudflare
 .wrangler/

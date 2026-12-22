@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+
+import { captureScreens } from "./capture";
 
 const DEFAULT_PATHS = [
   "/?demo=1",
@@ -64,12 +64,6 @@ for (const route of getReviewPaths()) {
       window.scrollTo(0, 0);
     });
 
-    const outputDirectory = path.join("visual-review", testInfo.project.name);
-    await mkdir(outputDirectory, { recursive: true });
-
-    await page.screenshot({
-      path: path.join(outputDirectory, `${screenshotName(route)}.png`),
-      fullPage: true,
-    });
+    await captureScreens(page, testInfo, screenshotName(route));
   });
 }

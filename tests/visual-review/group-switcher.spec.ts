@@ -1,6 +1,9 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import {
+  CURRENT_GROUP_STATE_RPC,
+  PREVIOUS_GROUP_STATE_RPC,
+} from "../../src/lib/matrundan/read-model-version";
+import { captureScreens as capture } from "./capture";
 
 const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
@@ -88,10 +91,7 @@ const groups = [
   },
 ] as const;
 
-async function installSession(
-  page: Page,
-  groupList: readonly (typeof groups)[number][] = groups,
-) {
+async function installSession(page: Page, groupList: readonly (typeof groups)[number][] = groups) {
   const now = new Date().toISOString();
   const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
 
@@ -152,17 +152,7 @@ async function installSession(
       return;
     }
 
-    if (
-      rpc === "get_group_app_state_v5n" ||
-      rpc === "get_group_app_state_v5m" ||
-      rpc === "get_group_app_state_v5l" ||
-      rpc === "get_group_app_state_v5k" ||
-      rpc === "get_group_app_state_v5j" ||
-      rpc === "get_group_app_state_v5i" ||
-      rpc === "get_group_app_state_v5h" ||
-      rpc === "get_group_app_state_v5g" ||
-      rpc === "get_group_app_state_v5f"
-    ) {
+    if (rpc === CURRENT_GROUP_STATE_RPC || rpc === PREVIOUS_GROUP_STATE_RPC) {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -204,15 +194,6 @@ async function installSession(
     }
 
     await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-  });
-}
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({
-    path: path.join(outputDirectory, `${name}.png`),
-    fullPage: true,
   });
 }
 
@@ -258,7 +239,6 @@ test("gruppbytaren skalar med recent-grupper och Alla grupper", async ({ page },
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Profil och grupp: Storstockholm" })).toBeVisible();
 });
-
 
 test("få grupper visas direkt utan ett onödigt Alla grupper-steg", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

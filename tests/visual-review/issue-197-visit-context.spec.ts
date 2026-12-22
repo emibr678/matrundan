@@ -1,6 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { captureScreens as capture } from "./capture";
 
 const AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
@@ -27,12 +26,6 @@ async function stabilize(page: Page) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
   });
-}
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -264,9 +257,7 @@ async function mockBackend(page: Page) {
   });
 }
 
-test("#197 registrering visar scorelöst Ett glas utan Hämtmat", async ({
-  page,
-}, testInfo) => {
+test("#197 registrering visar scorelöst Ett glas utan Hämtmat", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await seedSession(page);
   await mockBackend(page);
@@ -283,7 +274,9 @@ test("#197 registrering visar scorelöst Ett glas utan Hämtmat", async ({
 
   await expect(dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" })).toHaveCount(0);
   await expect(dialog.getByText("Besök utan betyg")).toBeVisible();
-  await expect(dialog.getByText("För besök där ni främst tar något att dricka. Besöket sparas utan betyg.")).toBeVisible();
+  await expect(
+    dialog.getByText("För besök där ni främst tar något att dricka. Besöket sparas utan betyg."),
+  ).toBeVisible();
   await expect(dialog.getByText("Helhetsbetyg")).toHaveCount(0);
   await expect(dialog.getByText(/Detaljbetyg/)).toHaveCount(0);
   await expect(dialog.getByLabel("Kommentar (frivilligt)")).toBeVisible();
