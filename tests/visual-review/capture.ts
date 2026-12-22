@@ -37,7 +37,10 @@ export async function captureScreens(
   const files: string[] = [];
 
   for (let screen = 1; screen <= maxScreens; screen += 1) {
-    const file = path.join(outputDirectory, screen === 1 ? `${name}.png` : `${name}__${screen}.png`);
+    const file = path.join(
+      outputDirectory,
+      screen === 1 ? `${name}.png` : `${name}__${screen}.png`,
+    );
     await page.screenshot({ path: file });
     files.push(file);
     if (screen === maxScreens) break;
@@ -46,7 +49,10 @@ export async function captureScreens(
     // locks body scrolling.
     const moved = await page.evaluate((ratio) => {
       const before = window.scrollY;
-      window.scrollTo({ top: before + Math.round(window.innerHeight * ratio), behavior: "instant" });
+      window.scrollTo({
+        top: before + Math.round(window.innerHeight * ratio),
+        behavior: "instant",
+      });
       return window.scrollY > before;
     }, SCROLL_STEP_RATIO);
     if (!moved) break;

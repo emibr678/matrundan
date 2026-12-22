@@ -22,7 +22,6 @@ async function stabilize(page: Page) {
   });
 }
 
-
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
@@ -31,9 +30,7 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(widths.scroll).toBeLessThanOrEqual(widths.client);
 }
 
-test("fånga Hem med väntande omdömen och väljaren för flera besök", async ({
-  page,
-}, testInfo) => {
+test("fånga Hem med väntande omdömen och väljaren för flera besök", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/exempel", { waitUntil: "domcontentloaded" });
 

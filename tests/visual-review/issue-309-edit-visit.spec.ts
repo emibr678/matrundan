@@ -22,7 +22,6 @@ async function stabilize(page: Page) {
   });
 }
 
-
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,

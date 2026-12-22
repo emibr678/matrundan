@@ -14,7 +14,9 @@ test("namnsökning för mobilt och desktop i exempelgruppen (#465)", async ({ pa
   const dir = path.join("visual-review", testInfo.project.name);
   await mkdir(dir, { recursive: true });
   await input.fill("Päronträdets");
-  await expect(dialog.getByRole("listbox", { name: "Förslag på kök, typer och matställen" })).toBeVisible();
+  await expect(
+    dialog.getByRole("listbox", { name: "Förslag på kök, typer och matställen" }),
+  ).toBeVisible();
   await expect(
     dialog.getByRole("listbox").getByText("Päronträdets Trattoria", { exact: true }),
   ).toBeVisible();
@@ -25,7 +27,10 @@ test("namnsökning för mobilt och desktop i exempelgruppen (#465)", async ({ pa
   if (viewport && viewport.width < 1024) {
     await page.setViewportSize({ width: 360, height: 420 });
     await expect(dialog.getByRole("listbox")).toBeVisible();
-    await page.screenshot({ path: path.join(dir, "issue-465-small-keyboard.png"), fullPage: false });
+    await page.screenshot({
+      path: path.join(dir, "issue-465-small-keyboard.png"),
+      fullPage: false,
+    });
     await page.setViewportSize({ width: 360, height: 800 });
     await dialog.getByRole("button", { name: "Tillbaka till resultaten" }).click();
   } else {

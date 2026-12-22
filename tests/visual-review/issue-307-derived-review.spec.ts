@@ -28,7 +28,6 @@ async function stabilize(page: Page) {
   });
 }
 
-
 async function expectNoHorizontalOverflow(page: Page, dialog: Locator) {
   const documentWidths = await page.evaluate(() => ({
     viewport: window.innerWidth,
@@ -237,12 +236,8 @@ test("#363 första poängsatta omdömet visar guiden även när Typ av upplevels
 
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByText(/Kul att du ska lämna ditt första omdöme!/),
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Smak: 5 av 5" }),
-  ).toHaveCount(0);
+  await expect(dialog.getByText(/Kul att du ska lämna ditt första omdöme!/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Smak: 5 av 5" })).toHaveCount(0);
 
   await stabilize(page);
   await expectNoHorizontalOverflow(page, dialog);
@@ -250,15 +245,9 @@ test("#363 första poängsatta omdömet visar guiden även när Typ av upplevels
 
   await dialog.getByRole("button", { name: "Jag förstår" }).click();
 
-  await expect(
-    dialog.getByRole("button", { name: "Smak: 5 av 5" }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByText("Typ av upplevelse", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    dialog.getByText("Avslappnat", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Smak: 5 av 5" })).toBeVisible();
+  await expect(dialog.getByText("Typ av upplevelse", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Avslappnat", { exact: true })).toBeVisible();
 });
 
 test("#307 På plats visar Atmosfär och härlett helhetsbetyg", async ({ page }, testInfo) => {
@@ -294,9 +283,7 @@ test("#307 På plats visar Atmosfär och härlett helhetsbetyg", async ({ page }
   await capture(page, testInfo, "issue-307-pa-plats-atmosfar");
 });
 
-test("#307 Snabbt & enkelt förklarar varför Atmosfär inte räknas", async ({
-  page,
-}, testInfo) => {
+test("#307 Snabbt & enkelt förklarar varför Atmosfär inte räknas", async ({ page }, testInfo) => {
   const dialog = await openVisitDialog(page, ["snabbt"]);
 
   await expect(dialog.getByText("Atmosfär ingår inte för Snabbt & enkelt.")).toBeVisible();
@@ -340,9 +327,7 @@ test("#307 gästflödet är progressivt och går att stänga", async ({ page }, 
   await expect(dialog.getByText("Maja", { exact: true })).toBeVisible();
 });
 
-test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async ({
-  page,
-}, testInfo) => {
+test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async ({ page }, testInfo) => {
   const dialog = await openVisitDialog(page, ["avslappnat"]);
   await dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" }).click();
 
@@ -364,16 +349,12 @@ test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async (
   await capture(page, testInfo, "issue-307-hamtmat-tre-betyg");
 });
 
-test("#508 Typ av upplevelse kan väljas i registreringen", async ({
-  page,
-}, testInfo) => {
+test("#508 Typ av upplevelse kan väljas i registreringen", async ({ page }, testInfo) => {
   await startVisitRegistration(page, [], { reviewContextSeen: false });
 
   const intro = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(intro).toBeVisible();
-  await expect(
-    intro.getByText(/Kul att du ska lämna ditt första omdöme!/),
-  ).toBeVisible();
+  await expect(intro.getByText(/Kul att du ska lämna ditt första omdöme!/)).toBeVisible();
   await expect(intro.getByText("Tre typer av matupplevelser", { exact: true })).toBeVisible();
   await expect(
     intro.getByText("Ett matställe kan beskrivas med en eller två av dem.", {

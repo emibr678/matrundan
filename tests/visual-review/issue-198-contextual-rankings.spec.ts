@@ -22,7 +22,6 @@ async function stabilize(page: Page) {
   });
 }
 
-
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({
     client: document.documentElement.clientWidth,
@@ -46,9 +45,7 @@ test("fånga kompakta flervalsfilter i topplistan", async ({ page }, testInfo) =
   await stabilize(page);
   await capture(page, testInfo, "issue-198-topplista-ofiltrerad");
 
-  await leaderboard
-    .getByRole("button", { name: "Filtrera topplistan på Snabbt & enkelt" })
-    .click();
+  await leaderboard.getByRole("button", { name: "Filtrera topplistan på Snabbt & enkelt" }).click();
   await leaderboard.getByRole("button", { name: "Filtrera topplistan på Avslappnat" }).click();
   await leaderboard.getByRole("button", { name: "Filtrera topplistan på Lunch" }).click();
   await leaderboard.getByRole("button", { name: "Filtrera topplistan på Middag" }).click();
