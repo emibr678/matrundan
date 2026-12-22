@@ -157,3 +157,61 @@ describe("gruppens helhetsbetyg och underlag", () => {
     expect(placeOverallRating(visits)).toMatchObject({ count: 4, visits: 2 });
   });
 });
+
+describe("delbetyg och helhetsbetyg delar urval när besökstypen ändras", () => {
+  const food = visit({
+    id: "mat",
+    visibleReviews: [
+      review({
+        overall: 5,
+        taste: 5,
+        value: 5,
+        service: 5,
+        atmosphere: 5,
+        reviewModel: "food_v1_atmosphere",
+      }),
+    ],
+  });
+  const other = visit({
+    id: "lunch",
+    meal: "lunch",
+    visibleReviews: [
+      review({ overall: 3, taste: 3, value: 3, service: 3, reviewModel: "food_v0_3d" }),
+    ],
+  });
+
+  test("mat → Ett glas → mat räknar bort och sedan in samma bevarade omdöme", () => {
+    const before = placeRatingAspects([food, other]);
+    expect(before).toEqual({ taste: 4, value: 4, service: 4, atmosphere: 5 });
+
+    const drink = { ...food, meal: "dryck" as const };
+    expect(placeRatingAspects([drink, other])).toEqual({
+      taste: 3,
+      value: 3,
+      service: 3,
+      atmosphere: 0,
+    });
+    expect(placeOverallRating([drink, other])).toEqual({ overall: 3, count: 1, visits: 1 });
+    // Omdömet ligger kvar på besöket och räknas igen när det blir mat.
+    expect(drink.visibleReviews).toHaveLength(1);
+
+    const backToFood = { ...drink, meal: "middag" as const };
+    expect(placeRatingAspects([backToFood, other])).toEqual(before);
+  });
+
+  test("kortet döljs när det sista underlaget för delbetyg blir Ett glas", () => {
+    const drink = { ...other, meal: "dryck" as const };
+    expect(hasPlaceRatingAspects(placeRatingAspects([drink]))).toBe(false);
+    expect(placeOverallRating([drink])).toEqual({ overall: 0, count: 0, visits: 0 });
+  });
+
+  test("Rundans Bistro: senaste middagen blir Ett glas", () => {
+    const state = buildExampleState(new Date(EXAMPLE_FIXTURE_REFERENCE_TIME));
+    const visits = state.visits
+      .filter((item) => item.placeId === EXAMPLE_IDS.places.providerBistro)
+      .map((item) => (item.id === "v8" ? { ...item, meal: "dryck" as const } : item));
+
+    expect(placeRatingAspects(visits)).toEqual({ taste: 4.5, value: 5, service: 5, atmosphere: 0 });
+    expect(placeOverallRating(visits)).toMatchObject({ count: 2, visits: 1 });
+  });
+});

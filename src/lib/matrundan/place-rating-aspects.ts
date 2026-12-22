@@ -16,19 +16,29 @@ export interface PlaceRatingAspects {
 type AspectKey = keyof PlaceRatingAspects;
 
 /**
- * Gruppens betyg per del för ett ställe, från synliga omdömen av faktiska
- * deltagare. 0 betyder att delen saknar underlag. Atmosfär räknas bara från
- * omdömen vars modell innehåller den.
+ * Det gemensamma urvalet bakom ställets betyg: synliga omdömen med
+ * helhetsbetyg från faktiska deltagare, på besök som ger poäng (inte Ett glas).
+ * Helhetsbetyget, underlaget och delbetygen bygger alla på detta urval, så att
+ * de inte kan glida isär när ett besök byter typ. Historiska omdömen ligger
+ * kvar på besöket och räknas igen om det blir ett matbesök.
  */
-export function placeRatingAspects(visits: readonly Visit[]): PlaceRatingAspects {
-  const rated = visits.flatMap((visit) =>
+function placeRatedReviews(visits: readonly Visit[]) {
+  return visits.filter(visitHasScore).flatMap((visit) =>
     (visit.visibleReviews ?? []).flatMap((review) => {
+      if (!visit.participantIds.includes(review.userId) || !review.ratingVisible) return [];
       const overall = effectiveReviewOverall(review, visit.isTakeaway === true);
-      return visit.participantIds.includes(review.userId) && review.ratingVisible && overall != null
-        ? [{ review, visit }]
-        : [];
+      return overall != null ? [{ review, visit, overall }] : [];
     }),
   );
+}
+
+/**
+ * Gruppens betyg per del för ett ställe, ur samma urval som helhetsbetyget.
+ * 0 betyder att delen saknar underlag. Atmosfär räknas bara från omdömen vars
+ * modell innehåller den.
+ */
+export function placeRatingAspects(visits: readonly Visit[]): PlaceRatingAspects {
+  const rated = placeRatedReviews(visits);
   const average = (values: number[]) =>
     values.length ? values.reduce((sum, item) => sum + item, 0) / values.length : 0;
   const aspect = (key: AspectKey) =>
@@ -54,20 +64,11 @@ export function placeRatingAspects(visits: readonly Visit[]): PlaceRatingAspects
   };
 }
 
-/**
- * Helhetsbetygen bakom ställets betyg: synliga omdömen från faktiska deltagare
- * på besök med poäng. Samma urval används för helhetsbetyget och underlaget.
- */
+/** Helhetsbetygen bakom ställets betyg, med det besök varje omdöme hör till. */
 export function placeOverallRatings(
   visits: readonly Visit[],
 ): { visitId: string; overall: number }[] {
-  return visits.filter(visitHasScore).flatMap((visit) =>
-    (visit.visibleReviews ?? []).flatMap((review) => {
-      if (!visit.participantIds.includes(review.userId) || !review.ratingVisible) return [];
-      const overall = effectiveReviewOverall(review, visit.isTakeaway === true);
-      return overall != null ? [{ visitId: visit.id, overall }] : [];
-    }),
-  );
+  return placeRatedReviews(visits).map(({ visit, overall }) => ({ visitId: visit.id, overall }));
 }
 
 /** Gruppens helhetsbetyg, antal omdömen och hur många besök de kommer från. */
