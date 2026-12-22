@@ -9,29 +9,31 @@ Målet är att uppenbara problem som dubletter, rörig hierarki, spacing, felpla
 ## Designutforskning
 
 Vid större UX-förändringar eller öppna frågor om struktur, hierarki, interaktion
-och presentation ansvarar agenten för att självständigt utforska och rekommendera
-en lösning.
+och presentation ska agenten utforska alternativen självständigt innan det
+första förslaget visas.
 
-- Identifiera relevanta befintliga mönster i Matrundan och ange kort vilka som
-  är användbara.
+- Ange vilka befintliga mönster i Matrundan som passar uppgiften. Utmana dem
+  när det finns goda skäl.
 - Vid större UX-förändringar, nya designmönster eller återkommande designproblem,
-  använd aktiv webbsökning för att undersöka relevanta jämförbara produkter,
-  etablerade UX-riktlinjer, forskning och copy. Granska visuella referenser när
-  det är relevant och möjligt. Bedöm vad som passar Matrundans användare och
-  produktidentitet. Redovisa kort relevanta källor och skilj verifierade
-  observationer från antaganden.
-- Återanvänd aktuell och relevant research från ärendet. Om verktygsåtkomsten
-  begränsar undersökningen, redovisa vad som saknas så att en annan agent kan
-  komplettera vid behov.
+  använd aktiv webbsökning utifrån en konkret fråga. Undersök jämförbara
+  produkter, UX-riktlinjer, forskning och copy. Granska visuella referenser
+  när det är relevant och möjligt. Hämta inspiration från andra tjänster och
+  skriv med Matrundans röst.
+- Återanvänd aktuellt underlag från ärendet. Ange kort relevanta källor och
+  skilj verifierade observationer från antaganden. Om åtkomsten är begränsad,
+  ange vad som saknas så att en annan agent kan komplettera vid behov.
 - När flera väsentligt olika lösningar är rimliga, jämför dem med samma
-  representativa innehåll. Använd vid visuella vägval tillfälliga renderade
-  mobilskisser sida vid sida och pröva de variationer som kan påverka beslutet.
-- Bedöm alternativens helhet, rekommendera den bästa lösningen och motivera den
-  viktigaste avvägningen. Utmana även befintliga mönster när det finns goda skäl.
+  representativa innehåll. Pröva visuella vägval i tillfälliga renderade
+  mobilskisser med de variationer som kan påverka beslutet. Jämför interaktioner
+  och flöden steg för steg med en klickbar skiss eller en beskrivning. Ta med
+  hur användaren går tillbaka, avbryter och kommer vidare efter fel.
+- Bedöm helheten och rekommendera en lösning. När användaren behöver avgöra
+  produktinriktning, viktiga avvägningar eller personliga preferenser, visa de
+  starkaste alternativen sida vid sida med rekommendationen och motivera valet.
 
-Utforska och förkasta alternativ självständigt. Involvera användaren när
-produktinriktning, betydelsefulla avvägningar eller personliga preferenser
-behöver avgöras. Tillfälliga skisser ska inte följa med i produktkoden.
+Håll tillfälliga skisser utanför produktkoden. Om lösningen introducerar ett
+återanvändbart mönster eller skapar inkonsekvenser mellan vyer, föreslå hur
+det kan följas upp utan att bredda uppdraget.
 
 Anpassa insatsen efter uppgiften. Mindre justeringar inom ett etablerat mönster
 kräver normalt ingen referensstudie eller alternativa renderingar. Vid rena
@@ -53,9 +55,11 @@ Minimikrav:
 - bedöm först helhetsintrycket. Vad ser användaren först, vad verkar gå att
   göra och känns vyn sammanhållen och genomarbetad? Granska visuell hierarki,
   typografi, proportioner, linjering, avstånd, upprepningar och konkurrerande
-  handlingar med relevanta variationer i innehållet. Kontrollera även avkapad
-  text och overflow. Åtgärda tydliga brister inom uppdraget före överlämning
-  och lyft kvarvarande relevanta avvägningar.
+  handlingar med relevanta variationer i innehållet. Kontrollera avkapad text,
+  overflow, läsbarhet, kontrast, tryckytor och tillgängliga namn där det är
+  relevant. Säkerställ att information går att uppfatta även utan färg.
+  Åtgärda tydliga brister inom uppdraget före överlämning och lyft kvarvarande
+  relevanta avvägningar.
 - **copy:** kontrollera om texten låter som användarens värld eller som den interna modellen, om etablerade produktord är konsekventa och om system- eller administrationsspråk kan ersättas av situation, handling eller konsekvens;
 - använd temporära screenshots under iteration i stället för GitHub Actions-artifacts.
 

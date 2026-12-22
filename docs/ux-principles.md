@@ -151,11 +151,12 @@ Fler möjligheter kräver tydligare prioritering.
 
 Gruppens gemensamma matresa är primär:
 **samla → välja → besöka → minnas → välja igen**. Sökning, karta, statistik,
-rekommendationer och gamification stödjer den resan men får inte ta över den.
+topplistor, rekommendationer och gamification stödjer den resan men får inte
+ta över den.
 
-Gruppens egna erfarenheter, betyg och sammanställningar får ha en framträdande
-plats. Gränsen mot en publik recensionsplattform gäller offentlig exponering,
-externa omdömen och offentlig ranking.
+Gruppens egna erfarenheter och betyg får ha en framträdande plats när de är
+centrala för användarens uppgift. Gränsen mot en publik recensionsplattform
+gäller offentlig exponering, externa omdömen och offentlig ranking.
 
 Mobil är en designförutsättning, inte en efterkontroll. Relevanta huvudflöden ska
 fungera vid 360 px med tangentbord, längre svensk text, realistiska namn och data
