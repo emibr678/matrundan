@@ -6,6 +6,37 @@ Produktnära UX-, interaktions- och copyprinciper finns i [ux-principles.md](./u
 
 Målet är att uppenbara problem som dubletter, rörig hierarki, spacing, felplacerade knappar, trunkering och overflow ska upptäckas av agenten **före** användarens manuella granskning, utan att varje liten ändring blir en tung eller dyr testkörning.
 
+## Designutforskning
+
+Vid större UX-förändringar eller öppna frågor om struktur, hierarki, interaktion
+och presentation ansvarar agenten för att självständigt utforska och rekommendera
+en lösning.
+
+- Identifiera relevanta befintliga mönster i Matrundan och ange kort vilka som
+  är användbara.
+- Vid större UX-förändringar, nya designmönster eller återkommande designproblem,
+  använd aktiv webbsökning för att undersöka relevanta jämförbara produkter,
+  etablerade UX-riktlinjer, forskning och copy. Granska visuella referenser när
+  det är relevant och möjligt. Bedöm vad som passar Matrundans användare och
+  produktidentitet. Redovisa kort relevanta källor och skilj verifierade
+  observationer från antaganden.
+- Återanvänd aktuell och relevant research från ärendet. Om verktygsåtkomsten
+  begränsar undersökningen, redovisa vad som saknas så att en annan agent kan
+  komplettera vid behov.
+- När flera väsentligt olika lösningar är rimliga, jämför dem med samma
+  representativa innehåll. Använd vid visuella vägval tillfälliga renderade
+  mobilskisser sida vid sida och pröva de variationer som kan påverka beslutet.
+- Bedöm alternativens helhet, rekommendera den bästa lösningen och motivera den
+  viktigaste avvägningen. Utmana även befintliga mönster när det finns goda skäl.
+
+Utforska och förkasta alternativ självständigt. Involvera användaren när
+produktinriktning, betydelsefulla avvägningar eller personliga preferenser
+behöver avgöras. Tillfälliga skisser ska inte följa med i produktkoden.
+
+Anpassa insatsen efter uppgiften. Mindre justeringar inom ett etablerat mönster
+kräver normalt ingen referensstudie eller alternativa renderingar. Vid rena
+copyfrågor kan formuleringar jämföras direkt i text.
+
 ## Grundprincip: proportionerlig granskning
 
 Alla ändringar som påverkar renderat GUI ska få någon form av renderad kontroll. Omfattningen beror på ändringens risk.
@@ -19,7 +50,12 @@ Minimikrav:
 - rendera den eller de berörda states/routes som faktiskt ändrats;
 - kontrollera minst relevant 360 px-vy;
 - lägg till desktop när layout, hierarki eller komponentplacering påverkas där;
-- granska uttryckligen dubletter, informationshierarki, spacing, alignment, knappplacering, trunkering, overflow, naturlig svensk copy och visuellt brus;
+- bedöm först helhetsintrycket. Vad ser användaren först, vad verkar gå att
+  göra och känns vyn sammanhållen och genomarbetad? Granska visuell hierarki,
+  typografi, proportioner, linjering, avstånd, upprepningar och konkurrerande
+  handlingar med relevanta variationer i innehållet. Kontrollera även avkapad
+  text och overflow. Åtgärda tydliga brister inom uppdraget före överlämning
+  och lyft kvarvarande relevanta avvägningar.
 - **copy:** kontrollera om texten låter som användarens värld eller som den interna modellen, om etablerade produktord är konsekventa och om system- eller administrationsspråk kan ersättas av situation, handling eller konsekvens;
 - använd temporära screenshots under iteration i stället för GitHub Actions-artifacts.
 
@@ -68,7 +104,10 @@ Nivå 3 är alltså inte ett skäl att använda Lovable. Repots browserkontrolle
 
 ## Persona-/perspektivgranskning
 
-Personor används som ett **analyslager på samma kandidat**, inte för att skapa tre alternativa designer. De ska ge konkreta observationer och konflikter mellan behov, inte generisk persona-prosa.
+Personor används som ett **analyslager på den valda kandidaten**. Alternativa
+lösningar utforskas vid behov tidigare enligt avsnittet om
+[designutforskning](#designutforskning). Personorna ska ge konkreta
+observationer och konflikter mellan behov.
 
 För större huvudflöden används normalt minst följande perspektiv:
 
