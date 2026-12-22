@@ -14,6 +14,16 @@ Tidigare historik är bevarad i:
 
 Inga ändringar ännu.
 
+## [1.49.0] – 2026-12-22
+
+### Förbättrat
+
+- Att lägga till eller ändra webbplats och öppettider visar nu bara den uppgift du valt, i en lugnare dialog som stannar ovanför mobilens tangentbord.
+- Felaktiga öppettider visas vid rätt dag, och ett tryck utanför dialogen slänger inte det du skrivit.
+- Platsdetaljen är lugnare: kök, typ av upplevelse och gruppens anteckning står direkt vid stället, och Ändra ligger överst.
+- Gruppens betyg har ett eget kort med helheten och betyget per del, och besöken ser ut som på Hem.
+- Ändra och Rapportera felaktig information är enklare och ryms bättre på mobilen.
+
 ## [1.48.0] – 2026-12-21
 
 ### Nytt

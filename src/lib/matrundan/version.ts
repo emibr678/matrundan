@@ -3,6 +3,24 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_49_0_CHANGELOG: ChangelogEntry = {
+  version: "1.49.0",
+  date: "2026-12-22",
+  summary: "Tydligare platsdetaljer och smidigare redigering på mobilen.",
+  sections: [
+    {
+      kind: "Förbättrat",
+      items: [
+        "Att lägga till eller ändra webbplats och öppettider visar nu bara den uppgift du valt, i en lugnare dialog som stannar ovanför mobilens tangentbord.",
+        "Felaktiga öppettider visas vid rätt dag, och ett tryck utanför dialogen slänger inte det du skrivit.",
+        "Platsdetaljen är lugnare: kök, typ av upplevelse och gruppens anteckning står direkt vid stället, och Ändra ligger överst.",
+        "Gruppens betyg har ett eget kort med helheten och betyget per del, och besöken ser ut som på Hem.",
+        "Ändra och Rapportera felaktig information är enklare och ryms bättre på mobilen.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_48_0_CHANGELOG: ChangelogEntry = {
   version: "1.48.0",
   date: "2026-12-21",
@@ -662,6 +680,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_49_0_CHANGELOG,
   VERSION_1_48_0_CHANGELOG,
   VERSION_1_47_0_CHANGELOG,
   VERSION_1_46_0_CHANGELOG,
