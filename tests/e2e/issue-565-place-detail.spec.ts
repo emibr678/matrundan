@@ -164,10 +164,8 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
   await expect(details).toContainText("Smak4,5");
   await expect(details).toContainText("Service3,5");
   await expect(details).toContainText("Atmosfär2,0");
-  // Helhetsbetyget upprepas i kortet: (4,0 + 3,5) / 2.
-  await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
-    "Helhetsbetyg 3,8 av 5",
-  );
+  // Helhetsbetyget står som första kolumn i kortet: (4,0 + 3,5) / 2.
+  await expect(details).toContainText("Helhet3,8");
   await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
     "2 omdömen från 2 besök",
   );
@@ -182,12 +180,15 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
   await expect(rows.first().getByText("Betyg 3,5 av 5")).toBeAttached();
   await expect(rows.nth(1).getByText("Betyg 4,0 av 5")).toBeAttached();
 
-  // Fyra delbetyg ryms på en rad även på smal mobil.
+  // Helheten och fyra delbetyg ryms på en rad även på smal mobil.
   const items = details.locator(":scope > div");
-  await expect(items).toHaveCount(4);
+  await expect(items).toHaveCount(5);
   const boxes = await Promise.all(
-    [0, 1, 2, 3].map(async (index) => (await items.nth(index).boundingBox())!),
+    [0, 1, 2, 3, 4].map(async (index) => (await items.nth(index).boundingBox())!),
   );
-  for (const box of boxes) expect(Math.round(box.y)).toBe(Math.round(boxes[0].y));
+  const [overall, ...parts] = boxes;
+  for (const box of parts) expect(Math.round(box.y)).toBe(Math.round(parts[0].y));
+  expect(overall.x + overall.width).toBeLessThanOrEqual(parts[0].x);
+  expect(overall.y).toBeLessThan(parts[0].y + parts[0].height);
   await expectNoHorizontalOverflow(page, "Gruppens betyg med fyra delbetyg");
 });
