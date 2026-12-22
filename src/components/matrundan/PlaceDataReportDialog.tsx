@@ -184,7 +184,7 @@ export function PlaceDataReportDialog({
           höjden följer den synliga ytan även med tangentbordet uppe. */}
       <DialogContent
         aria-describedby="place-data-report-description"
-        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 rounded-3xl sm:max-w-lg sm:rounded-3xl"
       >
         <DialogHeader className="shrink-0 border-b border-border/60 px-5 pb-3 pr-12 pt-5 text-left">
           <DialogTitle>{title}</DialogTitle>

@@ -98,7 +98,7 @@ test("besöken använder Hems besöksrad med kommentarens upphov och betygsdetal
 
   // Gruppens betyg per del är ett eget kort före besöken, med underlaget.
   const groupRating = page.getByRole("region", { name: "Gruppens betyg" });
-  await expect(groupRating).toContainText("2 omdömen · 2 besök");
+  await expect(groupRating).toContainText("3 omdömen från 3 besök");
   const details = groupRating.getByLabel("Betygsdetaljer");
   await expect(details).toContainText("Smak5,0");
   await expect(details).toContainText("Prisvärt4,0");
@@ -132,7 +132,7 @@ test("ägare når fortfarande Ändra för att lägga tillbaka ett borttaget stä
   await expect(page.getByRole("button", { name: "Registrera besök" })).toBeVisible();
 });
 
-test("gruppens snitt räknar nya omdömen och visar atmosfär först när underlag finns", async ({
+test("gruppens betyg räknar nya omdömen och visar atmosfär först när underlag finns", async ({
   page,
 }) => {
   await page.goto("/exempel");
@@ -144,7 +144,7 @@ test("gruppens snitt räknar nya omdömen och visar atmosfär först när underl
   await expect(details).toContainText("Smak4,0");
   await expect(details).not.toContainText("Atmosfär");
   await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
-    "1 omdöme · 1 besök",
+    "1 omdöme från 1 besök",
   );
 
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
@@ -164,8 +164,12 @@ test("gruppens snitt räknar nya omdömen och visar atmosfär först när underl
   await expect(details).toContainText("Smak4,5");
   await expect(details).toContainText("Service3,5");
   await expect(details).toContainText("Atmosfär2,0");
+  // Helhetsbetyget upprepas i kortet: (4,0 + 3,5) / 2.
   await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
-    "2 omdömen · 2 besök",
+    "Helhetsbetyg 3,8 av 5",
+  );
+  await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
+    "2 omdömen från 2 besök",
   );
   await expect(page.getByTestId("place-visit-summary")).toContainText("senast idag");
 

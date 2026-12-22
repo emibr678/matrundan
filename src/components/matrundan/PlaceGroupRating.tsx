@@ -1,21 +1,22 @@
 import { Coins, HandPlatter, Sparkles, Star, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import {
   hasPlaceRatingAspects,
+  placeOverallRating,
   placeRatingAspects,
-  placeRatingBasis,
 } from "@/lib/matrundan/place-rating-aspects";
 import type { Visit } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
 
 /**
- * Gruppens betyg per del för hela stället: samma rubrik, delar och ikoner som
- * besöksarkets betyg för ett enskilt besök, med underlaget i rubrikraden.
- * Atmosfär visas bara när något omdöme har den.
+ * Gruppens betyg för hela stället: samma rubrik, delar och ikoner som
+ * besöksarkets betyg för ett enskilt besök. Helhetsbetyget upprepas uppe till
+ * höger eftersom namnet ofta har scrollat ur bild här, och underlaget avser
+ * helhetsbetyget. Atmosfär visas bara när något omdöme har den.
  */
 export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
   const aspects = placeRatingAspects(visits);
   if (!hasPlaceRatingAspects(aspects)) return null;
-  const basis = placeRatingBasis(visits);
+  const rating = placeOverallRating(visits);
   const items: { label: string; value: number; icon: LucideIcon }[] = [
     { label: "Smak", value: aspects.taste, icon: UtensilsCrossed },
     { label: "Service", value: aspects.service, icon: HandPlatter },
@@ -30,13 +31,23 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
       aria-labelledby="place-group-rating-heading"
       className="rounded-3xl border border-border/70 bg-card px-4 pb-3.5 pt-3 shadow-sm"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h2 id="place-group-rating-heading" className="font-display text-base">
-          Gruppens betyg
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {basis.reviews === 1 ? "1 omdöme" : `${basis.reviews} omdömen`} · {basis.visits} besök
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="place-group-rating-heading" className="font-display text-base">
+            Gruppens betyg
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {rating.count === 1 ? "1 omdöme" : `${rating.count} omdömen`} från {rating.visits} besök
+          </p>
+        </div>
+        {rating.count > 0 ? (
+          <p className="inline-flex shrink-0 items-center gap-1 font-display text-xl font-semibold">
+            <Star aria-hidden="true" className="size-[18px] fill-mustard text-mustard-foreground" />
+            <span className="sr-only">Helhetsbetyg </span>
+            {formatRating(rating.overall)}
+            <span className="sr-only"> av 5</span>
+          </p>
+        ) : null}
       </div>
       <dl
         aria-label="Betygsdetaljer"

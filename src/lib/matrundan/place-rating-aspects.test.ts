@@ -4,7 +4,7 @@ import { EXAMPLE_FIXTURE_REFERENCE_TIME, EXAMPLE_IDS, buildExampleState } from "
 import {
   hasPlaceRatingAspects,
   placeRatingAspects,
-  placeRatingBasis,
+  placeOverallRating,
 } from "./place-rating-aspects";
 import type { Visit, VisibleReview } from "./types";
 
@@ -123,41 +123,37 @@ describe("gruppens snitt i exempelgruppen", () => {
   });
 });
 
-describe("underlaget för gruppens betyg", () => {
-  test("räknar omdömen med delbetyg och besöken de kommer från", () => {
-    const basis = placeRatingBasis([
+describe("gruppens helhetsbetyg och underlag", () => {
+  test("räknar synliga deltagaromdömen och unika besök de kommer från", () => {
+    const rating = placeOverallRating([
       visit({
         id: "a",
         visibleReviews: [
-          review({ reviewModel: "food_v0_3d" }),
-          review({ id: "b", userId: "user-2", reviewModel: "food_v0_3d" }),
+          review({ overall: 5, reviewModel: "food_v0_overall" }),
+          review({ id: "b", userId: "user-2", overall: 3, reviewModel: "food_v0_overall" }),
         ],
       }),
       visit({ id: "c", visibleReviews: [review({ ratingVisible: false })] }),
       visit({
         id: "d",
-        visibleReviews: [
-          review({ userId: "user-9", reviewModel: "food_v0_3d" }),
-          review({
-            id: "overall-only",
-            reviewModel: "food_v0_overall",
-            taste: null,
-            value: null,
-            service: null,
-          }),
-        ],
+        visibleReviews: [review({ userId: "user-9", overall: 1, reviewModel: "food_v0_overall" })],
+      }),
+      visit({
+        id: "glas",
+        meal: "dryck",
+        visibleReviews: [review({ overall: 1, reviewModel: "food_v0_overall" })],
       }),
     ]);
 
-    expect(basis).toEqual({ reviews: 2, visits: 1 });
+    expect(rating).toEqual({ overall: 4, count: 2, visits: 1 });
   });
 
-  test("Rundans Bistro räknar inte det äldre omdömet med bara helhetsbetyg", () => {
+  test("Rundans Bistro räknar med det äldre omdömet med bara helhetsbetyg", () => {
     const state = buildExampleState(new Date(EXAMPLE_FIXTURE_REFERENCE_TIME));
     const visits = state.visits.filter(
       (item) => item.placeId === EXAMPLE_IDS.places.providerBistro,
     );
 
-    expect(placeRatingBasis(visits)).toEqual({ reviews: 3, visits: 2 });
+    expect(placeOverallRating(visits)).toMatchObject({ count: 4, visits: 2 });
   });
 });

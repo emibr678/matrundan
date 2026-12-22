@@ -57,6 +57,7 @@ import type {
   Visit,
   VisibleReview,
 } from "./types";
+import { placeOverallRating } from "./place-rating-aspects";
 import { APP_VERSION } from "./version";
 import { selectVisitComment } from "./visit-comment";
 import { visitHasScore, visitMealHasScore } from "./visit-context";
@@ -1251,20 +1252,10 @@ export function StoreProvider({
           .filter((visit) => visit.placeId === placeId)
           .sort((a, b) => (a.date < b.date ? 1 : -1)),
       avgRating: (placeId) => {
-        const ratings = state.visits
-          .filter((visit) => visit.placeId === placeId && visitHasScore(visit))
-          .flatMap((visit) =>
-            (visit.visibleReviews ?? []).flatMap((review) => {
-              if (!visit.participantIds.includes(review.userId) || !review.ratingVisible) {
-                return [];
-              }
-              const overall = effectiveReviewOverall(review, visit.isTakeaway === true);
-              return overall != null ? [overall] : [];
-            }),
-          );
-        if (!ratings.length) return { overall: 0, count: 0 };
-        const sum = ratings.reduce((total, overall) => total + overall, 0);
-        return { overall: sum / ratings.length, count: ratings.length };
+        const { overall, count } = placeOverallRating(
+          state.visits.filter((visit) => visit.placeId === placeId),
+        );
+        return { overall, count };
       },
       isFavorite: (placeId) =>
         state.favorites.some(

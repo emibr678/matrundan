@@ -330,7 +330,7 @@ export function PlacePracticalInfoPanel() {
   return (
     <div
       data-testid="place-practical-info"
-      className="relative -mx-2 mt-4 border-y border-border/60"
+      className="relative -mx-1 mt-4 rounded-2xl bg-background/70"
     >
       <div
         data-testid="place-address-row"

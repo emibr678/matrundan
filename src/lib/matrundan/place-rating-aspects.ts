@@ -4,6 +4,7 @@ import {
   reviewModelIncludesAtmosphere,
 } from "./review-model";
 import type { Visit } from "./types";
+import { visitHasScore } from "./visit-context";
 
 export interface PlaceRatingAspects {
   taste: number;
@@ -54,25 +55,35 @@ export function placeRatingAspects(visits: readonly Visit[]): PlaceRatingAspects
 }
 
 /**
- * Underlaget bakom snittet: antal deltagaromdömen med delbetyg och hur många
- * besök de kommer från, med samma urval som placeRatingAspects. Ett äldre
- * omdöme med bara helhetsbetyg räknas inte.
+ * Helhetsbetygen bakom ställets betyg: synliga omdömen från faktiska deltagare
+ * på besök med poäng. Samma urval används för helhetsbetyget och underlaget.
  */
-export function placeRatingBasis(visits: readonly Visit[]): { reviews: number; visits: number } {
-  let reviews = 0;
-  let ratedVisits = 0;
-  for (const visit of visits) {
-    const count = (visit.visibleReviews ?? []).filter(
-      (review) =>
-        visit.participantIds.includes(review.userId) &&
-        review.ratingVisible &&
-        effectiveReviewOverall(review, visit.isTakeaway === true) != null &&
-        (review.taste != null || review.value != null || review.service != null),
-    ).length;
-    reviews += count;
-    if (count > 0) ratedVisits += 1;
-  }
-  return { reviews, visits: ratedVisits };
+export function placeOverallRatings(
+  visits: readonly Visit[],
+): { visitId: string; overall: number }[] {
+  return visits.filter(visitHasScore).flatMap((visit) =>
+    (visit.visibleReviews ?? []).flatMap((review) => {
+      if (!visit.participantIds.includes(review.userId) || !review.ratingVisible) return [];
+      const overall = effectiveReviewOverall(review, visit.isTakeaway === true);
+      return overall != null ? [{ visitId: visit.id, overall }] : [];
+    }),
+  );
+}
+
+/** Gruppens helhetsbetyg, antal omdömen och hur många besök de kommer från. */
+export function placeOverallRating(visits: readonly Visit[]): {
+  overall: number;
+  count: number;
+  visits: number;
+} {
+  const ratings = placeOverallRatings(visits);
+  if (!ratings.length) return { overall: 0, count: 0, visits: 0 };
+  const sum = ratings.reduce((total, rating) => total + rating.overall, 0);
+  return {
+    overall: sum / ratings.length,
+    count: ratings.length,
+    visits: new Set(ratings.map((rating) => rating.visitId)).size,
+  };
 }
 
 /** Detaljerna visas bara när minst en del har underlag. */
