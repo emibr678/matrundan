@@ -210,3 +210,53 @@ test("ett möjligt dubblettställe förklaras i en egen rad före huvudhandlinge
   await duplicate.click();
   await expect(page.getByRole("dialog", { name: "Är det här samma ställe?" })).toBeVisible();
 });
+
+test("delbetygen följer helhetsbetyget när en middag blir Ett glas och tillbaka", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/exempel");
+  await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
+  await page.goto("/matstallen/p1");
+
+  const card = page.getByRole("region", { name: "Gruppens betyg" });
+  const details = card.getByLabel("Betygsdetaljer");
+  await expect(card).toContainText("4 omdömen från 2 besök");
+  await expect(details).toContainText("Smak4,7");
+  await expect(details).toContainText("Atmosfär4,0");
+
+  async function changeMeal(from: RegExp, to: string) {
+    await page
+      .locator("article")
+      .filter({ hasText: from })
+      .getByRole("link", { name: /Öppna besöket/ })
+      .first()
+      .click();
+    const sheet = page.getByRole("dialog").first();
+    await sheet.getByRole("button", { name: "Besöksalternativ" }).click();
+    await page.getByRole("menuitem", { name: "Redigera besök" }).click();
+    const edit = page.getByRole("dialog", { name: "Redigera besök" });
+    await edit.getByLabel("Tillfälle").click();
+    await page.getByRole("option", { name: to }).click();
+    await edit.getByRole("button", { name: "Spara ändringar" }).click();
+    await expect(edit).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+
+  // Senaste middagen blir Ett glas: helhet, underlag och delar räknas om tillsammans.
+  await changeMeal(/Middag[\s\S]*För en vecka sedan/, "Ett glas");
+  await expect(card).toContainText("2 omdömen från 1 besök");
+  await expect(details).toContainText("Smak4,5");
+  await expect(details).toContainText("Service5,0");
+  await expect(details).toContainText("Prisvärt5,0");
+  await expect(details).not.toContainText("Atmosfär");
+  // Besöket finns kvar i historiken.
+  await expect(page.getByRole("heading", { name: "Besök (3)" })).toBeVisible();
+
+  // Tillbaka till middag: de bevarade omdömena räknas igen.
+  await changeMeal(/Ett glas/, "Middag");
+  await expect(card).toContainText("4 omdömen från 2 besök");
+  await expect(details).toContainText("Smak4,7");
+  await expect(details).toContainText("Atmosfär4,0");
+});
