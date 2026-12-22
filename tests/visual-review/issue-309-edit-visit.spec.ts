@@ -1,6 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { captureScreens as capture } from "./capture";
 
 async function stabilize(page: Page) {
   await page.addStyleTag({
@@ -23,11 +22,6 @@ async function stabilize(page: Page) {
   });
 }
 
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
-}
 
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({

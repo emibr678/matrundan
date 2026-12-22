@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { captureScreens as capture } from "./capture";
 
 const AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
@@ -29,11 +28,6 @@ async function stabilize(page: Page) {
   });
 }
 
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
-}
 
 async function expectNoHorizontalOverflow(page: Page, dialog: Locator) {
   const documentWidths = await page.evaluate(() => ({

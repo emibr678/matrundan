@@ -11,8 +11,8 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
   const dimensions = () =>
     app.locator("html").evaluate(() => [window.innerWidth, window.innerHeight]);
   await expect(app.locator("main")).toBeVisible();
-  await expect.poll(dimensions).toEqual([360, 800]);
-  await expect(page.locator("#viewport")).toHaveText("360 × 800");
+  await expect.poll(dimensions).toEqual([393, 852]);
+  await expect(page.locator("#viewport")).toHaveText("393 × 852");
   await mkdir("visual-review/work-viewport", { recursive: true });
   await page.screenshot({
     path: `visual-review/work-viewport/review-${testInfo.project.name}.png`,
@@ -29,9 +29,9 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
     expect(surface.height).toBeGreaterThan(500);
     // Main's top-anchored dialogs must remain reachable after viewport changes.
     expect((await iframe.boundingBox())!.y).toBeGreaterThanOrEqual(surface.y);
-    await expect(
-      page.getByRole("radio", { name: "Mobil 360 × 800", exact: true }),
-    ).toBeInViewport();
+    for (const name of ["Telefon 393 × 852", "Smal 360 × 800"]) {
+      await expect(page.getByRole("radio", { name, exact: true })).toBeInViewport();
+    }
     await expect(
       page.getByRole("radio", { name: "Desktop 1280 × 900", exact: true }),
     ).toBeInViewport();
@@ -74,7 +74,7 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
     animations: "disabled",
   });
 
-  await page.getByRole("radio", { name: "Mobil 360 × 800", exact: true }).click();
+  await page.getByRole("radio", { name: "Smal 360 × 800", exact: true }).click();
   await expect.poll(dimensions).toEqual([360, 800]);
   await expect(dialog).toBeVisible();
   await expect(search).toHaveValue("pizza");

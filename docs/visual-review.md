@@ -50,7 +50,8 @@ Används för **alla GUI-ändringar**, även små visuella korrigeringar.
 Minimikrav:
 
 - rendera den eller de berörda states/routes som faktiskt ändrats;
-- kontrollera minst relevant 360 px-vy;
+- kontrollera minst relevant telefonvy (393 × 852, se [Viewportar och skärmbilder](#viewportar-och-skärmbilder));
+- lägg till smal 360 px när bredd, radbrytning, avkortning eller tryckytor kan påverkas;
 - lägg till desktop när layout, hierarki eller komponentplacering påverkas där;
 - bedöm först helhetsintrycket. Vad ser användaren först, vad verkar gå att
   göra och känns vyn sammanhållen och genomarbetad? Granska visuell hierarki,
@@ -69,11 +70,13 @@ Snabbkommandot kör endast den generiska route-capture-specen och hoppar över d
 bun run test:visual-smoke -- /matstallen?demo=1
 ```
 
-Flera berörda routes kan anges. Lägg till desktop när relevant:
+Standard är telefonprofilen. Flera berörda routes kan anges. Lägg till smal 360 px och desktop när relevant:
 
 ```bash
-bun run test:visual-smoke -- /matstallen?demo=1 /matstallen/p7?demo=1 --desktop
+bun run test:visual-smoke -- /matstallen?demo=1 /matstallen/p7?demo=1 --narrow --desktop
 ```
+
+`--hd` ger pixeltäthet 2 för bilder som ska visas för en människa och `--full-page` lägger till en helsidesbild för överblick.
 
 Kör inte hela visual-review-matrisen bara för att en enda knapp, rad eller lokal komponent har ändrats.
 
@@ -97,7 +100,7 @@ Används för större ändringar av layout, informationshierarki, responsivitet 
 
 Nivå 3 innehåller nivå 1–2 och dessutom:
 
-- 360 px och desktop;
+- telefon, smal 360 px och desktop;
 - kort och långt innehåll samt relevanta tom-/fulla states;
 - demo/exempelgrupp och autentiserat live-läge när det är tillgängligt och relevant;
 - strukturerad persona-/perspektivgranskning;
@@ -189,7 +192,7 @@ Samla iterationer till en sammanhållen kandidat och experimentera inte direkt p
 För nivå 3/större visuella ändringar är följande mergekrav:
 
 - exakt PR-branch och aktuell head-SHA är dokumenterade;
-- 360 px mobil och desktop är granskade;
+- telefon, smal 360 px och desktop är granskade;
 - relevanta states samt demo/exempelgrupp och live är jämförda när relevant och möjligt;
 - persona-/UX-fynd är redovisade;
 - användaren har fått ett tydligt granskningsunderlag och konkreta manuella teststeg i chatten;
@@ -206,13 +209,49 @@ Om Lovable har begärts men branch, synk eller preview inte kan verifieras ska k
 
 Preview och screenshots är granskningsunderlag, inte publicering. De ersätter inte diff, tester, browserkontroller eller CI.
 
+## Viewportar och skärmbilder
+
+Samma tre profiler gäller för alla agenter och verktyg. Källan i repot är
+`playwright.visual.config.ts`:
+
+| Profil | CSS-viewport | Emulering | Syfte |
+| --- | --- | --- | --- |
+| `phone` | 393 × 852 | mobil, touch, Android Chrome-UA | Referenstelefon (iPhone 12–16 och Pixel ligger på 390–412 px). Primär mobilvy. |
+| `narrow-360` | 360 × 800 | mobil, touch, Android Chrome-UA | Nedre gräns för smala telefoner. Regeln om att inte ha sidledsscroll vid 360 px gäller oförändrat. |
+| `desktop-1280` | 1280 × 900 | desktop | Desktopvy. |
+
+**Gå direkt mot appen med profilen** när browsern kan sätta viewport och
+enhetsemulering, till exempel Playwrights `browser.newContext({ viewport, isMobile: true, hasTouch: true, userAgent })`
+eller `bun run test:visual-smoke`. Då blir media queries som `hover` och
+`pointer`, pixeltäthet och user agent rätt. Detta är förstahandsvalet.
+
+**Fånga synligt skärmutsnitt, inte helsida.** En helsidesbild ritar fast UI,
+exempelvis nedre navigeringen och toasts, mitt i bilden. Långa bilder skalas
+dessutom ned av bildmodeller tills liten text blir svårläst. `tests/visual-review/capture.ts`
+tar därför ett skärmutsnitt och, för längre sidor, en kort scrollsekvens
+(`<namn>.png`, `<namn>__2.png` …) med cirka en femtedels överlapp. Helsida är
+ett uttryckligt tillval för överblick (`--full-page`).
+
+**Pixeltäthet 1** räcker för agentens egna kontroller och håller bildkostnaden
+låg. **Pixeltäthet 2** (`--hd`, `VISUAL_REVIEW_SCALE=2`) används för bilder som
+visas för en människa och för GitHub-artifacten.
+
+**Reservväg:** kan browsern inte sätta viewport, till exempel en inbyggd
+molnbrowser, används `/ux-granskning` med samma tre storlekar. Fotografera då
+appramen (`#review-app`) och inte hela sidan. Ramen kan inte emulera touch,
+`hover`/`pointer` eller mobil user agent. Pröva sådant beteende med profilerna
+ovan eller på en riktig enhet.
+
+Ingen av vägarna ersätter en riktig telefon för skärmtangentbord, touchgester,
+mobilbrowserns adressfält och hårdvaru-GPU.
+
 ## Browsergranskning och GitHub-artifacts
 
-För interaktiv granskning i Works vanliga molnbrowser används det tunna
+För interaktiv granskning i en browser som inte kan sätta viewport används det tunna
 `/ux-granskning`-skalet på samma stagingpreview som appen. Kort startmetod och
 miljögränser finns i [DEVELOPMENT.md](../DEVELOPMENT.md#interaktiv-ux-granskning-i-work).
 
-Repots browserkontroller är standardvägen för renderad granskning. GitHub-workflowen **Visual review artifacts** verifierar först att produktionsbygget lyckas och skapar därefter kompletterande fullsidesskärmbilder från samma commit i Chromium. Själva bilderna fångas via repots verifierade lokala Vite-server, eftersom Lovables Cloudflare-anpassade produktionsbundle inte är en fristående lokal Node-preview.
+Repots browserkontroller är standardvägen för renderad granskning. GitHub-workflowen **Visual review artifacts** verifierar först att produktionsbygget lyckas och skapar därefter kompletterande skärmbilder från samma commit i Chromium, i profilerna och formatet under [Viewportar och skärmbilder](#viewportar-och-skärmbilder). Själva bilderna fångas via repots verifierade lokala Vite-server, eftersom Lovables Cloudflare-anpassade produktionsbundle inte är en fristående lokal Node-preview.
 
 Workflowen kan startas på två sätt:
 
@@ -239,7 +278,7 @@ Standardmatrisen fångar följande demosökvägar:
 - `/min-matresa/besok?demo=1`;
 - `/platsunderhall?demo=1`.
 
-Vid manuell körning kan andra komma- eller radseparerade sökvägar anges. Bilder skapas för 360 × 800 och 1280 × 900 och laddas upp som en GitHub Actions-artifact i 5 dagar.
+Vid manuell körning kan andra komma- eller radseparerade sökvägar anges. Bilder skapas för telefon 393 × 852, smal 360 × 800 och desktop 1280 × 900 med pixeltäthet 2 och laddas upp som en GitHub Actions-artifact i 5 dagar.
 
 Skärmbilderna är granskningsunderlag, inte golden snapshots. Workflowen gör ingen pixeljämförelse och ska inte användas för att låsa normal responsiv layout.
 

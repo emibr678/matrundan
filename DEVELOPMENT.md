@@ -55,7 +55,10 @@ Det ändrar inte `package.json`, `bun.lock`, produktkod eller Git-historik.
 eller välj **Testverktyg → UX-granskning** i staging (öppnas i separat flik).
 Kontrollera `/api/health` separat mot PR-head före kandidatgranskning.
 
-Välj **Mobil 360 × 800** eller **Desktop 1280 × 900** med ett klick.
+Välj **Telefon 393 × 852** (förval), **Smal 360 × 800** eller **Desktop 1280 × 900**
+med ett klick. Storlekarna är samma som granskningsprofilerna i
+[visuell granskning](docs/visual-review.md#viewportar-och-skärmbilder). Kan browsern
+sätta viewport och enhetsemulering själv är den direkta vägen förstahandsval.
 Uppmätt viewport visas bredvid. Samma iframe med den riktiga appen behåller
 navigation och påbörjad inmatning vid storleksbyte. Verktygsfältet har en egen
 rad; appytan scrollas separat om den inte ryms. Ingen skalning används.
@@ -68,9 +71,10 @@ sessioner. Autentisering och gruppbehörigheter är appens ordinarie.
 UI-skrivtester får bara göras i särskilt godkända egna stagingtestgrupper.
 
 Work använder `frameLocator("#review-app")` för appens knappar och formulär;
-storleksvalen ligger i föräldradokumentet. Browserns vanliga screenshot kan
-öppnas direkt för riktad visuell kontroll; bilder behövs inte som mellanled
-för navigation. Lokal portabel Work-Chromium och `visual-review/` finns kvar
+storleksvalen ligger i föräldradokumentet. Fotografera appramen
+(`page.locator("#review-app").screenshot()`), inte hela granskningssidan, som
+annars mest blir grå yta och kan klippa ramens nederkant. Bilder behövs inte som
+mellanled för navigation. Lokal portabel Work-Chromium och `visual-review/` finns kvar
 för reproducerbara Playwright-prov och screenshots enligt kommandot ovan.
 
 Servern kräver både local/staging-bygge och motsvarande känd request-origin
@@ -152,6 +156,18 @@ stället för att tyst hoppa över Bun-versionen och beroendena.
 
 Första rökprovet är detsamma som för Codex: `bun run doctor` och
 `bun run verify:changed` utan filändringar.
+
+Om den förinstallerade Chromium inte matchar repots låsta Playwright-version
+(`Executable doesn't exist at /opt/pw-browsers/...`) pekar du browserproven mot
+den förinstallerade binären i stället för att installera om:
+
+```bash
+export MATRUNDAN_WORK_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium
+export MATRUNDAN_WORK_CHROMIUM_ARGS='["--headless","--no-sandbox"]'
+```
+
+Båda Playwright-konfigurationerna läser variablerna. Den visuella konfigurationen
+kör då en worker som standard; ange `--workers=4` för hela den visuella matrisen.
 
 Sessionen tilldelas en egen `claude/…`-branch. Ordinarie CI accepterar den, men
 specialiserade workflows kan ha egna branchkrav: i dag gäller det bland annat
