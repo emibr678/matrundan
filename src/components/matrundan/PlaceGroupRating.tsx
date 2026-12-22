@@ -39,14 +39,10 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
           {rating.count === 1 ? "1 omdöme" : `${rating.count} omdömen`} från {rating.visits} besök
         </p>
       </div>
-      <dl
-        aria-label="Betygsdetaljer"
-        className={`mt-2 grid items-center justify-between gap-1 sm:flex sm:justify-start sm:gap-6 ${
-          items.length === 4 ? "grid-cols-[repeat(5,auto)]" : "grid-cols-[repeat(4,auto)]"
-        }`}
-      >
-        {/* Helheten först, avskild, i samma typsnitt som delarna. Kolumnerna är
-            lika breda som innehållet så att raden linjerar med rubrikraden. */}
+      <dl aria-label="Betygsdetaljer" className="mt-2 flex items-center sm:gap-6">
+        {/* Helheten först, avskild, i samma typsnitt som delarna. Avståndet runt
+            avdelaren är fast och delarna delar lika på resten, så att den sista
+            slutar vid kortets kant och raden linjerar med rubrikraden. */}
         <div className="flex flex-col items-center self-stretch justify-center border-r border-border/70 pr-3 text-center sm:pr-6">
           <dt className="order-last mt-1 text-[11px] leading-tight text-muted-foreground">
             Helhet
@@ -56,8 +52,14 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
             {formatRating(rating.overall)}
           </dd>
         </div>
-        {items.map(({ label, value, icon: Icon }) => (
-          <div key={label} className="flex min-w-0 flex-col items-center text-center sm:w-20">
+        {items.map(({ label, value, icon: Icon }, index) => (
+          <div
+            key={label}
+            className={`flex min-w-0 flex-col items-center text-center sm:w-20 ${
+              // Fast avstånd efter avdelaren; auto-marginaler fördelar resten lika.
+              index === 0 ? "ml-3 sm:ml-0" : "ml-auto sm:ml-0"
+            }`}
+          >
             <span
               aria-hidden="true"
               className="grid size-7 place-items-center rounded-full bg-mustard/25"
