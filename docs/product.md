@@ -110,7 +110,7 @@ Ett ställe kan beskrivas med en eller två typer. Klassificeringen gäller
 matstället, inte det enskilda besöket.
 
 **Tillfälle** är ett separat begrepp för exempelvis Lunch, Middag, Fika och
-Något att dricka. Hämtmat är också en separat egenskap när den är relevant.
+Ett glas. Hämtmat är också en separat egenskap när den är relevant.
 
 ### Favoriter och progression är stöd
 
