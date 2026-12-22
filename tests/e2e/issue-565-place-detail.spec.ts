@@ -96,9 +96,12 @@ test("besöken använder Hems besöksrad med kommentarens upphov och betygsdetal
   );
   await expect(rows.first().getByRole("heading", { level: 3 })).toHaveText("Fika");
 
-  // Snittet per del är en kort rad före besöken, inte ett eget kort.
-  const details = page.getByLabel("Betygsdetaljer");
+  // Gruppens betyg per del är ett eget kort före besöken, med underlaget.
+  const groupRating = page.getByRole("region", { name: "Gruppens betyg" });
+  await expect(groupRating).toContainText("2 omdömen · 2 besök");
+  const details = groupRating.getByLabel("Betygsdetaljer");
   await expect(details).toContainText("Smak5,0");
+  await expect(details).toContainText("Prisvärt4,0");
   expect((await details.boundingBox())!.y).toBeLessThan((await rows.first().boundingBox())!.y);
   await expectNoHorizontalOverflow(page, "Besökt ställe");
 
@@ -140,6 +143,9 @@ test("gruppens snitt räknar nya omdömen och visar atmosfär först när underl
   const details = page.getByLabel("Betygsdetaljer");
   await expect(details).toContainText("Smak4,0");
   await expect(details).not.toContainText("Atmosfär");
+  await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
+    "1 omdöme · 1 besök",
+  );
 
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
@@ -158,6 +164,9 @@ test("gruppens snitt räknar nya omdömen och visar atmosfär först när underl
   await expect(details).toContainText("Smak4,5");
   await expect(details).toContainText("Service3,5");
   await expect(details).toContainText("Atmosfär2,0");
+  await expect(page.getByRole("region", { name: "Gruppens betyg" })).toContainText(
+    "2 omdömen · 2 besök",
+  );
   await expect(page.getByTestId("place-visit-summary")).toContainText("senast idag");
 
   // Varje rad visar sitt eget besöks betyg.
@@ -169,13 +178,12 @@ test("gruppens snitt räknar nya omdömen och visar atmosfär först när underl
   await expect(rows.first().getByText("Betyg 3,5 av 5")).toBeAttached();
   await expect(rows.nth(1).getByText("Betyg 4,0 av 5")).toBeAttached();
 
-  // Fyra delbetyg står två och två på smal mobil.
+  // Fyra delbetyg ryms på en rad även på smal mobil.
   const items = details.locator(":scope > div");
-  const [smak, prisvard, service] = await Promise.all(
-    [0, 1, 2].map(async (index) => (await items.nth(index).boundingBox())!),
+  await expect(items).toHaveCount(4);
+  const boxes = await Promise.all(
+    [0, 1, 2, 3].map(async (index) => (await items.nth(index).boundingBox())!),
   );
-  expect(Math.round(prisvard.y)).toBe(Math.round(smak.y));
-  expect(service.y).toBeGreaterThan(smak.y);
-  expect(Math.round(service.x)).toBe(Math.round(smak.x));
-  await expectNoHorizontalOverflow(page, "Gruppens snitt med fyra delbetyg");
+  for (const box of boxes) expect(Math.round(box.y)).toBe(Math.round(boxes[0].y));
+  await expectNoHorizontalOverflow(page, "Gruppens betyg med fyra delbetyg");
 });

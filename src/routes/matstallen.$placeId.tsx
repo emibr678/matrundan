@@ -25,6 +25,7 @@ import {
   PlacePracticalInfoPanel,
   PlacePracticalInfoProvider,
 } from "@/components/matrundan/PlacePracticalInfo";
+import { PlaceGroupRating } from "@/components/matrundan/PlaceGroupRating";
 import { PlaceVisitHistory } from "@/components/matrundan/PlaceVisitHistory";
 import { VisitDetailSheet } from "@/components/matrundan/VisitDetailSheet";
 import { VisitDialog } from "@/components/matrundan/VisitDialog";
@@ -267,6 +268,8 @@ function PlaceDetail() {
             />
           </div>
         </Card>
+
+        <PlaceGroupRating visits={visits} />
 
         <PlaceVisitHistory
           place={place}

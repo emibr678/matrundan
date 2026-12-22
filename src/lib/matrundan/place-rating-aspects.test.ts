@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { EXAMPLE_FIXTURE_REFERENCE_TIME, EXAMPLE_IDS, buildExampleState } from "./example-data";
-import { hasPlaceRatingAspects, placeRatingAspects } from "./place-rating-aspects";
+import {
+  hasPlaceRatingAspects,
+  placeRatingAspects,
+  placeRatingBasis,
+} from "./place-rating-aspects";
 import type { Visit, VisibleReview } from "./types";
 
 function review(overrides: Partial<VisibleReview> = {}): VisibleReview {
@@ -116,5 +120,44 @@ describe("gruppens snitt i exempelgruppen", () => {
     expect(aspects.value).toBeGreaterThan(0);
     expect(aspects.service).toBeGreaterThan(0);
     expect(aspects.atmosphere).toBe(0);
+  });
+});
+
+describe("underlaget för gruppens betyg", () => {
+  test("räknar omdömen med delbetyg och besöken de kommer från", () => {
+    const basis = placeRatingBasis([
+      visit({
+        id: "a",
+        visibleReviews: [
+          review({ reviewModel: "food_v0_3d" }),
+          review({ id: "b", userId: "user-2", reviewModel: "food_v0_3d" }),
+        ],
+      }),
+      visit({ id: "c", visibleReviews: [review({ ratingVisible: false })] }),
+      visit({
+        id: "d",
+        visibleReviews: [
+          review({ userId: "user-9", reviewModel: "food_v0_3d" }),
+          review({
+            id: "overall-only",
+            reviewModel: "food_v0_overall",
+            taste: null,
+            value: null,
+            service: null,
+          }),
+        ],
+      }),
+    ]);
+
+    expect(basis).toEqual({ reviews: 2, visits: 1 });
+  });
+
+  test("Rundans Bistro räknar inte det äldre omdömet med bara helhetsbetyg", () => {
+    const state = buildExampleState(new Date(EXAMPLE_FIXTURE_REFERENCE_TIME));
+    const visits = state.visits.filter(
+      (item) => item.placeId === EXAMPLE_IDS.places.providerBistro,
+    );
+
+    expect(placeRatingBasis(visits)).toEqual({ reviews: 3, visits: 2 });
   });
 });
