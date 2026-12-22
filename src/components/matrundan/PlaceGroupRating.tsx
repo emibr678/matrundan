@@ -40,9 +40,9 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
         </p>
       </div>
       <dl aria-label="Betygsdetaljer" className="mt-2 flex items-center sm:gap-6">
-        {/* Helheten först, avskild, i samma typsnitt som delarna. Avståndet runt
-            avdelaren är fast och delarna delar lika på resten, så att den sista
-            slutar vid kortets kant och raden linjerar med rubrikraden. */}
+        {/* Helheten först, avskild, i samma typsnitt som delarna. Fyra delar fyller
+            raden kant i kant och linjerar med rubrikraden. Tre delar räcker inte
+            till det utan att glesna, så de får jämn luft runt alla. */}
         <div className="flex flex-col items-center self-stretch justify-center border-r border-border/70 pr-3 text-center sm:pr-6">
           <dt className="order-last mt-1 text-[11px] leading-tight text-muted-foreground">
             Helhet
@@ -56,8 +56,14 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
           <div
             key={label}
             className={`flex min-w-0 flex-col items-center text-center sm:w-20 ${
-              // Fast avstånd efter avdelaren; auto-marginaler fördelar resten lika.
-              index === 0 ? "ml-3 sm:ml-0" : "ml-auto sm:ml-0"
+              // Fyra delar fyller raden kant i kant; tre får jämn luft runt alla.
+              items.length === 4
+                ? index === 0
+                  ? "ml-3 sm:ml-0"
+                  : "ml-auto sm:ml-0"
+                : index === items.length - 1
+                  ? "mx-auto sm:mx-0"
+                  : "ml-auto sm:ml-0"
             }`}
           >
             <span
