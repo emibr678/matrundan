@@ -31,7 +31,7 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
       aria-labelledby="place-group-rating-heading"
       className="rounded-3xl border border-border/70 bg-card px-4 pb-3 pt-3 shadow-sm"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 sm:justify-start">
         <h2 id="place-group-rating-heading" className="font-display text-base">
           Gruppens betyg
         </h2>
@@ -41,14 +41,13 @@ export function PlaceGroupRating({ visits }: { visits: Visit[] }) {
       </div>
       <dl
         aria-label="Betygsdetaljer"
-        className={`mt-2 grid items-center gap-1 sm:flex sm:gap-6 ${
-          items.length === 4
-            ? "grid-cols-[auto_repeat(4,minmax(0,1fr))]"
-            : "grid-cols-[auto_repeat(3,minmax(0,1fr))]"
+        className={`mt-2 grid items-center justify-between gap-1 sm:flex sm:justify-start sm:gap-6 ${
+          items.length === 4 ? "grid-cols-[repeat(5,auto)]" : "grid-cols-[repeat(4,auto)]"
         }`}
       >
-        {/* Helheten först, avskild, i samma typsnitt som delarna. */}
-        <div className="mr-1 flex flex-col items-center self-stretch justify-center border-r border-border/70 pr-3 text-center sm:mr-0 sm:pr-6">
+        {/* Helheten först, avskild, i samma typsnitt som delarna. Kolumnerna är
+            lika breda som innehållet så att raden linjerar med rubrikraden. */}
+        <div className="flex flex-col items-center self-stretch justify-center border-r border-border/70 pr-3 text-center sm:pr-6">
           <dt className="order-last mt-1 text-[11px] leading-tight text-muted-foreground">
             Helhet
           </dt>
