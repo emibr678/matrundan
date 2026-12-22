@@ -1,4 +1,4 @@
-import { Flag, Loader2, MessageCircle, Plus } from "lucide-react";
+import { ChevronRight, Flag, Loader2, MessageCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/matrundan/store";
 import type { Visit } from "@/lib/matrundan/types";
@@ -38,33 +38,34 @@ export function PlaceDetailActions({
   return (
     <div className="mt-5 space-y-1">
       {nextPendingReview ? (
-        <div
-          aria-label="Omdöme att komplettera på matstället"
-          className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-primary/20 bg-background/60 py-2 pl-3 pr-2"
+        // Samma radmönster som Hem: hela raden öppnar besöket, gul ton för
+        // något som väntar på dig.
+        <button
+          type="button"
+          aria-label={
+            pendingReviewVisits.length === 1
+              ? `Lämna ditt omdöme från besöket ${formatDate(nextPendingReview.date.slice(0, 10))}`
+              : `${pendingReviewVisits.length} besök här att tycka till om – öppna det senaste`
+          }
+          data-testid="place-pending-review"
+          className="mb-2 flex min-h-12 w-full items-center gap-2 rounded-2xl bg-mustard/20 px-3 py-2.5 text-left transition-colors hover:bg-mustard/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => onOpenPendingReview(nextPendingReview.id)}
         >
-          <MessageCircle className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm leading-snug">
-            <span className="font-semibold">
+          <MessageCircle className="size-4 shrink-0 text-mustard-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">
               {pendingReviewVisits.length === 1
                 ? "Lämna ditt omdöme"
                 : `${pendingReviewVisits.length} besök här att tycka till om`}
             </span>
             <span className="block text-xs text-muted-foreground">
               {pendingReviewVisits.length === 1
-                ? `Från besöket ${formatDate(nextPendingReview.date.slice(0, 10))}.`
+                ? `Vad tyckte du om besöket ${formatDate(nextPendingReview.date.slice(0, 10))}?`
                 : `Öppna det senaste, från ${formatDate(nextPendingReview.date.slice(0, 10))}.`}
             </span>
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11 shrink-0"
-            onClick={() => onOpenPendingReview(nextPendingReview.id)}
-          >
-            Lämna omdöme
-          </Button>
-        </div>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-mustard-foreground" aria-hidden="true" />
+        </button>
       ) : null}
 
       {writable ? (

@@ -192,3 +192,21 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
   expect(overall.y).toBeLessThan(parts[0].y + parts[0].height);
   await expectNoHorizontalOverflow(page, "Gruppens betyg med fyra delbetyg");
 });
+
+test("ett möjligt dubblettställe förklaras i en egen rad före huvudhandlingen", async ({
+  page,
+}) => {
+  await page.goto("/exempel");
+  await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
+  await page.goto("/matstallen/p1");
+
+  const duplicate = page.getByRole("button", { name: /Ett liknande ställe finns i kartan/ });
+  await expect(duplicate).toBeVisible();
+  await expect(duplicate).toContainText("Jämför och avgör om det är samma. Besöken följer med.");
+  const register = page.getByRole("button", { name: "Registrera besök igen" });
+  expect((await duplicate.boundingBox())!.y).toBeLessThan((await register.boundingBox())!.y);
+  await expectNoHorizontalOverflow(page, "dubblettraden på platsdetaljen");
+
+  await duplicate.click();
+  await expect(page.getByRole("dialog", { name: "Är det här samma ställe?" })).toBeVisible();
+});

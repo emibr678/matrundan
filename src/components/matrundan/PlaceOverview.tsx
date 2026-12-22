@@ -172,7 +172,7 @@ function PlaceGroupDescription({ place }: { place: Place }) {
           {place.cuisines.map((cuisine) => (
             <li
               key={cuisine}
-              className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"
+              className="rounded-full border border-foreground/15 bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"
             >
               {cuisine}
             </li>

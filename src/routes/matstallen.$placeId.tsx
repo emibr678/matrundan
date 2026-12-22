@@ -244,7 +244,7 @@ function PlaceDetail() {
               }}
             />
             <PlacePracticalInfoPanel />
-            {!groupArchived && <PlaceMergeAction placeIds={[place.id]} />}
+            {!groupArchived && <PlaceMergeAction placeIds={[place.id]} layout="row" />}
 
             <PlaceDetailActions
               visitCount={visits.length}
