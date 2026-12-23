@@ -16,6 +16,7 @@ import {
   reviewRatingsComplete,
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
+import { inheritedShareExperience } from "@/lib/matrundan/occasions";
 import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
@@ -71,8 +72,6 @@ export interface SharePayload {
     shareComment: boolean;
     sharePhoto: boolean;
     photoRevisions?: string[];
-    experience?: Occasion[];
-    experienceConfirmed?: boolean;
   };
 }
 
@@ -118,9 +117,7 @@ export function useVisitRegistrationDraft({
   const [step, setStep] = React.useState<VisitRegistrationStep>("visit");
   const [busy, setBusy] = React.useState(false);
   const [confirmGroups, setConfirmGroups] = React.useState(false);
-  const [shareExperience, setShareExperience] = React.useState<Occasion[] | null>(null);
   // null följer det synliga förslaget; false är ett bestående nej.
-  const [shareExperienceSave, setShareExperienceConfirmed] = React.useState<boolean | null>(null);
   const savingRegistration = React.useRef(false);
   const [duplicateBusy, setDuplicateBusy] = React.useState(false);
   const [duplicateCandidate, setDuplicateCandidate] =
@@ -191,8 +188,6 @@ export function useVisitRegistrationDraft({
       setShareTargetsError(null);
       setShareGroupIds([]);
       setConfirmGroups(false);
-      setShareExperience(null);
-      setShareExperienceConfirmed(null);
       setDuplicateCandidate(null);
       setDuplicateBusy(false);
       setReceipt(null);
@@ -275,14 +270,8 @@ export function useVisitRegistrationDraft({
   const filledRatings = ratingKeys.filter((key) => ratings[key] > 0).length;
   const partialRating = scoredVisit && filledRatings > 0 && !reviewComplete;
 
-  const shareExperienceValue = shareExperience ?? placeOccasions;
-  const shareExperienceConfirmed =
-    (shareExperienceSave ?? true) &&
-    shareExperienceValue.length > 0 &&
-    shareExperienceValue.length <= 2;
-  const unclassifiedTargets = shareableGroups.filter(
-    (group) => shareGroupIds.includes(group.groupId) && !group.hasExperienceClassification,
-  );
+  // Typ av upplevelse följer med till valda grupper som saknar typ (#577).
+  const inheritedExperience = inheritedShareExperience(placeOccasions);
 
   const dirty =
     step === "receipt"
@@ -459,11 +448,10 @@ export function useVisitRegistrationDraft({
         shareComment: hasComment && shareComment,
         sharePhoto: photoRevisions.length > 0,
         photoRevisions,
-        confirmedExperience:
-          shareExperienceConfirmed &&
-          !shareableGroups.find((group) => group.groupId === groupId)?.hasExperienceClassification
-            ? shareExperienceValue
-            : undefined,
+        confirmedExperience: shareableGroups.find((group) => group.groupId === groupId)
+          ?.hasExperienceClassification
+          ? undefined
+          : inheritedExperience,
       })),
     );
     const remaining = results.filter(
@@ -519,8 +507,6 @@ export function useVisitRegistrationDraft({
                   shareComment: hasComment && shareComment,
                   sharePhoto: photoRevisions.length > 0,
                   photoRevisions,
-                  experience: [...shareExperienceValue],
-                  experienceConfirmed: shareExperienceConfirmed,
                 },
               },
             }
@@ -723,11 +709,6 @@ export function useVisitRegistrationDraft({
     setShareComment,
     confirmGroups,
     setConfirmGroups,
-    shareExperienceValue,
-    setShareExperience,
-    shareExperienceConfirmed,
-    setShareExperienceConfirmed,
-    unclassifiedTargets,
     // Sparande
     submit,
     saveRegistration,

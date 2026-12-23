@@ -320,11 +320,11 @@ innehåll följer inte med automatiskt.
 
 Gruppspecifika saker som favoriter, nästa stopp, reaktioner, anteckningar och
 platsmetadata förblir gruppspecifika. Samma ställe får ha olika Typ av upplevelse
-i olika grupper. När ett besök läggs till i fler grupper kan den aktiva gruppens
-typer föreslås för mål som saknar klassificering. Användaren måste uttryckligen
-bekräfta dialogens synliga val med sparhandlingen. Ett befintligt förslag är aktivt
-som standard och kan väljas bort; befintliga typer i målgruppen lämnas alltid
-orörda. Att avstå hindrar inte delningen och historiska omdömen ändras inte.
+i olika grupper. När ett besök läggs till i fler grupper följer typen i gruppen
+det delas från med till mål som saknar typ, utan någon fråga. Befintliga typer i
+målgruppen lämnas alltid orörda, och saknar gruppen det delas från typ sätts
+ingen. Typen kan ändras i målgruppen via Ändra stället, och historiska omdömen
+ändras inte.
 
 ## Sökning, geografi och platsdata
 

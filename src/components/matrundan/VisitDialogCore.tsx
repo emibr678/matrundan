@@ -25,7 +25,6 @@ import {
   VisitRegistrationTypeStep,
   VisitRegistrationVisitStep,
 } from "./VisitRegistrationSteps";
-import { VisitShareExperience } from "./VisitShareExperience";
 
 /**
  * Registrera besök i två steg i flödesskalet (Issue #577): steg 1 är det som
@@ -207,15 +206,6 @@ export function VisitDialog({
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <VisitShareExperience
-              id="register-share-experience"
-              groups={flow.unclassifiedTargets.map((group) => group.name)}
-              value={flow.shareExperienceValue}
-              onChange={flow.setShareExperience}
-              confirmed={flow.shareExperienceConfirmed}
-              onConfirmedChange={flow.setShareExperienceConfirmed}
-              disabled={flow.busy}
-            />
           </div>
           <AlertDialogFooter className="shrink-0 gap-2 border-t border-border/70 bg-background px-6 py-3">
             <AlertDialogCancel className="min-h-11" disabled={flow.busy}>

@@ -24,6 +24,18 @@ export function normalizeOccasionClassification(value: readonly unknown[]): Occa
   return OCCASION_VALUES.filter((occasion) => selected.has(occasion)).slice(0, 2);
 }
 
+/**
+ * Typ av upplevelse som följer med när ett besök läggs till i fler grupper:
+ * gruppen det delas från ger sin klassificering till mål som saknar typ.
+ * Ingen giltig klassificering ger inget att skicka (#577).
+ */
+export function inheritedShareExperience(
+  value: readonly unknown[] | null | undefined,
+): Occasion[] | undefined {
+  const occasions = normalizeOccasionClassification(value ?? []);
+  return occasions.length > 0 ? occasions : undefined;
+}
+
 export function toggleOccasionSelection(
   value: readonly Occasion[],
   occasion: Occasion,

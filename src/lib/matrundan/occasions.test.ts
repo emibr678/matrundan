@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   classificationConflictNotice,
+  inheritedShareExperience,
   normalizeOccasionClassification,
   occasionClassificationHeading,
   occasionClassificationIntro,
@@ -170,5 +171,18 @@ describe("Issue #577 — klassificeringssteget", () => {
     expect(classificationConflictNotice(["snabbt", "middag"], ["snabbt"])).toBe(
       "Någon i gruppen valde nyss Snabbt & enkelt.",
     );
+  });
+});
+
+describe("inheritedShareExperience", () => {
+  test("ger gruppens giltiga typer i fast ordning till mål som saknar typ", () => {
+    expect(inheritedShareExperience(["middag", "snabbt"])).toEqual(["snabbt", "middag"]);
+    expect(inheritedShareExperience(["avslappnat"])).toEqual(["avslappnat"]);
+  });
+
+  test("skickar ingenting när gruppen själv saknar typ", () => {
+    expect(inheritedShareExperience([])).toBeUndefined();
+    expect(inheritedShareExperience(undefined)).toBeUndefined();
+    expect(inheritedShareExperience(["okänd"])).toBeUndefined();
   });
 });
