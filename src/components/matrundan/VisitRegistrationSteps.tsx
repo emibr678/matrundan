@@ -767,7 +767,8 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
     ]);
   }
   if (receipt.sharedGroupNames.length > 0) {
-    rows.push(["Även i", receipt.sharedGroupNames.join(", ")]);
+    // Alla grupper där besöket nu finns, med gruppen det registrerades i först.
+    rows.push(["Sparat i", [receipt.groupName, ...receipt.sharedGroupNames].join(", ")]);
   }
 
   return (

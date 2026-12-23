@@ -692,7 +692,9 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
     await expect.poll(() => creates).toBe(1);
     // Kvittot visar bara gruppen som lyckades; varningen erbjuder nytt försök.
     await expectVisitReceipt(form);
-    await expect(form.getByText("Stockholms skärgård", { exact: true })).toBeVisible();
+    await expect(
+      form.getByText("Kompisgänget, Stockholms skärgård", { exact: true }),
+    ).toBeVisible();
     const failure = form.getByRole("alert");
     await expect(failure).toContainText("Besöket kunde inte läggas till i alla grupper");
     await expect(failure).toContainText("Jobbgänget med ett lite längre namn");
@@ -882,8 +884,10 @@ for (const fromNextStop of [false, true]) {
     await confirmation.getByRole("button", { name: "Spara besöket i 2 grupper" }).click();
     await expect.poll(() => creates).toBe(1);
     await expectVisitReceipt(form);
+    // Kvittot nämner alla grupper, med gruppen besöket registrerades i först.
+    await expect(form.getByText("Sparat i", { exact: true })).toBeVisible();
     await expect(
-      form.getByText("Jobbgänget med ett lite längre namn", { exact: true }),
+      form.getByText("Kompisgänget, Jobbgänget med ett lite längre namn", { exact: true }),
     ).toBeVisible();
     await finishVisitReceipt(form);
   });

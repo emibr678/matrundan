@@ -59,6 +59,8 @@ export interface VisitRegistrationReceipt {
   comment: string;
   photoCount: number;
   classifiedNow: Occasion[] | null;
+  /** Gruppen besöket registrerades i; nämns först när besöket finns i fler grupper. */
+  groupName: string;
   sharedGroupNames: string[];
   /** Grupper som inte fick besöket; kvittot erbjuder ett nytt försök. */
   shareFailure: { groupNames: string[]; retry: SharePayload } | null;
@@ -494,6 +496,7 @@ export function useVisitRegistrationDraft({
       comment: comment.trim(),
       photoCount: outcome.saved.length,
       classifiedNow: classification.saved,
+      groupName: state.group.name,
       sharedGroupNames: shared.map((result) => result.job.label),
       shareFailure:
         failed.length > 0 && activeGroupId && created?.id
