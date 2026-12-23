@@ -177,10 +177,9 @@ export function FlowLayer({
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden />
               </button>
-            ) : (
-              closeButton
-            )}
-            <div className="min-w-0 flex-1 px-1">
+            ) : null}
+            {/* Stäng sitter alltid uppe till höger, som i appens övriga lager. */}
+            <div className={cn("min-w-0 flex-1", onBack ? "px-1" : "px-2")}>
               <DialogPrimitive.Title asChild>
                 <h2
                   ref={headingRef}
@@ -196,7 +195,7 @@ export function FlowLayer({
                 </DialogPrimitive.Description>
               ) : null}
             </div>
-            {onBack ? closeButton : null}
+            {closeButton}
           </header>
           {progress ? (
             <div

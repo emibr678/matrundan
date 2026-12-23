@@ -166,7 +166,7 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
       expect(source).not.toContain("Atmosfär ingår inte vid Hämtmat.");
       expect(source).not.toContain("Atmosfär ingår inte för Snabbt & enkelt.");
     }
-    // Registrera besök (#577) förklarar modellen via ⓘ vid "Betygsätt som".
+    // Registrera besök (#577) förklarar modellen via hjälpknappen (CircleHelp) vid "Betygsätt som".
     expect(visitRegistrationSteps).toContain("Betygsätts på smak, service och");
     expect(visitRegistrationSteps).toContain("Betygsätt som");
   });

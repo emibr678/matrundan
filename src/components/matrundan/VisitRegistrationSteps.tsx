@@ -4,7 +4,7 @@ import {
   ChevronDown,
   Coffee,
   Croissant,
-  Info,
+  CircleHelp,
   Loader2,
   Plus,
   Soup,
@@ -469,7 +469,7 @@ function RatingCard({ flow }: { flow: VisitRegistrationDraft }) {
               onClick={() => setInfoOpen((open) => !open)}
               className="-my-2.5 grid h-11 w-11 place-items-center rounded-full text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              <Info className="h-[18px] w-[18px]" aria-hidden="true" />
+              <CircleHelp className="h-4 w-4" aria-hidden="true" />
             </button>
           </span>
         </div>

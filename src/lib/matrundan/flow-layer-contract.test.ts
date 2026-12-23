@@ -39,4 +39,11 @@ describe("Issue #577 — flödesskalet", () => {
     expect(history).toContain("window.history.back()");
     expect(history).toContain("export async function flowLayerHistorySettled");
   });
+
+  test("Stäng sitter alltid uppe till höger och Tillbaka till vänster", () => {
+    const header = layer.slice(layer.indexOf("<header"), layer.indexOf("</header>"));
+    expect(header).toContain('aria-label="Tillbaka"');
+    expect(header.trimEnd().endsWith("{closeButton}")).toBe(true);
+    expect(header.match(/closeButton/g)).toHaveLength(1);
+  });
 });
