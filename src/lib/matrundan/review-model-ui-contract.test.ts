@@ -11,6 +11,14 @@ const visitDialogCore = readFileSync(
   resolve(root, "src/components/matrundan/VisitDialogCore.tsx"),
   "utf8",
 );
+const visitRegistrationSteps = readFileSync(
+  resolve(root, "src/components/matrundan/VisitRegistrationSteps.tsx"),
+  "utf8",
+);
+const visitRegistrationDraft = readFileSync(
+  resolve(root, "src/components/matrundan/useVisitRegistrationDraft.ts"),
+  "utf8",
+);
 const firstReviewGuidance = readFileSync(
   resolve(root, "src/components/matrundan/FirstReviewGuidance.tsx"),
   "utf8",
@@ -66,12 +74,19 @@ function normalizedSourceText(source: string): string {
 }
 
 describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
-  test("registrering öppnas direkt även när Typ av upplevelse saknas", () => {
-    expect(visitDialogFlow).not.toContain("needsOccasionClassification");
-    expect(visitDialogCore).toContain("<ReviewScoreFields");
-    expect(visitDialogCore).toContain("<OccasionClassificationChoices");
-    expect(visitDialogCore).toContain("hasReview && placeNeedsOccasionClassification");
-    expect(visitDialogCore).toContain("Valet sparas för gruppen när du lämnar betyg.");
+  test("Registrera besök har klassificeringen som hårt stopp i ett eget mellansteg (#577)", () => {
+    expect(visitDialogFlow).toContain('from "./VisitDialogCore"');
+    expect(visitDialogCore).toContain("<FlowLayer");
+    expect(visitDialogCore).toContain("Spara och fortsätt");
+    expect(visitRegistrationSteps).toContain("<OccasionClassificationStep");
+    expect(visitRegistrationSteps).toContain("showEyebrow={false}");
+    expect(visitRegistrationDraft).toContain("useOccasionClassification");
+    expect(visitRegistrationDraft).toContain("visitNeedsOccasionClassification");
+    expect(visitRegistrationDraft).toContain("classification.saved ?? place?.occasions");
+    // Typen sparas i steget och skickas inte med besöket.
+    expect(visitRegistrationDraft).toContain("reviewOccasions: undefined");
+    expect(visitDialogCore).not.toContain("<OccasionClassificationChoices");
+    expect(visitDialogCore).not.toContain("Valet sparas för gruppen när du lämnar betyg.");
     expect(occasionPicker).toContain("OCCASION_LABEL[occasion]");
     expect(occasionPicker).toContain("whitespace-nowrap");
     expect(occasionPicker).toContain("grid grid-cols-3");
@@ -113,7 +128,9 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
     expect(reviewContextGate).toContain("USER_GUIDANCE.reviewContext");
     expect(reviewContextGate).toContain('ReviewContextGateState = "ready" | "loading" | "guide"');
     expect(addReviewDialog).toContain("useReviewContextGate");
-    expect(visitDialogCore).toContain("useReviewContextGate");
+    expect(visitRegistrationDraft).toContain("useReviewContextGate");
+    expect(firstReviewGuidance).toContain("export function FirstReviewIntro");
+    expect(visitRegistrationSteps).toContain("<FirstReviewIntro />");
     expect(addReviewDialog).toContain("firstGuidanceActive");
     expect(addReviewDialog).toContain("classificationActive");
   });
@@ -144,16 +161,14 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
     expect(modelNotice).toContain("en enklare atmosfär är mer");
     expect(modelNotice).toContain("förväntad");
 
-    for (const source of [
-      visitDialogCore,
-      addReviewDialog,
-      demoAddReviewDialog,
-      reviewEditFields,
-    ]) {
+    for (const source of [addReviewDialog, demoAddReviewDialog, reviewEditFields]) {
       expect(source).toContain("<ReviewScoreFields");
       expect(source).not.toContain("Atmosfär ingår inte vid Hämtmat.");
       expect(source).not.toContain("Atmosfär ingår inte för Snabbt & enkelt.");
     }
+    // Registrera besök (#577) förklarar modellen via ⓘ vid "Betygsätt som".
+    expect(visitRegistrationSteps).toContain("Betygsätts på smak, service och");
+    expect(visitRegistrationSteps).toContain("Betygsätt som");
   });
 
   test("Typ av upplevelse-hjälpen förklarar olika matupplevelser", () => {

@@ -59,11 +59,14 @@ export function RatingInput({
   onChange,
   size = 28,
   label,
+  layout = "stacked",
 }: {
   value: number;
   onChange: (v: number) => void;
   size?: number;
   label?: string;
+  /** "row" lägger etiketten till vänster om stjärnorna (Registrera besök, #577). */
+  layout?: "stacked" | "row";
 }) {
   const accessibleLabel = label ?? "Betyg";
   const labelId = React.useId();
@@ -92,14 +95,27 @@ export function RatingInput({
   }
 
   return (
-    <div className="space-y-1.5">
-      <div id={labelId} className={label ? "text-sm font-medium text-foreground" : "sr-only"}>
+    <div
+      className={
+        layout === "row" ? "flex flex-wrap items-center justify-between gap-x-3" : "space-y-1.5"
+      }
+    >
+      <div
+        id={labelId}
+        className={
+          label
+            ? layout === "row"
+              ? "text-[15px] font-medium text-foreground"
+              : "text-sm font-medium text-foreground"
+            : "sr-only"
+        }
+      >
         {accessibleLabel}
       </div>
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="flex items-center"
+        className={layout === "row" ? "-mr-1 flex items-center" : "flex items-center"}
         onKeyDown={handleKeyDown}
       >
         {Array.from({ length: 5 }).map((_, i) => {

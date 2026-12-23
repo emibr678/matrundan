@@ -38,6 +38,7 @@ export function OccasionClassificationStep({
   titleAs: Title = "h2",
   descriptionAs: Description = "p",
   idPrefix = "occasion-classification",
+  showEyebrow = true,
 }: {
   placeName: string;
   groupName?: string;
@@ -48,6 +49,8 @@ export function OccasionClassificationStep({
   titleAs?: TextComponent;
   descriptionAs?: TextComponent;
   idPrefix?: string;
+  /** Döljs när flödets rubrikrad redan säger "Typ av upplevelse". */
+  showEyebrow?: boolean;
 }) {
   const [showGuide, setShowGuide] = React.useState(false);
   const selected = normalizeOccasionClassification(value);
@@ -57,7 +60,9 @@ export function OccasionClassificationStep({
   return (
     <div className="min-w-0 space-y-4">
       <div className="space-y-1.5 text-left">
-        <p className="text-xs font-medium text-muted-foreground">Typ av upplevelse</p>
+        {showEyebrow ? (
+          <p className="text-xs font-medium text-muted-foreground">Typ av upplevelse</p>
+        ) : null}
         <Title className="text-lg font-semibold leading-snug">
           {occasionClassificationHeading(placeName)}
         </Title>
