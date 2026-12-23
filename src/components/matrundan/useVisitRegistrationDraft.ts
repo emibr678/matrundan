@@ -16,6 +16,7 @@ import {
   reviewRatingsComplete,
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
+import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
 import { VISIT_MEALS, visitMealHasScore } from "@/lib/matrundan/visit-context";
@@ -58,6 +59,8 @@ export interface VisitRegistrationReceipt {
   photoCount: number;
   classifiedNow: Occasion[] | null;
   sharedGroupNames: string[];
+  /** Grupper som inte fick besöket; kvittot erbjuder ett nytt försök. */
+  shareFailure: { groupNames: string[]; retry: SharePayload } | null;
 }
 
 export interface SharePayload {
@@ -318,6 +321,19 @@ export function useVisitRegistrationDraft({
     setShareGroupIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   }
 
+  const allShareGroupsSelected =
+    shareableGroups.length > 0 &&
+    shareableGroups.every((group) => shareGroupIds.includes(group.groupId));
+
+  function toggleAllShareGroups() {
+    setShareGroupIds(
+      toggleAllSelection(
+        shareableGroups.map((group) => group.groupId),
+        shareGroupIds,
+      ),
+    );
+  }
+
   function closeGuestInput() {
     setGuestInputOpen(false);
     setGuestName("");
@@ -491,33 +507,27 @@ export function useVisitRegistrationDraft({
       photoCount: outcome.saved.length,
       classifiedNow: classification.saved,
       sharedGroupNames: shared.map((result) => result.job.label),
+      shareFailure:
+        failed.length > 0 && activeGroupId && created?.id
+          ? {
+              groupNames: failed,
+              retry: {
+                visitId: created.id,
+                groupId: activeGroupId,
+                initialSelection: {
+                  groupIds: remaining.map((result) => result.job.groupId),
+                  shareComment: hasComment && shareComment,
+                  sharePhoto: photoRevisions.length > 0,
+                  photoRevisions,
+                  experience: [...shareExperienceValue],
+                  experienceConfirmed: shareExperienceConfirmed,
+                },
+              },
+            }
+          : null,
     });
     setStep("receipt");
 
-    if (failed.length > 0) {
-      toast.warning("Besöket kunde inte läggas till i alla grupper.", {
-        description: failed.join(", "),
-        action:
-          activeGroupId && created?.id
-            ? {
-                label: "Försök igen",
-                onClick: () =>
-                  setSharePayload({
-                    visitId: created.id,
-                    groupId: activeGroupId,
-                    initialSelection: {
-                      groupIds: remaining.map((result) => result.job.groupId),
-                      shareComment: hasComment && shareComment,
-                      sharePhoto: photoRevisions.length > 0,
-                      photoRevisions,
-                      experience: [...shareExperienceValue],
-                      experienceConfirmed: shareExperienceConfirmed,
-                    },
-                  }),
-              }
-            : undefined,
-      });
-    }
     reportPhotoErrors(
       outcome,
       "Besöket är sparat." +
@@ -628,6 +638,15 @@ export function useVisitRegistrationDraft({
     }
   }
 
+  function retryFailedShares() {
+    if (receipt?.shareFailure) setSharePayload(receipt.shareFailure.retry);
+  }
+
+  /** Ett nytt försök lyckades: kvittot slutar visa felet. */
+  function resolveShareFailure() {
+    setReceipt((current) => (current ? { ...current, shareFailure: null } : current));
+  }
+
   /** Klar i kvittot: stänger flödet och fortsätter till gästkopplingen när den behövs. */
   function finish() {
     const continuation = pendingGuestLink;
@@ -696,6 +715,8 @@ export function useVisitRegistrationDraft({
     shareableGroups,
     shareGroupIds,
     toggleShareGroup,
+    allShareGroupsSelected,
+    toggleAllShareGroups,
     sharePhoto,
     setSharePhoto,
     shareComment,
@@ -721,6 +742,8 @@ export function useVisitRegistrationDraft({
     guestLinkPayload,
     setGuestLinkPayload,
     receipt,
+    retryFailedShares,
+    resolveShareFailure,
     finish,
   };
 }

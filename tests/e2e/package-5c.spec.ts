@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  continueToReview,
+  expectVisitReceipt,
+  finishVisitReceipt,
+  saveVisitButton,
+  visitComment,
+} from "./helpers/visit-registration";
+
 const PNG_1PX = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGP4z8DAwMAAAAYAAeIhvDMAAAAASUVORK5CYII=",
   "base64",
@@ -27,33 +35,37 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
   const visitDialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(visitDialog).toBeVisible();
+  await continueToReview(visitDialog);
   await visitDialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "fredagsfika.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
   });
   await expect(visitDialog.getByAltText("Vald bild")).toBeVisible();
-  const save = visitDialog.getByRole("button", { name: "Spara besök" });
+  const save = saveVisitButton(visitDialog);
   await expect(save).toBeEnabled();
-  const comment = visitDialog.getByLabel("Kommentar (frivilligt)");
+  const comment = visitComment(visitDialog);
   await comment.fill("En fin kväll");
   for (const dimension of ["Smak", "Service", "Prisvärdhet"]) {
     await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
     await expect(save).toBeDisabled();
   }
   await expect(visitDialog.getByText(/Fyll i alla betyg/)).toBeVisible();
-  await visitDialog.getByRole("button", { name: "Rensa betyg" }).click();
+  await expect(visitDialog.getByText("1 kvar, sedan räknas helheten ut.")).toBeVisible();
+  await visitDialog.getByRole("button", { name: "Rensa", exact: true }).click();
   await expect(save).toBeEnabled();
   await expect(comment).toHaveValue("En fin kväll");
   await expect(visitDialog.getByAltText("Vald bild")).toBeVisible();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
     await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
   }
-  await expect(visitDialog.getByRole("button", { name: "Spara besök" })).toBeEnabled();
+  await expect(save).toBeEnabled();
   await expectNoHorizontalOverflow(page, "Besöksdialog med bildförhandsvisning");
 
-  await visitDialog.getByRole("button", { name: "Spara besök" }).click();
-  await expect(visitDialog).toBeHidden();
+  await save.click();
+  await expectVisitReceipt(visitDialog);
+  await expect(visitDialog.getByText("1 bild", { exact: true })).toBeVisible();
+  await finishVisitReceipt(visitDialog);
 
   const newestVisit = page.getByRole("link", { name: /Öppna besöket/ }).first();
   await expect(newestVisit).toBeVisible();

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  continueToReview,
+  expectVisitReceipt,
+  finishVisitReceipt,
+  saveVisitButton,
+} from "./helpers/visit-registration";
+
 async function expectNoHorizontalOverflow(page: Page, context: string) {
   const metrics = await page.evaluate(() => ({
     documentClientWidth: document.documentElement.clientWidth,
@@ -90,32 +97,45 @@ test("exempelgruppen använder samma #307-logik som registreringsflödet", async
   await page.goto("/exempel");
   await expect(page.getByText("Exempelgrupp · Stockholm", { exact: true })).toBeVisible();
 
+  // Snabbt & enkelt betygsätts utan Atmosfär; ⓘ förklarar typen (#577).
   await page.goto("/matstallen/p8");
   await page.getByRole("button", { name: "Registrera besök" }).click();
   let dialog = page.getByRole("dialog", { name: "Registrera besök" });
-  await expect(dialog.getByText("Atmosfär ingår inte för Snabbt & enkelt.")).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Varför ingår inte Atmosfär för Snabbt & enkelt?" }),
-  ).toBeVisible();
+  await continueToReview(dialog);
+  await expect(dialog.getByText("Snabbt & enkelt", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("radiogroup", { name: "Atmosfär" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Vad betyder Snabbt & enkelt?" }).click();
+  await expect(dialog.getByText(/När ni vill äta enkelt och smidigt/)).toBeVisible();
   await expectNoHorizontalOverflow(page, "Snabbt & enkelt i exempelgruppen");
 
+  // Hämtmat betygsätts på smak, service och prisvärdhet.
   await page.goto("/matstallen/p7");
   await page.getByRole("button", { name: "Registrera besök" }).click();
   dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" }).click();
-  await expect(dialog.getByText("Atmosfär ingår inte vid Hämtmat.", { exact: true })).toBeVisible();
-  await expect(
-    dialog.getByRole("button", { name: "Varför ingår inte Atmosfär vid Hämtmat?" }),
-  ).toBeVisible();
+  await continueToReview(dialog);
+  await expect(dialog.getByRole("radiogroup", { name: "Atmosfär" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Vad betyder hämtmat?" }).click();
+  await expect(dialog.getByText("Betygsätts på smak, service och prisvärdhet.")).toBeVisible();
   await expectNoHorizontalOverflow(page, "Hämtmat i exempelgruppen");
 
+  // Ett ställe utan typ: klassificeringen är ett hårt stopp före betyget.
   await page.goto("/matstallen/p10");
   await page.getByRole("button", { name: "Registrera besök" }).click();
   dialog = page.getByRole("dialog", { name: "Registrera besök" });
+  await dialog.getByRole("button", { name: "Fortsätt", exact: true }).click();
   await expect(dialog.getByRole("group", { name: "Typ av upplevelse" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Oklassificerat ställe i exempelgruppen");
-  await dialog.getByRole("button", { name: "Spara besök", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  const saveType = dialog.getByRole("button", { name: "Spara och fortsätt" });
+  await expect(saveType).toBeDisabled();
+  await dialog.getByRole("button", { name: "Avslappnat" }).click();
+  await saveType.click();
+  await expect(dialog.getByRole("heading", { name: "Hur var det?" })).toBeVisible();
+  await expect(dialog.getByRole("radiogroup", { name: "Atmosfär" })).toBeVisible();
+  await saveVisitButton(dialog).click();
+  await expectVisitReceipt(dialog);
+  await expect(dialog.getByText("Avslappnat", { exact: true })).toBeVisible();
+  await finishVisitReceipt(dialog);
   await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
 });
 

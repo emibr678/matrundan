@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  chooseVisitDate,
+  chooseVisitMeal,
+  continueToReview,
+  finishVisitReceipt,
+  saveVisitButton,
+} from "./helpers/visit-registration";
+
 function demoDateDaysAgo(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
@@ -25,13 +33,13 @@ async function openKnownDuplicate(page: Page) {
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
   const visitDialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(visitDialog).toBeVisible();
-  await visitDialog.getByLabel("Datum").fill(demoDateDaysAgo(5));
-  await visitDialog.getByRole("combobox").click();
-  await page.getByRole("option", { name: "Fika" }).click();
+  await chooseVisitDate(visitDialog, demoDateDaysAgo(5));
+  await chooseVisitMeal(visitDialog, "Fika");
+  await continueToReview(visitDialog);
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
     await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
   }
-  await visitDialog.getByRole("button", { name: "Spara besök" }).click();
+  await saveVisitButton(visitDialog).click();
 
   const duplicatePrompt = page.getByRole("alertdialog", {
     name: "Det här besöket verkar redan finnas",
@@ -66,12 +74,11 @@ test("ett uttryckligen separat besök kan registreras från dubblettprompten på
   await duplicatePrompt.getByRole("button", { name: "Avbryt" }).click();
   await expect(duplicatePrompt).toBeHidden();
   await expect(visitDialog).toBeVisible();
-  await expect(visitDialog.getByLabel("Datum")).toHaveValue(demoDateDaysAgo(5));
+  await expect(visitDialog.getByRole("radio", { name: "Smak: 4 av 5" })).toBeChecked();
 
-  await visitDialog.getByRole("button", { name: "Spara besök" }).click();
+  await saveVisitButton(visitDialog).click();
   await expect(duplicatePrompt).toBeVisible();
   await expectNoHorizontalOverflow(page, "Dubblettprompt desktop");
   await duplicatePrompt.getByRole("button", { name: "Det var ett annat besök" }).click();
-  await expect(visitDialog).toBeHidden();
-  await expect(page.getByText("Besök registrerat")).toBeVisible();
+  await finishVisitReceipt(visitDialog);
 });

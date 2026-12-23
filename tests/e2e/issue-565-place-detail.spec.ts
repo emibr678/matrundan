@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  continueToReview,
+  finishVisitReceipt,
+  saveVisitButton,
+} from "./helpers/visit-registration";
+
 // Issue #565: platsdetaljen svarar på vad stället är och hur det varit för
 // gruppen, vad gruppen kan göra härnäst och vilka besök som finns – i den
 // ordningen, med Ändra i sidans topprad.
@@ -149,6 +155,7 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
 
   await page.getByRole("button", { name: "Registrera besök" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
+  await continueToReview(dialog);
   for (const [dimension, value] of [
     ["Smak", 5],
     ["Service", 3],
@@ -157,8 +164,8 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
   ] as const) {
     await dialog.getByRole("radio", { name: `${dimension}: ${value} av 5` }).click();
   }
-  await dialog.getByRole("button", { name: "Spara besök" }).click();
-  await expect(dialog).toBeHidden();
+  await saveVisitButton(dialog).click();
+  await finishVisitReceipt(dialog);
 
   // Snittet omfattar alla besök; atmosfär kommer bara från det nya omdömet.
   await expect(details).toContainText("Smak4,5");

@@ -606,9 +606,19 @@ function ShareCard({ flow }: { flow: VisitRegistrationDraft }) {
       </button>
       {open ? (
         <div id={panelId} className="space-y-2.5">
-          <p className="text-[13px] text-muted-foreground">
-            Samma besök visas där, utan att {flow.state.group.name} syns.
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <p className="min-w-0 text-[13px] text-muted-foreground">
+              Samma besök visas där, utan att {flow.state.group.name} syns.
+            </p>
+            <button
+              type="button"
+              onClick={flow.toggleAllShareGroups}
+              disabled={flow.busy}
+              className="min-h-8 shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+            >
+              {flow.allShareGroupsSelected ? "Rensa val" : "Välj alla"}
+            </button>
+          </div>
           <div className="space-y-1.5">
             {flow.shareableGroups.map((group) => {
               const checked = flow.shareGroupIds.includes(group.groupId);
@@ -776,6 +786,24 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           <p className="mt-2 text-[15px] leading-relaxed text-foreground/80">{others}</p>
         ) : null}
       </div>
+      {receipt.shareFailure ? (
+        <div
+          role="alert"
+          className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+        >
+          <p>
+            Besöket kunde inte läggas till i alla grupper:{" "}
+            <span className="font-medium">{receipt.shareFailure.groupNames.join(", ")}</span>.
+          </p>
+          <button
+            type="button"
+            onClick={flow.retryFailedShares}
+            className="min-h-10 rounded-xl bg-background px-3 text-sm font-medium text-primary ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Försök igen
+          </button>
+        </div>
+      ) : null}
       <dl className="space-y-2 rounded-3xl border border-border/70 bg-card p-4 text-[15px] leading-relaxed">
         {rows.map(([label, value]) => (
           <div key={label} className="flex gap-3">

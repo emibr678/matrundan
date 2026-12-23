@@ -2,6 +2,16 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
+import {
+  chooseVisitMeal,
+  continueToReview,
+  expectVisitReceipt,
+  finishVisitReceipt,
+  openMoreGroups,
+  saveVisitButton,
+  visitComment,
+} from "./helpers/visit-registration";
+
 const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -529,28 +539,32 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
   await page.getByRole("button", { name: "Registrera besök" }).click();
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
+  await continueToReview(dialog);
 
-  await dialog.getByLabel("Kommentar (frivilligt)").fill("Kvällens favorit.");
+  await visitComment(dialog).fill("Kvällens favorit.");
   await dialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "middag.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
   });
 
-  await expect(dialog.getByText("Välj vilka grupper som också ska få besöket.")).toBeVisible();
+  const moreGroups = dialog.getByRole("button", { name: /^Lägg till i fler grupper/ });
+  await expect(moreGroups).toHaveAttribute("aria-expanded", "false");
+  await expect(moreGroups).toContainText("Valfritt");
+  await openMoreGroups(dialog);
+  await expect(
+    dialog.getByText("Samma besök visas där, utan att Kompisgänget syns."),
+  ).toBeVisible();
   await expect(dialog.getByText("Stället finns i gruppen", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Stället läggs till", { exact: true })).toBeVisible();
 
-  await dialog
-    .getByText("Lägg till besöket i fler grupper", { exact: true })
-    .scrollIntoViewIfNeeded();
+  await moreGroups.scrollIntoViewIfNeeded();
   const existingGroup = dialog.getByRole("checkbox", {
     name: "Dela besöket med Jobbgänget med ett lite längre namn",
   });
   const newGroup = dialog.getByRole("checkbox", {
     name: "Dela besöket med Stockholms skärgård",
   });
-  await expect(dialog.getByText("Sparas i Kompisgänget", { exact: true })).toBeVisible();
   await expect(existingGroup).not.toBeChecked();
   await expect(newGroup).not.toBeChecked();
   const photoSwitch = dialog.getByRole("switch", { name: "Dela min bild" });
@@ -558,6 +572,7 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
   await expect(photoSwitch).toHaveCount(0);
   await expect(commentSwitch).toHaveCount(0);
   await existingGroup.click();
+  await expect(moreGroups).toContainText("Jobbgänget med ett lite längre namn");
   await expect(newGroup).not.toBeChecked();
   await expect(photoSwitch).toBeVisible();
   await expect(commentSwitch).toBeVisible();
@@ -664,9 +679,10 @@ for (const confirmedExperience of [false, true]) {
     await page.goto(`/matstallen/${PLACE_ID}`);
     await page.getByRole("button", { name: "Registrera besök" }).click();
     const form = page.getByRole("dialog", { name: "Registrera besök" });
-    await form.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: "Ett glas" }).click();
-    await form.getByLabel("Kommentar (frivilligt)").fill("Ska inte delas.");
+    await chooseVisitMeal(form, "Ett glas");
+    await continueToReview(form);
+    await visitComment(form).fill("Ska inte delas.");
+    await openMoreGroups(form);
     await form
       .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
       .click();
@@ -677,7 +693,7 @@ for (const confirmedExperience of [false, true]) {
     await expect(commentSwitch).not.toBeChecked();
 
     await form.getByRole("checkbox", { name: "Dela besöket med Stockholms skärgård" }).click();
-    await form.getByRole("button", { name: "Spara besök", exact: true }).click();
+    await saveVisitButton(form).click();
     const confirmation = page.getByRole("alertdialog", { name: "Spara besöket i 3 grupper?" });
     await expect(
       confirmation.getByRole("checkbox", {
@@ -696,11 +712,15 @@ for (const confirmedExperience of [false, true]) {
     await confirmation.getByRole("button", { name: "Spara besöket i 3 grupper" }).click();
 
     await expect.poll(() => creates).toBe(1);
-    await expect(form).toHaveCount(0);
-    await expect(page.getByText("Besöket kunde inte läggas till i alla grupper.")).toBeVisible();
+    // Kvittot visar bara gruppen som lyckades; varningen erbjuder nytt försök.
+    await expectVisitReceipt(form);
+    await expect(form.getByText("Stockholms skärgård", { exact: true })).toBeVisible();
+    const failure = form.getByRole("alert");
+    await expect(failure).toContainText("Besöket kunde inte läggas till i alla grupper");
+    await expect(failure).toContainText("Jobbgänget med ett lite längre namn");
 
     retry = true;
-    await page.getByRole("button", { name: "Försök igen" }).click();
+    await failure.getByRole("button", { name: "Försök igen" }).click();
 
     const retryDialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
     await expect(retryDialog).toBeVisible();
@@ -730,6 +750,9 @@ for (const confirmedExperience of [false, true]) {
 
     await retryDialog.getByRole("button", { name: "Lägg till besöket", exact: true }).click();
     await expect(retryDialog).toHaveCount(0);
+    // Kvittot slutar visa felet och flödet stängs med Klar.
+    await expect(form.getByRole("alert")).toHaveCount(0);
+    await finishVisitReceipt(form);
 
     expect(writes).toEqual([
       {
@@ -782,6 +805,8 @@ test("registrering sparar bara i aktuell grupp utan aktivt gruppval (#509)", asy
   const open = page.getByRole("button", { name: "Registrera besök" });
   await open.click();
   const form = page.getByRole("dialog", { name: "Registrera besök" });
+  await continueToReview(form);
+  await openMoreGroups(form);
   const existing = form.getByRole("checkbox", {
     name: "Dela besöket med Jobbgänget med ett lite längre namn",
   });
@@ -798,22 +823,26 @@ test("registrering sparar bara i aktuell grupp utan aktivt gruppval (#509)", asy
   await expect(existing).not.toBeChecked();
   await expect(other).not.toBeChecked();
   await existing.click();
-  await form.getByRole("button", { name: "Avbryt", exact: true }).click();
+  // Ett ändrat utkast stängs först efter frågan Släng utkastet? (#577).
+  await form.getByRole("button", { name: "Stäng", exact: true }).click();
+  const discard = page.getByRole("alertdialog", { name: "Släng utkastet?" });
+  await discard.getByRole("button", { name: "Släng", exact: true }).click();
   await expect(form).toHaveCount(0);
   await open.click();
+  await chooseVisitMeal(form, "Ett glas");
+  await continueToReview(form);
+  await openMoreGroups(form);
   await expect(existing).toBeVisible();
   await expect(existing).not.toBeChecked();
   await expect(other).not.toBeChecked();
-  await form.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "Ett glas" }).click();
-  await form.getByLabel("Kommentar (frivilligt)").fill("Endast vår grupp.");
+  await visitComment(form).fill("Endast vår grupp.");
   await expect(form.getByRole("switch", { name: "Dela min kommentar" })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-509-registrera-aktuell-grupp");
-  await form.getByRole("button", { name: "Spara besök", exact: true }).click();
+  await saveVisitButton(form).click();
   await expect.poll(() => creates.length).toBe(1);
-  await expect(form).toHaveCount(0);
+  await finishVisitReceipt(form);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   expect(creates[0]._group_id).toBe(SOURCE_GROUP_ID);
   expect(shares).toEqual([]);
@@ -850,14 +879,15 @@ for (const fromNextStop of [false, true]) {
     await page.goto(fromNextStop ? "/" : `/matstallen/${PLACE_ID}`);
     await page.getByRole("button", { name: "Registrera besök" }).click();
     const form = page.getByRole("dialog", { name: "Registrera besök" });
-    await form.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: "Ett glas" }).click();
-    await form.getByLabel("Kommentar (frivilligt)").fill("En fin kväll.");
+    await chooseVisitMeal(form, "Ett glas");
+    await continueToReview(form);
+    await visitComment(form).fill("En fin kväll.");
+    await openMoreGroups(form);
     await form
       .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
       .click();
     await expect(form.getByRole("switch", { name: "Dela min kommentar" })).toBeChecked();
-    await form.getByRole("button", { name: "Spara besök", exact: true }).click();
+    await saveVisitButton(form).click();
     const confirmation = page.getByRole("alertdialog", { name: "Spara besöket i 2 grupper?" });
     await expect(confirmation).toBeVisible();
     await expect(
@@ -873,17 +903,21 @@ for (const fromNextStop of [false, true]) {
     await confirmation.getByRole("button", { name: "Tillbaka", exact: true }).click();
     await expect(confirmation).toHaveCount(0);
     expect(creates).toBe(0);
-    await expect(form.getByLabel("Kommentar (frivilligt)")).toHaveValue("En fin kväll.");
+    await expect(visitComment(form)).toHaveValue("En fin kväll.");
     await expect(
       form.getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" }),
     ).toBeChecked();
     await expect(
       form.getByRole("checkbox", { name: "Dela besöket med Stockholms skärgård" }),
     ).not.toBeChecked();
-    await form.getByRole("button", { name: "Spara besök", exact: true }).click();
+    await saveVisitButton(form).click();
     await confirmation.getByRole("button", { name: "Spara besöket i 2 grupper" }).click();
     await expect.poll(() => creates).toBe(1);
-    await expect(form).toHaveCount(0);
+    await expectVisitReceipt(form);
+    await expect(
+      form.getByText("Jobbgänget med ett lite längre namn", { exact: true }),
+    ).toBeVisible();
+    await finishVisitReceipt(form);
   });
 }
 
@@ -1090,12 +1124,13 @@ for (const suggestion of ["default", "two"] as const) {
     await page.goto(`/matstallen/${PLACE_ID}`);
     await page.getByRole("button", { name: "Registrera besök" }).click();
     const form = page.getByRole("dialog", { name: "Registrera besök" });
-    await form.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: "Ett glas" }).click();
+    await chooseVisitMeal(form, "Ett glas");
+    await continueToReview(form);
+    await openMoreGroups(form);
     await form
       .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
       .click();
-    await form.getByRole("button", { name: /^Spara besök(?: utan omdöme)?$/ }).click();
+    await saveVisitButton(form).click();
     const confirmation = page.getByRole("alertdialog");
     const field = confirmation.getByTestId("share-experience");
     await expect(field.getByRole("checkbox")).toBeChecked();

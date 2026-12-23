@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  continueToReview,
+  expectVisitReceipt,
+  finishVisitReceipt,
+  saveVisitButton,
+} from "./helpers/visit-registration";
+
 async function expectNoHorizontalOverflow(page: Page, context: string) {
   const overflow = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -33,30 +40,36 @@ test("exempelgruppen visar personlig status, gäster, historik och avsiktlig kar
   await page.goto("/matstallen/p1");
   await page.getByRole("button", { name: "Registrera besök" }).click();
 
-  await expect(page.getByText("Välj alla som var med.", { exact: true })).toBeVisible();
-  const registrar = page.getByRole("button", { name: "Alex, du, deltagare" });
+  const flow = page.getByRole("dialog", { name: "Registrera besök" });
+  await expect(flow.getByRole("heading", { name: "Vilka var med?" })).toBeVisible();
+  const registrar = flow.getByRole("button", { name: "Alex, du, deltagare" });
   await expect(registrar).toBeDisabled();
   await expect(registrar.getByText("Du", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Gäster hör bara till besöket och visas anonymt vid delning."),
+    flow.getByText("Gäster hör bara till besöket och visas anonymt vid delning."),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Lägg till gäst" }).click();
+  await flow.getByRole("button", { name: "Lägg till gäst" }).click();
   await expect(
-    page.getByText("Gäster hör bara till besöket och visas anonymt vid delning."),
+    flow.getByText("Gäster hör bara till besöket och visas anonymt vid delning."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Avbryt lägg till gäst" })).toBeVisible();
-  await page.getByLabel("Gästens namn").fill("Maja");
-  await page.getByRole("button", { name: "Lägg till", exact: true }).click();
-  await expect(page.getByLabel("Gästens namn")).toHaveCount(0);
-  await expect(page.getByText("Maja")).toBeVisible();
-  await expect(page.getByText(/Bilden beskärs inte/)).toHaveCount(0);
+  await flow.getByLabel("Gästens namn").fill("Maja");
+  await flow.getByRole("button", { name: "Lägg till", exact: true }).click();
+  await expect(flow.getByLabel("Gästens namn")).toHaveCount(0);
+  await expect(flow.getByRole("button", { name: "Ta bort gästen Maja" })).toBeVisible();
 
+  await continueToReview(flow);
+  await expect(flow.getByText("I dag · Middag · 2 med")).toBeVisible();
+  await expect(flow.getByText(/Bilden beskärs inte/)).toHaveCount(0);
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await page.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
+    await flow.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
-  await expect(page.getByText("Räknas automatiskt")).toBeVisible();
-  await page.getByRole("button", { name: "Spara besök" }).click();
-  await expect(page.getByText("Besök registrerat")).toBeVisible();
+  await expect(flow.getByText("Helheten är snittet av dina betyg.")).toBeVisible();
+  await saveVisitButton(flow).click();
+  await expectVisitReceipt(flow, "Rundans Bistro");
+  // Gäster räknas inte i raden om egna betyg; ingen annan medlem deltog.
+  await expect(flow.getByText(/kan lägga till sina egna betyg/)).toHaveCount(0);
+  await expect(flow.getByText("du, Maja", { exact: true })).toBeVisible();
+  await finishVisitReceipt(flow);
 
   await page.goto("/besok");
   await expect(page.getByRole("heading", { name: "Alla besök" })).toBeVisible();

@@ -63,6 +63,7 @@ export function VisitDialog({
           if (!nextOpen) flow.setSharePayload(null);
         }}
         onShared={() => {
+          flow.resolveShareFailure();
           if (typeof window !== "undefined") {
             window.dispatchEvent(new Event("matrundan:reload"));
           }
