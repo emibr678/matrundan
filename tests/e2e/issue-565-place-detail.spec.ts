@@ -155,7 +155,7 @@ test("gruppens betyg räknar nya omdömen och visar atmosfär först när underl
     ["Prisvärdhet", 4],
     ["Atmosfär", 2],
   ] as const) {
-    await dialog.getByRole("button", { name: `${dimension}: ${value} av 5` }).click();
+    await dialog.getByRole("radio", { name: `${dimension}: ${value} av 5` }).click();
   }
   await dialog.getByRole("button", { name: "Spara besök" }).click();
   await expect(dialog).toBeHidden();

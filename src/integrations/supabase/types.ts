@@ -3895,6 +3895,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_group_place_occasions_if_missing_v1: {
+        Args: { _group_id: string; _occasions: string[]; _place_id: string }
+        Returns: string[]
+      }
       set_member_role: {
         Args: { _group_id: string; _role: string; _user_id: string }
         Returns: undefined

@@ -38,7 +38,7 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   const comment = visitDialog.getByLabel("Kommentar (frivilligt)");
   await comment.fill("En fin kväll");
   for (const dimension of ["Smak", "Service", "Prisvärdhet"]) {
-    await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
+    await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
     await expect(save).toBeDisabled();
   }
   await expect(visitDialog.getByText(/Fyll i alla betyg/)).toBeVisible();
@@ -47,7 +47,7 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   await expect(comment).toHaveValue("En fin kväll");
   await expect(visitDialog.getByAltText("Vald bild")).toBeVisible();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
+    await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
   }
   await expect(visitDialog.getByRole("button", { name: "Spara besök" })).toBeEnabled();
   await expectNoHorizontalOverflow(page, "Besöksdialog med bildförhandsvisning");

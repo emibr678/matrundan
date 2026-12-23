@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Star } from "lucide-react";
 
 export function RatingStars({
@@ -48,6 +49,11 @@ export function RatingStars({
   );
 }
 
+/**
+ * Ett betyg 1–5 som radiogrupp: en tabbstopp per grupp och piltangenter för att
+ * byta värde (WAI-ARIA radio group). Ett tryck på det valda betyget med pekare
+ * rensar det, som tidigare; tangentbordet väljer bara.
+ */
 export function RatingInput({
   value,
   onChange,
@@ -60,24 +66,59 @@ export function RatingInput({
   label?: string;
 }) {
   const accessibleLabel = label ?? "Betyg";
+  const labelId = React.useId();
+  const starRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const tabStop = value >= 1 && value <= 5 ? value : 1;
+
+  function select(next: number) {
+    onChange(next);
+    starRefs.current[next - 1]?.focus();
+  }
+
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    let next: number | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      next = value >= 5 ? 1 : value + 1;
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      next = value <= 1 ? 5 : value - 1;
+    } else if (event.key === "Home") {
+      next = 1;
+    } else if (event.key === "End") {
+      next = 5;
+    }
+    if (next == null) return;
+    event.preventDefault();
+    select(next);
+  }
 
   return (
-    <fieldset className="space-y-1.5">
-      <legend className={label ? "text-sm font-medium text-foreground" : "sr-only"}>
+    <div className="space-y-1.5">
+      <div id={labelId} className={label ? "text-sm font-medium text-foreground" : "sr-only"}>
         {accessibleLabel}
-      </legend>
-      <div className="flex items-center gap-1">
+      </div>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="flex items-center"
+        onKeyDown={handleKeyDown}
+      >
         {Array.from({ length: 5 }).map((_, i) => {
           const v = i + 1;
           const active = v <= value;
           return (
             <button
               key={v}
+              ref={(element) => {
+                starRefs.current[i] = element;
+              }}
               type="button"
-              onClick={() => onChange(value === v ? 0 : v)}
-              className="rounded-md p-1 transition-transform hover:scale-110"
+              role="radio"
+              aria-checked={value === v}
               aria-label={`${accessibleLabel}: ${v} av 5`}
-              aria-pressed={value === v}
+              tabIndex={v === tabStop ? 0 : -1}
+              // detail är 0 när klicket kommer från tangentbordet (Mellanslag/Enter).
+              onClick={(event) => onChange(value === v && event.detail !== 0 ? 0 : v)}
+              className="flex min-h-11 items-center justify-center rounded-md px-1 transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Star
                 aria-hidden="true"
@@ -93,6 +134,6 @@ export function RatingInput({
           );
         })}
       </div>
-    </fieldset>
+    </div>
   );
 }

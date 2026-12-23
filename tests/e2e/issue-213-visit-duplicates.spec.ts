@@ -29,7 +29,7 @@ async function openKnownDuplicate(page: Page) {
   await visitDialog.getByRole("combobox").click();
   await page.getByRole("option", { name: "Fika" }).click();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await visitDialog.getByRole("button", { name: `${dimension}: 4 av 5` }).click();
+    await visitDialog.getByRole("radio", { name: `${dimension}: 4 av 5` }).click();
   }
   await visitDialog.getByRole("button", { name: "Spara besök" }).click();
 

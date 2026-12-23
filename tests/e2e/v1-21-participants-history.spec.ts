@@ -52,7 +52,7 @@ test("exempelgruppen visar personlig status, gäster, historik och avsiktlig kar
   await expect(page.getByText(/Bilden beskärs inte/)).toHaveCount(0);
 
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await page.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
+    await page.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
   await expect(page.getByText("Räknas automatiskt")).toBeVisible();
   await page.getByRole("button", { name: "Spara besök" }).click();

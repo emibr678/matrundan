@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { OCCASION_CONTRAST_EXAMPLE } from "@/lib/matrundan/types";
 import { OccasionGuideContent } from "./OccasionPicker";
 
 export function FirstReviewExplanation() {
@@ -9,10 +10,7 @@ export function FirstReviewExplanation() {
           Kul att du ska lämna ditt första omdöme! I Matrundan skiljer vi på olika typer av
           matupplevelser.
         </p>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Ett enkelt gatukök och en finkrog är olika slags matupplevelser. Båda kan få lika höga
-          betyg – fast av olika skäl.
-        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{OCCASION_CONTRAST_EXAMPLE}</p>
       </div>
 
       <div className="rounded-2xl bg-secondary/40 p-4">

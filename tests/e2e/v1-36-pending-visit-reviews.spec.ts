@@ -80,7 +80,7 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
   reviewDialog = page.getByRole("dialog").last();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await reviewDialog.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
+    await reviewDialog.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
   await reviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
 

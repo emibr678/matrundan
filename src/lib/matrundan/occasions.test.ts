@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  classificationConflictNotice,
   normalizeOccasionClassification,
+  occasionClassificationHeading,
+  occasionClassificationIntro,
   rankPlacesForOccasion,
   rankPlacesForOccasions,
   rankPlacesOverall,
@@ -23,11 +26,15 @@ describe("sammanhangskategorier", () => {
     for (const occasion of OCCASION_VALUES) {
       expect(OCCASION_DESCRIPTION[occasion].length).toBeGreaterThan(30);
     }
-    expect(OCCASION_DESCRIPTION.snabbt).toContain("enkelt och smidigt att äta");
-    expect(OCCASION_DESCRIPTION.snabbt).toContain("själva besöket behöver stå i centrum");
+    // Issue #577: alla tre börjar med "När ni vill" så att de läses som parallella val.
+    expect(OCCASION_DESCRIPTION).toEqual({
+      snabbt: "När ni vill äta enkelt och smidigt, utan att besöket behöver stå i centrum.",
+      avslappnat:
+        "När ni vill slå er ner och umgås en stund, utan att det behöver vara något speciellt.",
+      middag:
+        "När ni vill att det ska kännas lite mer speciellt – genom maten, miljön, servicen eller stämningen.",
+    });
     expect(OCCASION_DESCRIPTION.snabbt).not.toContain("ta med maten");
-    expect(OCCASION_DESCRIPTION.avslappnat).toContain("slå er ner och umgås");
-    expect(OCCASION_DESCRIPTION.middag).toContain("måltiden ska kännas lite mer speciell");
     expect(OCCASION_DESCRIPTION.middag).not.toContain("finkrog");
   });
 
@@ -135,3 +142,33 @@ function place(
     collectionStatus,
   };
 }
+
+describe("Issue #577 — klassificeringssteget", () => {
+  test("rubrik och text nämner stället och gruppen", () => {
+    expect(occasionClassificationHeading("Gröna Terrassen")).toBe(
+      "Vilken sorts matupplevelse är Gröna Terrassen för er?",
+    );
+    expect(occasionClassificationIntro("Fredagsgänget")).toBe(
+      "Ingen i gruppen har valt ännu. Välj en typ – eller två om båda passar. Valet sparas för Fredagsgänget och går att ändra senare.",
+    );
+    expect(occasionClassificationIntro("  ")).toContain("Valet sparas för gruppen och");
+  });
+
+  test("ingen rad när det egna valet gäller, oavsett ordning", () => {
+    expect(classificationConflictNotice(["middag"], ["middag"])).toBeNull();
+    expect(classificationConflictNotice(["middag", "snabbt"], ["snabbt", "middag"])).toBeNull();
+    expect(classificationConflictNotice(["middag"], [])).toBeNull();
+  });
+
+  test("berättar vilken typ någon annan hann välja", () => {
+    expect(classificationConflictNotice(["snabbt"], ["avslappnat"])).toBe(
+      "Någon i gruppen valde nyss Avslappnat.",
+    );
+    expect(classificationConflictNotice(["snabbt"], ["middag", "avslappnat"])).toBe(
+      "Någon i gruppen valde nyss Avslappnat och Något extra.",
+    );
+    expect(classificationConflictNotice(["snabbt", "middag"], ["snabbt"])).toBe(
+      "Någon i gruppen valde nyss Snabbt & enkelt.",
+    );
+  });
+});

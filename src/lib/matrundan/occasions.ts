@@ -1,4 +1,4 @@
-import { OCCASION_VALUES, type Occasion, type Place } from "@/lib/matrundan/types";
+import { OCCASION_LABEL, OCCASION_VALUES, type Occasion, type Place } from "@/lib/matrundan/types";
 
 export interface PlaceRating {
   overall: number;
@@ -34,6 +34,34 @@ export function toggleOccasionSelection(
   }
   if (selected.length >= 2) return selected;
   return normalizeOccasionClassification([...selected, occasion]);
+}
+
+/** Rubriken i steget där gruppens Typ av upplevelse väljs (Issue #577). */
+export function occasionClassificationHeading(placeName: string): string {
+  return `Vilken sorts matupplevelse är ${placeName} för er?`;
+}
+
+export function occasionClassificationIntro(groupName: string | undefined): string {
+  return `Ingen i gruppen har valt ännu. Välj en typ – eller två om båda passar. Valet sparas för ${
+    groupName?.trim() || "gruppen"
+  } och går att ändra senare.`;
+}
+
+/**
+ * Texten när någon annan hann välja Typ av upplevelse först (Issue #577).
+ * Null när valet gäller som det är.
+ */
+export function classificationConflictNotice(
+  chosen: readonly Occasion[],
+  effective: readonly Occasion[],
+): string | null {
+  const mine = normalizeOccasionClassification(chosen);
+  const applies = normalizeOccasionClassification(effective);
+  if (applies.length === 0) return null;
+  if (mine.length === applies.length && mine.every((occasion, i) => occasion === applies[i])) {
+    return null;
+  }
+  return `Någon i gruppen valde nyss ${applies.map((occasion) => OCCASION_LABEL[occasion]).join(" och ")}.`;
 }
 
 /** @deprecated Använd normalizeOccasionClassification; valens ordning har ingen produktsemantik. */

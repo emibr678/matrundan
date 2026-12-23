@@ -19,6 +19,7 @@ import {
   toggleOccasionSelection,
 } from "@/lib/matrundan/occasions";
 import {
+  OCCASION_CONTRAST_EXAMPLE,
   OCCASION_DESCRIPTION,
   OCCASION_LABEL,
   OCCASION_VALUES,
@@ -52,11 +53,14 @@ export function OccasionGuideContent({
   showHeading = true,
   showIntro = true,
   showConclusion = true,
+  showTypes = true,
   compact = false,
 }: {
   showHeading?: boolean;
   showIntro?: boolean;
   showConclusion?: boolean;
+  /** Dölj typlistan där typerna och beskrivningarna redan syns intill. */
+  showTypes?: boolean;
   compact?: boolean;
 }) {
   return (
@@ -74,14 +78,13 @@ export function OccasionGuideContent({
             </p>
             {!compact ? (
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Ett enkelt gatukök och en finkrog är olika slags matupplevelser. Båda kan få lika
-                höga betyg – fast av olika skäl.
+                {OCCASION_CONTRAST_EXAMPLE}
               </p>
             ) : null}
           </>
         ) : null}
       </div>
-      {!compact ? (
+      {!compact && showTypes ? (
         <div className="space-y-2.5">
           {OCCASION_VALUES.map((occasion) => (
             <div key={occasion}>

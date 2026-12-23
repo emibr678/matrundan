@@ -47,6 +47,15 @@ const editVisitDialog = readFileSync(
   resolve(root, "src/components/matrundan/EditVisitDialog.tsx"),
   "utf8",
 );
+const occasionClassificationStep = readFileSync(
+  resolve(root, "src/components/matrundan/OccasionClassificationStep.tsx"),
+  "utf8",
+);
+const occasionClassificationHook = readFileSync(
+  resolve(root, "src/components/matrundan/useOccasionClassification.ts"),
+  "utf8",
+);
+const ratingInput = readFileSync(resolve(root, "src/components/matrundan/Rating.tsx"), "utf8");
 const reviewEditFields = readFileSync(
   resolve(root, "src/components/matrundan/ReviewEditFields.tsx"),
   "utf8",
@@ -70,17 +79,24 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
   });
 
   test("komplettering av äldre omdöme löser saknad Typ av upplevelse före betyget", () => {
-    expect(addReviewDialog).toContain("classificationActive");
-    expect(addReviewDialog).toContain("saveClassificationAndContinue");
-    expect(addReviewDialog).toContain("updatePlaceMetadata");
-    expect(addReviewDialog).toContain("Spara och fortsätt");
-    expect(addReviewDialog).toContain("OccasionClassificationChoices");
-
-    expect(demoAddReviewDialog).toContain("classificationActive");
-    expect(demoAddReviewDialog).toContain("saveClassificationAndContinue");
-    expect(demoAddReviewDialog).toContain("updatePlaceMetadata");
-    expect(demoAddReviewDialog).toContain("Spara och fortsätt");
-    expect(demoAddReviewDialog).toContain("OccasionClassificationChoices");
+    // Issue #577: ett gemensamt steg som sparar typen direkt och bara om den saknas.
+    for (const source of [addReviewDialog, demoAddReviewDialog]) {
+      expect(source).toContain("classificationActive");
+      expect(source).toContain("saveClassificationAndContinue");
+      expect(source).toContain("useOccasionClassification");
+      expect(source).toContain("<OccasionClassificationStep");
+      expect(source).toContain("Spara och fortsätt");
+      expect(source).toContain("!isTakeaway && placeOccasions.length === 0");
+      expect(source).toContain("classification.notice");
+      expect(source).not.toContain("updatePlaceMetadata");
+      expect(source).not.toContain("Hur skulle ni beskriva matupplevelsen?");
+    }
+    expect(occasionClassificationHook).toContain("setPlaceOccasionsIfMissing");
+    expect(occasionClassificationStep).toContain("occasionClassificationHeading(placeName)");
+    expect(occasionClassificationStep).toContain("occasionClassificationIntro(groupName)");
+    expect(occasionClassificationStep).toContain("OCCASION_DESCRIPTION[occasion]");
+    expect(occasionClassificationStep).toContain("atLimit && !active");
+    expect(occasionClassificationStep).toContain("Så fungerar det");
     expect(addReviewDialog).not.toContain("Valfritt – välj vad stället passar för");
     expect(demoAddReviewDialog).not.toContain("Valfritt – välj vad stället passar för");
   });
@@ -89,8 +105,7 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
     const copy = normalizedSourceText(firstReviewGuidance);
 
     expect(copy).toContain("Kul att du ska lämna ditt första omdöme!");
-    expect(copy).toContain("Ett enkelt gatukök och en finkrog");
-    expect(copy).toContain("Båda kan få lika höga betyg");
+    expect(firstReviewGuidance).toContain("{OCCASION_CONTRAST_EXAMPLE}");
     expect(copy).toContain("Tre typer av matupplevelser");
     expect(copy).toContain("Ett matställe kan beskrivas med en eller två av dem.");
     expect(firstReviewGuidance).toContain("showConclusion={false}");
@@ -147,7 +162,7 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
     expect(copy).toContain("Typ av upplevelse beskriver vilken sorts matupplevelse");
     expect(copy).toContain("gruppen förknippar med ett ställe");
     expect(copy).toContain("Olika grupper kan välja olika typer för samma ställe");
-    expect(copy).toContain("Båda kan få lika");
+    expect(occasionPicker).toContain("{OCCASION_CONTRAST_EXAMPLE}");
     expect(occasionPicker).toContain("{OCCASION_GUIDE_INTRO}");
     expect(copy.match(/Olika grupper kan välja olika typer för samma ställe/g)).toHaveLength(1);
     expect(occasionPicker).toContain("OCCASION_DESCRIPTION");
@@ -189,5 +204,19 @@ describe("Issue #307 — reviewmodellens UX-kontrakt", () => {
   test("omdömesdialogerna visar bildvalet utan teknisk komprimeringscopy", () => {
     expect(addReviewDialog).toContain("<VisitPhotoField");
     expect(demoAddReviewDialog).toContain("<VisitPhotoField");
+  });
+});
+
+describe("Issue #577 — stjärnorna är radiogrupper", () => {
+  test("en tabbstopp per del och piltangenter byter betyg", () => {
+    expect(ratingInput).toContain('role="radiogroup"');
+    expect(ratingInput).toContain('role="radio"');
+    expect(ratingInput).toContain("aria-checked={value === v}");
+    expect(ratingInput).toContain("tabIndex={v === tabStop ? 0 : -1}");
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      expect(ratingInput).toContain(`"${key}"`);
+    }
+    expect(ratingInput).toContain("focus-visible:ring-2");
+    expect(ratingInput).not.toContain("aria-pressed");
   });
 });

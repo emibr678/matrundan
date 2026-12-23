@@ -21,7 +21,8 @@ import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, Place } from "@/lib/matrundan/types";
 
 import { FirstReviewGuidance } from "./FirstReviewGuidance";
-import { OccasionClassificationChoices } from "./OccasionPicker";
+import { OccasionClassificationStep } from "./OccasionClassificationStep";
+import { useOccasionClassification } from "./useOccasionClassification";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { VisitPhotoField } from "./VisitPhotoField";
 import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
@@ -51,7 +52,7 @@ export function AddVisitReviewDialog({
   onExit?: () => void;
 }) {
   const { activeGroupId } = useSession();
-  const { state, saveVisitPhoto, updatePlaceMetadata } = useStore();
+  const { state, saveVisitPhoto } = useStore();
   const visit = state.visits.find((item) => item.id === visitId);
 
   const [open, setOpen] = React.useState(initialOpen);
@@ -61,8 +62,8 @@ export function AddVisitReviewDialog({
   const [value, setValue] = React.useState(0);
   const [service, setService] = React.useState(0);
   const [atmosphere, setAtmosphere] = React.useState(0);
-  const [reviewOccasions, setReviewOccasions] = React.useState<Occasion[]>([]);
-  const [classificationSaved, setClassificationSaved] = React.useState(false);
+  const classification = useOccasionClassification(place?.id);
+  const resetClassification = classification.reset;
   const savedComment = visit?.visibleReviews?.find(
     (review) => review.userId === state.currentUserId,
   )?.comment;
@@ -75,13 +76,13 @@ export function AddVisitReviewDialog({
     setValue(0);
     setService(0);
     setAtmosphere(0);
-    setReviewOccasions([]);
-    setClassificationSaved(false);
+    resetClassification();
     setComment(null);
-  }, [open]);
+  }, [open, resetClassification]);
 
-  const needsInitialClassification = !scoreless && placeOccasions.length === 0;
-  const activeOccasions = needsInitialClassification ? reviewOccasions : placeOccasions;
+  // Issue #577: typen väljs bara för besök på plats. Hämtmat betygsätts ändå entydigt.
+  const needsInitialClassification = !scoreless && !isTakeaway && placeOccasions.length === 0;
+  const activeOccasions = classification.saved ?? placeOccasions;
 
   const reviewGuidance = useReviewContextGate({
     open,
@@ -91,7 +92,7 @@ export function AddVisitReviewDialog({
   const firstGuidanceLoading = reviewGuidance.state === "loading";
   const guidanceBlocking = firstGuidanceActive || firstGuidanceLoading;
   const classificationActive =
-    !scoreless && !guidanceBlocking && needsInitialClassification && !classificationSaved;
+    !guidanceBlocking && needsInitialClassification && classification.saved == null;
   const reviewActive = scoreless || (!guidanceBlocking && !classificationActive);
 
   const model =
@@ -114,28 +115,10 @@ export function AddVisitReviewDialog({
   }
 
   async function saveClassificationAndContinue() {
-    if (reviewOccasions.length === 0) {
-      toast.error("Välj minst ett alternativ.");
-      return;
-    }
-    if (!place) {
-      toast.error("Kunde inte hitta matstället.");
-      return;
-    }
-
-    setSaving(true);
     try {
-      await updatePlaceMetadata(place.id, {
-        categoryOverride: place.categoryOverride ?? null,
-        cuisinesOverride: place.cuisinesOverride ?? null,
-        occasions: reviewOccasions,
-        notes: place.notes ?? null,
-      });
-      setClassificationSaved(true);
+      await classification.save();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte spara typ av upplevelse.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -171,8 +154,7 @@ export function AddVisitReviewDialog({
           service: scoreless ? null : service,
           atmosphere: scoreless ? null : atmosphere || null,
           comment: comment.trim() || null,
-          reviewOccasions:
-            needsInitialClassification && reviewOccasions.length > 0 ? reviewOccasions : undefined,
+          reviewOccasions: classification.saved ?? undefined,
         });
 
       const result = visit
@@ -216,37 +198,32 @@ export function AddVisitReviewDialog({
         }
         className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
       >
-        <DialogHeader>
-          <DialogTitle>
-            {firstGuidanceLoading
-              ? "Ditt omdöme"
-              : firstGuidanceActive
-                ? "Innan du sätter betyg"
-                : classificationActive
-                  ? "Hur skulle ni beskriva matupplevelsen?"
+        {classificationActive ? null : (
+          <DialogHeader>
+            <DialogTitle>
+              {firstGuidanceLoading
+                ? "Ditt omdöme"
+                : firstGuidanceActive
+                  ? "Innan du sätter betyg"
                   : scoreless
                     ? "Din kommentar"
                     : "Ditt omdöme"}
-          </DialogTitle>
-          {firstGuidanceLoading ? (
-            <DialogDescription>Förbereder omdömet…</DialogDescription>
-          ) : firstGuidanceActive ? (
-            <DialogDescription className="sr-only">
-              Kort introduktion till Typ av upplevelse och omdömen.
-            </DialogDescription>
-          ) : classificationActive ? (
-            <DialogDescription>
-              Välj den typ av upplevelse som bäst beskriver stället – eller två om båda passar.
-              Valet sparas för gruppen.
-            </DialogDescription>
-          ) : (
-            <DialogDescription>
-              {scoreless
-                ? `${placeName}. Dryckesbesöket räknas som ett besök men påverkar inte ställets betyg.`
-                : placeName}
-            </DialogDescription>
-          )}
-        </DialogHeader>
+            </DialogTitle>
+            {firstGuidanceLoading ? (
+              <DialogDescription>Förbereder omdömet…</DialogDescription>
+            ) : firstGuidanceActive ? (
+              <DialogDescription className="sr-only">
+                Kort introduktion till Typ av upplevelse och omdömen.
+              </DialogDescription>
+            ) : (
+              <DialogDescription>
+                {scoreless
+                  ? `${placeName}. Dryckesbesöket räknas som ett besök men påverkar inte ställets betyg.`
+                  : placeName}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+        )}
 
         {firstGuidanceLoading ? (
           <div
@@ -260,15 +237,19 @@ export function AddVisitReviewDialog({
           <FirstReviewGuidance disabled={saving} onContinue={reviewGuidance.accept} />
         ) : classificationActive ? (
           <div className="space-y-4">
-            <OccasionClassificationChoices
-              value={reviewOccasions}
-              onChange={setReviewOccasions}
-              disabled={saving}
+            <OccasionClassificationStep
+              placeName={placeName}
+              groupName={state.group.name}
+              value={classification.selected}
+              onChange={classification.setSelected}
+              disabled={classification.saving}
+              titleAs={DialogTitle}
+              descriptionAs={DialogDescription}
             />
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
               <Button
                 variant="ghost"
-                disabled={saving}
+                disabled={classification.saving}
                 onClick={() => {
                   setOpen(false);
                   onExit?.();
@@ -277,10 +258,10 @@ export function AddVisitReviewDialog({
                 Avbryt
               </Button>
               <Button
-                disabled={saving || reviewOccasions.length === 0}
+                disabled={classification.saving || classification.selected.length === 0}
                 onClick={() => void saveClassificationAndContinue()}
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {classification.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Spara och fortsätt
               </Button>
             </DialogFooter>
@@ -288,6 +269,11 @@ export function AddVisitReviewDialog({
         ) : (
           <>
             <div className="space-y-4">
+              {classification.notice ? (
+                <p role="status" className="rounded-xl bg-secondary/60 px-3 py-2.5 text-sm">
+                  {classification.notice}
+                </p>
+              ) : null}
               {!scoreless && model ? (
                 <ReviewScoreFields
                   model={model}

@@ -247,7 +247,7 @@ test("#363 första poängsatta omdömet visar guiden även när Typ av upplevels
     dialog.getByText(/Kul att du ska lämna ditt första omdöme!/),
   ).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Smak: 5 av 5" }),
+    dialog.getByRole("radio", { name: "Smak: 5 av 5" }),
   ).toHaveCount(0);
 
   await stabilize(page);
@@ -257,7 +257,7 @@ test("#363 första poängsatta omdömet visar guiden även när Typ av upplevels
   await dialog.getByRole("button", { name: "Jag förstår" }).click();
 
   await expect(
-    dialog.getByRole("button", { name: "Smak: 5 av 5" }),
+    dialog.getByRole("radio", { name: "Smak: 5 av 5" }),
   ).toBeVisible();
   await expect(
     dialog.getByText("Typ av upplevelse", { exact: true }),
@@ -288,10 +288,10 @@ test("#307 På plats visar Atmosfär och härlett helhetsbetyg", async ({ page }
   ).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await dialog.getByRole("button", { name: "Smak: 5 av 5" }).click();
-  await dialog.getByRole("button", { name: "Service: 4 av 5" }).click();
-  await dialog.getByRole("button", { name: "Prisvärdhet: 4 av 5" }).click();
-  await dialog.getByRole("button", { name: "Atmosfär: 2 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Smak: 5 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Service: 4 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Prisvärdhet: 4 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Atmosfär: 2 av 5" }).click();
 
   await expect(dialog.getByText("3,8 / 5", { exact: true })).toBeVisible();
   await dialog.getByText("Helhetsbetyg", { exact: true }).scrollIntoViewIfNeeded();
@@ -359,9 +359,9 @@ test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async (
   await expect(page.getByText(/inte en del av just den besöksupplevelsen/)).toBeVisible();
   await expect(page.getByText(/räknas inte in i helhetsbetyget/)).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Smak: 5 av 5" }).click();
-  await dialog.getByRole("button", { name: "Service: 4 av 5" }).click();
-  await dialog.getByRole("button", { name: "Prisvärdhet: 4 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Smak: 5 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Service: 4 av 5" }).click();
+  await dialog.getByRole("radio", { name: "Prisvärdhet: 4 av 5" }).click();
 
   await expect(dialog.getByText("4,3 / 5", { exact: true })).toBeVisible();
   await dialog.getByText("Helhetsbetyg", { exact: true }).scrollIntoViewIfNeeded();
