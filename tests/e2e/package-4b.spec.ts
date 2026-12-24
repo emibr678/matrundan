@@ -73,7 +73,7 @@ test("en medlem kan redigera endast sitt eget omdöme", async ({ page }) => {
   await editReviewButton.click();
 
   const editDialog = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
-  const comment = editDialog.getByLabel("Kommentar (frivilligt)");
+  const comment = editDialog.getByLabel("Din kommentar");
   await comment.fill("Uppdaterad minnesnotering från testet.");
   await editDialog.getByRole("button", { name: "Spara omdöme" }).click();
 

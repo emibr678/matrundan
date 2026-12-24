@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
-import { useFlowHistory } from "./flow-layer-history";
+import { dismissLayerAbove, useFlowHistory } from "./flow-layer-history";
 
 /**
  * Flödesskal för uppgifter i flera steg (Issue #577).
@@ -27,11 +27,13 @@ import { useFlowHistory } from "./flow-layer-history";
  *   systemets bakåt i första steget till frågan "Släng utkastet?".
  * - ← och systemets bakåt går ett steg tillbaka med utkastet kvar.
  * - Fokus läggs på rubriken vid öppning och vid varje nytt steg, och återförs
- *   till öppnaren när skalet stängs.
+ *   till öppnaren när skalet stängs. Försvinner öppnaren, till exempel ett
+ *   menyval, går fokus till `returnFocusRef`.
  *
  * Systemets bakåt fångas med en egen historikpost medan skalet är öppet.
  * Posten bär routerns index ett steg fram, så att routern ser ett vanligt
- * bakåtsteg till samma adress när den tas bort.
+ * bakåtsteg till samma adress när den tas bort. Ligger en fråga eller meny
+ * ovanpå flödet stänger bakåt den först och lämnar flödet orört.
  */
 
 export interface FlowLayerProgress {
@@ -57,6 +59,8 @@ export interface FlowLayerProps {
   discardDescription: string;
   /** Hindrar stängning medan något sparas. */
   busy?: boolean;
+  /** Får fokus vid stängning när öppnaren inte längre finns kvar. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -74,11 +78,13 @@ export function FlowLayer({
   dirty,
   discardDescription,
   busy = false,
+  returnFocusRef,
   footer,
   children,
   className,
 }: FlowLayerProps) {
   const headingRef = React.useRef<HTMLHeadingElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -107,8 +113,8 @@ export function FlowLayer({
   useFlowHistory({
     open,
     onSystemBack: () => {
-      if (discardOpen) setDiscardOpen(false);
-      else goBack();
+      // En fråga eller meny ovanpå flödet stängs först, som vid Esc.
+      if (!dismissLayerAbove(contentRef.current)) goBack();
     },
   });
 
@@ -135,8 +141,10 @@ export function FlowLayer({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 hidden bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:block" />
         <DialogPrimitive.Content
+          ref={contentRef}
           aria-label={label}
           aria-labelledby={undefined}
+          {...(subtitle ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             headingRef.current?.focus({ preventScroll: true });
@@ -144,9 +152,10 @@ export function FlowLayer({
           onCloseAutoFocus={(event) => {
             const opener = openerRef.current;
             openerRef.current = null;
-            if (opener?.isConnected) {
+            const target = opener?.isConnected ? opener : returnFocusRef?.current;
+            if (target) {
               event.preventDefault();
-              opener.focus();
+              target.focus();
             }
           }}
           onEscapeKeyDown={(event) => {

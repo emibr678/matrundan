@@ -66,7 +66,7 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
 
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
   let reviewDialog = page.getByRole("dialog").last();
-  await reviewDialog.getByRole("button", { name: "Avbryt" }).click();
+  await reviewDialog.getByRole("button", { name: "Stäng" }).click();
   await expect(page).toHaveURL(/\/exempel$/);
   await expect(page.getByText("Du har 2 besök att tycka till om")).toBeVisible();
 

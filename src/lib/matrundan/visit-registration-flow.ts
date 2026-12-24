@@ -1,4 +1,4 @@
-import type { VisitMeal } from "./types";
+import type { Visit, VisitMeal } from "./types";
 import { VISIT_MEAL_LABEL, visitMealHasScore } from "./visit-context";
 
 /**
@@ -156,6 +156,21 @@ export function visitWhenLabel({
   if (isTakeaway && visitMealHasScore(meal)) parts.push("hämtmat");
   return parts.join(" · ");
 }
+
+/** Raden i besökskortet för ett sparat besök: "I går · Middag · 3 med". */
+export function savedVisitSummary(visit: Visit, now?: Date): string {
+  const count =
+    (visit.participants?.length || visit.participantIds.length) +
+    (visit.externalParticipantCount ?? 0);
+  return `${visitWhenLabel({
+    date: visit.date.slice(0, 10),
+    meal: visit.meal,
+    isTakeaway: visit.isTakeaway === true,
+    now,
+  })} · ${count} med`;
+}
+
+export const SCORELESS_VISIT_NOTE = "Ett glas sparas utan betyg och påverkar inte ställets betyg.";
 
 /** Texten under stjärnorna i steg 2. */
 export function ratingProgressText(filled: number, total: number): string {

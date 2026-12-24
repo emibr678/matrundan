@@ -10,10 +10,14 @@ import {
 } from "@/lib/matrundan/live-sharing";
 import { NEXT_STOP_COMPLETED_EVENT } from "@/lib/matrundan/next-stop-v2";
 import {
+  EMPTY_REVIEW_RATINGS,
   deriveReviewOverall,
+  filledReviewRatings,
   reviewModelForContext,
   reviewModelIncludesAtmosphere,
   reviewRatingsComplete,
+  type ReviewRatingKey,
+  type ReviewRatings,
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
 import { inheritedShareExperience } from "@/lib/matrundan/occasions";
@@ -26,6 +30,7 @@ import {
   findRegistrationVisitDuplicate,
   type StrongVisitDuplicateCandidate,
 } from "@/lib/matrundan/visit-duplicates";
+import { guestNameError, normalizeGuestName } from "@/lib/matrundan/visit-guests";
 import {
   localIsoDate,
   stepAfterGuide,
@@ -80,10 +85,6 @@ export interface SharePayload {
     sharePhoto: boolean;
     photoRevisions?: string[];
   };
-}
-
-function normalizeGuestName(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
 }
 
 /**
@@ -154,10 +155,7 @@ export function useVisitRegistrationDraft({
   const [guests, setGuests] = React.useState<DraftGuest[]>([]);
   const [guestInputOpen, setGuestInputOpen] = React.useState(false);
   const [guestName, setGuestName] = React.useState("");
-  const [taste, setTaste] = React.useState(0);
-  const [value, setValue] = React.useState(0);
-  const [service, setService] = React.useState(0);
-  const [atmosphere, setAtmosphere] = React.useState(0);
+  const [ratings, setRatings] = React.useState<ReviewRatings>(EMPTY_REVIEW_RATINGS);
   const [comment, setComment] = React.useState("");
 
   const [shareGroupIds, setShareGroupIds] = React.useState<string[]>([]);
@@ -181,10 +179,7 @@ export function useVisitRegistrationDraft({
       setGuests([]);
       setGuestInputOpen(false);
       setGuestName("");
-      setTaste(0);
-      setValue(0);
-      setService(0);
-      setAtmosphere(0);
+      setRatings(EMPTY_REVIEW_RATINGS);
       setComment("");
       resetClassification();
 
@@ -266,15 +261,9 @@ export function useVisitRegistrationDraft({
   const reviewModel = scoredVisit
     ? reviewModelForContext({ isTakeaway, occasions: placeOccasions })
     : null;
-  const ratings = { taste, service, value, atmosphere };
   const reviewComplete = reviewRatingsComplete(reviewModel, ratings);
   const derivedOverall = deriveReviewOverall(reviewModel, ratings) ?? 0;
-  const ratingKeys = reviewModel
-    ? reviewModelIncludesAtmosphere(reviewModel)
-      ? (["taste", "service", "value", "atmosphere"] as const)
-      : (["taste", "service", "value"] as const)
-    : ([] as const);
-  const filledRatings = ratingKeys.filter((key) => ratings[key] > 0).length;
+  const filledRatings = filledReviewRatings(reviewModel, ratings);
   const partialRating = scoredVisit && filledRatings > 0 && !reviewComplete;
 
   // Typ av upplevelse följer med till valda grupper som saknar typ (#577).
@@ -301,11 +290,12 @@ export function useVisitRegistrationDraft({
     if (!visitMealHasScore(next)) setIsTakeaway(false);
   }
 
+  function rate(key: ReviewRatingKey, value: number) {
+    setRatings((current) => ({ ...current, [key]: value }));
+  }
+
   function clearRatings() {
-    setTaste(0);
-    setService(0);
-    setValue(0);
-    setAtmosphere(0);
+    setRatings(EMPTY_REVIEW_RATINGS);
   }
 
   function toggleParticipant(id: string) {
@@ -337,16 +327,9 @@ export function useVisitRegistrationDraft({
 
   function addGuest() {
     const name = normalizeGuestName(guestName);
-    if (!name) {
-      toast.error("Skriv gästens namn.");
-      return;
-    }
-    if (name.length > 60) {
-      toast.error("Gästnamnet får vara högst 60 tecken.");
-      return;
-    }
-    if (guests.length >= 10) {
-      toast.error("Högst 10 gäster kan läggas till.");
+    const problem = guestNameError(name, guests.length);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setGuests((current) => [...current, { id: `guest-${Date.now()}-${current.length}`, name }]);
@@ -362,6 +345,8 @@ export function useVisitRegistrationDraft({
       toast.error("Den som registrerar besöket måste vara deltagare.");
       return;
     }
+    // Ett skrivet gästnamn följer med även utan tryck på Lägg till.
+    if (normalizeGuestName(guestName)) addGuest();
     setStep(stepAfterVisit({ scored: scoredVisit, guideState, needsClassification }));
   }
 
@@ -423,10 +408,11 @@ export function useVisitRegistrationDraft({
       participants: participantSnapshots(),
       currentUserParticipationStatus: "participant",
       overall: hasReview ? derivedOverall : 0,
-      taste: hasReview ? taste : undefined,
-      value: hasReview ? value : undefined,
-      service: hasReview ? service : undefined,
-      atmosphere: hasReview && reviewModelIncludesAtmosphere(reviewModel) ? atmosphere : undefined,
+      taste: hasReview ? ratings.taste : undefined,
+      value: hasReview ? ratings.value : undefined,
+      service: hasReview ? ratings.service : undefined,
+      atmosphere:
+        hasReview && reviewModelIncludesAtmosphere(reviewModel) ? ratings.atmosphere : undefined,
       comment: comment.trim() || undefined,
       // Typen är redan sparad för stället i klassificeringssteget.
       reviewOccasions: undefined,
@@ -730,15 +716,8 @@ export function useVisitRegistrationDraft({
     placeOccasions,
     reviewModel,
     ratings,
-    setTaste,
-    setService,
-    setValue,
-    setAtmosphere,
+    rate,
     clearRatings,
-    filledRatings,
-    totalRatings: ratingKeys.length,
-    reviewComplete,
-    derivedOverall,
     partialRating,
     comment,
     setComment,

@@ -38,10 +38,9 @@ test("besöksredigering är avgränsad till den gemensamma besökshändelsen", a
   await expect(edit.getByRole("button", { name: "Redigera omdöme" })).toHaveCount(0);
   await expect(edit.getByText("Bild från besöket", { exact: true })).toHaveCount(0);
   await expect(edit.getByText("Bilder från besöket", { exact: true })).toHaveCount(0);
-  await expect(edit.getByText("Kommentar (frivilligt)")).toHaveCount(0);
+  await expect(edit.getByText("Din kommentar")).toHaveCount(0);
 
-  await edit.getByLabel("Tillfälle").click();
-  await page.getByRole("option", { name: "Lunch" }).click();
+  await edit.getByRole("button", { name: "Lunch", exact: true }).click();
   await edit.getByRole("button", { name: "Spara ändringar" }).click();
 
   await expect(visitSheet.getByText(/Lunch/).first()).toBeVisible();
@@ -109,10 +108,9 @@ test("registreraren kan korrigera besök och deltagare på 360 px", async ({ pag
   await expectNoHorizontalOverflow(page, "Redigera besök");
   await expect(edit.getByText("Ditt omdöme", { exact: true })).toHaveCount(0);
   await expect(edit.getByText("Bild från besöket", { exact: true })).toHaveCount(0);
-  await expect(edit.getByText("Kommentar (frivilligt)")).toHaveCount(0);
+  await expect(edit.getByText("Din kommentar")).toHaveCount(0);
 
-  await edit.getByLabel("Tillfälle").click();
-  await page.getByRole("option", { name: "Lunch" }).click();
+  await edit.getByRole("button", { name: "Lunch", exact: true }).click();
   await edit.getByRole("button", { name: /Johan/ }).click();
   await edit.getByRole("button", { name: "Spara ändringar" }).click();
 
@@ -125,8 +123,7 @@ test("registreraren kan korrigera besök och deltagare på 360 px", async ({ pag
   await visitSheet.getByRole("button", { name: "Besöksalternativ" }).click();
   await page.getByRole("menuitem", { name: "Redigera besök" }).click();
   const contextEdit = page.getByRole("dialog", { name: "Redigera besök" });
-  await contextEdit.getByLabel("Tillfälle").click();
-  await page.getByRole("option", { name: "Ett glas" }).click();
+  await contextEdit.getByRole("button", { name: "Ett glas", exact: true }).click();
   await expect(contextEdit.getByText("Omdömet bevaras")).toBeVisible();
   await contextEdit.getByRole("button", { name: "Spara ändringar" }).click();
 
