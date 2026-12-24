@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Pencil } from "lucide-react";
+import { Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -12,33 +12,47 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { FlowLayer } from "@/components/ui/flow-layer";
 import { Switch } from "@/components/ui/switch";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { setReviewGroupVisibility } from "@/lib/matrundan/live-sharing";
 import {
   canUpgradeReviewModelWithAtmosphere,
   effectiveReviewModel,
   reviewModelForContext,
   reviewModelIncludesAtmosphere,
+  reviewModelOccasions,
   reviewRatingsComplete,
+  type ReviewRatings,
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
 import type { VisibleReview } from "@/lib/matrundan/types";
+import {
+  SCORELESS_VISIT_NOTE,
+  commentPlaceholder,
+  savedVisitSummary,
+} from "@/lib/matrundan/visit-registration-flow";
 
 import { useVisitContentImpact } from "./useVisitContentImpact";
-import { ReviewEditFields } from "./ReviewEditFields";
 import { VisitPhotoField } from "./VisitPhotoField";
 import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
+import {
+  LegacyOverallCard,
+  ReviewCommentCard,
+  ReviewRatingCard,
+  VisitSummaryCard,
+} from "./VisitFlowCards";
 
+function savedRatings(review: VisibleReview): ReviewRatings {
+  return {
+    taste: review.taste ?? 0,
+    service: review.service ?? 0,
+    value: review.value ?? 0,
+    atmosphere: review.atmosphere ?? 0,
+  };
+}
+
+/** Redigera det egna omdömet i samma steg och skal som när det skrevs (Issue #577). */
 export function EditReviewDialog({
   review,
   placeName,
@@ -82,16 +96,15 @@ export function EditReviewDialog({
   );
 
   const [open, setOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const draft = usePhotoDraft(state.group.id + state.currentUserId + visit?.id + String(open));
   const [completingAtmosphere, setCompletingAtmosphere] = React.useState(false);
   const [confirmUpgradeOpen, setConfirmUpgradeOpen] = React.useState(false);
   const displayModel = completingAtmosphere ? "food_v1_atmosphere" : activeModel;
   const activeModelHasAtmosphere = reviewModelIncludesAtmosphere(displayModel);
   const [overall, setOverall] = React.useState(review.overall ?? 0);
-  const [taste, setTaste] = React.useState(review.taste ?? 0);
-  const [value, setValue] = React.useState(review.value ?? 0);
-  const [service, setService] = React.useState(review.service ?? 0);
-  const [atmosphere, setAtmosphere] = React.useState(review.atmosphere ?? 0);
+  const [ratings, setRatings] = React.useState<ReviewRatings>(() => savedRatings(review));
+  const { taste, value, service, atmosphere } = ratings;
   const [comment, setComment] = React.useState(review.comment ?? "");
   const [commentVisible, setCommentVisible] = React.useState(review.commentVisible);
 
@@ -102,32 +115,38 @@ export function EditReviewDialog({
   const complete = historicalOverallOnly
     ? Number.isInteger(overall) && overall >= 1 && overall <= 5
     : displayModel
-      ? reviewRatingsComplete(displayModel, { taste, service, value, atmosphere })
+      ? reviewRatingsComplete(displayModel, ratings)
       : scoreless;
 
+  // Fälten fylls när flödet öppnas. En omladdning av gruppen i bakgrunden får
+  // inte skriva över det som håller på att ändras.
+  const filledRef = React.useRef(false);
   React.useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      filledRef.current = false;
+      return;
+    }
+    if (filledRef.current) return;
+    filledRef.current = true;
     setCompletingAtmosphere(false);
     setConfirmUpgradeOpen(false);
     setOverall(review.overall ?? 0);
-    setTaste(review.taste ?? 0);
-    setValue(review.value ?? 0);
-    setService(review.service ?? 0);
-    setAtmosphere(review.atmosphere ?? 0);
+    setRatings(savedRatings(review));
     setComment(review.comment ?? "");
     setCommentVisible(review.commentVisible);
   }, [open, review]);
 
-  const photosOnly =
-    !!draft.changes.length &&
-    !completingAtmosphere &&
-    overall === (review.overall ?? 0) &&
-    taste === (review.taste ?? 0) &&
-    value === (review.value ?? 0) &&
-    service === (review.service ?? 0) &&
-    atmosphere === (review.atmosphere ?? 0) &&
-    comment === (review.comment ?? "") &&
-    commentVisible === review.commentVisible;
+  const saved = savedRatings(review);
+  const reviewChanged =
+    completingAtmosphere ||
+    overall !== (review.overall ?? 0) ||
+    taste !== saved.taste ||
+    value !== saved.value ||
+    service !== saved.service ||
+    atmosphere !== saved.atmosphere ||
+    comment !== (review.comment ?? "") ||
+    commentVisible !== review.commentVisible;
+  const photosOnly = draft.changes.length > 0 && !reviewChanged;
   async function save(upgradeConfirmed = false) {
     if (submitting) return;
     if (photosOnly && visit) {
@@ -233,124 +252,136 @@ export function EditReviewDialog({
 
   if (archived || demoReadOnly) return null;
 
+  const label = scoreless ? "Redigera din kommentar" : "Redigera ditt omdöme";
+  const actionLabel = scoreless ? "Redigera kommentar" : "Redigera omdöme";
+  const canSave =
+    photosOnly || (scoreless ? Boolean(comment.trim()) : Boolean(displayModel) && complete);
+  const shownOccasions = completingAtmosphere
+    ? (place?.occasions ?? [])
+    : reviewModelOccasions(displayModel, place?.occasions ?? []);
+  const missingRatings = !scoreless && !historicalOverallOnly && !complete;
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant={compact ? "ghost" : "secondary"}
-          aria-label={compact ? (scoreless ? "Redigera kommentar" : "Redigera omdöme") : undefined}
-          title={compact ? (scoreless ? "Redigera kommentar" : "Redigera omdöme") : undefined}
-          className={
-            compact
-              ? "grid h-11 w-11 shrink-0 place-items-center rounded-full p-0 text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-              : "w-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15"
-          }
-        >
-          <Pencil className={compact ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"} aria-hidden="true" />
-          {compact ? null : scoreless ? "Redigera kommentar" : "Redigera omdöme"}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{scoreless ? "Redigera din kommentar" : "Redigera ditt omdöme"}</DialogTitle>
-          <DialogDescription>
-            {scoreless
-              ? `${placeName}. Kommentaren påverkar inte ställets betyg.`
-              : historicalOverallOnly
-                ? placeName
-                : review.reviewModel === "food_v0_3d"
-                  ? `${placeName}. Helhetsbetyget räknas automatiskt från Smak, Service och Prisvärdhet.`
-                  : `${placeName}. Helhetsbetyget räknas automatiskt från de delar som gäller för besöket.`}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <ReviewEditFields
-            review={review}
-            scoreless={scoreless}
-            activeModel={displayModel}
-            showModelNotice={!(displayModel === "food_v1_takeaway" && !isTakeaway)}
-            overall={overall}
-            taste={taste}
-            value={value}
-            service={service}
-            atmosphere={atmosphere}
-            comment={comment}
-            onOverallChange={setOverall}
-            onTasteChange={setTaste}
-            onValueChange={setValue}
-            onServiceChange={setService}
-            onAtmosphereChange={setAtmosphere}
-            onCommentChange={setComment}
-            idPrefix={`edit-review-${review.id}`}
-            disabled={submitting}
-            modelUpgrade={
-              canCompleteAtmosphere
-                ? {
-                    active: completingAtmosphere,
-                    onStart: () => setCompletingAtmosphere(true),
-                    onCancel: () => {
-                      setCompletingAtmosphere(false);
-                      setAtmosphere(review.atmosphere ?? 0);
-                    },
-                  }
-                : undefined
-            }
-          />
-
-          {comment !== (review.comment ?? "") &&
-          (impact?.impact?.commentSharedElsewhere || (mode === "live" && !impact?.impact)) ? (
-            <p className="text-xs text-muted-foreground">
-              {!impact?.impact
-                ? "Om kommentaren visas i andra grupper ändras texten där också."
-                : "Texten ändras även i andra grupper där din kommentar visas."}
+    <>
+      <Button
+        ref={triggerRef}
+        variant={compact ? "ghost" : "secondary"}
+        aria-haspopup="dialog"
+        aria-label={compact ? actionLabel : undefined}
+        title={compact ? actionLabel : undefined}
+        className={
+          compact
+            ? "grid h-11 w-11 shrink-0 place-items-center rounded-full p-0 text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+            : "w-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15"
+        }
+        onClick={() => setOpen(true)}
+      >
+        <Pencil className={compact ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"} aria-hidden="true" />
+        {compact ? null : actionLabel}
+      </Button>
+      <FlowLayer
+        open={open}
+        label={label}
+        title={label}
+        stepKey="review"
+        onClose={() => setOpen(false)}
+        dirty={reviewChanged || draft.changes.length > 0}
+        discardDescription={`Det du har ändrat i ${
+          scoreless ? "kommentaren" : "omdömet"
+        } om ${placeName} sparas inte.`}
+        busy={storeBusy || saving}
+        returnFocusRef={triggerRef}
+        footer={
+          <div className="space-y-2">
+            {missingRatings ? (
+              <p id="edit-review-help" className="text-center text-[13px] text-muted-foreground">
+                Fyll i alla betyg för att spara.
+              </p>
+            ) : null}
+            <Button
+              className="min-h-12 w-full rounded-2xl text-base"
+              disabled={submitting || !canSave}
+              aria-describedby={missingRatings ? "edit-review-help" : undefined}
+              onClick={() => void save()}
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {photosOnly ? "Spara bilder" : scoreless ? "Spara kommentar" : "Spara omdöme"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <VisitSummaryCard name={placeName} summary={visit ? savedVisitSummary(visit) : ""} />
+          {scoreless ? (
+            <p className="px-1 text-[13px] text-muted-foreground">
+              {visit?.meal === "dryck"
+                ? SCORELESS_VISIT_NOTE
+                : "Kommentaren påverkar inte ställets betyg."}
             </p>
-          ) : null}
-
-          {mode === "live" && activeGroupId && visit?.linkType === "shared" && comment.trim() ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 p-3">
-              <span className="text-sm font-medium">Visa kommentaren i den här gruppen</span>
-              <Switch
-                aria-label="Visa kommentaren i den här gruppen"
-                checked={commentVisible}
-                onCheckedChange={setCommentVisible}
-                disabled={submitting}
-              />
-            </div>
-          ) : null}
-
-          {visit ? (
-            <VisitPhotoField
-              draft={draft}
-              visit={visit}
-              userId={state.currentUserId}
+          ) : historicalOverallOnly ? (
+            <LegacyOverallCard idPrefix="edit-review" overall={overall} onChange={setOverall} />
+          ) : displayModel ? (
+            <ReviewRatingCard
+              idPrefix="edit-review"
+              model={displayModel}
+              isTakeaway={isTakeaway}
+              occasions={shownOccasions}
+              ratings={ratings}
+              onRate={(key, next) => setRatings((current) => ({ ...current, [key]: next }))}
               disabled={submitting}
-              allowRemove
+              modelUpgrade={
+                canCompleteAtmosphere
+                  ? {
+                      active: completingAtmosphere,
+                      onStart: () => setCompletingAtmosphere(true),
+                      onCancel: () => {
+                        setCompletingAtmosphere(false);
+                        setRatings((current) => ({ ...current, atmosphere: saved.atmosphere }));
+                      },
+                    }
+                  : undefined
+              }
             />
           ) : null}
-        </div>
-
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-          <Button variant="ghost" disabled={submitting} onClick={() => setOpen(false)}>
-            Avbryt
-          </Button>
-          <Button
-            disabled={
-              submitting ||
-              (!photosOnly && (scoreless ? !comment.trim() : !displayModel || !complete))
-            }
-            onClick={() => void save()}
+          <ReviewCommentCard
+            id={`edit-review-${review.id}-comment`}
+            labelHidden={scoreless}
+            value={comment}
+            onChange={setComment}
+            placeholder={commentPlaceholder(visit?.meal !== "dryck")}
+            disabled={submitting}
           >
-            {submitting
-              ? "Sparar…"
-              : photosOnly
-                ? "Spara bilder"
-                : scoreless
-                  ? "Spara kommentar"
-                  : "Spara omdöme"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
+            {comment !== (review.comment ?? "") &&
+            (impact?.impact?.commentSharedElsewhere || (mode === "live" && !impact?.impact)) ? (
+              <p className="text-[13px] text-muted-foreground">
+                {!impact?.impact
+                  ? "Om kommentaren visas i andra grupper ändras texten där också."
+                  : "Texten ändras även i andra grupper där din kommentar visas."}
+              </p>
+            ) : null}
+            {mode === "live" && activeGroupId && visit?.linkType === "shared" && comment.trim() ? (
+              <div className="flex min-h-11 items-center justify-between gap-3">
+                <span className="text-sm">Visa kommentaren i den här gruppen</span>
+                <Switch
+                  aria-label="Visa kommentaren i den här gruppen"
+                  checked={commentVisible}
+                  onCheckedChange={setCommentVisible}
+                  disabled={submitting}
+                />
+              </div>
+            ) : null}
+            {visit ? (
+              <VisitPhotoField
+                draft={draft}
+                visit={visit}
+                userId={state.currentUserId}
+                disabled={submitting}
+                allowRemove
+              />
+            ) : null}
+          </ReviewCommentCard>
+        </div>
+      </FlowLayer>
 
       <AlertDialog
         open={confirmUpgradeOpen}
@@ -374,6 +405,6 @@ export function EditReviewDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Dialog>
+    </>
   );
 }

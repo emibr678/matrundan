@@ -243,8 +243,7 @@ test("delbetygen följer helhetsbetyget när en middag blir Ett glas och tillbak
     await sheet.getByRole("button", { name: "Besöksalternativ" }).click();
     await page.getByRole("menuitem", { name: "Redigera besök" }).click();
     const edit = page.getByRole("dialog", { name: "Redigera besök" });
-    await edit.getByLabel("Tillfälle").click();
-    await page.getByRole("option", { name: to }).click();
+    await edit.getByRole("button", { name: to, exact: true }).click();
     await edit.getByRole("button", { name: "Spara ändringar" }).click();
     await expect(edit).toBeHidden();
     await page.keyboard.press("Escape");

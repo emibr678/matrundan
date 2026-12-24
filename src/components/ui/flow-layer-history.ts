@@ -1,4 +1,5 @@
 import * as React from "react";
+import { flushSync } from "react-dom";
 
 /**
  * Historikposten för flödesskalet (Issue #577). Fångar systemets bakåt medan
@@ -17,6 +18,15 @@ let pendingHistoryRestore: Promise<void> | null = null;
 export async function flowLayerHistorySettled(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   if (pendingHistoryRestore) await pendingHistoryRestore;
+}
+
+/**
+ * Stänger skalet och väntar tills dess historikpost är borta. Används när en
+ * navigering följer direkt på stängningen, även efter ett asynkront sparande.
+ */
+export async function closeFlowLayer(close: () => void): Promise<void> {
+  flushSync(close);
+  await flowLayerHistorySettled();
 }
 
 function historyState(): Record<string, unknown> {

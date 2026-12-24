@@ -63,13 +63,15 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   const reviewDialog = page.getByRole("dialog").last();
   await expect(reviewDialog.getByRole("heading", { name: "Ditt omdöme" })).toBeVisible();
   await expect(reviewDialog.getByText(/Helhetsbetyget räknas automatiskt/)).toHaveCount(0);
-  await expect(reviewDialog.getByText("Typ av upplevelse", { exact: true })).toBeVisible();
-  await expect(reviewDialog.getByText("— / 5", { exact: true })).toBeVisible();
+  await expect(reviewDialog.getByText("Betygsätt som", { exact: true })).toBeVisible();
+  await expect(
+    reviewDialog.getByRole("img", { name: "Helheten räknas ut när alla betyg är satta" }),
+  ).toBeVisible();
   await expect(reviewDialog.getByText(/komprimeras/i)).toHaveCount(0);
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
     await reviewDialog.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
-  await reviewDialog.getByLabel("Kommentar (frivilligt)").fill("Mitt eget minne från kvällen.");
+  await reviewDialog.getByLabel("Din kommentar").fill("Mitt eget minne från kvällen.");
   await expect(
     reviewDialog.getByRole("button", { name: "Lägg till bilder", exact: true }),
   ).toBeVisible();
@@ -124,7 +126,11 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await expect(editReviewDialog.getByText(removalMessage, { exact: true })).toBeVisible();
   const undoRemoval = editReviewDialog.getByRole("button", { name: "Ångra ändring av bild 1" });
   await expect(undoRemoval).toBeVisible();
-  await editReviewDialog.getByRole("button", { name: "Avbryt" }).click();
+  await editReviewDialog.getByRole("button", { name: "Stäng" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Släng utkastet?" })
+    .getByRole("button", { name: "Släng" })
+    .click();
 
   await expect(visitDialog.getByAltText("Bild från Alex")).toBeVisible();
 
@@ -167,7 +173,7 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
 
   await expect(editDialog.getByText("Äldre detaljbetyg (frivilligt)")).toHaveCount(0);
   await expect(editDialog.getByRole("button", { name: /Atmosfär:/ })).toHaveCount(0);
-  await expect(editDialog.getByText("4,7 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,7 av 5" })).toBeVisible();
   const scoreFields = editDialog.getByRole("group", { name: "Detaljbetyg" });
   await expect(scoreFields.getByText("Ingick inte i betyget när omdömet skapades.")).toBeVisible();
   await expect(scoreFields.getByRole("button", { name: "Lägg till Atmosfär" })).toBeVisible();
@@ -181,11 +187,11 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
     ),
   ).toBeVisible();
   await editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" }).click();
-  await expect(editDialog.getByText("4,3 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,3 av 5" })).toBeVisible();
 
   await scoreFields.getByRole("button", { name: "Ångra", exact: true }).click();
   await expect(editDialog.getByRole("button", { name: /Atmosfär:/ })).toHaveCount(0);
-  await expect(editDialog.getByText("4,7 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,7 av 5" })).toBeVisible();
 
   await scoreFields.getByRole("button", { name: "Lägg till Atmosfär" }).click();
   await editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" }).click();
@@ -203,7 +209,7 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
   await expectNoLocatorOverflow(upgradeConfirmation, "bekräfta modelluppgradering");
   await upgradeConfirmation.getByRole("button", { name: "Avbryt" }).click();
   await expect(editDialog).toBeVisible();
-  await expect(editDialog.getByText("4,3 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,3 av 5" })).toBeVisible();
   await expect(historicalReview.locator("[data-review-rating]")).toContainText("4,7");
 
   await editDialog.getByRole("button", { name: "Spara omdöme" }).click();
@@ -250,10 +256,10 @@ test("historiskt helhetsbetyg utan detaljbetyg visas stabilt och kan kommenteras
   ).toHaveCount(0);
   await expect(editDialog.getByRole("group", { name: "Detaljbetyg" })).toHaveCount(0);
   await expect(editDialog.getByRole("button", { name: "Lägg till Atmosfär" })).toHaveCount(0);
-  await expect(editDialog.getByText("4,0 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,0 av 5" })).toBeVisible();
 
   await editDialog
-    .getByLabel("Kommentar (frivilligt)")
+    .getByLabel("Din kommentar")
     .fill("Kommentaren går att uppdatera utan att historiska betyg hittas på.");
   await expectNoLocatorOverflow(editDialog, "historiskt helhetsbetyg utan detaljbetyg");
   await expectNoHorizontalOverflow(page, "historiskt helhetsbetyg utan detaljbetyg på 360 px");

@@ -27,7 +27,8 @@ import { useFlowHistory } from "./flow-layer-history";
  *   systemets bakåt i första steget till frågan "Släng utkastet?".
  * - ← och systemets bakåt går ett steg tillbaka med utkastet kvar.
  * - Fokus läggs på rubriken vid öppning och vid varje nytt steg, och återförs
- *   till öppnaren när skalet stängs.
+ *   till öppnaren när skalet stängs. Försvinner öppnaren, till exempel ett
+ *   menyval, går fokus till `returnFocusRef`.
  *
  * Systemets bakåt fångas med en egen historikpost medan skalet är öppet.
  * Posten bär routerns index ett steg fram, så att routern ser ett vanligt
@@ -57,6 +58,8 @@ export interface FlowLayerProps {
   discardDescription: string;
   /** Hindrar stängning medan något sparas. */
   busy?: boolean;
+  /** Får fokus vid stängning när öppnaren inte längre finns kvar. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   footer?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
@@ -74,6 +77,7 @@ export function FlowLayer({
   dirty,
   discardDescription,
   busy = false,
+  returnFocusRef,
   footer,
   children,
   className,
@@ -137,6 +141,7 @@ export function FlowLayer({
         <DialogPrimitive.Content
           aria-label={label}
           aria-labelledby={undefined}
+          {...(subtitle ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             headingRef.current?.focus({ preventScroll: true });
@@ -144,9 +149,10 @@ export function FlowLayer({
           onCloseAutoFocus={(event) => {
             const opener = openerRef.current;
             openerRef.current = null;
-            if (opener?.isConnected) {
+            const target = opener?.isConnected ? opener : returnFocusRef?.current;
+            if (target) {
               event.preventDefault();
-              opener.focus();
+              target.focus();
             }
           }}
           onEscapeKeyDown={(event) => {

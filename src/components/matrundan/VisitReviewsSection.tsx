@@ -24,7 +24,6 @@ import { formatRating } from "@/lib/matrundan/version";
 import { visitHasScore } from "@/lib/matrundan/visit-context";
 import { getVisitReviewSummary, visitReviewProgressLabel } from "@/lib/matrundan/visit-reviews";
 import { AddVisitReviewDialog } from "./AddVisitReviewDialog";
-import { DemoAddVisitReviewDialog } from "./DemoAddVisitReviewDialog";
 import { EditReviewDialog } from "./EditReviewDialog";
 import { RatingStars } from "./Rating";
 import { MemberAvatar } from "./MemberAvatar";
@@ -233,7 +232,6 @@ export function VisitReviewsSection({
                   placeOccasions={place?.occasions ?? []}
                   currentUserId={currentUserId}
                   writable={writable}
-                  mode={mode === "live" ? "live" : "demo"}
                   scoreless={!scored}
                   initialOpen={openOwnReview}
                   onChanged={onChanged}
@@ -308,7 +306,6 @@ function OwnReviewPrompt({
   placeOccasions,
   currentUserId,
   writable,
-  mode,
   scoreless,
   initialOpen,
   onChanged,
@@ -320,7 +317,6 @@ function OwnReviewPrompt({
   placeOccasions: Visit extends never ? never : import("@/lib/matrundan/types").Occasion[];
   currentUserId: string;
   writable: boolean;
-  mode: "demo" | "live";
   scoreless: boolean;
   initialOpen: boolean;
   onChanged: () => void | Promise<void>;
@@ -351,32 +347,18 @@ function OwnReviewPrompt({
         </div>
       </div>
       <div className="mt-3">
-        {mode === "live" ? (
-          <AddVisitReviewDialog
-            visitId={visit.id}
-            place={place}
-            placeName={placeName}
-            scoreless={scoreless}
-            isTakeaway={visit.isTakeaway === true}
-            placeOccasions={placeOccasions}
-            disabled={!writable}
-            initialOpen={initialOpen}
-            onSaved={onChanged}
-            onExit={onReviewFlowExit}
-          />
-        ) : (
-          <DemoAddVisitReviewDialog
-            visitId={visit.id}
-            place={place}
-            placeName={placeName}
-            scoreless={scoreless}
-            isTakeaway={visit.isTakeaway === true}
-            placeOccasions={placeOccasions}
-            disabled={!writable}
-            initialOpen={initialOpen}
-            onExit={onReviewFlowExit}
-          />
-        )}
+        <AddVisitReviewDialog
+          visitId={visit.id}
+          place={place}
+          placeName={placeName}
+          scoreless={scoreless}
+          isTakeaway={visit.isTakeaway === true}
+          placeOccasions={placeOccasions}
+          disabled={!writable}
+          initialOpen={initialOpen}
+          onSaved={onChanged}
+          onExit={onReviewFlowExit}
+        />
       </div>
     </div>
   );

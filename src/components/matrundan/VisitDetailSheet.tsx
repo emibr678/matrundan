@@ -120,6 +120,7 @@ export function VisitDetailSheet({
 
   const [shareOpen, setShareOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
+  const visitMenuRef = React.useRef<HTMLButtonElement>(null);
   const [guestLinkOpen, setGuestLinkOpen] = React.useState(false);
   const [guestLinkTarget, setGuestLinkTarget] = React.useState<{
     id: string;
@@ -229,6 +230,7 @@ export function VisitDetailSheet({
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
+                        ref={visitMenuRef}
                         type="button"
                         variant="ghost"
                         size="icon"
@@ -405,6 +407,7 @@ export function VisitDetailSheet({
           open={editOpen}
           onOpenChange={setEditOpen}
           onSaved={reload}
+          returnFocusRef={visitMenuRef}
         />
       ) : null}
 

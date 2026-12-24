@@ -1,108 +1,48 @@
 import * as React from "react";
-import {
-  Check,
-  ChevronDown,
-  Coffee,
-  Croissant,
-  CircleHelp,
-  Loader2,
-  Plus,
-  Soup,
-  Star,
-  UserRoundCheck,
-  UsersRound,
-  UtensilsCrossed,
-  Wine,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, ChevronDown, Loader2, UserRoundCheck, UsersRound } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { reviewModelIncludesAtmosphere } from "@/lib/matrundan/review-model";
-import {
-  OCCASION_CONTRAST_EXAMPLE,
-  OCCASION_DESCRIPTION,
-  OCCASION_LABEL,
-} from "@/lib/matrundan/types";
+import { OCCASION_LABEL } from "@/lib/matrundan/types";
 import { cn } from "@/lib/utils";
 import { formatRating } from "@/lib/matrundan/version";
-import { VISIT_MEALS, VISIT_MEAL_LABEL } from "@/lib/matrundan/visit-context";
+import { VISIT_MEALS } from "@/lib/matrundan/visit-context";
 import {
+  SCORELESS_VISIT_NOTE,
   commentPlaceholder,
-  localIsoDate,
   othersCanAddLine,
-  ratingProgressText,
-  visitDateChoice,
   visitWhenLabel,
 } from "@/lib/matrundan/visit-registration-flow";
 
-import { FirstReviewIntro } from "./FirstReviewGuidance";
-import { MemberAvatar } from "./MemberAvatar";
 import { OccasionClassificationStep } from "./OccasionClassificationStep";
-import { RatingInput } from "./Rating";
-import type { VisitMealChoice, VisitRegistrationDraft } from "./useVisitRegistrationDraft";
+import type { VisitRegistrationDraft } from "./useVisitRegistrationDraft";
+import {
+  FLOW_CARD,
+  ReviewCommentCard,
+  ReviewGuideStep,
+  ReviewRatingCard,
+  VisitPlaceCard,
+  VisitSummaryCard,
+  VisitWhenCard,
+  VisitWhoCard,
+} from "./VisitFlowCards";
 import { VisitPhotoField } from "./VisitPhotoField";
 
-const MEAL_ICON: Record<VisitMealChoice, LucideIcon> = {
-  frukost: Croissant,
-  lunch: Soup,
-  fika: Coffee,
-  middag: UtensilsCrossed,
-  dryck: Wine,
-};
-
-const CARD = "space-y-3.5 rounded-3xl border border-border/70 bg-card p-4";
-const CARD_TITLE = "font-display text-lg leading-tight font-semibold";
-
-function PlaceCard({ name, line }: { name: string; line: string }) {
-  return (
-    <div className="flex items-center gap-3.5 rounded-3xl bg-sage/45 p-4">
-      <span
-        aria-hidden="true"
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-background/80 text-sage-foreground"
-      >
-        <UtensilsCrossed className="h-6 w-6" />
-      </span>
-      <div className="min-w-0">
-        <div className="font-display text-xl leading-tight font-semibold [overflow-wrap:anywhere]">
-          {name}
-        </div>
-        <div className="mt-0.5 text-sm text-foreground/75 [overflow-wrap:anywhere]">{line}</div>
-      </div>
-    </div>
-  );
-}
-
 /** Besökskortet överst i senare steg; Ändra går tillbaka till steg 1. */
-function VisitSummaryCard({ flow }: { flow: VisitRegistrationDraft }) {
+function RegistrationSummary({ flow }: { flow: VisitRegistrationDraft }) {
   const count = flow.participants.length + flow.guests.length;
-  const summary = `${visitWhenLabel({
-    date: flow.date,
-    meal: flow.meal,
-    isTakeaway: flow.isTakeaway,
-  })} · ${count} med`;
   return (
-    <button
-      type="button"
-      onClick={() => flow.setStep("visit")}
+    <VisitSummaryCard
+      name={flow.place?.name ?? ""}
+      summary={`${visitWhenLabel({
+        date: flow.date,
+        meal: flow.meal,
+        isTakeaway: flow.isTakeaway,
+      })} · ${count} med`}
+      onEdit={() => flow.setStep("visit")}
       disabled={flow.busy}
-      aria-label={`Ändra besöket: ${summary}`}
-      className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-sage/45 px-4 py-3 text-left transition-colors hover:bg-sage/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-base font-semibold [overflow-wrap:anywhere]">
-          {flow.place?.name}
-        </span>
-        <span className="block text-sm text-foreground/75">{summary}</span>
-      </span>
-      <span aria-hidden="true" className="shrink-0 text-sm font-medium">
-        Ändra
-      </span>
-    </button>
+    />
   );
 }
 
@@ -115,280 +55,60 @@ export function VisitRegistrationVisitStep({
 }) {
   const place = flow.place!;
   const groupName = flow.state.group.name;
-  const today = localIsoDate();
-  const yesterday = localIsoDate(-1);
-  const choice = visitDateChoice(flow.date);
-  const [otherOpen, setOtherOpen] = React.useState(choice === "other");
-  const pressed = otherOpen ? "other" : choice;
-  const area = place.area || place.city;
 
   return (
     <div className="space-y-3">
-      <PlaceCard
+      <VisitPlaceCard
         name={place.name}
         line={
           fromNextStop
             ? `Nästa stopp i ${groupName}`
-            : [area, groupName].filter(Boolean).join(" · ")
+            : [place.area || place.city, groupName].filter(Boolean).join(" · ")
         }
       />
-
-      <section className={CARD} aria-labelledby="visit-when-heading">
-        <h3 id="visit-when-heading" className={CARD_TITLE}>
-          När?
-        </h3>
-        <div role="group" aria-label="Dag" className="flex gap-0.5 rounded-2xl bg-secondary/70 p-1">
-          {(
-            [
-              ["today", "I dag", today],
-              ["yesterday", "I går", yesterday],
-              ["other", "Annat", null],
-            ] as const
-          ).map(([key, label, value]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={pressed === key}
-              disabled={flow.busy}
-              onClick={() => {
-                if (value) {
-                  flow.setDate(value);
-                  setOtherOpen(false);
-                } else {
-                  setOtherOpen(true);
-                }
-              }}
-              className={cn(
-                "min-h-10 flex-1 rounded-xl px-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                pressed === key
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {otherOpen ? (
-          <div className="flex items-center gap-3">
-            <Label htmlFor="visit-date" className="shrink-0 text-sm">
-              Datum
-            </Label>
-            <input
-              id="visit-date"
-              type="date"
-              value={flow.date}
-              max={today}
-              disabled={flow.busy}
-              onChange={(event) => {
-                if (event.target.value) flow.setDate(event.target.value);
-              }}
-              className="flex min-h-11 w-full min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm"
-            />
-          </div>
-        ) : null}
-        <div role="group" aria-label="Tillfälle" className="grid grid-cols-5 gap-1.5">
-          {VISIT_MEALS.map((meal) => {
-            const Icon = MEAL_ICON[meal];
-            const active = flow.meal === meal;
-            return (
-              <button
-                key={meal}
-                type="button"
-                aria-pressed={active}
-                disabled={flow.busy}
-                onClick={() => flow.setMeal(meal)}
-                className={cn(
-                  "flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border px-0.5 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background hover:bg-secondary/50",
-                )}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span className="max-w-full truncate">{VISIT_MEAL_LABEL[meal]}</span>
-              </button>
-            );
-          })}
-        </div>
-        {flow.scoredVisit ? (
-          <div className="flex items-center gap-3 border-t border-border/60 pt-3">
-            <div className="min-w-0 flex-1">
-              <Label htmlFor="visit-takeaway" className="text-[15px] font-medium">
-                Hämtmat
-              </Label>
-              <p className="text-[13px] text-muted-foreground">Maten åts inte på plats</p>
-            </div>
-            <Switch
-              id="visit-takeaway"
-              checked={flow.isTakeaway}
-              onCheckedChange={flow.setIsTakeaway}
-              disabled={flow.busy}
-              aria-label="Markera besöket som Hämtmat"
-            />
-          </div>
-        ) : null}
-      </section>
-
-      <section className={CARD} aria-labelledby="visit-who-heading">
-        <h3 id="visit-who-heading" className={CARD_TITLE}>
-          Vilka var med?
-        </h3>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-x-1 gap-y-3">
-          {flow.state.members.map((member) => {
-            const isRegistrar = member.id === flow.state.currentUserId;
-            const active = flow.participants.includes(member.id);
-            return (
-              <button
-                key={member.id}
-                type="button"
-                aria-pressed={active}
-                aria-label={
-                  isRegistrar
-                    ? `${member.name}, du, deltagare`
-                    : `${active ? "Ta bort" : "Lägg till"} ${member.name} som deltagare`
-                }
-                disabled={isRegistrar || flow.busy}
-                onClick={() => flow.toggleParticipant(member.id)}
-                className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
-              >
-                <span
-                  className={cn(
-                    "relative rounded-full ring-offset-2 ring-offset-card",
-                    isRegistrar
-                      ? "ring-[1.5px] ring-muted-foreground/40"
-                      : active
-                        ? "ring-2 ring-primary"
-                        : "opacity-75",
-                  )}
-                >
-                  <MemberAvatar member={member} size={48} />
-                  {active && !isRegistrar ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute -right-1 -bottom-1 grid h-5 w-5 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
-                    >
-                      <Check className="h-3 w-3" strokeWidth={3.5} />
-                    </span>
-                  ) : null}
-                </span>
-                <span
-                  className={cn(
-                    "max-w-full truncate text-[13px]",
-                    active ? "font-semibold text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {isRegistrar ? "Du" : member.name}
-                </span>
-              </button>
-            );
-          })}
-          {flow.guests.map((guest) => (
-            <button
-              key={guest.id}
-              type="button"
-              aria-label={`Ta bort gästen ${guest.name}`}
-              disabled={flow.busy}
-              onClick={() => flow.removeGuest(guest.id)}
-              className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <span className="relative rounded-full ring-2 ring-primary ring-offset-2 ring-offset-card">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-secondary text-lg font-semibold">
-                  {guest.name.charAt(0).toUpperCase()}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-1 -bottom-1 grid h-5 w-5 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground"
-                >
-                  <X className="h-3 w-3" strokeWidth={3.5} />
-                </span>
-              </span>
-              <span className="max-w-full truncate text-[13px] font-semibold">
-                {guest.name} (gäst)
-              </span>
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-label="Lägg till gäst"
-            aria-expanded={flow.guestInputOpen}
-            disabled={flow.busy || flow.guests.length >= 10}
-            onClick={() =>
-              flow.guestInputOpen ? flow.closeGuestInput() : flow.setGuestInputOpen(true)
-            }
-            className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl py-1 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-          >
-            <span className="grid h-12 w-12 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/60">
-              <Plus className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="text-[13px]">Gäst</span>
-          </button>
-        </div>
-        {flow.guestInputOpen ? (
-          <div className="space-y-1.5">
-            <div className="flex min-w-0 items-center gap-2">
-              <Label htmlFor="visit-guest-name" className="sr-only">
-                Gästens namn
-              </Label>
-              <Input
-                id="visit-guest-name"
-                value={flow.guestName}
-                maxLength={60}
-                placeholder="Gästens namn"
-                data-flow-escape="local"
-                autoFocus
-                className="min-h-11 min-w-0 flex-1"
-                onChange={(event) => flow.setGuestName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    flow.addGuest();
-                  }
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    flow.closeGuestInput();
-                  }
-                }}
-              />
-              <button
-                type="button"
-                onClick={flow.addGuest}
-                className="min-h-11 shrink-0 rounded-xl bg-secondary px-3.5 text-sm font-medium hover:bg-secondary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                Lägg till
-              </button>
-            </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Gäster hör bara till besöket och visas anonymt vid delning.
-            </p>
-          </div>
-        ) : null}
-      </section>
+      <VisitWhenCard
+        idPrefix="visit"
+        date={flow.date}
+        onDateChange={flow.setDate}
+        meals={VISIT_MEALS}
+        meal={flow.meal}
+        onMealChange={flow.setMeal}
+        showTakeaway={flow.scoredVisit}
+        isTakeaway={flow.isTakeaway}
+        onTakeawayChange={flow.setIsTakeaway}
+        disabled={flow.busy}
+      />
+      <VisitWhoCard
+        idPrefix="visit"
+        members={flow.state.members}
+        currentUserId={flow.state.currentUserId}
+        selectedIds={flow.participants}
+        onToggle={flow.toggleParticipant}
+        guests={flow.guests}
+        onRemoveGuest={flow.removeGuest}
+        guestInput={{
+          open: flow.guestInputOpen,
+          name: flow.guestName,
+          onNameChange: flow.setGuestName,
+          onOpen: () => flow.setGuestInputOpen(true),
+          onClose: flow.closeGuestInput,
+          onAdd: flow.addGuest,
+        }}
+        disabled={flow.busy}
+      />
     </div>
   );
 }
 
 export function VisitRegistrationGuideStep({ flow }: { flow: VisitRegistrationDraft }) {
-  if (flow.guideState !== "guide") {
-    return (
-      <div
-        role="status"
-        className="flex min-h-32 items-center justify-center gap-2 rounded-3xl border border-border/70 bg-card p-4 text-sm text-muted-foreground"
-      >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Förbereder omdömet…
-      </div>
-    );
-  }
-  return <FirstReviewIntro />;
+  return <ReviewGuideStep state={flow.guideState} />;
 }
 
 export function VisitRegistrationTypeStep({ flow }: { flow: VisitRegistrationDraft }) {
   return (
     <div className="space-y-3">
-      <VisitSummaryCard flow={flow} />
-      <section className="rounded-3xl border border-border/70 bg-card p-4">
+      <RegistrationSummary flow={flow} />
+      <section className={FLOW_CARD}>
         <OccasionClassificationStep
           placeName={flow.place?.name ?? ""}
           groupName={flow.state.group.name}
@@ -401,155 +121,6 @@ export function VisitRegistrationTypeStep({ flow }: { flow: VisitRegistrationDra
         />
       </section>
     </div>
-  );
-}
-
-function RatingCard({ flow }: { flow: VisitRegistrationDraft }) {
-  const [infoOpen, setInfoOpen] = React.useState(false);
-  const model = flow.reviewModel;
-  if (!model) return null;
-  const takeaway = flow.isTakeaway;
-  const asLabels = takeaway ? ["Hämtmat"] : flow.placeOccasions.map((o) => OCCASION_LABEL[o]);
-  const overall = flow.reviewComplete ? flow.derivedOverall : null;
-  const infoId = "visit-rating-info";
-
-  return (
-    <section className={CARD} aria-labelledby="visit-rating-heading">
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-3">
-          <h3 id="visit-rating-heading" className={CARD_TITLE}>
-            Ditt betyg
-          </h3>
-          <div
-            role="img"
-            aria-label={
-              overall == null
-                ? "Helheten räknas ut när alla betyg är satta"
-                : `Helhet ${formatRating(overall)} av 5`
-            }
-            className={cn(
-              "flex items-center gap-1.5 rounded-full py-1.5 pr-2.5 pl-2",
-              overall == null ? "bg-secondary/60" : "bg-mustard/25",
-            )}
-          >
-            <Star
-              aria-hidden="true"
-              className={cn(
-                "h-6 w-6",
-                overall == null
-                  ? "fill-transparent stroke-muted-foreground/60"
-                  : "fill-mustard stroke-mustard-foreground/50",
-              )}
-            />
-            <span
-              className={cn(
-                "font-display text-[22px] leading-none font-semibold",
-                overall == null && "text-muted-foreground",
-              )}
-            >
-              {overall == null ? "–" : formatRating(overall)}
-            </span>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[13px] text-muted-foreground">Betygsätt som</span>
-          <span className="inline-flex flex-wrap items-center gap-1.5">
-            {asLabels.map((label) => (
-              <span
-                key={label}
-                className="rounded-full bg-secondary px-2.5 py-0.5 text-[13px] font-medium"
-              >
-                {label}
-              </span>
-            ))}
-            <button
-              type="button"
-              aria-expanded={infoOpen}
-              aria-controls={infoId}
-              aria-label={`Vad betyder ${takeaway ? "hämtmat" : asLabels.join(" och ")}?`}
-              onClick={() => setInfoOpen((open) => !open)}
-              className="-my-2.5 grid h-11 w-11 place-items-center rounded-full text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <CircleHelp className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </span>
-        </div>
-      </div>
-      {infoOpen ? (
-        <div
-          id={infoId}
-          className="space-y-1.5 rounded-2xl bg-secondary/50 px-3.5 py-3 text-sm leading-relaxed"
-        >
-          {takeaway ? (
-            <p>
-              <strong className="font-semibold">Hämtmat. </strong>Betygsätts på smak, service och
-              prisvärdhet.
-            </p>
-          ) : (
-            <>
-              {flow.placeOccasions.map((occasion) => (
-                <p key={occasion}>
-                  <strong className="font-semibold">{OCCASION_LABEL[occasion]}. </strong>
-                  {OCCASION_DESCRIPTION[occasion]}
-                </p>
-              ))}
-              <p>{OCCASION_CONTRAST_EXAMPLE}</p>
-            </>
-          )}
-        </div>
-      ) : null}
-      <div role="group" aria-label="Detaljbetyg" className="space-y-0.5">
-        <RatingInput
-          layout="row"
-          size={30}
-          label="Smak"
-          value={flow.ratings.taste}
-          onChange={flow.setTaste}
-        />
-        <RatingInput
-          layout="row"
-          size={30}
-          label="Service"
-          value={flow.ratings.service}
-          onChange={flow.setService}
-        />
-        <RatingInput
-          layout="row"
-          size={30}
-          label="Prisvärdhet"
-          value={flow.ratings.value}
-          onChange={flow.setValue}
-        />
-        {reviewModelIncludesAtmosphere(model) ? (
-          <RatingInput
-            layout="row"
-            size={30}
-            label="Atmosfär"
-            value={flow.ratings.atmosphere}
-            onChange={flow.setAtmosphere}
-          />
-        ) : null}
-      </div>
-      <div className="-mt-1 flex items-center justify-between gap-2">
-        <p
-          id="visit-rating-progress"
-          aria-live="polite"
-          className="text-[13px] text-muted-foreground"
-        >
-          {ratingProgressText(flow.filledRatings, flow.totalRatings)}
-        </p>
-        {flow.filledRatings > 0 ? (
-          <button
-            type="button"
-            onClick={flow.clearRatings}
-            disabled={flow.busy}
-            className="min-h-10 shrink-0 px-1 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Rensa
-          </button>
-        ) : null}
-      </div>
-    </section>
   );
 }
 
@@ -693,38 +264,40 @@ function ShareCard({ flow }: { flow: VisitRegistrationDraft }) {
 export function VisitRegistrationReviewStep({ flow }: { flow: VisitRegistrationDraft }) {
   return (
     <div className="space-y-3">
-      <VisitSummaryCard flow={flow} />
+      <RegistrationSummary flow={flow} />
       {flow.classification.notice ? (
         <p role="status" className="rounded-2xl bg-secondary/60 px-4 py-3 text-sm">
           {flow.classification.notice}
         </p>
       ) : null}
-      {flow.scoredVisit ? (
-        <RatingCard flow={flow} />
-      ) : (
-        <p className="px-1 text-[13px] text-muted-foreground">
-          Ett glas sparas utan betyg och påverkar inte ställets betyg.
-        </p>
-      )}
-      <section className={CARD}>
-        <Label htmlFor="visit-comment" className={cn(CARD_TITLE, "block")}>
-          Din kommentar
-        </Label>
-        <Textarea
-          id="visit-comment"
-          value={flow.comment}
-          onChange={(event) => flow.setComment(event.target.value)}
-          rows={3}
+      {flow.reviewModel ? (
+        <ReviewRatingCard
+          idPrefix="visit"
+          model={flow.reviewModel}
+          isTakeaway={flow.isTakeaway}
+          occasions={flow.placeOccasions}
+          ratings={flow.ratings}
+          onRate={flow.rate}
+          onClear={flow.clearRatings}
           disabled={flow.busy}
-          placeholder={commentPlaceholder(flow.scoredVisit)}
-          className="resize-none rounded-2xl text-[15px]"
         />
+      ) : null}
+      {flow.scoredVisit ? null : (
+        <p className="px-1 text-[13px] text-muted-foreground">{SCORELESS_VISIT_NOTE}</p>
+      )}
+      <ReviewCommentCard
+        id="visit-comment"
+        value={flow.comment}
+        onChange={flow.setComment}
+        placeholder={commentPlaceholder(flow.scoredVisit)}
+        disabled={flow.busy}
+      >
         <VisitPhotoField
           draft={flow.draft}
           userId={flow.state.currentUserId}
           disabled={flow.busy}
         />
-      </section>
+      </ReviewCommentCard>
       <ShareCard flow={flow} />
     </div>
   );

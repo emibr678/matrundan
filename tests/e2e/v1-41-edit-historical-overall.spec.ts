@@ -15,12 +15,12 @@ test("redigerar äldre helhetsbetyg utan modellbyte", async ({ page }) => {
   await historicalReview.getByRole("button", { name: "Redigera omdöme" }).click();
 
   const editDialog = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
-  await expect(editDialog.getByText("4,0 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 4,0 av 5" })).toBeVisible();
   await expect(editDialog.getByRole("group", { name: "Detaljbetyg" })).toHaveCount(0);
   await expect(editDialog.getByRole("button", { name: "Lägg till Atmosfär" })).toHaveCount(0);
 
   await editDialog.getByRole("radio", { name: "Betyg: 3 av 5" }).click();
-  await expect(editDialog.getByText("3,0 / 5", { exact: true })).toBeVisible();
+  await expect(editDialog.getByRole("img", { name: "Helhet 3,0 av 5" })).toBeVisible();
 
   const overflow = await editDialog.evaluate((element) => ({
     scrollWidth: element.scrollWidth,
@@ -35,7 +35,7 @@ test("redigerar äldre helhetsbetyg utan modellbyte", async ({ page }) => {
 
   await historicalReview.getByRole("button", { name: "Redigera omdöme" }).click();
   const reopened = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
-  await expect(reopened.getByText("3,0 / 5", { exact: true })).toBeVisible();
+  await expect(reopened.getByRole("img", { name: "Helhet 3,0 av 5" })).toBeVisible();
   await expect(reopened.getByRole("group", { name: "Detaljbetyg" })).toHaveCount(0);
   await expect(reopened.getByRole("button", { name: "Lägg till Atmosfär" })).toHaveCount(0);
 });

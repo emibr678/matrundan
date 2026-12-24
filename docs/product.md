@@ -95,6 +95,12 @@ visar ett kvitto vad som sparades och vilka andra deltagare som kan lägga till
 sina egna betyg eller kommentarer. Ett påbörjat utkast släpps aldrig utan en
 fråga.
 
+**Lägg till ditt omdöme**, **Redigera omdöme** och **Redigera besök** använder
+samma lager och samma steg. Omdömet och besöket ändras var för sig: omdömet är
+deltagarens eget, medan ändringar av besöket gäller alla grupper där det finns.
+Den som stänger omdömet kommer tillbaka dit det öppnades, till exempel Hem eller
+Min matresa.
+
 Gäster kan förekomma utan konto. När en gäst senare kopplas till en medlem ska
 identiteten hanteras uttryckligt och inte antas utifrån namn.
 

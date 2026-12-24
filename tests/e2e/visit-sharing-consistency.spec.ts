@@ -1033,7 +1033,7 @@ test("registreraren redigerar ett delat besök utan att få tillgång till priva
   await sheet.getByRole("button", { name: "Besöksalternativ" }).click();
   await page.getByRole("menuitem", { name: "Redigera besök" }).click();
   const edit = page.getByRole("dialog", { name: "Redigera besök" });
-  await expect(edit.getByText(/ändringarna gäller alla grupper/)).toBeVisible();
+  await expect(edit.getByText("Gäller alla grupper där besöket finns.")).toBeVisible();
   await expect(edit.getByRole("button", { name: "Lägg till gäst" })).toHaveCount(0);
   await edit.getByLabel("Datum", { exact: true }).fill("2026-09-21");
   await capture(page, testInfo, "issue-398-redigera-delat-besok");

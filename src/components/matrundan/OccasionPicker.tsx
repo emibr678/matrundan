@@ -204,27 +204,6 @@ export function OccasionClassificationChoices({
   );
 }
 
-export function OccasionSummary({ value }: { value: Occasion[] }) {
-  const selected = normalizeOccasionClassification(value);
-  if (selected.length === 0) return null;
-
-  return (
-    <div className="space-y-1.5 px-1" aria-label="Typ av upplevelse">
-      <div className="flex items-center gap-1">
-        <span className="text-xs font-medium text-muted-foreground">Typ av upplevelse</span>
-        <OccasionGuide compact />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {selected.map((occasion) => (
-          <Badge key={occasion} variant="secondary" className="rounded-full px-2.5 py-0.5 text-xs">
-            {OCCASION_LABEL[occasion]}
-          </Badge>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function OccasionPicker({
   id,
   label = "Typ av upplevelse",
