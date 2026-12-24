@@ -266,7 +266,7 @@ async function mockLive(page: Page, ownHasPhoto: boolean) {
       return;
     }
 
-    if (rpc === "list_visit_share_targets_v5") {
+    if (rpc === "list_visit_share_targets_v6") {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -314,12 +314,11 @@ async function openShareDialog(page: Page, ownHasPhoto: boolean) {
 
   const visitDialog = page.getByRole("dialog").first();
   await expect(visitDialog.getByRole("heading", { name: "Bistro Test" })).toBeVisible();
-  const shareButton = visitDialog.getByRole("button", { name: "Lägg till besöket i en annan grupp" });
-  await expect(shareButton).toBeVisible();
-  await shareButton.click();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Lägg till i fler grupper" }).click();
 
   const shareDialog = page.getByRole("dialog", {
-    name: "Lägg till besöket i en annan grupp",
+    name: "Lägg till besöket i fler grupper",
   });
   await expect(shareDialog).toBeVisible();
   await shareDialog.getByRole("button", { name: /Jobbgänget med ett lite längre namn/ }).click();
@@ -344,32 +343,12 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   await expect(visitDialog.getByRole("button", { name: "Till stället" })).toHaveCount(0);
   await expect(visitDialog.getByText("Ditt deltagande", { exact: true })).toHaveCount(0);
   await expect(visitDialog.getByText("Du var med", { exact: true })).toHaveCount(0);
-  const declineButton = visitDialog.getByRole("button", { name: "Jag var inte med" });
-  const shareButton = visitDialog.getByRole("button", { name: "Lägg till besöket i en annan grupp" });
-  await expect(declineButton).toBeVisible();
-  await expect(shareButton).toBeVisible();
-  await expect(visitDialog.getByRole("button", { name: "Lägg till din bild" })).toBeVisible();
-
-  const participantHeading = visitDialog.getByRole("heading", { name: "Deltagare" });
-  const reviewsHeading = visitDialog.getByRole("heading", { name: "Gruppens omdömen" });
-  const [participantBox, declineBox, reviewsBox, shareBox] = await Promise.all([
-    participantHeading.boundingBox(),
-    declineButton.boundingBox(),
-    reviewsHeading.boundingBox(),
-    shareButton.boundingBox(),
-  ]);
-  expect(participantBox).not.toBeNull();
-  expect(declineBox).not.toBeNull();
-  expect(reviewsBox).not.toBeNull();
-  expect(shareBox).not.toBeNull();
-  expect(Math.abs((participantBox?.y ?? 0) - (declineBox?.y ?? 0))).toBeLessThan(24);
-  expect(shareBox?.y ?? 0).toBeGreaterThan(reviewsBox?.y ?? 0);
-
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-kontextuella-besokshandlingar");
 
-  await declineButton.click();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Jag var inte med" }).click();
   const participationDialog = page.getByRole("alertdialog", {
     name: "Var du inte med på besöket?",
   });
@@ -459,7 +438,7 @@ test("fånga delat besök med bild i exempelgruppen", async ({ page }, testInfo)
   await page.goto("/matstallen/p9?visit=v9", { waitUntil: "domcontentloaded" });
   const visitDialog = page.getByRole("dialog").first();
   await expect(visitDialog.getByText("Delat besök", { exact: true })).toBeVisible();
-  await expect(visitDialog.getByRole("heading", { name: /Bild från besöket|Bilder från besöket/ })).toBeVisible();
+  await expect(visitDialog.getByRole("region", { name: "Bilder från besöket" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-delat-besok-med-bild");

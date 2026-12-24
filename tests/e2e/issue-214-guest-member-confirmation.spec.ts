@@ -430,7 +430,8 @@ for (const viewport of VIEWPORTS) {
     await expect(visitDialog.getByRole("heading", { name: "Bistro Test" })).toBeVisible();
     await expect(visitDialog.getByText("Joppe", { exact: true })).toBeVisible();
 
-    await visitDialog.getByRole("button", { name: "Koppla Joppe till gruppmedlem" }).click();
+    await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+    await page.getByRole("menuitem", { name: "Koppla Joppe till gruppmedlem" }).click();
     const linkDialog = page.getByRole("dialog", { name: "Koppla Joppe till gruppmedlem" });
     await expect(
       linkDialog.getByRole("heading", { name: "Koppla Joppe till gruppmedlem" }),
@@ -466,7 +467,8 @@ for (const viewport of VIEWPORTS) {
 
     await page.goto(`/besok?visit=${VISIT_ID}`);
     const visitDialog = page.getByRole("dialog").first();
-    await visitDialog.getByRole("button", { name: "Koppla Joppe till gruppmedlem" }).click();
+    await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+    await page.getByRole("menuitem", { name: "Koppla Joppe till gruppmedlem" }).click();
     const linkDialog = page.getByRole("dialog", { name: "Koppla Joppe till gruppmedlem" });
     await expect(linkDialog.getByText("Ingen möjlig koppling just nu")).toHaveCount(0);
     await expect(linkDialog.getByText("I vilken grupp?", { exact: false })).toHaveCount(0);
@@ -501,7 +503,10 @@ for (const viewport of VIEWPORTS) {
       _response: "accept",
     });
     await expect(visitDialog.getByText("Joppe", { exact: true })).toHaveCount(0);
-    await expect(visitDialog.getByText("Johan Andersson", { exact: true }).first()).toBeVisible();
+    // Den som bekräftat är nu deltagare och får frågan om sitt eget omdöme.
+    await expect(
+      visitDialog.getByRole("button", { name: "Din tur att lämna omdöme" }),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(page, `bekräftat deltagande i samma grupp ${viewport.name}`);
   });
 

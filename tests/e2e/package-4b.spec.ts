@@ -68,7 +68,7 @@ test("en medlem kan redigera endast sitt eget omdöme", async ({ page }) => {
   const visitSheet = page.getByRole("dialog");
   await expect(visitSheet.getByRole("heading", { name: "Kvarterets Kardemumma" })).toBeVisible();
   expect(await visitSheet.getByRole("link", { name: "Maps" }).count()).toBe(0);
-  const editReviewButton = visitSheet.getByRole("button", { name: "Redigera omdöme" });
+  const editReviewButton = visitSheet.getByRole("button", { name: "Ändra ditt omdöme" });
   await expect(editReviewButton).toBeVisible();
   await editReviewButton.click();
 

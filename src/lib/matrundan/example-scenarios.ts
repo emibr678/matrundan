@@ -377,7 +377,7 @@ export function buildExampleState(nowInput: Date): AppState {
           url: "/demo-visit-photo.svg",
           uploadedBy: members.robin,
           mimeType: "image/svg+xml",
-          byteSize: 5240,
+          byteSize: 2253,
           width: 1200,
           height: 800,
           createdAt: timestamp(now, -6),
@@ -387,7 +387,7 @@ export function buildExampleState(nowInput: Date): AppState {
           url: "/demo-visit-photo-2.svg",
           uploadedBy: members.alex,
           mimeType: "image/svg+xml",
-          byteSize: 4380,
+          byteSize: 1093,
           width: 1200,
           height: 800,
           createdAt: timestamp(now, -5),
@@ -398,7 +398,7 @@ export function buildExampleState(nowInput: Date): AppState {
         url: "/demo-visit-photo.svg",
         uploadedBy: members.robin,
         mimeType: "image/svg+xml",
-        byteSize: 5240,
+        byteSize: 2253,
         width: 1200,
         height: 800,
         createdAt: timestamp(now, -6),
@@ -429,6 +429,13 @@ export function buildExampleState(nowInput: Date): AppState {
       service: 4,
       comment: "Tacos runt bordet och lagom stökig fredagskänsla.",
       createdBy: members.sam,
+      // Flera personer och flera bilder: karusellen, ansiktena och omdömena hänger ihop.
+      photos: [
+        exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1066),
+        exampleVisitPhoto("/demo-visit-photo-5.svg", members.sam, timestamp(now, -14), 753),
+        exampleVisitPhoto("/demo-visit-photo-6.svg", members.kim, timestamp(now, -14), 980),
+      ],
+      photo: exampleVisitPhoto("/demo-visit-photo-4.svg", members.sam, timestamp(now, -15), 1066),
       visibleReviews: [
         historicalReview(
           "review-v2-alex",
@@ -466,7 +473,7 @@ export function buildExampleState(nowInput: Date): AppState {
         activeParticipant(members.sam, "Sam", null, "multiavatar:v1:example-sam-v1"),
         activeParticipant(members.robin, "Robin", "🐝"),
         activeParticipant(members.kim, "Kim", "🦉"),
-        activeParticipant(members.noor, "Noor", null),
+        activeParticipant(members.noor, "Noor", "🐿️"),
         {
           id: members.formerLina,
           name: "Lina",
@@ -545,9 +552,9 @@ export function buildExampleState(nowInput: Date): AppState {
       comment: "Återbesöket bekräftade att bistron fungerar för en större middag.",
       createdBy: members.alex,
       photos: [
-        exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1475),
+        exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1191),
       ],
-      photo: exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1475),
+      photo: exampleVisitPhoto("/demo-visit-photo-3.svg", members.alex, timestamp(now, -11), 1191),
       visibleReviews: [
         {
           id: "review-v8-alex",
@@ -609,7 +616,7 @@ export function buildExampleState(nowInput: Date): AppState {
           url: "/demo-visit-photo-2.svg",
           uploadedBy: members.sam,
           mimeType: "image/svg+xml",
-          byteSize: 4380,
+          byteSize: 1093,
           width: 1200,
           height: 800,
           createdAt: timestamp(now, -18),
@@ -620,7 +627,7 @@ export function buildExampleState(nowInput: Date): AppState {
         url: "/demo-visit-photo-2.svg",
         uploadedBy: members.sam,
         mimeType: "image/svg+xml",
-        byteSize: 4380,
+        byteSize: 1093,
         width: 1200,
         height: 800,
         createdAt: timestamp(now, -18),
@@ -676,7 +683,7 @@ export function buildExampleState(nowInput: Date): AppState {
       },
       { id: members.robin, name: "Robin", avatar: "🐝", role: "medlem" },
       { id: members.kim, name: "Kim", avatar: "🦉", role: "medlem" },
-      { id: members.noor, name: "Noor", role: "medlem" },
+      { id: members.noor, name: "Noor", avatar: "🐿️", role: "medlem" },
     ],
     places: examplePlaces,
     visits: exampleVisits,

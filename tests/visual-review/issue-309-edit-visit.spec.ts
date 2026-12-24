@@ -49,7 +49,7 @@ test("fånga redigera besök och kontextkorrigering", async ({ page }, testInfo)
   await expect(editDialog).toBeVisible();
   await expect(editDialog.getByText("Kvarterets Kardemumma")).toBeVisible();
   await expect(editDialog.getByText("Ditt omdöme", { exact: true })).toHaveCount(0);
-  await expect(editDialog.getByRole("button", { name: "Redigera omdöme" })).toHaveCount(0);
+  await expect(editDialog.getByRole("button", { name: "Ändra ditt omdöme" })).toHaveCount(0);
   await expect(editDialog.getByText("Bild från besöket", { exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await stabilize(page);

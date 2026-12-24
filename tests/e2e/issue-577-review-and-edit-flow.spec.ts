@@ -82,7 +82,7 @@ test("redigerat omdöme frågar bara när något är ändrat", async ({ page }) 
   await openExample(page, "/matstallen/p1?visit=v10");
   const trigger = page
     .locator('[data-review-id="review-v10-alex"]')
-    .getByRole("button", { name: "Redigera omdöme" });
+    .getByRole("button", { name: "Ändra ditt omdöme" });
   await trigger.click();
   const review = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
   await expect(review.getByRole("heading", { name: "Redigera ditt omdöme" })).toBeFocused();

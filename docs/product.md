@@ -228,10 +228,29 @@ Här hör bland annat hemma:
 Gruppen är inte en social feed. Aktivitet och gamification ska hjälpa igenkänning
 och gemenskap utan att konkurrera med matresan.
 
+### Besökssidan — ett gemensamt minne
+
+**Besökssidan** svarar främst på: _Vad gjorde vi tillsammans och vad tyckte var
+och en?_
+
+- **Besökskortet** visar stället, dagen, bilderna och de som var med. Sedan
+  följer **Gruppens betyg** och ett omdöme per person, det egna först.
+- Bilder, ansikten och omdömen hör ihop. Den som trycker på ett ansikte eller
+  sveper till en bild ser vems den är och vad personen tyckte. Sidan scrollar
+  inte av sig själv, utom när en länk leder till ett visst omdöme.
+- Det egna innehållet sköts från det egna omdömet: **Ändra** och **Fler
+  grupper**. Handlingar som rör hela besöket eller det egna deltagandet ligger i
+  menyn.
+- Enskilda bilder delas och tas bort i den stora bildvisningen.
+- Ett besök på egen hand visar **Ditt betyg** och ingen personlista. **Ett glas**
+  har kommentarer men inga betyg.
+- Att föreslå nästa stopp hör till ställets sida, inte till besöket.
+
 ### Lägg till ett besök i fler grupper
 
-Efterhandsdelning utgår från besöksdetaljens handling **Lägg till besöket i en
-annan grupp**. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
+Efterhandsdelning utgår från **Fler grupper** vid det egna omdömet på
+besökssidan. Den som ännu inte lämnat något omdöme hittar **Lägg till i fler
+grupper** i menyn. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
 flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
 eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
 Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
