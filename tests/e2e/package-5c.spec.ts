@@ -70,8 +70,10 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
   const newestVisit = page.getByRole("link", { name: /Öppna besöket/ }).first();
   await expect(newestVisit).toBeVisible();
   await newestVisit.click();
-  await expect(page.getByRole("heading", { name: "Bild från besöket" })).toBeVisible();
-  await expect(page.getByAltText(/Bild från/).first()).toBeVisible();
+  const ownPhoto = page
+    .getByRole("region", { name: "Bilder från besöket" })
+    .getByRole("group", { name: "Din bild" });
+  await expect(ownPhoto).toBeVisible();
   await expectNoHorizontalOverflow(page, "Besöksdetalj med foto");
 
   await page.goto("/matstallen/p2?demo=1");
@@ -79,14 +81,19 @@ test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ 
     .getByRole("link", { name: /Öppna besöket/ })
     .first()
     .click();
-  await expect(page.getByAltText(/Bild från/).first()).toBeVisible();
+  await expect(ownPhoto).toBeVisible();
 
-  await page.getByRole("button", { name: "Fler alternativ för din bild" }).click();
+  await ownPhoto.getByRole("button", { name: /^Öppna bild/ }).click();
+  const viewer = page.getByRole("dialog", { name: "Bild från besöket", exact: true });
+  await expect(viewer.getByAltText(/Bild från/)).toBeVisible();
+  await viewer.getByRole("button", { name: "Fler alternativ för din bild" }).click();
   await page.getByRole("menuitem", { name: "Ta bort din bild" }).click();
   const confirmDelete = page.getByRole("alertdialog");
   await expect(confirmDelete.getByRole("heading", { name: "Ta bort din bild?" })).toBeVisible();
   await expect(confirmDelete.getByText(/Det går inte att ångra/)).toBeVisible();
   await confirmDelete.getByRole("button", { name: "Ta bort bild" }).click();
-  await expect(page.getByAltText(/Bild från/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Lägg till bild", exact: true })).toBeVisible();
+  // Sista bilden borta: den stora visningen stängs och besöket står kvar.
+  await expect(viewer).toHaveCount(0);
+  await expect(ownPhoto).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ändra ditt omdöme" })).toBeVisible();
 });

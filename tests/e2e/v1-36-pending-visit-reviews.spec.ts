@@ -61,7 +61,9 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await expect(visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" })).toBeVisible();
   await expect(visitDialog.getByText("Ditt deltagande", { exact: true })).toHaveCount(0);
   await expect(visitDialog.getByText("Du var med", { exact: true })).toHaveCount(0);
-  await expect(visitDialog.getByRole("button", { name: "Jag var inte med" })).toBeVisible();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await expect(page.getByRole("menuitem", { name: "Jag var inte med" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expectNoLocatorOverflow(visitDialog, "pending-besökets detalj");
 
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();

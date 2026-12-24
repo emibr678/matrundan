@@ -72,7 +72,7 @@ export interface VisitRegistrationReceipt {
     groups: Array<{ groupId: string; name: string }>;
     retry: SharePayload;
   } | null;
-  /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i en annan grupp. */
+  /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i fler grupper. */
   shareLater: SharePayload | null;
 }
 
@@ -647,7 +647,7 @@ export function useVisitRegistrationDraft({
   }
 
   /**
-   * En delning från kvittot (nytt försök eller Lägg till i en annan grupp)
+   * En delning från kvittot (nytt försök eller Lägg till i fler grupper)
    * lyckades: kvittot visar grupperna. Mål som fortfarande saknar besöket
    * ligger kvar i felet.
    */

@@ -81,12 +81,16 @@ test("exempelgruppen visar personlig status, gäster, historik och avsiktlig kar
     .first()
     .click();
   const visitDialog = page.getByRole("dialog");
-  await expect(visitDialog.getByText("Maja", { exact: true })).toBeVisible();
-  await expect(visitDialog.getByTitle("Gäst på detta besök")).toBeVisible();
+  const participants = visitDialog.getByRole("group", { name: "Deltagare" });
+  await expect(participants.getByText("Maja", { exact: true })).toBeVisible();
+  await expect(participants.getByText("Gäst", { exact: true })).toBeVisible();
   await expect(
     visitDialog.getByText("Gäster hör bara till besöket och räknas inte som gruppmedlemmar."),
   ).toHaveCount(0);
-  await expect(visitDialog.getByRole("button", { name: "Jag var inte med" })).toHaveCount(0);
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await expect(page.getByRole("menuitem", { name: "Redigera besök" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Jag var inte med" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await visitDialog.getByRole("button", { name: "Stäng", exact: true }).click();
 
   await page.goto("/matstallen");

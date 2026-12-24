@@ -392,11 +392,9 @@ async function openShareDialog(page: Page, ownHasPhoto: boolean, unclassified: s
 
   const visitDialog = page.getByRole("dialog").first();
   await expect(visitDialog.getByRole("heading", { name: "Bistro Test" })).toBeVisible();
-  const shareButton = visitDialog.getByRole("button", {
-    name: "Lägg till besöket i en annan grupp",
-  });
-  await expect(shareButton).toBeVisible();
-  await shareButton.click();
+  // Utan eget omdöme ligger valet i menyn.
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Lägg till i fler grupper" }).click();
 
   const shareDialog = page.getByRole("dialog", {
     name: "Lägg till besöket i fler grupper",
@@ -410,14 +408,15 @@ test("lägg till en tredje bild och frigör en plats med krysset", async ({ page
   await seedSession(page);
   await mockLive(page, false);
   await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
-  const dialog = page.getByRole("dialog").first();
+  await page.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ditt omdöme" });
   const button = (name: string) => dialog.getByRole("button", { name, exact: true });
   const pick = async (label: string, names: string[]) => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(label).click()]);
     await chooser.setFiles(names.map((name) => ({ name, mimeType: "image/png", buffer: PNG_1PX })));
   };
   const more = "Lägg till fler bilder";
-  await pick("Lägg till bild", ["a.png", "b.png"]);
+  await pick("Lägg till bilder", ["a.png", "b.png"]);
   await expect(button("Ta bort vald bild 2")).toBeVisible();
   await pick(more, ["c.png"]);
   await expect(button("Ta bort vald bild 3")).toBeVisible();
@@ -445,36 +444,13 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   await expect(visitDialog.getByRole("button", { name: "Till stället" })).toHaveCount(0);
   await expect(visitDialog.getByText("Ditt deltagande", { exact: true })).toHaveCount(0);
   await expect(visitDialog.getByText("Du var med", { exact: true })).toHaveCount(0);
-  const declineButton = visitDialog.getByRole("button", { name: "Jag var inte med" });
-  const shareButton = visitDialog.getByRole("button", {
-    name: "Lägg till besöket i en annan grupp",
-  });
-  await expect(declineButton).toBeVisible();
-  await expect(shareButton).toBeVisible();
-  await expect(
-    visitDialog.getByRole("button", { name: "Lägg till bild", exact: true }),
-  ).toBeVisible();
-
-  const participantHeading = visitDialog.getByRole("heading", { name: "Deltagare" });
-  const reviewsHeading = visitDialog.getByRole("heading", { name: "Gruppens omdömen" });
-  const [participantBox, declineBox, reviewsBox, shareBox] = await Promise.all([
-    participantHeading.boundingBox(),
-    declineButton.boundingBox(),
-    reviewsHeading.boundingBox(),
-    shareButton.boundingBox(),
-  ]);
-  expect(participantBox).not.toBeNull();
-  expect(declineBox).not.toBeNull();
-  expect(reviewsBox).not.toBeNull();
-  expect(shareBox).not.toBeNull();
-  expect(Math.abs((participantBox?.y ?? 0) - (declineBox?.y ?? 0))).toBeLessThan(24);
-  expect(shareBox?.y ?? 0).toBeGreaterThan(reviewsBox?.y ?? 0);
-
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-kontextuella-besokshandlingar");
 
-  await declineButton.click();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await expect(page.getByRole("menuitem", { name: "Lägg till i fler grupper" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Jag var inte med" }).click();
   const participationDialog = page.getByRole("alertdialog", {
     name: "Var du inte med på besöket?",
   });
@@ -486,6 +462,68 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-deltagande-bekraftelse");
+});
+
+test("Fler grupper ligger bredvid Ändra vid det egna omdömet (#587)", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await seedSession(page);
+  await mockLive(page, true);
+  const appState = sourceState();
+  Object.assign(appState.visits[0], {
+    reviews: [
+      {
+        id: "77777777-7777-4777-8777-777777777777",
+        userId: USER_ID,
+        overall: 4,
+        taste: 4,
+        value: 4,
+        service: 4,
+        atmosphere: 4,
+        reviewModel: "food_v1_atmosphere",
+        comment: "Kvällens favorit.",
+        ratingVisible: true,
+        commentVisible: true,
+      },
+    ],
+  });
+  await page.route("**/rest/v1/rpc/get_group_app_state_v5*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(appState),
+    }),
+  );
+  await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
+  const visitDialog = page.getByRole("dialog").first();
+  const participants = visitDialog.getByRole("group", { name: "Deltagare" });
+  const reviewsHeading = visitDialog.getByRole("heading", { name: "Omdömen", exact: true });
+  const ownReview = visitDialog.locator("[data-review-id]").first();
+  const shareButton = ownReview.getByRole("button", { name: "Lägg till besöket i fler grupper" });
+  const editButton = ownReview.getByRole("button", { name: "Ändra ditt omdöme" });
+  await expect(shareButton).toHaveText("Fler grupper");
+  await expect(editButton).toBeVisible();
+  const [participantBox, reviewsBox, shareBox, editBox] = await Promise.all([
+    participants.boundingBox(),
+    reviewsHeading.boundingBox(),
+    shareButton.boundingBox(),
+    editButton.boundingBox(),
+  ]);
+  expect(reviewsBox!.y).toBeGreaterThan(participantBox!.y);
+  expect(shareBox!.y).toBeGreaterThan(reviewsBox!.y);
+  expect(shareBox!.y).toBe(editBox!.y);
+  expect(shareBox!.height).toBeGreaterThanOrEqual(44);
+
+  // Samma val visas bara på ett ställe.
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await expect(page.getByRole("menuitem", { name: "Lägg till i fler grupper" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+
+  await shareButton.click();
+  await expect(
+    page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" }),
+  ).toBeVisible();
 });
 
 test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, testInfo) => {
@@ -867,7 +905,7 @@ test("kvittot behåller felet för grupper som fortfarande saknar besöket efter
   await finishVisitReceipt(form);
 });
 
-test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara sparades i gruppen (#577)", async ({
+test("kvittot erbjuder Lägg till besöket i fler grupper när besöket bara sparades i gruppen (#577)", async ({
   page,
 }, testInfo) => {
   await seedSession(page);
@@ -906,12 +944,12 @@ test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara s
   await expectVisitReceipt(form);
   expect(shares).toEqual([]);
   await expect(form.getByText("Sparat i", { exact: true })).toHaveCount(0);
-  await expect(
-    form.getByRole("button", { name: "Lägg till besöket i en annan grupp" }),
-  ).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Lägg till besöket i fler grupper" })).toHaveCount(
+    0,
+  );
   releaseTargets();
 
-  await form.getByRole("button", { name: "Lägg till besöket i en annan grupp" }).click();
+  await form.getByRole("button", { name: "Lägg till besöket i fler grupper" }).click();
   const shareDialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
   await expect(shareDialog).toBeVisible();
   await shareDialog.getByRole("button", { name: /Jobbgänget med ett lite längre namn/ }).click();
@@ -926,9 +964,9 @@ test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara s
   await expect(
     form.getByText("Kompisgänget, Jobbgänget med ett lite längre namn", { exact: true }),
   ).toBeVisible();
-  await expect(
-    form.getByRole("button", { name: "Lägg till besöket i en annan grupp" }),
-  ).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Lägg till besöket i fler grupper" })).toHaveCount(
+    0,
+  );
   await finishVisitReceipt(form);
 });
 
@@ -1092,7 +1130,8 @@ test("utan typ i gruppen det delas från skickas ingen typ (#577)", async ({ pag
     }),
   );
   await page.goto(`/besok?visit=${VISIT_ID}`);
-  await page.getByRole("button", { name: "Lägg till besöket i en annan grupp" }).click();
+  await page.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Lägg till i fler grupper" }).click();
   const dialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
   await dialog.getByRole("button", { name: /Jobbgänget/ }).click();
   await expect(dialog.getByText("Typ av upplevelse", { exact: true })).toHaveCount(0);

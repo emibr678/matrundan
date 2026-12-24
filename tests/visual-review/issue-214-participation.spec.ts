@@ -252,7 +252,8 @@ test("fånga originalgruppens gästkoppling", async ({ page }, testInfo) => {
   await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
   const visitDialog = page.getByRole("dialog").first();
   await expect(visitDialog.getByText("Joppe", { exact: true })).toBeVisible();
-  await visitDialog.getByRole("button", { name: "Koppla Joppe till gruppmedlem" }).click();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Koppla Joppe till gruppmedlem" }).click();
   const linkDialog = page.getByRole("dialog", { name: "Koppla Joppe till gruppmedlem" });
   await expect(linkDialog.getByRole("button", { name: "Johan Andersson" })).toBeVisible();
   await linkDialog.getByRole("button", { name: "Johan Andersson" }).click();
@@ -283,7 +284,8 @@ test("fånga koppling till medlem i samma grupp utan gruppsteg", async ({ page }
   await mockSource(page, true);
   await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
   const visitDialog = page.getByRole("dialog").first();
-  await visitDialog.getByRole("button", { name: "Koppla Joppe till gruppmedlem" }).click();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Koppla Joppe till gruppmedlem" }).click();
   const linkDialog = page.getByRole("dialog", { name: "Koppla Joppe till gruppmedlem" });
   await expect(linkDialog.getByRole("button", { name: "Kompisgänget" })).toHaveCount(0);
   await expect(linkDialog.getByRole("button", { name: "Johan Andersson" })).toBeVisible();

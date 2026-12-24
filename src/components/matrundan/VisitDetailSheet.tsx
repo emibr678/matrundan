@@ -2,23 +2,16 @@ import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ChevronRight,
-  MapPin,
+  ArrowDown,
   MoreHorizontal,
   Pencil,
   Trash2,
+  Undo2,
+  UserMinus,
   UserRoundCheck,
-  Users2,
   UsersRound,
 } from "lucide-react";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,23 +33,273 @@ import {
 import { useStore } from "@/lib/matrundan/store";
 import { useSession } from "@/lib/matrundan/session";
 import { removeSharedVisitFromGroup } from "@/lib/matrundan/live-sharing";
-import { formatVisitContext } from "@/lib/matrundan/visit-context";
+import { hasCompleteVisitRating } from "@/lib/matrundan/review-model";
+import type { Place, Visit } from "@/lib/matrundan/types";
+import { formatVisitContext, visitHasScore } from "@/lib/matrundan/visit-context";
+import { visitDisplayParticipants } from "@/lib/matrundan/visit-display";
+import {
+  getVisitPeople,
+  possessiveName,
+  visitDateHeading,
+  visitReviewElementId,
+  type VisitPeople,
+  type VisitPerson,
+} from "@/lib/matrundan/visit-people";
+import { smoothUnlessReduced } from "@/lib/motion";
+import { AddVisitReviewDialog } from "./AddVisitReviewDialog";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitGuestParticipationPrompt } from "./VisitGuestParticipationPrompt";
-import { VisitParticipationControls } from "./VisitParticipationControls";
-import { VisitPhotoManager } from "./VisitPhotoManager";
+import { DeclineParticipationDialog, useOwnVisitParticipation } from "./useOwnVisitParticipation";
+import { VisitMemoryCard, type VisitCarouselHandle } from "./VisitMemoryCard";
+import { VisitPhotoViewer } from "./VisitPhotoViewer";
+import { VisitRatingCard } from "./VisitRatingCard";
 import { VisitReviewsSection } from "./VisitReviewsSection";
 import { canDeleteOriginalVisit, canEditOriginalVisit } from "@/lib/matrundan/visit-permissions";
 import { EditVisitDialog } from "./EditVisitDialog";
 
-function formatVisitDate(iso: string) {
-  const calendarDate = /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(0, 10)}T12:00:00` : iso;
-  return new Date(calendarDate).toLocaleDateString("sv-SE", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+/** Luft ovanför ett omdöme som sidan scrollar till. */
+const REVIEW_TOP_GAP = 12;
+/** Så mycket av omdömet måste synas ovanför kanten för att räknas som synligt. */
+const REVIEW_VISIBLE_MARGIN = 96;
+
+/** Kortets innehåll. Monteras per besök, så markeringen börjar alltid om. */
+function VisitDetailBody({
+  visit,
+  place,
+  visitPeople,
+  focusReviewId,
+  openOwnReview,
+  groupArchived,
+  demoReadOnly,
+  guestPrompt,
+  onShare,
+  onChanged,
+  onReviewFlowExit,
+}: {
+  visit: Visit;
+  place: Place;
+  visitPeople: VisitPeople;
+  focusReviewId: string | null;
+  openOwnReview: boolean;
+  groupArchived: boolean;
+  demoReadOnly: boolean;
+  guestPrompt: React.ReactNode;
+  onShare?: () => void;
+  onChanged: () => void | Promise<void>;
+  onReviewFlowExit?: () => void;
+}) {
+  const { state } = useStore();
+  const { mode, activeGroupId } = useSession();
+  const { people, photos, summary, solo } = visitPeople;
+  const [focusedId, setFocusedId] = React.useState<string | null>(null);
+  const [reviewBelow, setReviewBelow] = React.useState(false);
+  const [viewerIndex, setViewerIndex] = React.useState<number | null>(null);
+  const [reviewOpen, setReviewOpen] = React.useState(openOwnReview);
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const carouselRef = React.useRef<VisitCarouselHandle>(null);
+  const openedReviewRef = React.useRef<string | null>(null);
+  const closeViewer = React.useCallback(() => setViewerIndex(null), []);
+
+  const scored = visitHasScore(visit);
+  const participating =
+    (visit.currentUserParticipationStatus ??
+      (visit.participantIds.includes(state.currentUserId) ? "participant" : "none")) ===
+    "participant";
+  const canAddOwn =
+    participating &&
+    !groupArchived &&
+    !demoReadOnly &&
+    (mode === "live" ? Boolean(activeGroupId) : true) &&
+    (scored
+      ? !summary.ownReview || !hasCompleteVisitRating(summary.ownReview)
+      : !summary.ownReview);
+  const focused = people.find((person) => person.id === focusedId);
+  const focusedReviewId = focused?.review?.id ?? null;
+
+  const scrollToReview = React.useCallback((reviewId: string, behavior: ScrollBehavior) => {
+    const scroller = scrollerRef.current;
+    const element = document.getElementById(visitReviewElementId(reviewId));
+    if (!scroller || !element) return null;
+    const top =
+      element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - REVIEW_TOP_GAP;
+    scroller.scrollTo({ top: scroller.scrollTop + top, behavior });
+    return element;
+  }, []);
+
+  // En länk till ett omdöme öppnar sidan där och markerar personen.
+  const linkedPerson = focusReviewId
+    ? people.find((person) => person.review?.id === focusReviewId)
+    : undefined;
+  React.useEffect(() => {
+    if (!focusReviewId || !linkedPerson || openedReviewRef.current === focusReviewId) return;
+    // Markeras som gjort först när den körts: sidan kan ritas om innan dess.
+    const frame = window.requestAnimationFrame(() => {
+      openedReviewRef.current = focusReviewId;
+      setFocusedId(linkedPerson.id);
+      carouselRef.current?.show(linkedPerson.firstPhotoIndex);
+      scrollToReview(focusReviewId, "auto");
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusReviewId, linkedPerson, scrollToReview]);
+
+  // Vägvisaren visas bara medan den markerades omdöme ligger nedanför skärmen.
+  React.useEffect(() => {
+    setReviewBelow(false);
+    const root = scrollerRef.current;
+    const element = focusedReviewId
+      ? document.getElementById(visitReviewElementId(focusedReviewId))
+      : null;
+    if (!root || !element) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        const bottom = entry.rootBounds?.bottom ?? root.getBoundingClientRect().bottom;
+        setReviewBelow(!entry.isIntersecting && entry.boundingClientRect.top >= bottom);
+      },
+      { root, rootMargin: `0px 0px -${REVIEW_VISIBLE_MARGIN}px 0px` },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [focusedReviewId]);
+
+  function pick(person: VisitPerson) {
+    if (person.id === focusedId) {
+      setFocusedId(null);
+      return;
+    }
+    setFocusedId(person.id);
+    carouselRef.current?.show(person.firstPhotoIndex);
+  }
+
+  function swipe(index: number) {
+    const owner = people.find((person) => person.id === photos[index]?.uploadedBy);
+    setFocusedId(owner?.id ?? null);
+  }
+
+  const addOwn = canAddOwn ? (
+    <AddVisitReviewDialog
+      visitId={visit.id}
+      place={place}
+      placeName={place.name}
+      scoreless={!scored}
+      isTakeaway={visit.isTakeaway === true}
+      placeOccasions={place.occasions ?? []}
+      open={reviewOpen}
+      onOpenChange={setReviewOpen}
+      onSaved={onChanged}
+      onExit={onReviewFlowExit}
+    />
+  ) : null;
+  const signpost = focused
+    ? focused.own
+      ? scored
+        ? "Ditt omdöme"
+        : "Din kommentar"
+      : `${possessiveName(focused.name)} ${scored ? "omdöme" : "kommentar"}`
+    : "";
+
+  return (
+    <>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollerRef}
+          data-visit-scroller
+          className="h-full space-y-3 overflow-x-hidden overflow-y-auto px-4 pt-1 pb-6"
+        >
+          <VisitMemoryCard
+            ref={carouselRef}
+            placeId={place.id}
+            placeName={place.name}
+            line={`${visitDateHeading(visit.date)} · ${formatVisitContext(visit)}`}
+            badges={<VisitBadges visit={visit} />}
+            photos={photos}
+            people={people}
+            externalCount={visit.externalParticipantCount ?? 0}
+            solo={solo}
+            focusedId={focusedId}
+            ownTurn={canAddOwn && scored}
+            onPick={pick}
+            onAddOwn={() => setReviewOpen(true)}
+            onSwipe={swipe}
+            onOpenPhoto={setViewerIndex}
+          />
+          {guestPrompt}
+          {scored && visit.overall > 0 ? (
+            <VisitRatingCard
+              visit={visit}
+              people={people}
+              reviewCount={summary.reviewCount}
+              solo={solo}
+              focusedId={focusedId}
+            />
+          ) : null}
+          <VisitReviewsSection
+            visit={visit}
+            visitPeople={visitPeople}
+            placeName={place.name}
+            groupArchived={groupArchived}
+            demoReadOnly={demoReadOnly}
+            focusedId={focusedId}
+            openedReviewId={focusReviewId}
+            onOpenPhoto={setViewerIndex}
+            onShare={onShare}
+            addOwn={scored ? null : addOwn}
+            onChanged={onChanged}
+          />
+        </div>
+        {reviewBelow && focusedReviewId ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-linear-to-b from-transparent to-background to-70% px-4 pt-9 pb-5">
+            <Button
+              type="button"
+              variant="outline"
+              className="pointer-events-auto min-h-11 max-w-full rounded-full border-primary/40 bg-card px-4 text-[15px] font-semibold text-primary shadow-lg"
+              onClick={() =>
+                scrollToReview(focusedReviewId, smoothUnlessReduced())?.focus({
+                  preventScroll: true,
+                })
+              }
+            >
+              <span className="min-w-0 truncate">{signpost}</span>
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      {scored && addOwn ? (
+        <div className="shrink-0 border-t border-border/70 bg-background px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {addOwn}
+        </div>
+      ) : null}
+      <VisitPhotoViewer
+        visit={visit}
+        photos={photos}
+        people={people}
+        openIndex={viewerIndex}
+        onClose={closeViewer}
+      />
+    </>
+  );
+}
+
+function VisitBadges({ visit }: { visit: Visit }) {
+  const labels = [
+    visit.linkType === "shared" ? "Delat besök" : null,
+    visit.countsForProgression === false ? "Påverkar inte nivåer" : null,
+  ].filter((label): label is string => label != null);
+  if (labels.length === 0) return null;
+  return (
+    <span className="mt-2 flex flex-wrap gap-1.5">
+      {labels.map((label) => (
+        <span
+          key={label}
+          className="rounded-full bg-background/70 px-2.5 py-0.5 text-xs font-medium text-foreground/80"
+        >
+          {label}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 export function VisitDetailSheet({
@@ -94,9 +337,8 @@ export function VisitDetailSheet({
   const activeGroupCount = userGroups.filter((group) => group.lifecycleStatus === "active").length;
   const privateGuests =
     visit?.participants?.filter((participant) => participant.status === "guest") ?? [];
-  const hasPrivateGuests = privateGuests.length > 0;
   const hasExternalParticipants = (visit?.externalParticipantCount ?? 0) > 0;
-  const canLinkGuest = !groupArchived && isLive && !isShared && hasPrivateGuests;
+  const linkableGuests = !groupArchived && isLive && !isShared ? privateGuests : [];
   const canUnlink =
     !groupArchived &&
     isLive &&
@@ -118,8 +360,22 @@ export function VisitDetailSheet({
   const canEdit =
     !!visit && !demoReadOnly && canEditOriginalVisit(visit, state.currentUserId, groupArchived);
 
+  const visitPeople = React.useMemo(
+    () =>
+      visit
+        ? getVisitPeople(visit, visitDisplayParticipants(visit, memberById), state.currentUserId)
+        : null,
+    [memberById, state.currentUserId, visit],
+  );
+  // Med ett eget omdöme ligger valet där, bredvid Ändra.
+  const shareInMenu = canShare && !visitPeople?.summary.ownReview;
+  const hasSafeMenuItem =
+    canEdit || shareInMenu || linkableGuests.length > 0 || canChangeParticipation;
+  const hasMenu = hasSafeMenuItem || canUnlink || canDelete;
+
   const [shareOpen, setShareOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
+  const headingRef = React.useRef<HTMLParagraphElement>(null);
   const visitMenuRef = React.useRef<HTMLButtonElement>(null);
   const [guestLinkOpen, setGuestLinkOpen] = React.useState(false);
   const [guestLinkTarget, setGuestLinkTarget] = React.useState<{
@@ -127,6 +383,7 @@ export function VisitDetailSheet({
     name: string;
   } | null>(null);
   const [confirmUnlink, setConfirmUnlink] = React.useState(false);
+  const [confirmDecline, setConfirmDecline] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [unlinking, setUnlinking] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -136,6 +393,8 @@ export function VisitDetailSheet({
       window.dispatchEvent(new CustomEvent("matrundan:reload"));
     }
   }
+
+  const participation = useOwnVisitParticipation(visit?.id ?? null, reload);
 
   async function doUnlink() {
     if (!visit || !activeGroupId || groupArchived) return;
@@ -173,60 +432,23 @@ export function VisitDetailSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full overflow-y-auto p-0 sm:max-w-md [&>button]:z-20"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            headingRef.current?.focus({ preventScroll: true });
+          }}
+          className="flex w-full flex-col gap-0 p-0 sm:max-w-md [&>button:first-child]:top-[max(0.5rem,env(safe-area-inset-top))] [&>button:first-child]:right-2 [&>button:first-child]:grid [&>button:first-child]:h-11 [&>button:first-child]:w-11 [&>button:first-child]:place-items-center [&>button:first-child]:rounded-full [&>button:first-child]:opacity-100 [&>button:first-child]:hover:bg-secondary [&>button:first-child>svg]:h-5 [&>button:first-child>svg]:w-5"
         >
-          {visit && place ? (
-            <div className="flex flex-col">
-              <SheetHeader className="relative space-y-0 border-b border-border/60 bg-gradient-to-br from-sage/40 to-secondary p-5 pr-24 text-left">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-[11px] font-medium tracking-wide text-muted-foreground">
-                    Besök
-                  </div>
-                  {isShared ? (
-                    <Badge
-                      variant="outline"
-                      className="rounded-full border-primary/30 bg-primary/10 text-[10px] font-medium text-primary"
-                    >
-                      Delat besök
-                    </Badge>
-                  ) : null}
-                  {visit.countsForProgression === false ? (
-                    <Badge
-                      variant="outline"
-                      className="rounded-full text-[10px] text-muted-foreground"
-                      title="Påverkar inte nivåer eller utmärkelser"
-                    >
-                      Påverkar inte nivåer
-                    </Badge>
-                  ) : null}
-                </div>
-                <Link
-                  to="/matstallen/$placeId"
-                  params={{ placeId: place.id }}
-                  aria-label={`Till ${place.name}`}
-                  className="group -mx-2 mt-1 block min-h-14 max-w-full rounded-lg px-2 py-1.5 transition-colors hover:bg-background/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          {visit && place && visitPeople ? (
+            <>
+              <header className="flex min-h-14 shrink-0 items-center gap-1 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pr-13 pb-1">
+                <p
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="min-w-0 flex-1 font-display text-xl leading-tight font-semibold outline-none"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <SheetTitle className="min-w-0 font-display text-2xl leading-tight transition-colors group-hover:text-foreground">
-                      {place.name}
-                    </SheetTitle>
-                    <ChevronRight
-                      className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground transition-colors group-hover:text-foreground/80">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span className="truncate">
-                      {place.address}, {place.city}
-                    </span>
-                  </div>
-                </Link>
-                <SheetDescription className="mt-1 text-xs">
-                  {formatVisitDate(visit.date)} · {formatVisitContext(visit)}
-                </SheetDescription>
-
-                {canEdit || canUnlink || canDelete ? (
+                  Besök
+                </p>
+                {hasMenu ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -234,20 +456,61 @@ export function VisitDetailSheet({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="absolute right-12 top-3 h-9 w-9 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                        className="h-11 w-11 rounded-full"
                         aria-label="Besöksalternativ"
                       >
-                        <MoreHorizontal className="h-4 w-4" />
+                        <MoreHorizontal className="h-5 w-5" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
+                    <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
                       {canEdit ? (
                         <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                           <Pencil className="h-4 w-4" />
                           Redigera besök
                         </DropdownMenuItem>
                       ) : null}
-                      {canUnlink || canDelete ? <DropdownMenuSeparator /> : null}
+                      {shareInMenu ? (
+                        <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                          <UsersRound className="h-4 w-4" />
+                          Lägg till i fler grupper
+                        </DropdownMenuItem>
+                      ) : null}
+                      {linkableGuests.map((guest) => (
+                        <DropdownMenuItem
+                          key={guest.id}
+                          onSelect={() => {
+                            setGuestLinkTarget({
+                              id: guest.id.replace(/^guest:/, ""),
+                              name: guest.name,
+                            });
+                            setGuestLinkOpen(true);
+                          }}
+                        >
+                          <UserRoundCheck className="h-4 w-4" />
+                          <span className="min-w-0 truncate">
+                            Koppla {guest.name} till gruppmedlem
+                          </span>
+                        </DropdownMenuItem>
+                      ))}
+                      {canChangeParticipation ? (
+                        participationStatus === "declined" ? (
+                          <DropdownMenuItem
+                            disabled={participation.saving}
+                            onSelect={() => void participation.update(true)}
+                          >
+                            <Undo2 className="h-4 w-4" />
+                            Jag var med
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem onSelect={() => setConfirmDecline(true)}>
+                            <UserMinus className="h-4 w-4" />
+                            Jag var inte med
+                          </DropdownMenuItem>
+                        )
+                      ) : null}
+                      {hasSafeMenuItem && (canUnlink || canDelete) ? (
+                        <DropdownMenuSeparator />
+                      ) : null}
                       {canUnlink ? (
                         <DropdownMenuItem
                           className="text-destructive focus:text-destructive"
@@ -269,136 +532,46 @@ export function VisitDetailSheet({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
-              </SheetHeader>
-
-              <div className="space-y-4 p-5">
-                <section>
-                  <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
-                    <h3 className="text-sm font-medium">Deltagare</h3>
-                    {canChangeParticipation ? (
-                      <VisitParticipationControls
-                        visit={visit}
-                        currentUserId={state.currentUserId}
-                        groupArchived={groupArchived}
-                        demoReadOnly={demoReadOnly}
-                        onChanged={reload}
-                      />
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(visit.participants && visit.participants.length > 0
-                      ? visit.participants
-                      : visit.participantIds.map((participantId) => {
-                          const member = memberById(participantId);
-                          return {
-                            id: participantId,
-                            name: member?.name ?? "Okänd",
-                            avatar: member?.avatar ?? null,
-                            avatarImage: member?.avatarImage ?? null,
-                            status: "active" as const,
-                          };
-                        })
-                    ).map((participant) => (
-                      <Badge
-                        key={participant.id}
-                        variant="outline"
-                        className="max-w-full rounded-full border-border/70 bg-secondary/60 px-2.5 py-1 text-xs font-normal"
-                        title={
-                          participant.status === "left"
-                            ? "Tidigare medlem"
-                            : participant.status === "guest"
-                              ? "Gäst på detta besök"
-                              : undefined
-                        }
-                      >
-                        <span className="mr-1">{participant.avatar ?? "🙂"}</span>
-                        <span className="truncate">{participant.name}</span>
-                        {participant.status === "left" ? (
-                          <span className="ml-1 text-[10px] text-muted-foreground">
-                            · Tidigare medlem
-                          </span>
-                        ) : participant.status === "guest" ? (
-                          <span className="ml-1 text-[10px] text-muted-foreground">· Gäst</span>
-                        ) : null}
-                      </Badge>
-                    ))}
-                    {hasExternalParticipants ? (
-                      <Badge
-                        variant="outline"
-                        className="rounded-full border-border/70 bg-muted px-2.5 py-1 text-xs font-normal text-muted-foreground"
-                        title="Personer utanför den här gruppen visas anonymt."
-                      >
-                        <Users2 className="mr-1 h-3 w-3" />+{visit.externalParticipantCount} utanför
-                        gruppen
-                      </Badge>
-                    ) : null}
-                  </div>
-                  {canLinkGuest && privateGuests.length > 0 ? (
-                    <div className="mt-1.5 space-y-0.5">
-                      {privateGuests.map((guestParticipant) => (
-                        <Button
-                          key={guestParticipant.id}
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="h-auto min-h-8 max-w-full justify-start px-1.5 py-1 text-xs font-normal text-muted-foreground hover:text-foreground"
-                          onClick={() => {
-                            setGuestLinkTarget({
-                              id: guestParticipant.id.replace(/^guest:/, ""),
-                              name: guestParticipant.name,
-                            });
-                            setGuestLinkOpen(true);
-                          }}
-                        >
-                          <UserRoundCheck className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">
-                            Koppla {guestParticipant.name} till gruppmedlem
-                          </span>
-                        </Button>
-                      ))}
-                    </div>
-                  ) : null}
-                </section>
-
-                {(isLive && activeGroupId) || (isDemo && isShared && !isParticipant) ? (
-                  <VisitGuestParticipationPrompt
-                    visitId={visit.id}
-                    groupId={isLive ? activeGroupId : null}
-                    groupArchived={groupArchived}
-                    onChanged={reload}
-                    demoPending={isDemo && isShared && !isParticipant && hasExternalParticipants}
-                  />
-                ) : null}
-
-                <VisitReviewsSection
-                  visit={visit}
-                  placeName={place.name}
-                  groupArchived={groupArchived}
-                  demoReadOnly={demoReadOnly}
-                  focusReviewId={focusReviewId}
-                  openOwnReview={openOwnReview}
-                  onChanged={reload}
-                  onOwnReviewFlowExit={onReviewFlowExit}
-                />
-
-                <VisitPhotoManager visit={visit} />
-
-                {canShare ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11 w-full"
-                    onClick={() => setShareOpen(true)}
-                  >
-                    <UsersRound className="h-4 w-4" />
-                    Lägg till besöket i en annan grupp
-                  </Button>
-                ) : null}
-              </div>
-            </div>
+              </header>
+              <VisitDetailBody
+                key={visit.id}
+                visit={visit}
+                place={place}
+                visitPeople={visitPeople}
+                focusReviewId={focusReviewId}
+                openOwnReview={openOwnReview}
+                groupArchived={groupArchived}
+                demoReadOnly={demoReadOnly}
+                onShare={canShare ? () => setShareOpen(true) : undefined}
+                onChanged={reload}
+                onReviewFlowExit={onReviewFlowExit}
+                guestPrompt={
+                  (isLive && activeGroupId) || (isDemo && isShared && !isParticipant) ? (
+                    <VisitGuestParticipationPrompt
+                      visitId={visit.id}
+                      groupId={isLive ? activeGroupId : null}
+                      groupArchived={groupArchived}
+                      onChanged={reload}
+                      demoPending={isDemo && isShared && !isParticipant && hasExternalParticipants}
+                    />
+                  ) : null
+                }
+              />
+            </>
           ) : null}
         </SheetContent>
       </Sheet>
+
+      <DeclineParticipationDialog
+        open={confirmDecline}
+        onOpenChange={setConfirmDecline}
+        saving={participation.saving}
+        onConfirm={() =>
+          void participation.update(false).then((done) => {
+            if (done) setConfirmDecline(false);
+          })
+        }
+      />
 
       {visit && place ? (
         <EditVisitDialog

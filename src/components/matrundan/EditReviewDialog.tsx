@@ -38,6 +38,7 @@ import { VisitPhotoField } from "./VisitPhotoField";
 import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import {
   LegacyOverallCard,
+  PILL_ACTION,
   ReviewCommentCard,
   ReviewRatingCard,
   VisitSummaryCard,
@@ -56,14 +57,12 @@ function savedRatings(review: VisibleReview): ReviewRatings {
 export function EditReviewDialog({
   review,
   placeName,
-  compact = false,
   scoreless: scorelessOverride,
   isTakeaway = false,
   onChanged,
 }: {
   review: VisibleReview;
   placeName: string;
-  compact?: boolean;
   scoreless?: boolean;
   isTakeaway?: boolean;
   onChanged?: () => void | Promise<void>;
@@ -253,7 +252,6 @@ export function EditReviewDialog({
   if (archived || demoReadOnly) return null;
 
   const label = scoreless ? "Redigera din kommentar" : "Redigera ditt omdöme";
-  const actionLabel = scoreless ? "Redigera kommentar" : "Redigera omdöme";
   const canSave =
     photosOnly || (scoreless ? Boolean(comment.trim()) : Boolean(displayModel) && complete);
   const shownOccasions = completingAtmosphere
@@ -265,19 +263,14 @@ export function EditReviewDialog({
     <>
       <Button
         ref={triggerRef}
-        variant={compact ? "ghost" : "secondary"}
+        variant="outline"
         aria-haspopup="dialog"
-        aria-label={compact ? actionLabel : undefined}
-        title={compact ? actionLabel : undefined}
-        className={
-          compact
-            ? "grid h-11 w-11 shrink-0 place-items-center rounded-full p-0 text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-            : "w-full border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15"
-        }
+        aria-label={scoreless ? "Ändra din kommentar" : "Ändra ditt omdöme"}
+        className={PILL_ACTION}
         onClick={() => setOpen(true)}
       >
-        <Pencil className={compact ? "h-[18px] w-[18px]" : "h-3.5 w-3.5"} aria-hidden="true" />
-        {compact ? null : actionLabel}
+        <Pencil className="h-4 w-4 text-primary" aria-hidden="true" />
+        Ändra
       </Button>
       <FlowLayer
         open={open}

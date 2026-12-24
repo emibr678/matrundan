@@ -66,6 +66,8 @@ const MEAL_ICON: Record<VisitMeal, LucideIcon> = {
 };
 
 export const FLOW_CARD = "space-y-3.5 rounded-3xl border border-border/70 bg-card p-4";
+/** Åtgärder på en egen rad i ett kort, till exempel Ändra och Fler grupper. */
+export const PILL_ACTION = "min-h-11 rounded-full px-3.5 text-sm shadow-none";
 const CARD_TITLE = "font-display text-lg leading-tight font-semibold";
 
 export function VisitPlaceCard({ name, line }: { name: string; line: string }) {

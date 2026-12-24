@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { resetDemoStateBeforeNavigation } from "./helpers/demo-state";
 
@@ -20,13 +20,18 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
   ).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
+/** Gruppens helhetsbetyg på besökssidan. */
+function groupOverall(visitSheet: Locator, value: string) {
+  return visitSheet.locator("[data-group-rating]").getByText(value, { exact: true });
+}
+
 test("besöksredigering är avgränsad till den gemensamma besökshändelsen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemoStateBeforeNavigation(page);
   await page.goto("/matstallen/p2?demo=1&visit=v1");
 
   const visitSheet = page.getByRole("dialog");
-  await expect(visitSheet.getByText("4,5 / 5", { exact: true }).first()).toBeVisible();
+  await expect(groupOverall(visitSheet, "4,5")).toBeVisible();
   await expect(
     visitSheet.getByText("Kardemummabullen vann hela eftermiddagen.").first(),
   ).toBeVisible();
@@ -35,7 +40,9 @@ test("besöksredigering är avgränsad till den gemensamma besökshändelsen", a
   await page.getByRole("menuitem", { name: "Redigera besök" }).click();
   const edit = page.getByRole("dialog", { name: "Redigera besök" });
   await expect(edit.getByText("Ditt omdöme", { exact: true })).toHaveCount(0);
-  await expect(edit.getByRole("button", { name: "Redigera omdöme" })).toHaveCount(0);
+  await expect(
+    edit.getByRole("button", { name: /^Ändra (ditt omdöme|din kommentar)$/ }),
+  ).toHaveCount(0);
   await expect(edit.getByText("Bild från besöket", { exact: true })).toHaveCount(0);
   await expect(edit.getByText("Bilder från besöket", { exact: true })).toHaveCount(0);
   await expect(edit.getByText("Din kommentar")).toHaveCount(0);
@@ -44,7 +51,7 @@ test("besöksredigering är avgränsad till den gemensamma besökshändelsen", a
   await edit.getByRole("button", { name: "Spara ändringar" }).click();
 
   await expect(visitSheet.getByText(/Lunch/).first()).toBeVisible();
-  await expect(visitSheet.getByText("4,5 / 5", { exact: true }).first()).toBeVisible();
+  await expect(groupOverall(visitSheet, "4,5")).toBeVisible();
   await expect(
     visitSheet.getByText("Kardemummabullen vann hela eftermiddagen.").first(),
   ).toBeVisible();
@@ -57,7 +64,7 @@ test("Hämtmat döljer Atmosfär reversibelt och räknar om helhetsbetyget", asy
   await page.goto("/matstallen/p2?demo=1&visit=v1");
 
   const visitSheet = page.getByRole("dialog");
-  await expect(visitSheet.getByText("4,5 / 5", { exact: true }).first()).toBeVisible();
+  await expect(groupOverall(visitSheet, "4,5")).toBeVisible();
 
   await visitSheet.getByRole("button", { name: "Besöksalternativ" }).click();
   await page.getByRole("menuitem", { name: "Redigera besök" }).click();
@@ -78,7 +85,7 @@ test("Hämtmat döljer Atmosfär reversibelt och räknar om helhetsbetyget", asy
   );
   await takeawayConfirmation.getByRole("button", { name: "Spara som hämtmat" }).click();
   await expect(visitSheet.getByText(/Hämtmat/).first()).toBeVisible();
-  await expect(visitSheet.getByText("4,7 / 5", { exact: true }).first()).toBeVisible();
+  await expect(groupOverall(visitSheet, "4,7")).toBeVisible();
   await expect(visitSheet.getByText("Atmosfär", { exact: true })).toHaveCount(0);
 
   await visitSheet.getByRole("button", { name: "Besöksalternativ" }).click();
@@ -90,7 +97,7 @@ test("Hämtmat döljer Atmosfär reversibelt och räknar om helhetsbetyget", asy
   await expect(restoreTakeaway).not.toBeChecked();
   await restore.getByRole("button", { name: "Spara ändringar" }).click();
 
-  await expect(visitSheet.getByText("4,5 / 5", { exact: true }).first()).toBeVisible();
+  await expect(groupOverall(visitSheet, "4,5")).toBeVisible();
   await expectNoHorizontalOverflow(page, "Reversibel Hämtmat-korrigering");
 });
 

@@ -156,42 +156,39 @@ test("exempelgruppens centrala scenarier går att nå utan privat dataläckage",
     .click();
   const photoGallery = page.getByRole("region", { name: "Bilder från besöket" });
   await expect(photoGallery).toBeVisible();
-  await expect(photoGallery.getByText("1 / 2", { exact: true })).toBeVisible();
+  await expect(photoGallery.getByText("1 av 2", { exact: true })).toBeInViewport();
+  await expect(photoGallery.getByRole("group", { name: "Din bild" })).toBeInViewport();
 
-  const robinPhoto = photoGallery.getByRole("group", { name: "Bild från Robin" });
-  await expect(robinPhoto.getByRole("button", { name: "Byt bild" })).toHaveCount(0);
-  await expect(
-    robinPhoto.getByRole("button", { name: "Fler bildalternativ för Robin" }),
-  ).toBeVisible();
-
-  const alexPhoto = photoGallery.getByRole("group", { name: "Bild från Alex, din bild" });
-  await expect(alexPhoto.getByRole("button", { name: "Byt bild" })).toHaveCount(0);
-  await alexPhoto.getByRole("button", { name: "Fler alternativ för din bild" }).click();
-  await expect(page.getByRole("menuitem", { name: "Byt bild" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Ta bort din bild" })).toBeVisible();
-  await page.keyboard.press("Escape");
-
-  await robinPhoto.getByRole("button", { name: "Öppna bild från Robin" }).click();
+  await photoGallery.getByRole("button", { name: "Öppna bild 1 av 2: din bild" }).click();
   const photoViewer = page.getByRole("dialog", { name: "Bilder från besöket" });
   await expect(photoViewer).toBeVisible();
-  await expect(photoViewer.getByAltText("Bild från Robin")).toBeVisible();
+  await photoViewer.getByRole("button", { name: "Fler alternativ för din bild" }).click();
+  await expect(page.getByRole("menuitem", { name: "Ta bort din bild" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await photoViewer.getByRole("button", { name: "Nästa bild" }).click();
+  await expect(photoViewer.getByAltText("Bild från Robin")).toBeInViewport();
+  await expect(
+    photoViewer.getByRole("button", { name: "Fler bildalternativ för Robin" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(photoViewer).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "Flerbildsgalleri i exempelbesöket");
 
   await page.goto("/matstallen/p3?visit=v2");
   await expect(page.getByText("Aya", { exact: true })).toBeVisible();
-  await expect(page.getByText("· Gäst", { exact: true })).toBeVisible();
+  await expect(page.getByText("Gäst", { exact: true })).toBeVisible();
   await expect(page.getByText(/Gäster hör bara till besöket/)).toHaveCount(0);
 
   await page.goto("/matstallen/p6?visit=v3");
   await expect(page.getByText("Lina", { exact: true })).toBeVisible();
-  await expect(page.getByText("· Tidigare medlem", { exact: true })).toBeVisible();
+  await expect(page.getByText("Tidigare medlem", { exact: true })).toBeVisible();
 
   await page.goto("/matstallen/p9?visit=v9");
   await expect(page.getByText("Delat besök", { exact: true })).toBeVisible();
-  await expect(page.getByTitle("Personer utanför den här gruppen visas anonymt.")).toContainText(
-    "+2 utanför gruppen",
-  );
+  const outsiders = page.getByTitle("Personer utanför den här gruppen visas anonymt.");
+  await expect(outsiders.getByText("+2", { exact: true })).toBeVisible();
+  await expect(outsiders.getByText("utanför gruppen", { exact: true })).toBeVisible();
   await expect(page.getByText("Aya", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Lina", { exact: true })).toHaveCount(0);
 

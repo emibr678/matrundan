@@ -20,6 +20,8 @@ import {
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
 import type { Visit } from "@/lib/matrundan/types";
+import { possessiveName } from "@/lib/matrundan/visit-people";
+import { cn } from "@/lib/utils";
 import { MemberAvatar } from "./MemberAvatar";
 
 interface ReactionContextValue {
@@ -135,20 +137,24 @@ export function VisitReviewReactionsProvider({
   );
 }
 
+/** Synlig pill på 32 px inuti en tryckyta på 44 px. */
+const REACTION_HIT =
+  "group shrink-0 rounded-full py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+const REACTION_PILL =
+  "flex h-8 items-center rounded-full border text-[13px] font-medium transition-colors";
+
+/**
+ * Reaktionerna på en egen rad under kommentaren. Reagera sitter alltid först,
+ * så att varken knappen eller raden flyttar sig när någon reagerar.
+ */
 export function ReviewReactionBar({
   reviewId,
   authorName,
-  emphasized = false,
   canReact = true,
-  trailingAction,
-  content,
 }: {
   reviewId: string;
   authorName: string;
-  emphasized?: boolean;
   canReact?: boolean;
-  trailingAction?: React.ReactNode;
-  content?: React.ReactNode;
 }) {
   const context = React.useContext(ReactionContext);
   if (!context) {
@@ -159,124 +165,87 @@ export function ReviewReactionBar({
   const buckets = (reactionState?.reactions ?? []).filter((bucket) => bucket.count > 0);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const saving = context.savingReviewId === reviewId;
-  const reactionReady = !context.loading || Boolean(reactionState);
+  const loading = context.loading && !reactionState;
   const allowReaction = context.writable && canReact;
 
-  if (!reactionReady) {
-    if (!content && !trailingAction) return null;
-    return content ? (
-      <div
-        className="flex min-w-0 items-start gap-1"
-        data-review-reactions={reviewId}
-        data-review-action-row={reviewId}
-      >
-        <div className="min-w-0 flex-1">{content}</div>
-        {trailingAction ? <div className="shrink-0">{trailingAction}</div> : null}
-      </div>
-    ) : (
-      <div
-        className="mt-2 flex min-w-0 justify-end"
-        data-review-reactions={reviewId}
-        data-review-action-row={reviewId}
-      >
-        {trailingAction}
-      </div>
-    );
-  }
-  if (buckets.length === 0 && !allowReaction && !trailingAction && !content) return null;
-
-  const reactionChips = buckets.map((bucket) => (
-    <ReactionCountChip
-      key={bucket.reaction}
-      bucket={bucket}
-      currentUserId={context.currentUserId}
-      selected={reactionState?.myReaction === bucket.reaction}
-      saving={saving}
-      onRemove={() => void context.saveReaction(reviewId, null)}
-    />
-  ));
-
-  const reactionPicker = allowReaction ? (
-    <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-secondary/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
-            pickerOpen || emphasized ? "bg-primary/10 text-primary" : ""
-          }`}
-          disabled={saving}
-          aria-label={`Lägg till reaktion på ${authorName}s omdöme`}
-          aria-expanded={pickerOpen}
-          data-emphasized={emphasized ? "true" : undefined}
-        >
-          <SmilePlus className="h-[18px] w-[18px]" aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        sideOffset={4}
-        collisionPadding={12}
-        className="w-auto max-w-[calc(100vw-1.5rem)] rounded-full p-1"
-        role="group"
-        aria-label="Välj reaktion"
-        data-reaction-picker="popover"
-      >
-        <div className="flex items-center gap-0.5">
-          {REVIEW_REACTION_OPTIONS.map((option) => {
-            const selected = reactionState?.myReaction === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                className={`grid h-10 w-10 place-items-center rounded-full text-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
-                  selected ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-secondary/60"
-                }`}
-                aria-label={`${option.label}${
-                  selected ? ", vald – tryck igen för att ta bort" : ""
-                }`}
-                aria-pressed={selected}
-                disabled={saving}
-                onClick={() => {
-                  setPickerOpen(false);
-                  void context.saveReaction(reviewId, selected ? null : option.key);
-                }}
-              >
-                <span aria-hidden="true">{option.emoji}</span>
-              </button>
-            );
-          })}
-        </div>
-      </PopoverContent>
-    </Popover>
-  ) : null;
+  if (buckets.length === 0 && !allowReaction) return null;
 
   return (
-    <div className={content ? "min-w-0" : "mt-1 min-w-0"} data-review-reactions={reviewId}>
-      {content ? (
-        <>
-          <div className="flex min-w-0 items-start gap-1" data-review-action-row={reviewId}>
-            <div className="min-w-0 flex-1">{content}</div>
-            {reactionPicker}
-            {trailingAction ? <div className="shrink-0">{trailingAction}</div> : null}
-          </div>
-
-          {buckets.length > 0 ? (
-            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">{reactionChips}</div>
-          ) : null}
-        </>
-      ) : (
-        <div
-          className="flex min-w-0 items-center justify-between gap-2"
-          data-review-action-row={reviewId}
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-            {reactionChips}
-            {reactionPicker}
-          </div>
-
-          {trailingAction ? <div className="shrink-0">{trailingAction}</div> : null}
-        </div>
-      )}
+    <div
+      className="-mt-0.5 -mb-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5"
+      data-review-reactions={reviewId}
+    >
+      {allowReaction ? (
+        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={REACTION_HIT}
+              disabled={saving || loading}
+              aria-label={`Lägg till reaktion på ${possessiveName(authorName)} omdöme`}
+              aria-expanded={pickerOpen}
+            >
+              <span
+                className={cn(
+                  REACTION_PILL,
+                  "w-11 justify-center border-border",
+                  pickerOpen
+                    ? "bg-primary/10 text-primary"
+                    : "bg-card text-muted-foreground group-hover:bg-secondary/60 group-hover:text-foreground",
+                )}
+              >
+                <SmilePlus className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="start"
+            sideOffset={0}
+            collisionPadding={12}
+            className="w-auto max-w-[calc(100vw-1.5rem)] rounded-full p-1"
+            role="group"
+            aria-label="Välj reaktion"
+            data-reaction-picker="popover"
+          >
+            <div className="flex items-center gap-0.5">
+              {REVIEW_REACTION_OPTIONS.map((option) => {
+                const selected = reactionState?.myReaction === option.key;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    className={`grid h-11 w-11 place-items-center rounded-full text-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                      selected ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-secondary/60"
+                    }`}
+                    aria-label={`${option.label}${
+                      selected ? ", vald – tryck igen för att ta bort" : ""
+                    }`}
+                    aria-pressed={selected}
+                    disabled={saving}
+                    onClick={() => {
+                      setPickerOpen(false);
+                      void context.saveReaction(reviewId, selected ? null : option.key);
+                    }}
+                  >
+                    <span aria-hidden="true">{option.emoji}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : null}
+      {buckets.map((bucket) => (
+        <ReactionCountChip
+          key={bucket.reaction}
+          bucket={bucket}
+          currentUserId={context.currentUserId}
+          selected={reactionState?.myReaction === bucket.reaction}
+          saving={saving}
+          onRemove={() => void context.saveReaction(reviewId, null)}
+        />
+      ))}
     </div>
   );
 }
@@ -305,23 +274,36 @@ function ReactionCountChip({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`inline-flex min-h-10 min-w-0 max-w-full items-center gap-1 rounded-full px-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
-            selected
-              ? "bg-primary/10 text-primary ring-1 ring-inset ring-primary/20"
-              : "bg-secondary/30 text-foreground hover:bg-secondary/55"
-          }`}
+          className={cn(REACTION_HIT, "max-w-full min-w-0")}
           aria-label={`${option.label}: ${bucket.count} ${
             bucket.count === 1 ? "reaktion" : "reaktioner"
           }. Visa vilka som reagerat.`}
         >
-          <span className="shrink-0 text-sm" aria-hidden="true">
-            {option.emoji}
+          <span
+            className={cn(
+              REACTION_PILL,
+              "gap-1 px-2.5",
+              selected
+                ? "border-primary/35 bg-primary/10 text-foreground"
+                : "border-transparent bg-secondary/70 text-foreground group-hover:bg-secondary",
+            )}
+          >
+            <span className="shrink-0 text-sm" aria-hidden="true">
+              {option.emoji}
+            </span>
+            <span className="min-w-0 truncate">
+              {firstReactor.userId === currentUserId ? "Du" : firstReactor.name}
+            </span>
+            {additionalCount > 0 ? <span className="shrink-0">+{additionalCount}</span> : null}
           </span>
-          <span className="min-w-0 truncate">{firstReactor.name}</span>
-          {additionalCount > 0 ? <span className="shrink-0">+{additionalCount}</span> : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-3">
+      <PopoverContent
+        side="top"
+        align="start"
+        sideOffset={0}
+        className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-3"
+      >
         <div className="text-sm font-medium">
           {option.emoji} {option.label}
         </div>

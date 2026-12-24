@@ -45,7 +45,7 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
     name: /Ser gott ut: 1 reaktion/,
   });
   await expect(ownReactionChip).toBeVisible();
-  await expect(ownReactionChip).toContainText("Alex");
+  await expect(ownReactionChip).toContainText("Du");
   await ownReactionChip.click();
   await expect(page.getByText("Alex (Du)", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ta bort din ser gott ut-reaktion" }).click();
@@ -53,33 +53,27 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
 
   await expect(samReview.getByRole("button", { name: /Roligt:/ })).toHaveCount(0);
   await expect(samReview.getByRole("button", { name: /Visa detaljer/ })).toHaveCount(0);
-  await expect(samReview.getByText("Smak", { exact: true })).toBeVisible();
-  await expect(samReview.getByText("Prisvärt", { exact: true })).toBeVisible();
-  await expect(samReview.getByText("Service", { exact: true })).toBeVisible();
 
   const groupRating = dialog.locator("[data-group-rating]");
   const groupSummary = dialog.locator("[data-group-summary]");
   await expect(dialog.getByText("Gruppens betyg", { exact: true })).toBeVisible();
-  await expect(groupRating.locator('[aria-hidden="true"] > span')).toHaveCount(5);
+  await expect(groupRating.getByText("4,1", { exact: true })).toBeVisible();
   const summaryDetails = groupSummary.locator("[data-summary-detail]");
   await expect(summaryDetails).toHaveCount(3);
   await expect(summaryDetails.locator("svg")).toHaveCount(3);
-  const [groupBackground, reviewBackground] = await Promise.all([
-    groupSummary.evaluate((element) => getComputedStyle(element).backgroundColor),
-    samReview.evaluate((element) => getComputedStyle(element).backgroundColor),
-  ]);
-  expect(groupBackground).not.toBe(reviewBackground);
+  for (const label of ["Smak", "Service", "Prisvärt"]) {
+    await expect(groupSummary.getByText(label, { exact: true })).toBeVisible();
+  }
 
   const compactRating = samReview.locator("[data-review-rating]");
   await expect(compactRating.locator("svg")).toHaveCount(1);
   await expect(compactRating).not.toContainText("/ 5");
 
-  const details = samReview.locator("[data-review-details]");
-  await expect(details.locator(":scope > div")).toHaveCount(3);
-  const detailTops = await details
-    .locator(":scope > div")
-    .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
-  expect(new Set(detailTops).size).toBe(1);
+  // Delbetygen per person fälls ut på en rad var, i samma kolumner som gruppens snitt.
+  await groupSummary.getByRole("button", { name: "Visa allas betyg" }).click();
+  await expect(groupSummary.locator("[data-rating-row]")).toHaveCount(3);
+  await groupSummary.getByRole("button", { name: "Dölj allas betyg" }).click();
+  await expect(groupSummary.locator("[data-rating-row]")).toHaveCount(0);
 
   const reactButton = samReview.getByRole("button", {
     name: "Lägg till reaktion på Sams omdöme",
@@ -91,7 +85,9 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
   expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
   const commentBox = await samComment.boundingBox();
   expect(commentBox).not.toBeNull();
-  expect(Math.abs(triggerBox!.y - commentBox!.y)).toBeLessThanOrEqual(2);
+  // Reaktionerna har en egen rad under kommentaren, med knappen först.
+  expect(triggerBox!.y).toBeGreaterThanOrEqual(commentBox!.y + commentBox!.height);
+  expect((await heartChip.boundingBox())!.x).toBeGreaterThan(triggerBox!.x);
 
   const nextReview = dialog.locator('[data-review-id="review-v2-kim"]');
   const nextReviewYBefore = (await nextReview.boundingBox())?.y;
@@ -166,7 +162,7 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
   await expectNoHorizontalOverflow(page, dialog, "omdömeskort på 360 px");
 });
 
-test("Hem fokuserar senaste omdömet tills användaren interagerar", async ({ page }) => {
+test("Hem öppnar besöket vid senaste omdömet med personen markerad", async ({ page }) => {
   await page.goto("/exempel");
   await expect(page.getByText("Exempelgrupp · Stockholm", { exact: true })).toBeVisible();
 
@@ -195,64 +191,44 @@ test("Hem fokuserar senaste omdömet tills användaren interagerar", async ({ pa
   await expect(focusedReactButton).toBeVisible();
   await expect(focusedReactButton).not.toHaveAttribute("data-emphasized", "true");
 
-  const ownReview = dialog.locator("[data-review-id]").filter({ hasText: "Alex" }).first();
-  await expect(
-    ownReview.getByRole("button", {
-      name: "Lägg till reaktion på Alexs omdöme",
-    }),
-  ).toHaveCount(0);
-  const ownEditButton = ownReview.getByRole("button", { name: "Redigera omdöme" });
-  await expect(ownEditButton).toBeVisible();
-  await expect(ownReview.getByText("Redigera omdöme", { exact: true })).toHaveCount(0);
-  const ownActionRow = ownReview.locator("[data-review-action-row]");
-  await expect(ownActionRow.getByRole("button", { name: "Redigera omdöme" })).toBeVisible();
-  const ownEditBox = await ownEditButton.boundingBox();
-  expect(ownEditBox).not.toBeNull();
-  expect(ownEditBox!.width).toBeGreaterThanOrEqual(44);
-  expect(ownEditBox!.height).toBeGreaterThanOrEqual(44);
-
-  const ownName = ownReview.getByText("Alex", { exact: true }).first();
-  const ownComment = ownReview.getByText(
-    "En lugn fredagsfika och en riktigt bra kardemummabulle.",
-    { exact: true },
-  );
-  const [ownNameBox, ownCommentBox] = await Promise.all([
-    ownName.boundingBox(),
-    ownComment.boundingBox(),
-  ]);
-  expect(ownNameBox).not.toBeNull();
-  expect(ownCommentBox).not.toBeNull();
-  // Chromium kan rapportera subpixelavrundning trots samma layoutkolumn.
-  expect(Math.abs(ownNameBox!.x - ownCommentBox!.x)).toBeLessThanOrEqual(3);
-  expect(ownCommentBox!.y - (ownNameBox!.y + ownNameBox!.height)).toBeLessThanOrEqual(8);
+  const ownReview = dialog.locator('[data-review-id="review-v1-alex"]');
+  await expect(ownReview.getByText("Du", { exact: true })).toBeVisible();
+  await expect(ownReview.getByRole("button", { name: /Lägg till reaktion/ })).toHaveCount(0);
+  const ownEditButton = ownReview.getByRole("button", { name: "Ändra ditt omdöme" });
+  await expect(ownEditButton).toHaveText("Ändra");
+  // Namn, kommentar och knappar följer samma vänsterkant.
+  // Mäts i samma bildruta, eftersom sidan glider in från sidan.
+  const [nameLeft, commentLeft, editBox] = await ownReview.evaluate((element) => {
+    const rect = (text: string) =>
+      [...element.querySelectorAll("p, button")]
+        .find((candidate) => candidate.textContent?.trim().startsWith(text))!
+        .getBoundingClientRect();
+    const edit = rect("Ändra");
+    return [
+      rect("Du").left,
+      rect("En lugn fredagsfika").left,
+      { left: edit.left, width: edit.width, height: edit.height },
+    ] as const;
+  });
+  expect(editBox.width).toBeGreaterThanOrEqual(44);
+  expect(editBox.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(nameLeft - commentLeft)).toBeLessThanOrEqual(1);
+  expect(Math.abs(editBox.left - commentLeft)).toBeLessThanOrEqual(1);
 
   await expectNoHorizontalOverflow(page, ownReview, "eget omdöme på 360 px");
 
-  await expect
-    .poll(async () => {
-      const dialogBox = await dialog.boundingBox();
-      const focusedBox = await focusedReview.boundingBox();
-      if (!dialogBox || !focusedBox) return -1;
-      return focusedBox.y - dialogBox.y;
-    })
-    .toBeGreaterThanOrEqual(40);
-  // Kompaktare omdömeskort kan nå scrollcontainerns slut tidigare; det fokuserade
-  // omdömet ska fortfarande hamna tydligt i den övre halvan av mobilvyn.
-  await expect
-    .poll(async () => {
-      const dialogBox = await dialog.boundingBox();
-      const focusedBox = await focusedReview.boundingBox();
-      if (!dialogBox || !focusedBox) return 999;
-      return focusedBox.y - dialogBox.y;
-    })
-    .toBeLessThan(300);
-
+  // Länken leder till omdömet: hela raden syns, och personen är markerad.
+  await expect(focusedReview).toBeInViewport({ ratio: 0.95 });
+  await expect(dialog.getByRole("button", { name: /^Robin, betyg/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.waitForTimeout(2_500);
   await expect(focusedReview).toHaveAttribute("data-review-highlighted", "true");
 
-  const scrollTopBeforeReaction = await dialog.evaluate((element) => element.scrollTop);
+  const scroller = dialog.locator("[data-visit-scroller]");
+  const scrollTopBeforeReaction = await scroller.evaluate((element) => element.scrollTop);
   await focusedReactButton.click();
-  await expect(focusedReview).not.toHaveAttribute("data-review-highlighted", "true");
   await page
     .getByRole("group", { name: "Välj reaktion" })
     .getByRole("button", { name: "Hjärta" })
@@ -260,7 +236,7 @@ test("Hem fokuserar senaste omdömet tills användaren interagerar", async ({ pa
   await expect(focusedReview.getByRole("button", { name: /Hjärta: 1 reaktion/ })).toBeVisible();
   await expect
     .poll(async () => {
-      const scrollTopAfterReaction = await dialog.evaluate((element) => element.scrollTop);
+      const scrollTopAfterReaction = await scroller.evaluate((element) => element.scrollTop);
       return Math.abs(scrollTopAfterReaction - scrollTopBeforeReaction);
     })
     .toBeLessThanOrEqual(2);
@@ -280,13 +256,12 @@ test("deep-linkat omdöme öppnas synligt i samma besöksdetalj", async ({ page 
   });
   await expect(reactButton).toBeVisible();
   await expect(reactButton).not.toHaveAttribute("data-emphasized", "true");
-  await expect(focusedReview.getByText("Smak", { exact: true })).toBeVisible();
   await expect(focusedReview.getByRole("button", { name: /Visa detaljer/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page, dialog, "deep-linkat omdöme på 360 px");
 
-  await expect(focusedReview).not.toHaveAttribute("data-review-highlighted", "true", {
-    timeout: 8_500,
-  });
+  // Markeringen är samma som när man trycker på ansiktet, och släcks på samma sätt.
+  await dialog.getByRole("button", { name: /^Sam, betyg/ }).click();
+  await expect(focusedReview).not.toHaveAttribute("data-review-highlighted", "true");
 });
 
 test("reaktionsraden och betygshierarkin förblir kompakta på desktop", async ({ page }) => {

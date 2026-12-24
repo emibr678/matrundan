@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Loader2, MessageCircle, Star } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -53,8 +53,8 @@ export function AddVisitReviewDialog({
   scoreless = false,
   isTakeaway = false,
   placeOccasions = [],
-  disabled = false,
-  initialOpen = false,
+  open,
+  onOpenChange: setOpen,
   onSaved,
   onExit,
 }: {
@@ -64,8 +64,8 @@ export function AddVisitReviewDialog({
   scoreless?: boolean;
   isTakeaway?: boolean;
   placeOccasions?: Occasion[];
-  disabled?: boolean;
-  initialOpen?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onSaved?: () => void | Promise<void>;
   /** Tillbaka till den vy som öppnade omdömet, till exempel Hem eller Min matresa. */
   onExit?: () => void;
@@ -74,7 +74,6 @@ export function AddVisitReviewDialog({
   const { state, saveVisitPhoto } = useStore();
   const visit = state.visits.find((item) => item.id === visitId);
 
-  const [open, setOpen] = React.useState(initialOpen);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const draft = usePhotoDraft(state.group.id + state.currentUserId + visit?.id + String(open));
   const [saving, setSaving] = React.useState(false);
@@ -239,12 +238,11 @@ export function AddVisitReviewDialog({
     <>
       <Button
         ref={triggerRef}
-        className="w-full"
-        disabled={disabled}
+        className="min-h-12 w-full rounded-2xl text-base"
+        variant={scoreless ? "secondary" : "default"}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {scoreless ? <MessageCircle className="h-4 w-4" /> : <Star className="h-4 w-4" />}
         {scoreless ? "Lägg till en kommentar" : "Lägg till ditt omdöme"}
       </Button>
       <FlowLayer
