@@ -16,8 +16,12 @@ import { cn } from "@/lib/utils";
 
 import { EditReviewDialog } from "./EditReviewDialog";
 import { MemberAvatar } from "./MemberAvatar";
-import { ReviewReactionBar, VisitReviewReactionsProvider } from "./ReviewReactions";
-import { PILL_ACTION } from "./VisitFlowCards";
+import {
+  ReviewReactButton,
+  ReviewReactionChips,
+  VisitReviewReactionsProvider,
+} from "./ReviewReactions";
+import { PillAction } from "./VisitFlowCards";
 import { VISIT_CARD, VISIT_CARD_TITLE } from "./VisitRatingCard";
 
 /** Så många omdömen visas direkt. Resten fälls ut på begäran eller när någon markeras. */
@@ -156,6 +160,16 @@ export function VisitReviewsSection({
   );
 }
 
+/** Ungefär sex rader på mobilen, avkortat vid ett ordslut. */
+function shortenComment(comment: string): string {
+  const lines = comment.split("\n");
+  const text = lines.length > 7 ? lines.slice(0, 6).join("\n") : comment;
+  if (text.length <= 220) return text === comment ? comment : `${text.trimEnd()} …`;
+  const cut = text.slice(0, 200);
+  const wordEnd = cut.search(/\s\S*$/);
+  return `${(wordEnd > 120 ? cut.slice(0, wordEnd) : cut).trimEnd()} …`;
+}
+
 function ReviewRow({
   visit,
   review,
@@ -189,7 +203,7 @@ function ReviewRow({
   const { own, name } = person;
   const comment = review.comment?.trim();
   const showComment = Boolean(comment && (own || review.commentVisible));
-  const longComment = showComment && (comment?.length ?? 0) > 220;
+  const longComment = showComment && shortenComment(comment ?? "") !== comment;
   const canEdit =
     own &&
     editable &&
@@ -202,74 +216,82 @@ function ReviewRow({
       data-review-highlighted={focused ? "true" : undefined}
       tabIndex={-1}
       className={cn(
-        "-mx-2 scroll-mt-3 px-2 py-3 transition-colors duration-300 outline-none first:rounded-t-xl last:rounded-b-xl",
+        "-mx-2 flex scroll-mt-3 gap-3 px-2 py-2.5 transition-colors duration-300 outline-none first:rounded-t-xl last:rounded-b-xl",
         focused && "bg-primary/10",
       )}
     >
       {solo ? null : (
-        <div className="flex min-h-11 min-w-0 items-center gap-3">
-          <MemberAvatar member={{ ...person, avatar: person.avatar ?? "🙂" }} size={40} />
-          <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <p className="min-w-0 truncate text-[15px] font-semibold">{own ? "Du" : name}</p>
-              {person.overall != null ? (
-                <span
-                  className="flex shrink-0 items-center gap-1 text-[15px] font-semibold"
-                  data-review-rating
-                >
-                  <Star
-                    className="h-[15px] w-[15px] fill-mustard stroke-mustard-foreground/50"
-                    aria-hidden="true"
-                  />
-                  <span aria-hidden="true">{formatRating(person.overall)}</span>
-                  <span className="sr-only">Betyg {formatRating(person.overall)} av 5</span>
-                </span>
-              ) : null}
-            </div>
+        <MemberAvatar member={{ ...person, avatar: person.avatar ?? "🙂" }} size={40} />
+      )}
+      <div className="min-w-0 flex-1">
+        {photo && !solo ? (
+          // Kommentaren löper runt miniatyren i stället för att börja under den.
+          <button
+            type="button"
+            onClick={() => onOpenPhoto(person.firstPhotoIndex)}
+            aria-label={`Visa ${own ? "dina" : possessiveName(name)} bilder stort`}
+            className="relative float-right mb-1 ml-3 h-11 w-11 rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {photo.url ? (
+              <img src={photo.url} alt="" className="h-11 w-11 rounded-xl object-cover" />
+            ) : (
+              <span className="block h-11 w-11 rounded-xl bg-muted" />
+            )}
+            {person.photoCount > 1 ? (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1 text-xs leading-none font-semibold text-background"
+              >
+                {person.photoCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
+        {solo ? null : (
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-2",
+              // Utan kommentar står namnet mitt för ansiktet.
+              !showComment && !(own && (canEdit || onShare)) && "min-h-10",
+            )}
+          >
+            <p className="min-w-0 truncate text-[15px] leading-6 font-semibold">
+              {own ? "Du" : name}
+            </p>
+            {person.overall != null ? (
+              <span
+                className="flex shrink-0 items-center gap-1 text-[15px] leading-6 font-semibold"
+                data-review-rating
+              >
+                <Star
+                  className="h-[15px] w-[15px] fill-mustard stroke-mustard-foreground/50"
+                  aria-hidden="true"
+                />
+                <span aria-hidden="true">{formatRating(person.overall)}</span>
+                <span className="sr-only">Betyg {formatRating(person.overall)} av 5</span>
+              </span>
+            ) : null}
             {person.status === "left" ? (
-              <p className="text-xs text-muted-foreground">Tidigare medlem</p>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                Tidigare medlem
+              </span>
+            ) : null}
+            {!own && comment && review.commentVisible ? (
+              <span className="-mr-1.5 ml-auto flex">
+                <ReviewReactButton reviewId={review.id} authorName={name} />
+              </span>
             ) : null}
           </div>
-          {photo ? (
-            <button
-              type="button"
-              onClick={() => onOpenPhoto(person.firstPhotoIndex)}
-              aria-label={`Visa ${own ? "dina" : possessiveName(name)} bilder stort`}
-              className="relative h-11 w-11 shrink-0 rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {photo.url ? (
-                <img src={photo.url} alt="" className="h-11 w-11 rounded-xl object-cover" />
-              ) : (
-                <span className="block h-11 w-11 rounded-xl bg-muted" />
-              )}
-              {person.photoCount > 1 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1 text-xs leading-none font-semibold text-background"
-                >
-                  {person.photoCount}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-        </div>
-      )}
-
-      <div className={cn("min-w-0 space-y-2.5", solo ? "" : "pt-0.5 pl-13")}>
+        )}
         {showComment ? (
-          <div className="min-w-0">
-            <p
-              className={cn(
-                "text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]",
-                longComment && !commentExpanded && "line-clamp-6",
-              )}
-            >
-              {comment}
+          <>
+            <p className="mt-0.5 text-[15px] leading-normal whitespace-pre-line [overflow-wrap:anywhere]">
+              {longComment && !commentExpanded ? shortenComment(comment ?? "") : comment}
             </p>
             {longComment ? (
               <button
                 type="button"
-                className="min-h-11 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="-my-1.5 min-h-11 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 aria-expanded={commentExpanded}
                 onClick={() => setCommentExpanded((current) => !current)}
               >
@@ -281,13 +303,11 @@ function ReviewRow({
                 Kommentaren är dold i gruppen.
               </p>
             ) : null}
-          </div>
+          </>
         ) : null}
-        {comment && review.commentVisible ? (
-          <ReviewReactionBar reviewId={review.id} authorName={name} canReact={!own} />
-        ) : null}
+        {comment && review.commentVisible ? <ReviewReactionChips reviewId={review.id} /> : null}
         {own && (canEdit || onShare) ? (
-          <div className="flex flex-wrap gap-2 pt-0.5">
+          <div className="-mb-1.5 flex flex-wrap gap-x-2">
             {canEdit ? (
               <EditReviewDialog
                 review={review}
@@ -298,16 +318,13 @@ function ReviewRow({
               />
             ) : null}
             {onShare ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={PILL_ACTION}
+              <PillAction
+                icon={UsersRound}
                 aria-label="Lägg till besöket i fler grupper"
                 onClick={onShare}
               >
-                <UsersRound className="h-4 w-4 text-primary" aria-hidden="true" />
                 Fler grupper
-              </Button>
+              </PillAction>
             ) : null}
           </div>
         ) : null}

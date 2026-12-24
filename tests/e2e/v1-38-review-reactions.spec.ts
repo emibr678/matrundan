@@ -85,9 +85,12 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
   expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
   const commentBox = await samComment.boundingBox();
   expect(commentBox).not.toBeNull();
-  // Reaktionerna har en egen rad under kommentaren, med knappen först.
-  expect(triggerBox!.y).toBeGreaterThanOrEqual(commentBox!.y + commentBox!.height);
-  expect((await heartChip.boundingBox())!.x).toBeGreaterThan(triggerBox!.x);
+  // Knappen ligger på namnraden, och reaktionerna under kommentaren.
+  expect(triggerBox!.y).toBeLessThan(commentBox!.y);
+  const heartChipBox = (await heartChip.boundingBox())!;
+  expect(heartChipBox.y + heartChipBox.height / 2).toBeGreaterThan(
+    commentBox!.y + commentBox!.height,
+  );
 
   const nextReview = dialog.locator('[data-review-id="review-v2-kim"]');
   const nextReviewYBefore = (await nextReview.boundingBox())?.y;

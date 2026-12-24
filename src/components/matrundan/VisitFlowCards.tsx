@@ -66,8 +66,32 @@ const MEAL_ICON: Record<VisitMeal, LucideIcon> = {
 };
 
 export const FLOW_CARD = "space-y-3.5 rounded-3xl border border-border/70 bg-card p-4";
-/** Åtgärder på en egen rad i ett kort, till exempel Ändra och Fler grupper. */
-export const PILL_ACTION = "min-h-11 rounded-full px-3.5 text-sm shadow-none";
+/**
+ * Åtgärder på en egen rad i ett kort, till exempel Ändra och Fler grupper.
+ * Pillret är 32 px inuti en tryckyta på 44 px, så att raden inte tar mer
+ * höjd än den behöver.
+ */
+export const PillAction = React.forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon }
+>(function PillAction({ icon: Icon, className, children, ...props }, ref) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cn(
+        "group shrink-0 rounded-full py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex h-8 items-center gap-1.5 rounded-full border border-border bg-background px-3 text-sm font-medium transition-colors group-hover:bg-secondary/60">
+        <Icon className="h-4 w-4 text-primary" aria-hidden="true" />
+        {children}
+      </span>
+    </button>
+  );
+});
 const CARD_TITLE = "font-display text-lg leading-tight font-semibold";
 
 export function VisitPlaceCard({ name, line }: { name: string; line: string }) {

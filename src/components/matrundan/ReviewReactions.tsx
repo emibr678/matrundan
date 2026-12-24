@@ -137,105 +137,114 @@ export function VisitReviewReactionsProvider({
   );
 }
 
-/** Synlig pill på 32 px inuti en tryckyta på 44 px. */
+/**
+ * Synlig pill på 28 px inuti en tryckyta på 44 px. Tryckytan sticker ut över
+ * luften runt raden, så att den inte lägger till någon höjd.
+ */
 const REACTION_HIT =
-  "group shrink-0 rounded-full py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "group shrink-0 -my-1 rounded-full py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 const REACTION_PILL =
-  "flex h-8 items-center rounded-full border text-[13px] font-medium transition-colors";
+  "flex h-7 items-center rounded-full border text-[13px] font-medium transition-colors";
+
+function useReviewReactions(reviewId: string) {
+  const context = React.useContext(ReactionContext);
+  if (!context) {
+    throw new Error("Reaktioner måste användas inuti VisitReviewReactionsProvider.");
+  }
+  const reactionState = context.byReview.get(reviewId);
+  return { context, reactionState, saving: context.savingReviewId === reviewId };
+}
 
 /**
- * Reaktionerna på en egen rad under kommentaren. Reagera sitter alltid först,
- * så att varken knappen eller raden flyttar sig när någon reagerar.
+ * Reagera ligger på namnraden. Där står knappen still oavsett kommentarens längd
+ * och hur många som reagerat, och en kommentar utan reaktioner får ingen tom rad.
  */
-export function ReviewReactionBar({
+export function ReviewReactButton({
   reviewId,
   authorName,
-  canReact = true,
 }: {
   reviewId: string;
   authorName: string;
-  canReact?: boolean;
 }) {
-  const context = React.useContext(ReactionContext);
-  if (!context) {
-    throw new Error("ReviewReactionBar måste användas inuti VisitReviewReactionsProvider.");
-  }
-
-  const reactionState = context.byReview.get(reviewId);
-  const buckets = (reactionState?.reactions ?? []).filter((bucket) => bucket.count > 0);
+  const { context, reactionState, saving } = useReviewReactions(reviewId);
   const [pickerOpen, setPickerOpen] = React.useState(false);
-  const saving = context.savingReviewId === reviewId;
   const loading = context.loading && !reactionState;
-  const allowReaction = context.writable && canReact;
 
-  if (buckets.length === 0 && !allowReaction) return null;
+  if (!context.writable) return null;
+
+  return (
+    <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="group -my-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          disabled={saving || loading}
+          aria-label={`Lägg till reaktion på ${possessiveName(authorName)} omdöme`}
+          aria-expanded={pickerOpen}
+        >
+          <span
+            className={cn(
+              "grid h-8 w-8 place-items-center rounded-full transition-colors",
+              pickerOpen
+                ? "bg-primary/10 text-primary"
+                : "text-muted-foreground group-hover:bg-secondary/60 group-hover:text-foreground",
+            )}
+          >
+            <SmilePlus className="h-5 w-5" aria-hidden="true" />
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={0}
+        collisionPadding={12}
+        className="w-auto max-w-[calc(100vw-1.5rem)] rounded-full p-1"
+        role="group"
+        aria-label="Välj reaktion"
+        data-reaction-picker="popover"
+      >
+        <div className="flex items-center gap-0.5">
+          {REVIEW_REACTION_OPTIONS.map((option) => {
+            const selected = reactionState?.myReaction === option.key;
+            return (
+              <button
+                key={option.key}
+                type="button"
+                className={`grid h-11 w-11 place-items-center rounded-full text-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                  selected ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-secondary/60"
+                }`}
+                aria-label={`${option.label}${
+                  selected ? ", vald – tryck igen för att ta bort" : ""
+                }`}
+                aria-pressed={selected}
+                disabled={saving}
+                onClick={() => {
+                  setPickerOpen(false);
+                  void context.saveReaction(reviewId, selected ? null : option.key);
+                }}
+              >
+                <span aria-hidden="true">{option.emoji}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Mottagna reaktioner under kommentaren. Raden finns bara när någon har reagerat. */
+export function ReviewReactionChips({ reviewId }: { reviewId: string }) {
+  const { context, reactionState, saving } = useReviewReactions(reviewId);
+  const buckets = (reactionState?.reactions ?? []).filter((bucket) => bucket.count > 0);
+  if (buckets.length === 0) return null;
 
   return (
     <div
-      className="-mt-0.5 -mb-1.5 flex min-w-0 flex-wrap items-center gap-x-1.5"
+      className="flex min-w-0 flex-wrap items-center gap-x-1.5 pt-0.5"
       data-review-reactions={reviewId}
     >
-      {allowReaction ? (
-        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={REACTION_HIT}
-              disabled={saving || loading}
-              aria-label={`Lägg till reaktion på ${possessiveName(authorName)} omdöme`}
-              aria-expanded={pickerOpen}
-            >
-              <span
-                className={cn(
-                  REACTION_PILL,
-                  "w-11 justify-center border-border",
-                  pickerOpen
-                    ? "bg-primary/10 text-primary"
-                    : "bg-card text-muted-foreground group-hover:bg-secondary/60 group-hover:text-foreground",
-                )}
-              >
-                <SmilePlus className="h-[18px] w-[18px]" aria-hidden="true" />
-              </span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            side="top"
-            align="start"
-            sideOffset={0}
-            collisionPadding={12}
-            className="w-auto max-w-[calc(100vw-1.5rem)] rounded-full p-1"
-            role="group"
-            aria-label="Välj reaktion"
-            data-reaction-picker="popover"
-          >
-            <div className="flex items-center gap-0.5">
-              {REVIEW_REACTION_OPTIONS.map((option) => {
-                const selected = reactionState?.myReaction === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    className={`grid h-11 w-11 place-items-center rounded-full text-xl outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
-                      selected ? "bg-primary/12 ring-1 ring-primary/25" : "hover:bg-secondary/60"
-                    }`}
-                    aria-label={`${option.label}${
-                      selected ? ", vald – tryck igen för att ta bort" : ""
-                    }`}
-                    aria-pressed={selected}
-                    disabled={saving}
-                    onClick={() => {
-                      setPickerOpen(false);
-                      void context.saveReaction(reviewId, selected ? null : option.key);
-                    }}
-                  >
-                    <span aria-hidden="true">{option.emoji}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
-      ) : null}
       {buckets.map((bucket) => (
         <ReactionCountChip
           key={bucket.reaction}
@@ -282,7 +291,7 @@ function ReactionCountChip({
           <span
             className={cn(
               REACTION_PILL,
-              "gap-1 px-2.5",
+              "gap-1 px-2",
               selected
                 ? "border-primary/35 bg-primary/10 text-foreground"
                 : "border-transparent bg-secondary/70 text-foreground group-hover:bg-secondary",

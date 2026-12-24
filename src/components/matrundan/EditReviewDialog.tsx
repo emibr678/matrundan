@@ -38,7 +38,7 @@ import { VisitPhotoField } from "./VisitPhotoField";
 import { usePhotoDraft, saveDraft, reportPhotoErrors } from "./usePhotoDraft";
 import {
   LegacyOverallCard,
-  PILL_ACTION,
+  PillAction,
   ReviewCommentCard,
   ReviewRatingCard,
   VisitSummaryCard,
@@ -261,17 +261,15 @@ export function EditReviewDialog({
 
   return (
     <>
-      <Button
+      <PillAction
         ref={triggerRef}
-        variant="outline"
+        icon={Pencil}
         aria-haspopup="dialog"
         aria-label={scoreless ? "Ändra din kommentar" : "Ändra ditt omdöme"}
-        className={PILL_ACTION}
         onClick={() => setOpen(true)}
       >
-        <Pencil className="h-4 w-4 text-primary" aria-hidden="true" />
         Ändra
-      </Button>
+      </PillAction>
       <FlowLayer
         open={open}
         label={label}

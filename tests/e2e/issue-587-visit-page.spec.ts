@@ -147,7 +147,9 @@ test("reaktionsknappen sitter kvar när en reaktion läggs till och tas bort", a
     })
     .toBe(true);
   const before = await react.boundingBox();
-  const cardBefore = await kim.boundingBox();
+  // Utan reaktioner tar kommentaren ingen extra rad.
+  await expect(kim.locator("[data-review-reactions]")).toHaveCount(0);
+  const commentBefore = await kim.getByText(/^Bra kväll/).boundingBox();
 
   await react.click();
   await page
@@ -157,13 +159,13 @@ test("reaktionsknappen sitter kvar när en reaktion läggs till och tas bort", a
   const chip = kim.getByRole("button", { name: /Hjärta: 1 reaktion/ });
   await expect(chip).toContainText("Du");
   expect(await react.boundingBox()).toEqual(before);
-  expect(await kim.boundingBox()).toEqual(cardBefore);
+  expect(await kim.getByText(/^Bra kväll/).boundingBox()).toEqual(commentBefore);
 
   await chip.click();
   await page.getByRole("button", { name: "Ta bort din hjärta-reaktion" }).click();
   await expect(chip).toHaveCount(0);
   expect(await react.boundingBox()).toEqual(before);
-  expect(await kim.boundingBox()).toEqual(cardBefore);
+  expect(await kim.getByText(/^Bra kväll/).boundingBox()).toEqual(commentBefore);
 });
 
 test("på egen hand visas dina egna betyg och ingen personlista", async ({ page }) => {
