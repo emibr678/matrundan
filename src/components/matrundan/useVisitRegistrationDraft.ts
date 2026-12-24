@@ -72,8 +72,6 @@ export interface VisitRegistrationReceipt {
     groups: Array<{ groupId: string; name: string }>;
     retry: SharePayload;
   } | null;
-  /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i fler grupper. */
-  shareLater: SharePayload | null;
 }
 
 export interface SharePayload {
@@ -488,16 +486,6 @@ export function useVisitRegistrationDraft({
       classifiedNow: classification.saved,
       groupName: state.group.name,
       sharedGroupNames: shared.map((result) => result.job.label),
-      // Om delning går avgörs när kvittot visas (canShare), eftersom de andra
-      // grupperna kan laddas klart först efter att besöket sparats.
-      shareLater:
-        showShareSection &&
-        activeGroupId &&
-        currentUserParticipates &&
-        targets.length === 0 &&
-        created?.id
-          ? { visitId: created.id, groupId: activeGroupId }
-          : null,
       shareFailure:
         remaining.length > 0 && activeGroupId && created?.id
           ? {
@@ -642,14 +630,9 @@ export function useVisitRegistrationDraft({
     });
   }
 
-  function shareFromReceipt() {
-    if (receipt?.shareLater) setSharePayload(receipt.shareLater);
-  }
-
   /**
-   * En delning från kvittot (nytt försök eller Lägg till i fler grupper)
-   * lyckades: kvittot visar grupperna. Mål som fortfarande saknar besöket
-   * ligger kvar i felet.
+   * Ett nytt försök från kvittot lyckades: kvittot visar grupperna. Mål som
+   * fortfarande saknar besöket ligger kvar i felet.
    */
   function recordReceiptShares(shared: Array<{ groupId: string; name: string }>) {
     setReceipt((current) => {
@@ -663,7 +646,6 @@ export function useVisitRegistrationDraft({
           current.shareFailure && missing.length > 0
             ? { ...current.shareFailure, groups: missing }
             : null,
-        shareLater: null,
         sharedGroupNames: [
           ...new Set([...current.sharedGroupNames, ...shared.map((group) => group.name)]),
         ],
@@ -755,7 +737,6 @@ export function useVisitRegistrationDraft({
     setGuestLinkPayload,
     receipt,
     retryFailedShares,
-    shareFromReceipt,
     recordReceiptShares,
     finish,
   };

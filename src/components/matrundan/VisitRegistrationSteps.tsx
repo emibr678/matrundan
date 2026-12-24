@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, Loader2, UserRoundCheck, UsersRound } from "lucide-react";
+import { Check, ChevronDown, Loader2, UserRoundCheck } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -390,16 +390,6 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           </div>
         ))}
       </dl>
-      {receipt.shareLater && flow.canShare ? (
-        <button
-          type="button"
-          onClick={flow.shareFromReceipt}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <UsersRound className="h-4 w-4" aria-hidden="true" />
-          Lägg till besöket i fler grupper
-        </button>
-      ) : null}
     </div>
   );
 }
