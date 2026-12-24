@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
-import { useFlowHistory } from "./flow-layer-history";
+import { dismissLayerAbove, useFlowHistory } from "./flow-layer-history";
 
 /**
  * Flödesskal för uppgifter i flera steg (Issue #577).
@@ -32,7 +32,8 @@ import { useFlowHistory } from "./flow-layer-history";
  *
  * Systemets bakåt fångas med en egen historikpost medan skalet är öppet.
  * Posten bär routerns index ett steg fram, så att routern ser ett vanligt
- * bakåtsteg till samma adress när den tas bort.
+ * bakåtsteg till samma adress när den tas bort. Ligger en fråga eller meny
+ * ovanpå flödet stänger bakåt den först och lämnar flödet orört.
  */
 
 export interface FlowLayerProgress {
@@ -83,6 +84,7 @@ export function FlowLayer({
   className,
 }: FlowLayerProps) {
   const headingRef = React.useRef<HTMLHeadingElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -111,8 +113,8 @@ export function FlowLayer({
   useFlowHistory({
     open,
     onSystemBack: () => {
-      if (discardOpen) setDiscardOpen(false);
-      else goBack();
+      // En fråga eller meny ovanpå flödet stängs först, som vid Esc.
+      if (!dismissLayerAbove(contentRef.current)) goBack();
     },
   });
 
@@ -139,6 +141,7 @@ export function FlowLayer({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 hidden bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:block" />
         <DialogPrimitive.Content
+          ref={contentRef}
           aria-label={label}
           aria-labelledby={undefined}
           {...(subtitle ? {} : { "aria-describedby": undefined })}

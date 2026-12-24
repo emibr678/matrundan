@@ -71,6 +71,13 @@ test("ett uttryckligen separat besök kan registreras från dubblettprompten på
   await page.setViewportSize({ width: 1280, height: 900 });
   const { visitDialog, duplicatePrompt } = await openKnownDuplicate(page);
 
+  // Systemets bakåt stänger bara frågan, inte steget under.
+  await page.goBack();
+  await expect(duplicatePrompt).toBeHidden();
+  await expect(visitDialog.getByRole("radio", { name: "Smak: 4 av 5" })).toBeChecked();
+  await saveVisitButton(visitDialog).click();
+  await expect(duplicatePrompt).toBeVisible();
+
   await duplicatePrompt.getByRole("button", { name: "Avbryt" }).click();
   await expect(duplicatePrompt).toBeHidden();
   await expect(visitDialog).toBeVisible();

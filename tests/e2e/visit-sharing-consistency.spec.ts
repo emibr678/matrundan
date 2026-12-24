@@ -687,6 +687,11 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
     const confirmation = page.getByRole("alertdialog", { name: "Spara besöket i 3 grupper?" });
     await expect(confirmation.getByText("Typ av upplevelse", { exact: true })).toHaveCount(0);
     expect(writes).toHaveLength(0);
+    // Systemets bakåt stänger frågan och lämnar det ifyllda orört.
+    await page.goBack();
+    await expect(confirmation).toHaveCount(0);
+    await expect(visitComment(form)).toHaveValue("Ska inte delas.");
+    await saveVisitButton(form).click();
     await confirmation.getByRole("button", { name: "Spara besöket i 3 grupper" }).click();
 
     await expect.poll(() => creates).toBe(1);
@@ -703,6 +708,10 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
     await failure.getByRole("button", { name: "Försök igen" }).click();
 
     const retryDialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
+    await expect(retryDialog).toBeVisible();
+    await page.goBack();
+    await expect(retryDialog).toHaveCount(0);
+    await failure.getByRole("button", { name: "Försök igen" }).click();
     await expect(retryDialog).toBeVisible();
     await expect(retryDialog.getByRole("button", { name: /Jobbgänget/ })).toHaveAttribute(
       "aria-pressed",

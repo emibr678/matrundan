@@ -29,6 +29,24 @@ export async function closeFlowLayer(close: () => void): Promise<void> {
   await flowLayerHistorySettled();
 }
 
+/**
+ * Stänger det översta lagret på samma sätt som Esc, till exempel en
+ * bekräftelsefråga eller en meny. Lagrets egna skydd gäller, så att inget
+ * stängs medan det sparar. Returnerar false när `base` självt ligger överst.
+ */
+export function dismissLayerAbove(base: Element | null): boolean {
+  const layers = document.querySelectorAll(
+    '[data-state="open"]:is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])',
+  );
+  // Lagren läggs sist i dokumentet när de öppnas, så det sista ligger överst.
+  const top = layers[layers.length - 1];
+  if (!top || top === base) return false;
+  document.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
+  return true;
+}
+
 function historyState(): Record<string, unknown> {
   const state = window.history.state;
   return state && typeof state === "object" ? (state as Record<string, unknown>) : {};
