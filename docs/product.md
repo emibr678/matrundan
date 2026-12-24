@@ -92,8 +92,9 @@ tillfälle, Hämtmat och vilka som var med), sedan hur det var (betyg, kommentar
 bilder och valfritt fler grupper). Förklaringen inför det första betyget och
 valet av Typ av upplevelse visas mellan stegen när de behövs. Efter sparandet
 visar ett kvitto vad som sparades och vilka andra deltagare som kan lägga till
-sina egna betyg eller kommentarer. Ett påbörjat utkast släpps aldrig utan en
-fråga.
+sina egna betyg eller kommentarer. Kvittot bekräftar bara; fler grupper väljs
+före sparandet eller senare på besökssidan. Ett påbörjat utkast släpps aldrig
+utan en fråga.
 
 **Lägg till ditt omdöme**, **Redigera omdöme** och **Redigera besök** använder
 samma lager och samma steg. Omdömet och besöket ändras var för sig: omdömet är
