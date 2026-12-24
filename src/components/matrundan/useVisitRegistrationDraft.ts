@@ -500,8 +500,14 @@ export function useVisitRegistrationDraft({
       classifiedNow: classification.saved,
       groupName: state.group.name,
       sharedGroupNames: shared.map((result) => result.job.label),
+      // Om delning går avgörs när kvittot visas (canShare), eftersom de andra
+      // grupperna kan laddas klart först efter att besöket sparats.
       shareLater:
-        canShare && targets.length === 0 && activeGroupId && created?.id
+        showShareSection &&
+        activeGroupId &&
+        currentUserParticipates &&
+        targets.length === 0 &&
+        created?.id
           ? { visitId: created.id, groupId: activeGroupId }
           : null,
       shareFailure:

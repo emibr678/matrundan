@@ -814,7 +814,7 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           </div>
         ))}
       </dl>
-      {receipt.shareLater ? (
+      {receipt.shareLater && flow.canShare ? (
         <button
           type="button"
           onClick={flow.shareFromReceipt}

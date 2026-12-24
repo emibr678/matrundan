@@ -840,6 +840,14 @@ test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara s
     });
   });
 
+  // De andra grupperna laddas klart först efter att besöket sparats.
+  let releaseTargets = () => {};
+  const targetsGate = new Promise<void>((resolve) => (releaseTargets = resolve));
+  await page.route(/\/rest\/v1\/rpc\/list_place_share_targets_v\w+$/, async (route) => {
+    await targetsGate;
+    await route.fallback();
+  });
+
   await page.goto(`/matstallen/${PLACE_ID}`);
   await page.getByRole("button", { name: "Registrera besök" }).click();
   const form = page.getByRole("dialog", { name: "Registrera besök" });
@@ -849,6 +857,10 @@ test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara s
   await expectVisitReceipt(form);
   expect(shares).toEqual([]);
   await expect(form.getByText("Sparat i", { exact: true })).toHaveCount(0);
+  await expect(
+    form.getByRole("button", { name: "Lägg till besöket i en annan grupp" }),
+  ).toHaveCount(0);
+  releaseTargets();
 
   await form.getByRole("button", { name: "Lägg till besöket i en annan grupp" }).click();
   const shareDialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
