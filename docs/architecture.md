@@ -599,6 +599,21 @@ val får fortfarande komplettera gruppens platsmetadata. Senare ändringar av
 `Typ av upplevelse` eller besökskontext skriver aldrig om en befintlig reviews frysta
 modell eller historiska score.
 
+När en grupp saknar `Typ av upplevelse` väljs den i ett eget steg innan någon
+betygsätter ett besök på plats. Valet sparas direkt med
+`set_group_place_occasions_if_missing_v1`, oberoende av om ett omdöme sedan
+sparas. Funktionen litar bara på `auth.uid()`, kräver aktivt medlemskap, aktiv
+grupp och aktiv platsrelation, validerar en eller två olika tillåtna typer och
+skriver endast `group_places.occasions` när den fortfarande är tom. Den som
+väljer först gäller: UPDATE-predikatet revalideras efter eventuell låsväntan och
+funktionen returnerar den typ som faktiskt gäller, så att klienten kan visa ett
+samtidigt val och räkna fram betygsmodellen från svaret. Den rör ingen annan
+metadata och kan därför inte skriva över en annan medlems samtidiga ändring av
+kategori, kök, symbol eller anteckning, vilket `update_group_place_metadata_v2`
+kan eftersom den skriver hela raden. Demo och exempelgruppen följer samma regel
+i den lokala storen. Saknas funktionen i en miljö visas ett tydligt fel; klienten
+faller inte tillbaka på hela metadataraden.
+
 Reviews från före den härledda modellen har migrerats en gång till en explicit,
 historiskt låst legacy-modell. `food_v0_3d` används när Smak, Service och
 Prisvärdhet finns: Atmosfär fabriceras aldrig och helhetsbetyget härleds som de

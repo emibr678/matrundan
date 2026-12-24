@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  chooseVisitMeal,
+  continueToReview,
+  finishVisitReceipt,
+  saveVisitButton,
+} from "./helpers/visit-registration";
+
 function futureDate(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -55,14 +62,26 @@ async function ensureDay(page: Page, days = 7) {
   await expect(dayRow(page)).toBeVisible();
 }
 
-async function registerScorelessVisit(page: Page, buttonName: RegExp | string) {
+async function registerScorelessVisit(
+  page: Page,
+  buttonName: RegExp | string,
+  options: { fromNextStop?: boolean } = {},
+) {
   await page.getByRole("button", { name: buttonName }).first().click();
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("combobox").click();
-  await page.getByRole("option", { name: "Ett glas" }).click();
-  await dialog.getByRole("button", { name: "Spara besök" }).click();
-  await expect(dialog).toBeHidden();
+  if (options.fromNextStop) {
+    // Inget förifylls från Nästa stopp (#577 beslut 5); bara ställets rad säger var det kom ifrån.
+    await expect(dialog.getByText(/^Nästa stopp i /)).toBeVisible();
+    await expect(
+      dialog.getByRole("group", { name: "Dag" }).getByRole("button", { name: "I dag" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+  await chooseVisitMeal(dialog, "Ett glas");
+  await continueToReview(dialog);
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await saveVisitButton(dialog).click();
+  await finishVisitReceipt(dialog);
 }
 
 test("exempelgruppen visar ett nästa stopp och två ställen på tur", async ({ page }) => {
@@ -201,8 +220,7 @@ test("Registrera besök från Nästa stopp avancerar kön och nollställer gamma
   await resetDemo(page);
   await expect(dayRow(page)).toBeVisible();
 
-  await registerScorelessVisit(page, "Registrera besök");
-  await expect(page.getByText("Besök registrerat")).toBeVisible();
+  await registerScorelessVisit(page, "Registrera besök", { fromNextStop: true });
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
   await expect(selected.getByRole("heading", { name: "Rundans Bistro" })).toBeVisible();

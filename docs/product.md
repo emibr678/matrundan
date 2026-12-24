@@ -87,13 +87,24 @@ Det är alltid de **faktiska deltagarna** som räknas. Den som registrerar besö
 får ingen extra progression om personen inte var med. Återbesök är nya verkliga
 besök och räknas därför igen.
 
+**Registrera besök** har två steg i ett eget lager: först det som hände (dag,
+tillfälle, Hämtmat och vilka som var med), sedan hur det var (betyg, kommentar,
+bilder och valfritt fler grupper). Förklaringen inför det första betyget och
+valet av Typ av upplevelse visas mellan stegen när de behövs. Efter sparandet
+visar ett kvitto vad som sparades och vilka andra deltagare som kan lägga till
+sina egna betyg eller kommentarer. Ett påbörjat utkast släpps aldrig utan en
+fråga.
+
 Gäster kan förekomma utan konto. När en gäst senare kopplas till en medlem ska
 identiteten hanteras uttryckligt och inte antas utifrån namn.
 
 ### Omdömen beskriver upplevelsen i rätt sammanhang
 
 Ett omdöme hör till en faktisk deltagares erfarenhet av ett verkligt besök.
-Besöket kan sparas direkt, även utan typ av upplevelse. Kommentar och bild är
+Besöket kan sparas utan betyg, kommentar och bild. Ett undantag gäller Typ av
+upplevelse: registreras ett besök på plats (inte Hämtmat eller Ett glas) på ett
+ställe som saknar typ, väljer den som registrerar typ innan besöket sparas.
+Valet gäller stället i gruppen och kan ändras senare. Kommentar och bild är
 frivilliga och kräver inget betyg. Den som börjar betygsätta fyller i alla
 tillämpliga aspekter eller rensar betygen. En deltagare som väntar med betyget
 kan komplettera senare, även om personen själv registrerade besöket. Den egna
@@ -309,11 +320,11 @@ innehåll följer inte med automatiskt.
 
 Gruppspecifika saker som favoriter, nästa stopp, reaktioner, anteckningar och
 platsmetadata förblir gruppspecifika. Samma ställe får ha olika Typ av upplevelse
-i olika grupper. När ett besök läggs till i fler grupper kan den aktiva gruppens
-typer föreslås för mål som saknar klassificering. Användaren måste uttryckligen
-bekräfta dialogens synliga val med sparhandlingen. Ett befintligt förslag är aktivt
-som standard och kan väljas bort; befintliga typer i målgruppen lämnas alltid
-orörda. Att avstå hindrar inte delningen och historiska omdömen ändras inte.
+i olika grupper. När ett besök läggs till i fler grupper följer typen i gruppen
+det delas från med till mål som saknar typ, utan någon fråga. Befintliga typer i
+målgruppen lämnas alltid orörda, och saknar gruppen det delas från typ sätts
+ingen. Typen kan ändras i målgruppen via Ändra stället, och historiska omdömen
+ändras inte.
 
 ## Sökning, geografi och platsdata
 

@@ -1,4 +1,4 @@
--- Efterkontroll för Issue #365 — stabil historisk reviewmodell.
+-- Efterkontroll för Issue #365 — stabil historisk reviewmodell — och Issue #577 — typ av upplevelse som sparas bara när den saknas.
 WITH checks(name, ok) AS (
   VALUES
     (
@@ -77,6 +77,38 @@ WITH checks(name, ok) AS (
         to_regprocedure(
           'public.upgrade_own_review_model_v1(uuid,uuid,smallint,smallint,smallint,smallint,text)'
         ),
+        'EXECUTE'
+      ), false)
+    ),
+    (
+      'review-classification:set-if-missing-rpc',
+      to_regprocedure('public.set_group_place_occasions_if_missing_v1(uuid,uuid,text[])') IS NOT NULL
+    ),
+    (
+      'review-classification:set-if-missing-only-fills-empty',
+      COALESCE(
+        position(
+          'cardinality(COALESCE(occasions'
+          IN pg_get_functiondef(
+            to_regprocedure('public.set_group_place_occasions_if_missing_v1(uuid,uuid,text[])')
+          )
+        ) > 0,
+        false
+      )
+    ),
+    (
+      'review-classification:authenticated-set-if-missing-grant',
+      COALESCE(has_function_privilege(
+        'authenticated',
+        to_regprocedure('public.set_group_place_occasions_if_missing_v1(uuid,uuid,text[])'),
+        'EXECUTE'
+      ), false)
+    ),
+    (
+      'review-classification:no-anon-set-if-missing-grant',
+      COALESCE(NOT has_function_privilege(
+        'anon',
+        to_regprocedure('public.set_group_place_occasions_if_missing_v1(uuid,uuid,text[])'),
         'EXECUTE'
       ), false)
     )

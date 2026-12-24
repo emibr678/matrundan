@@ -25,7 +25,8 @@ import {
   blobToDataUrl,
   savePhotoChanges,
 } from "@/lib/matrundan/visit-photo";
-import { OccasionClassificationChoices } from "./OccasionPicker";
+import { OccasionClassificationStep } from "./OccasionClassificationStep";
+import { useOccasionClassification } from "./useOccasionClassification";
 import { ReviewScoreFields } from "./ReviewScoreFields";
 import { VisitPhotoField } from "./VisitPhotoField";
 import { usePhotoDraft, reportPhotoErrors } from "./usePhotoDraft";
@@ -51,7 +52,7 @@ export function DemoAddVisitReviewDialog({
   initialOpen?: boolean;
   onExit?: () => void;
 }) {
-  const { state, updatePlaceMetadata } = useStore();
+  const { state } = useStore();
   const { exampleMode } = useSession();
   const visit = state.visits.find((item) => item.id === visitId);
 
@@ -62,8 +63,8 @@ export function DemoAddVisitReviewDialog({
   const [value, setValue] = React.useState(0);
   const [service, setService] = React.useState(0);
   const [atmosphere, setAtmosphere] = React.useState(0);
-  const [reviewOccasions, setReviewOccasions] = React.useState<Occasion[]>([]);
-  const [classificationSaved, setClassificationSaved] = React.useState(false);
+  const classification = useOccasionClassification(place?.id);
+  const resetClassification = classification.reset;
   const savedComment = visit?.visibleReviews?.find(
     (review) => review.userId === state.currentUserId,
   )?.comment;
@@ -76,14 +77,14 @@ export function DemoAddVisitReviewDialog({
     setValue(0);
     setService(0);
     setAtmosphere(0);
-    setReviewOccasions([]);
-    setClassificationSaved(false);
+    resetClassification();
     setComment(null);
-  }, [open]);
+  }, [open, resetClassification]);
 
-  const needsInitialClassification = !scoreless && placeOccasions.length === 0;
-  const classificationActive = needsInitialClassification && !classificationSaved;
-  const activeOccasions = needsInitialClassification ? reviewOccasions : placeOccasions;
+  // Issue #577: typen väljs bara för besök på plats. Hämtmat betygsätts ändå entydigt.
+  const needsInitialClassification = !scoreless && !isTakeaway && placeOccasions.length === 0;
+  const classificationActive = needsInitialClassification && classification.saved == null;
+  const activeOccasions = classification.saved ?? placeOccasions;
   const model =
     scoreless || classificationActive
       ? null
@@ -104,28 +105,10 @@ export function DemoAddVisitReviewDialog({
   }
 
   async function saveClassificationAndContinue() {
-    if (reviewOccasions.length === 0) {
-      toast.error("Välj minst ett alternativ.");
-      return;
-    }
-    if (!place) {
-      toast.error("Kunde inte hitta matstället.");
-      return;
-    }
-
-    setSaving(true);
     try {
-      await updatePlaceMetadata(place.id, {
-        categoryOverride: place.categoryOverride ?? null,
-        cuisinesOverride: place.cuisinesOverride ?? null,
-        occasions: reviewOccasions,
-        notes: place.notes ?? null,
-      });
-      setClassificationSaved(true);
+      await classification.save();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte spara typ av upplevelse.");
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -158,10 +141,7 @@ export function DemoAddVisitReviewDialog({
             service: scoreless ? null : service,
             atmosphere: scoreless ? null : atmosphere || null,
             comment: comment.trim() || null,
-            reviewOccasions:
-              needsInitialClassification && reviewOccasions.length > 0
-                ? reviewOccasions
-                : undefined,
+            reviewOccasions: classification.saved ?? undefined,
           });
 
       const result = await savePhotoChanges(draft.changes, async (change) => {
@@ -207,34 +187,32 @@ export function DemoAddVisitReviewDialog({
         key={classificationActive ? "classification" : "review"}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"
       >
-        <DialogHeader>
-          <DialogTitle>
-            {classificationActive
-              ? "Hur skulle ni beskriva matupplevelsen?"
-              : scoreless
-                ? "Din kommentar"
-                : "Ditt omdöme"}
-          </DialogTitle>
-          <DialogDescription>
-            {classificationActive
-              ? "Välj den typ av upplevelse som bäst beskriver stället – eller två om båda passar. Valet sparas för gruppen."
-              : scoreless
+        {classificationActive ? null : (
+          <DialogHeader>
+            <DialogTitle>{scoreless ? "Din kommentar" : "Ditt omdöme"}</DialogTitle>
+            <DialogDescription>
+              {scoreless
                 ? `${placeName}. Dryckesbesöket räknas som ett besök men påverkar inte ställets betyg.`
                 : placeName}
-          </DialogDescription>
-        </DialogHeader>
+            </DialogDescription>
+          </DialogHeader>
+        )}
 
         {classificationActive ? (
           <div className="space-y-4">
-            <OccasionClassificationChoices
-              value={reviewOccasions}
-              onChange={setReviewOccasions}
-              disabled={saving}
+            <OccasionClassificationStep
+              placeName={placeName}
+              groupName={state.group.name}
+              value={classification.selected}
+              onChange={classification.setSelected}
+              disabled={classification.saving}
+              titleAs={DialogTitle}
+              descriptionAs={DialogDescription}
             />
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
               <Button
                 variant="ghost"
-                disabled={saving}
+                disabled={classification.saving}
                 onClick={() => {
                   setOpen(false);
                   onExit?.();
@@ -243,10 +221,10 @@ export function DemoAddVisitReviewDialog({
                 Avbryt
               </Button>
               <Button
-                disabled={saving || reviewOccasions.length === 0}
+                disabled={classification.saving || classification.selected.length === 0}
                 onClick={() => void saveClassificationAndContinue()}
               >
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {classification.saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Spara och fortsätt
               </Button>
             </DialogFooter>
@@ -254,6 +232,11 @@ export function DemoAddVisitReviewDialog({
         ) : (
           <>
             <div className="space-y-4">
+              {classification.notice ? (
+                <p role="status" className="rounded-xl bg-secondary/60 px-3 py-2.5 text-sm">
+                  {classification.notice}
+                </p>
+              ) : null}
               {!scoreless && model ? (
                 <ReviewScoreFields
                   model={model}

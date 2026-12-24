@@ -31,6 +31,7 @@ import {
   reactivateGroup as liveReactivateGroup,
   restoreGroupPlace as liveRestoreGroupPlace,
   updateGroupPlaceMetadata as liveUpdateGroupPlaceMetadata,
+  setGroupPlaceOccasionsIfMissing as liveSetGroupPlaceOccasionsIfMissing,
   updateOwnReview as liveUpdateOwnReview,
   upgradeOwnReviewModel as liveUpgradeOwnReviewModel,
   type GroupPlaceMetadataInput,
@@ -261,6 +262,8 @@ interface StoreContextValue {
   archivePlace: (placeId: string) => Promise<void>;
   restorePlace: (placeId: string) => Promise<void>;
   updatePlaceMetadata: (placeId: string, input: GroupPlaceMetadataInput) => Promise<void>;
+  /** Sparar Typ av upplevelse bara om den saknas och returnerar den typ som gäller. */
+  setPlaceOccasionsIfMissing: (placeId: string, occasions: Occasion[]) => Promise<Occasion[]>;
   updateOwnReview: (reviewId: string, input: ReviewEditInput) => Promise<void>;
   upgradeOwnReviewModel: (reviewId: string, input: ReviewModelUpgradeInput) => Promise<void>;
   resetDemo: () => void;
@@ -1089,6 +1092,34 @@ export function StoreProvider({
             };
           }),
         }));
+      },
+
+      setPlaceOccasionsIfMissing: async (placeId, occasions) => {
+        const normalized = normalizeOccasionClassification(occasions);
+        if (normalized.length === 0) throw new Error("Välj en eller två typer av upplevelse.");
+        if (mode === "live") {
+          return runLive((groupId) =>
+            liveSetGroupPlaceOccasionsIfMissing(groupId, placeId, normalized),
+          );
+        }
+        assertDemoWritable(state, demoReadOnly);
+        const existingPlace = state.places.find((place) => place.id === placeId);
+        if (!existingPlace || existingPlace.collectionStatus === "archived") {
+          throw new Error("Matstället finns inte i gruppens aktiva lista.");
+        }
+        const current = normalizeOccasionClassification(existingPlace.occasions ?? []);
+        if (current.length > 0) return current;
+        // Samma regel som servern: den som väljer först gäller.
+        setState((currentState) => ({
+          ...currentState,
+          places: currentState.places.map((place) =>
+            place.id === placeId &&
+            normalizeOccasionClassification(place.occasions ?? []).length === 0
+              ? { ...place, occasions: normalized }
+              : place,
+          ),
+        }));
+        return normalized;
       },
 
       updateOwnReview: async (reviewId, input) => {

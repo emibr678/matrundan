@@ -422,16 +422,20 @@ test("fånga förenklad flergruppsdelning vid registrering", async ({ page }, te
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel("Kommentar (frivilligt)").fill("Kvällens favorit.");
-  await dialog.getByLabel("Välj foto från besöket").setInputFiles({
+  await dialog.getByRole("button", { name: "Fortsätt", exact: true }).click();
+  await dialog.getByLabel("Din kommentar").fill("Kvällens favorit.");
+  await dialog.getByLabel("Välj bild från besöket").setInputFiles({
     name: "middag.png",
     mimeType: "image/png",
     buffer: PNG_1PX,
   });
 
-  await expect(dialog.getByText("Välj vilka grupper som också ska få besöket.")).toBeVisible();
+  await dialog.getByRole("button", { name: /^Lägg till i fler grupper/ }).click();
   await expect(dialog.getByText("Stället finns i gruppen", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Stället läggs till", { exact: true })).toBeVisible();
+  await dialog
+    .getByRole("checkbox", { name: "Dela besöket med Jobbgänget med ett lite längre namn" })
+    .click();
 
   const photoSwitch = dialog.getByRole("switch", { name: "Dela min bild" });
   const commentSwitch = dialog.getByRole("switch", { name: "Dela min kommentar" });

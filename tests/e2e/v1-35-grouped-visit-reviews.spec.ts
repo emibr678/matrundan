@@ -67,7 +67,7 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await expect(reviewDialog.getByText("— / 5", { exact: true })).toBeVisible();
   await expect(reviewDialog.getByText(/komprimeras/i)).toHaveCount(0);
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await reviewDialog.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
+    await reviewDialog.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
   await reviewDialog.getByLabel("Kommentar (frivilligt)").fill("Mitt eget minne från kvällen.");
   await expect(
@@ -174,13 +174,13 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
   await expectNoLocatorOverflow(editDialog, "historiskt 3D-omdöme");
 
   await scoreFields.getByRole("button", { name: "Lägg till Atmosfär" }).click();
-  await expect(editDialog.getByRole("button", { name: "Atmosfär: 3 av 5" })).toBeVisible();
+  await expect(editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" })).toBeVisible();
   await expect(
     scoreFields.getByText(
       "När du sparar läggs Atmosfär till i omdömet och helhetsbetyget räknas om.",
     ),
   ).toBeVisible();
-  await editDialog.getByRole("button", { name: "Atmosfär: 3 av 5" }).click();
+  await editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" }).click();
   await expect(editDialog.getByText("4,3 / 5", { exact: true })).toBeVisible();
 
   await scoreFields.getByRole("button", { name: "Ångra", exact: true }).click();
@@ -188,7 +188,7 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
   await expect(editDialog.getByText("4,7 / 5", { exact: true })).toBeVisible();
 
   await scoreFields.getByRole("button", { name: "Lägg till Atmosfär" }).click();
-  await editDialog.getByRole("button", { name: "Atmosfär: 3 av 5" }).click();
+  await editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" }).click();
   await expectNoLocatorOverflow(editDialog, "frivillig Atmosfär-komplettering");
   await expectNoHorizontalOverflow(page, "frivillig Atmosfär-komplettering på 360 px");
   await editDialog.getByRole("button", { name: "Spara omdöme" }).click();
@@ -219,7 +219,7 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
   await historicalReview.getByRole("button", { name: "Redigera omdöme" }).click();
   editDialog = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
   await expect(editDialog.getByRole("button", { name: "Lägg till Atmosfär" })).toHaveCount(0);
-  await expect(editDialog.getByRole("button", { name: "Atmosfär: 3 av 5" })).toBeVisible();
+  await expect(editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" })).toBeVisible();
 });
 
 test("historiskt helhetsbetyg utan detaljbetyg visas stabilt och kan kommenteras", async ({

@@ -19,7 +19,7 @@ test("redigerar äldre helhetsbetyg utan modellbyte", async ({ page }) => {
   await expect(editDialog.getByRole("group", { name: "Detaljbetyg" })).toHaveCount(0);
   await expect(editDialog.getByRole("button", { name: "Lägg till Atmosfär" })).toHaveCount(0);
 
-  await editDialog.getByRole("button", { name: "Betyg: 3 av 5" }).click();
+  await editDialog.getByRole("radio", { name: "Betyg: 3 av 5" }).click();
   await expect(editDialog.getByText("3,0 / 5", { exact: true })).toBeVisible();
 
   const overflow = await editDialog.evaluate((element) => ({

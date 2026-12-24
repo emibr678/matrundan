@@ -276,17 +276,22 @@ test("#197 registrering visar scorelöst Ett glas utan Hämtmat", async ({
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" })).toBeVisible();
-  await dialog.getByRole("combobox").click();
-  await expect(page.getByRole("option", { name: "Ett glas" })).toBeVisible();
-  await expect(page.getByRole("option", { name: "Kväll" })).toHaveCount(0);
-  await page.getByRole("option", { name: "Ett glas" }).click();
+  const meals = dialog.getByRole("group", { name: "Tillfälle" });
+  await expect(meals.getByRole("button", { name: "Ett glas" })).toBeVisible();
+  await expect(meals.getByRole("button", { name: "Kväll" })).toHaveCount(0);
+  await meals.getByRole("button", { name: "Ett glas" }).click();
 
   await expect(dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" })).toHaveCount(0);
-  await expect(dialog.getByText("Besök utan betyg")).toBeVisible();
-  await expect(dialog.getByText("För besök där ni främst tar något att dricka. Besöket sparas utan betyg.")).toBeVisible();
-  await expect(dialog.getByText("Helhetsbetyg")).toHaveCount(0);
-  await expect(dialog.getByText(/Detaljbetyg/)).toHaveCount(0);
-  await expect(dialog.getByLabel("Kommentar (frivilligt)")).toBeVisible();
+  await expect(dialog.getByText("Steg 1 av 2 · Nästa: kommentar och bilder")).toBeVisible();
+  await dialog.getByRole("button", { name: "Fortsätt", exact: true }).click();
+  await expect(
+    dialog.getByText("Ett glas sparas utan betyg och påverkar inte ställets betyg."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await expect(dialog.getByLabel("Din kommentar")).toHaveAttribute(
+    "placeholder",
+    "Vad drack du? Något som stack ut eller som du vill minnas …",
+  );
 
   await stabilize(page);
   await expectNoHorizontalOverflow(page);

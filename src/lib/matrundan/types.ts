@@ -343,12 +343,16 @@ export const OCCASION_LABEL: Record<Occasion, string> = {
 };
 
 export const OCCASION_DESCRIPTION: Record<Occasion, string> = {
-  snabbt:
-    "När ni vill att det ska vara enkelt och smidigt att äta, utan att själva besöket behöver stå i centrum.",
-  avslappnat: "För en ledig måltid där ni kan slå er ner och umgås en stund.",
+  snabbt: "När ni vill äta enkelt och smidigt, utan att besöket behöver stå i centrum.",
+  avslappnat:
+    "När ni vill slå er ner och umgås en stund, utan att det behöver vara något speciellt.",
   middag:
-    "För tillfällen då ni vill att måltiden ska kännas lite mer speciell – genom maten, miljön, servicen eller stämningen.",
+    "När ni vill att det ska kännas lite mer speciellt – genom maten, miljön, servicen eller stämningen.",
 };
+
+/** Varför typen spelar roll för betyget. En enda källa för all hjälptext (Issue #577). */
+export const OCCASION_CONTRAST_EXAMPLE =
+  "Ett enkelt gatukök och en finkrog är olika slags matupplevelser. Båda kan få lika höga betyg – fast av olika skäl.";
 
 export const OCCASION_VALUES = [
   "snabbt",

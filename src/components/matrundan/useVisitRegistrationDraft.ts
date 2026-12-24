@@ -1,0 +1,785 @@
+import * as React from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
+
+import { flowLayerHistorySettled } from "@/components/ui/flow-layer-history";
+import {
+  listPlaceShareTargets,
+  shareVisitToGroup,
+  type PlaceShareTarget,
+} from "@/lib/matrundan/live-sharing";
+import { NEXT_STOP_COMPLETED_EVENT } from "@/lib/matrundan/next-stop-v2";
+import {
+  deriveReviewOverall,
+  reviewModelForContext,
+  reviewModelIncludesAtmosphere,
+  reviewRatingsComplete,
+} from "@/lib/matrundan/review-model";
+import { useSession } from "@/lib/matrundan/session";
+import { inheritedShareExperience } from "@/lib/matrundan/occasions";
+import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
+import { useStore } from "@/lib/matrundan/store";
+import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
+import { VISIT_MEALS, visitMealHasScore } from "@/lib/matrundan/visit-context";
+import {
+  findLocalRegistrationVisitDuplicate,
+  findRegistrationVisitDuplicate,
+  type StrongVisitDuplicateCandidate,
+} from "@/lib/matrundan/visit-duplicates";
+import {
+  localIsoDate,
+  stepAfterGuide,
+  stepAfterVisit,
+  visitNeedsOccasionClassification,
+  type VisitRegistrationStep,
+} from "@/lib/matrundan/visit-registration-flow";
+
+import { useOccasionClassification } from "./useOccasionClassification";
+import { usePhotoDraft, reportPhotoErrors, saveDraft } from "./usePhotoDraft";
+import { useReviewContextGate } from "./useReviewContextGate";
+import { useVisitShareBatch } from "./useVisitShareBatch";
+
+export type VisitMealChoice = (typeof VISIT_MEALS)[number];
+
+export interface DraftGuest {
+  id: string;
+  name: string;
+}
+
+export interface VisitRegistrationReceipt {
+  visitId: string;
+  placeName: string;
+  date: string;
+  meal: VisitMealChoice;
+  isTakeaway: boolean;
+  scored: boolean;
+  participantNames: string[];
+  otherMemberNames: string[];
+  overall: number | null;
+  comment: string;
+  photoCount: number;
+  classifiedNow: Occasion[] | null;
+  /** Gruppen besöket registrerades i; nämns först när besöket finns i fler grupper. */
+  groupName: string;
+  sharedGroupNames: string[];
+  /** Grupper som inte fick besöket; kvittot erbjuder ett nytt försök. */
+  shareFailure: {
+    groups: Array<{ groupId: string; name: string }>;
+    retry: SharePayload;
+  } | null;
+  /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i en annan grupp. */
+  shareLater: SharePayload | null;
+}
+
+export interface SharePayload {
+  visitId: string;
+  groupId: string;
+  initialSelection?: {
+    groupIds: string[];
+    shareComment: boolean;
+    sharePhoto: boolean;
+    photoRevisions?: string[];
+  };
+}
+
+function normalizeGuestName(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * Tillstånd, härledd modell, validering och sparordning för Registrera besök
+ * (Issue #577): dubblettkontroll, sparande, bilder, delning till fler grupper
+ * och därefter gästkoppling. Stegen själva renderas av VisitDialog.
+ */
+export function useVisitRegistrationDraft({
+  open,
+  onOpenChange,
+  placeId,
+  completeNextStopOnSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  placeId: string | null;
+  completeNextStopOnSave: boolean;
+}) {
+  const navigate = useNavigate();
+  const { addVisit, saveVisitPhoto, state, getPlace, submitting, mode } = useStore();
+  const { activeGroupId } = useSession();
+  const shareBatch = useVisitShareBatch();
+  const shareContext = JSON.stringify([mode, activeGroupId, placeId]);
+  const [shareTargetsContext, setShareTargetsContext] = React.useState<string | null>(null);
+  const [shareTargets, setShareTargets] = React.useState<PlaceShareTarget[]>([]);
+  const [shareTargetsLoading, setShareTargetsLoading] = React.useState(false);
+  const [shareTargetsError, setShareTargetsError] = React.useState<string | null>(null);
+  const shareableGroups = React.useMemo(
+    () =>
+      open && shareTargetsContext === shareContext
+        ? shareTargets.filter((group) => group.groupId !== activeGroupId)
+        : [],
+    [open, shareTargets, shareTargetsContext, shareContext, activeGroupId],
+  );
+  const showShareSection =
+    mode === "live" && state.group.lifecycleStatus !== "archived" && !!activeGroupId;
+
+  const [step, setStep] = React.useState<VisitRegistrationStep>("visit");
+  const [busy, setBusy] = React.useState(false);
+  const [confirmGroups, setConfirmGroups] = React.useState(false);
+  // null följer det synliga förslaget; false är ett bestående nej.
+  const savingRegistration = React.useRef(false);
+  const [duplicateBusy, setDuplicateBusy] = React.useState(false);
+  const [duplicateCandidate, setDuplicateCandidate] =
+    React.useState<StrongVisitDuplicateCandidate | null>(null);
+  const [sharePayload, setSharePayload] = React.useState<SharePayload | null>(null);
+  const [guestLinkPayload, setGuestLinkPayload] = React.useState<{
+    visitId: string;
+    sourceGroupId: string;
+  } | null>(null);
+  const [pendingGuestLink, setPendingGuestLink] = React.useState<{
+    visitId: string;
+    sourceGroupId: string;
+  } | null>(null);
+  const [receipt, setReceipt] = React.useState<VisitRegistrationReceipt | null>(null);
+
+  const draft = usePhotoDraft(state.group.id + state.currentUserId + String(open) + placeId);
+  const photoCount = draft.changes.length;
+  const hasPhotos = photoCount > 0;
+  const classification = useOccasionClassification(placeId ?? undefined);
+  const isBusy = draft.preparing || busy || duplicateBusy || submitting || classification.saving;
+  const place = placeId ? getPlace(placeId) : undefined;
+
+  const [meal, setMealState] = React.useState<VisitMealChoice>("middag");
+  const [isTakeaway, setIsTakeaway] = React.useState(false);
+  const [date, setDate] = React.useState<string>(() => localIsoDate());
+  const [participants, setParticipants] = React.useState<string[]>([state.currentUserId]);
+  const [guests, setGuests] = React.useState<DraftGuest[]>([]);
+  const [guestInputOpen, setGuestInputOpen] = React.useState(false);
+  const [guestName, setGuestName] = React.useState("");
+  const [taste, setTaste] = React.useState(0);
+  const [value, setValue] = React.useState(0);
+  const [service, setService] = React.useState(0);
+  const [atmosphere, setAtmosphere] = React.useState(0);
+  const [comment, setComment] = React.useState("");
+
+  const [shareGroupIds, setShareGroupIds] = React.useState<string[]>([]);
+  const [sharePhoto, setSharePhoto] = React.useState(false);
+  const [shareComment, setShareComment] = React.useState(false);
+  const scoredVisit = visitMealHasScore(meal);
+  const reviewGuidance = useReviewContextGate({ open, eligible: scoredVisit });
+
+  const currentUserParticipates = participants.includes(state.currentUserId);
+  const canShare = showShareSection && currentUserParticipates && shareableGroups.length > 0;
+  const hasComment = currentUserParticipates && comment.trim().length > 0;
+
+  const resetClassification = classification.reset;
+  React.useEffect(() => {
+    if (!open) {
+      setStep("visit");
+      setMealState("middag");
+      setIsTakeaway(false);
+      setDate(localIsoDate());
+      setParticipants([state.currentUserId]);
+      setGuests([]);
+      setGuestInputOpen(false);
+      setGuestName("");
+      setTaste(0);
+      setValue(0);
+      setService(0);
+      setAtmosphere(0);
+      setComment("");
+      resetClassification();
+
+      setSharePhoto(false);
+      setShareComment(false);
+      setShareTargets([]);
+      setShareTargetsContext(null);
+      setShareTargetsError(null);
+      setShareGroupIds([]);
+      setConfirmGroups(false);
+      setDuplicateCandidate(null);
+      setDuplicateBusy(false);
+      setReceipt(null);
+    }
+  }, [open, state.currentUserId, resetClassification]);
+
+  React.useEffect(() => {
+    if (open) {
+      setParticipants((current) =>
+        current.includes(state.currentUserId) ? current : [state.currentUserId, ...current],
+      );
+    }
+  }, [open, state.currentUserId]);
+
+  React.useEffect(() => {
+    // Ett nytt registreringssammanhang börjar alltid utan extra grupper valda.
+    setShareTargetsContext(null);
+    setShareTargets([]);
+    setShareGroupIds([]);
+    setConfirmGroups(false);
+    if (!open || mode !== "live" || !placeId) return;
+    let cancelled = false;
+    setShareTargetsLoading(true);
+    setShareTargetsError(null);
+    listPlaceShareTargets(placeId)
+      .then((targets) => {
+        if (cancelled) return;
+        setShareTargets(targets);
+        setShareTargetsContext(shareContext);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setShareTargets([]);
+        setShareGroupIds([]);
+        setShareTargetsError("Dina andra grupper kunde inte hämtas just nu.");
+      })
+      .finally(() => {
+        if (!cancelled) setShareTargetsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shareContext, open, mode, placeId]);
+
+  React.useEffect(() => {
+    setSharePhoto(hasPhotos);
+  }, [hasPhotos]);
+
+  React.useEffect(() => {
+    setShareComment(hasComment);
+  }, [hasComment]);
+
+  const placeOccasions = classification.saved ?? place?.occasions ?? [];
+  const needsClassification = visitNeedsOccasionClassification({
+    meal,
+    isTakeaway,
+    placeOccasionCount: placeOccasions.length,
+  });
+
+  // Förklaringssteget väntar medan läget laddas och går vidare av sig självt
+  // när förklaringen redan är kvitterad.
+  const guideState = reviewGuidance.state;
+  React.useEffect(() => {
+    if (step === "guide" && guideState === "ready") {
+      setStep(stepAfterGuide({ needsClassification }));
+    }
+  }, [step, guideState, needsClassification]);
+
+  const reviewModel = scoredVisit
+    ? reviewModelForContext({ isTakeaway, occasions: placeOccasions })
+    : null;
+  const ratings = { taste, service, value, atmosphere };
+  const reviewComplete = reviewRatingsComplete(reviewModel, ratings);
+  const derivedOverall = deriveReviewOverall(reviewModel, ratings) ?? 0;
+  const ratingKeys = reviewModel
+    ? reviewModelIncludesAtmosphere(reviewModel)
+      ? (["taste", "service", "value", "atmosphere"] as const)
+      : (["taste", "service", "value"] as const)
+    : ([] as const);
+  const filledRatings = ratingKeys.filter((key) => ratings[key] > 0).length;
+  const partialRating = scoredVisit && filledRatings > 0 && !reviewComplete;
+
+  // Typ av upplevelse följer med till valda grupper som saknar typ (#577).
+  const inheritedExperience = inheritedShareExperience(placeOccasions);
+
+  const dirty =
+    step === "receipt"
+      ? false
+      : meal !== "middag" ||
+        isTakeaway ||
+        date !== localIsoDate() ||
+        participants.some((id) => id !== state.currentUserId) ||
+        guests.length > 0 ||
+        guestName.trim().length > 0 ||
+        filledRatings > 0 ||
+        comment.trim().length > 0 ||
+        photoCount > 0 ||
+        shareGroupIds.length > 0 ||
+        classification.selected.length > 0 ||
+        classification.saved != null;
+
+  function setMeal(next: VisitMealChoice) {
+    setMealState(next);
+    if (!visitMealHasScore(next)) setIsTakeaway(false);
+  }
+
+  function clearRatings() {
+    setTaste(0);
+    setService(0);
+    setValue(0);
+    setAtmosphere(0);
+  }
+
+  function toggleParticipant(id: string) {
+    if (id === state.currentUserId) return;
+    setParticipants((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  }
+
+  function toggleShareGroup(id: string) {
+    setShareGroupIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  }
+
+  const allShareGroupsSelected =
+    shareableGroups.length > 0 &&
+    shareableGroups.every((group) => shareGroupIds.includes(group.groupId));
+
+  function toggleAllShareGroups() {
+    setShareGroupIds(
+      toggleAllSelection(
+        shareableGroups.map((group) => group.groupId),
+        shareGroupIds,
+      ),
+    );
+  }
+
+  function closeGuestInput() {
+    setGuestInputOpen(false);
+    setGuestName("");
+  }
+
+  function addGuest() {
+    const name = normalizeGuestName(guestName);
+    if (!name) {
+      toast.error("Skriv gästens namn.");
+      return;
+    }
+    if (name.length > 60) {
+      toast.error("Gästnamnet får vara högst 60 tecken.");
+      return;
+    }
+    if (guests.length >= 10) {
+      toast.error("Högst 10 gäster kan läggas till.");
+      return;
+    }
+    setGuests((current) => [...current, { id: `guest-${Date.now()}-${current.length}`, name }]);
+    closeGuestInput();
+  }
+
+  function removeGuest(id: string) {
+    setGuests((current) => current.filter((guest) => guest.id !== id));
+  }
+
+  function continueFromVisit() {
+    if (!currentUserParticipates) {
+      toast.error("Den som registrerar besöket måste vara deltagare.");
+      return;
+    }
+    setStep(stepAfterVisit({ scored: scoredVisit, guideState, needsClassification }));
+  }
+
+  function acceptGuide() {
+    reviewGuidance.accept();
+    setStep(stepAfterGuide({ needsClassification }));
+  }
+
+  async function saveClassification() {
+    if (classification.saving || classification.selected.length === 0) return;
+    try {
+      await classification.save();
+      setStep("review");
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : "Typ av upplevelse kunde inte sparas.",
+      );
+    }
+  }
+
+  function goBack() {
+    if (step === "review" && needsClassification) setStep("type");
+    else setStep("visit");
+  }
+
+  function participantSnapshots(): VisitParticipant[] {
+    return [
+      ...state.members
+        .filter((member) => participants.includes(member.id))
+        .map((member) => ({
+          id: member.id,
+          name: member.name,
+          avatar: member.avatar ?? null,
+          avatarImage: member.avatarImage ?? null,
+          status: "active" as const,
+        })),
+      ...guests.map((guest) => ({
+        id: guest.id,
+        name: guest.name,
+        avatar: "👤",
+        avatarImage: null,
+        status: "guest" as const,
+      })),
+    ];
+  }
+
+  async function persistNewVisit() {
+    if (!place) return;
+    const currentPlace = place;
+    const hasReview = reviewComplete;
+    const created = await addVisit({
+      placeId: currentPlace.id,
+      date: new Date(date).toISOString(),
+      meal,
+      isTakeaway: scoredVisit ? isTakeaway : false,
+      participantIds: participants,
+      participants: participantSnapshots(),
+      currentUserParticipationStatus: "participant",
+      overall: hasReview ? derivedOverall : 0,
+      taste: hasReview ? taste : undefined,
+      value: hasReview ? value : undefined,
+      service: hasReview ? service : undefined,
+      atmosphere: hasReview && reviewModelIncludesAtmosphere(reviewModel) ? atmosphere : undefined,
+      comment: comment.trim() || undefined,
+      // Typen är redan sparad för stället i klassificeringssteget.
+      reviewOccasions: undefined,
+      createdBy: state.currentUserId,
+      ...(mode === "live" && completeNextStopOnSave ? { completeNextStop: true } : {}),
+    });
+
+    if (mode === "demo" && completeNextStopOnSave && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(NEXT_STOP_COMPLETED_EVENT, {
+          detail: { placeId: currentPlace.id },
+        }),
+      );
+    }
+
+    const outcome = created?.id
+      ? await saveDraft(draft, created, saveVisitPhoto)
+      : { saved: [], failures: [] };
+    const photoRevisions = sharePhoto ? outcome.saved : [];
+    const targets = canShare && created?.id ? shareGroupIds : [];
+    const results = await shareBatch.run(
+      targets.map((groupId) => ({
+        visitId: created!.id,
+        groupId,
+        label: shareableGroups.find((group) => group.groupId === groupId)?.name ?? "Gruppen",
+        shareComment: hasComment && shareComment,
+        sharePhoto: photoRevisions.length > 0,
+        photoRevisions,
+        confirmedExperience: shareableGroups.find((group) => group.groupId === groupId)
+          ?.hasExperienceClassification
+          ? undefined
+          : inheritedExperience,
+      })),
+    );
+    const remaining = results.filter(
+      (result) => result.status === "failed" || result.status === "pending",
+    );
+    const shared = results.filter((result) => result.status === "success");
+    const sharedCount = shared.length;
+    if (sharedCount > 0 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("matrundan:reload"));
+    }
+
+    // Gästkopplingen tar över först när kvittot stängs med Klar.
+    const continueToGuestLink =
+      mode === "live" && guests.length > 0 && sharedCount > 0 && !!activeGroupId && !!created?.id;
+    setPendingGuestLink(
+      continueToGuestLink && activeGroupId && created?.id
+        ? { visitId: created.id, sourceGroupId: activeGroupId }
+        : null,
+    );
+
+    const memberNames = new Map(state.members.map((member) => [member.id, member.name]));
+    setReceipt({
+      visitId: created?.id ?? "",
+      placeName: currentPlace.name,
+      date,
+      meal,
+      isTakeaway: scoredVisit ? isTakeaway : false,
+      scored: scoredVisit,
+      participantNames: [
+        ...participants
+          .filter((id) => memberNames.has(id))
+          .map((id) => (id === state.currentUserId ? "du" : memberNames.get(id)!)),
+        ...guests.map((guest) => guest.name),
+      ],
+      otherMemberNames: participants
+        .filter((id) => id !== state.currentUserId && memberNames.has(id))
+        .map((id) => memberNames.get(id)!),
+      overall: scoredVisit && hasReview ? derivedOverall : null,
+      comment: comment.trim(),
+      photoCount: outcome.saved.length,
+      classifiedNow: classification.saved,
+      groupName: state.group.name,
+      sharedGroupNames: shared.map((result) => result.job.label),
+      // Om delning går avgörs när kvittot visas (canShare), eftersom de andra
+      // grupperna kan laddas klart först efter att besöket sparats.
+      shareLater:
+        showShareSection &&
+        activeGroupId &&
+        currentUserParticipates &&
+        targets.length === 0 &&
+        created?.id
+          ? { visitId: created.id, groupId: activeGroupId }
+          : null,
+      shareFailure:
+        remaining.length > 0 && activeGroupId && created?.id
+          ? {
+              groups: remaining.map((result) => ({
+                groupId: result.job.groupId,
+                name: result.job.label,
+              })),
+              retry: {
+                visitId: created.id,
+                groupId: activeGroupId,
+                initialSelection: {
+                  groupIds: remaining.map((result) => result.job.groupId),
+                  shareComment: hasComment && shareComment,
+                  sharePhoto: photoRevisions.length > 0,
+                  photoRevisions,
+                },
+              },
+            }
+          : null,
+    });
+    setStep("receipt");
+
+    reportPhotoErrors(
+      outcome,
+      "Besöket är sparat." +
+        (sharedCount && sharePhoto
+          ? " " + photoRevisions.length + " bilder följde med till " + sharedCount + " grupper."
+          : ""),
+    );
+  }
+
+  function validateVisitDraft(): boolean {
+    if (!currentUserParticipates) {
+      toast.error("Den som registrerar besöket måste vara deltagare.");
+      return false;
+    }
+    if (partialRating) {
+      toast.error("Sätt alla relevanta betyg.");
+      return false;
+    }
+    return true;
+  }
+
+  async function saveRegistration() {
+    if (!place || isBusy || savingRegistration.current || !validateVisitDraft()) return;
+    savingRegistration.current = true;
+
+    setBusy(true);
+    try {
+      let duplicate: StrongVisitDuplicateCandidate | null = null;
+      if (mode === "live" && activeGroupId) {
+        duplicate = await findRegistrationVisitDuplicate(
+          activeGroupId,
+          place.id,
+          date,
+          meal,
+          scoredVisit ? isTakeaway : false,
+        );
+      } else if (mode === "demo") {
+        duplicate = findLocalRegistrationVisitDuplicate(
+          state.visits,
+          state.currentUserId,
+          place.id,
+          date,
+          meal,
+          scoredVisit ? isTakeaway : false,
+        );
+      }
+
+      if (duplicate) {
+        setDuplicateCandidate(duplicate);
+        return;
+      }
+      await persistNewVisit();
+    } catch (error) {
+      toast.error((error as Error).message || "Kunde inte spara besöket.");
+    } finally {
+      savingRegistration.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit() {
+    if (isBusy || !validateVisitDraft()) return;
+    if (canShare && shareGroupIds.length > 0) setConfirmGroups(true);
+    else void saveRegistration();
+  }
+
+  async function registerDifferentVisit() {
+    if (isBusy || !validateVisitDraft()) return;
+    setDuplicateCandidate(null);
+    setBusy(true);
+    try {
+      await persistNewVisit();
+    } catch (error) {
+      toast.error((error as Error).message || "Kunde inte spara besöket.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openExistingVisit() {
+    const candidate = duplicateCandidate;
+    if (!place || !candidate || duplicateBusy) return;
+    if (!candidate.alreadyVisibleInTargetGroup && !activeGroupId) return;
+
+    setDuplicateBusy(true);
+    try {
+      if (!candidate.alreadyVisibleInTargetGroup && activeGroupId) {
+        await shareVisitToGroup(candidate.visitId, activeGroupId, false);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("matrundan:reload"));
+        }
+      }
+
+      setDuplicateCandidate(null);
+      onOpenChange(false);
+      await flowLayerHistorySettled();
+      void navigate({
+        to: "/matstallen/$placeId",
+        params: { placeId: place.id },
+        search: { visit: candidate.visitId },
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Kunde inte öppna det befintliga besöket.",
+      );
+    } finally {
+      setDuplicateBusy(false);
+    }
+  }
+
+  function retryFailedShares() {
+    if (!receipt?.shareFailure) return;
+    const { groups, retry } = receipt.shareFailure;
+    setSharePayload({
+      ...retry,
+      initialSelection: retry.initialSelection && {
+        ...retry.initialSelection,
+        groupIds: groups.map((group) => group.groupId),
+      },
+    });
+  }
+
+  function shareFromReceipt() {
+    if (receipt?.shareLater) setSharePayload(receipt.shareLater);
+  }
+
+  /**
+   * En delning från kvittot (nytt försök eller Lägg till i en annan grupp)
+   * lyckades: kvittot visar grupperna. Mål som fortfarande saknar besöket
+   * ligger kvar i felet.
+   */
+  function recordReceiptShares(shared: Array<{ groupId: string; name: string }>) {
+    setReceipt((current) => {
+      if (!current) return current;
+      const missing = (current.shareFailure?.groups ?? []).filter(
+        (group) => !shared.some((item) => item.groupId === group.groupId),
+      );
+      return {
+        ...current,
+        shareFailure:
+          current.shareFailure && missing.length > 0
+            ? { ...current.shareFailure, groups: missing }
+            : null,
+        shareLater: null,
+        sharedGroupNames: [
+          ...new Set([...current.sharedGroupNames, ...shared.map((group) => group.name)]),
+        ],
+      };
+    });
+  }
+
+  /** Klar i kvittot: stänger flödet och fortsätter till gästkopplingen när den behövs. */
+  function finish() {
+    const continuation = pendingGuestLink;
+    setPendingGuestLink(null);
+    onOpenChange(false);
+    if (continuation) setGuestLinkPayload(continuation);
+  }
+
+  return {
+    state,
+    mode,
+    place,
+    step,
+    setStep,
+    busy: isBusy,
+    dirty,
+    // Steg 1
+    meal,
+    setMeal,
+    isTakeaway,
+    setIsTakeaway,
+    date,
+    setDate,
+    participants,
+    toggleParticipant,
+    guests,
+    removeGuest,
+    guestInputOpen,
+    setGuestInputOpen,
+    guestName,
+    setGuestName,
+    addGuest,
+    closeGuestInput,
+    scoredVisit,
+    continueFromVisit,
+    // Mellansteg
+    guideState,
+    acceptGuide,
+    classification,
+    saveClassification,
+    goBack,
+    // Steg 2
+    placeOccasions,
+    reviewModel,
+    ratings,
+    setTaste,
+    setService,
+    setValue,
+    setAtmosphere,
+    clearRatings,
+    filledRatings,
+    totalRatings: ratingKeys.length,
+    reviewComplete,
+    derivedOverall,
+    partialRating,
+    comment,
+    setComment,
+    draft,
+    photoCount,
+    hasComment,
+    // Fler grupper
+    showShareSection,
+    shareTargetsLoading,
+    shareTargetsError,
+    canShare,
+    shareableGroups,
+    shareGroupIds,
+    toggleShareGroup,
+    allShareGroupsSelected,
+    toggleAllShareGroups,
+    sharePhoto,
+    setSharePhoto,
+    shareComment,
+    setShareComment,
+    confirmGroups,
+    setConfirmGroups,
+    // Sparande
+    submit,
+    saveRegistration,
+    duplicateCandidate,
+    setDuplicateCandidate,
+    duplicateBusy,
+    openExistingVisit,
+    registerDifferentVisit,
+    shareBatch,
+    sharePayload,
+    setSharePayload,
+    guestLinkPayload,
+    setGuestLinkPayload,
+    receipt,
+    retryFailedShares,
+    shareFromReceipt,
+    recordReceiptShares,
+    finish,
+  };
+}
+
+export type VisitRegistrationDraft = ReturnType<typeof useVisitRegistrationDraft>;
