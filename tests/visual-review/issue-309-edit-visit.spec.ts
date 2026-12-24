@@ -70,8 +70,7 @@ test("fånga redigera besök och kontextkorrigering", async ({ page }, testInfo)
   await expect(takeaway).toBeChecked();
   await takeaway.click();
 
-  await editDialog.getByLabel("Tillfälle").click();
-  await page.getByRole("option", { name: "Ett glas" }).click();
+  await editDialog.getByRole("button", { name: "Ett glas", exact: true }).click();
   await expect(editDialog.getByText("Omdömet bevaras")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await stabilize(page);

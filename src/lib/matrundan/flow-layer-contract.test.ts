@@ -22,7 +22,8 @@ describe("Issue #577 — flödesskalet", () => {
     expect(layer).toContain("onOpenAutoFocus");
     expect(layer).toContain("headingRef.current?.focus");
     expect(layer).toContain("onCloseAutoFocus");
-    expect(layer).toContain("opener.focus()");
+    expect(layer).toContain("opener?.isConnected ? opener : returnFocusRef?.current");
+    expect(layer).toContain("target.focus()");
     expect(layer).toContain("[open, stepKey]");
   });
 
