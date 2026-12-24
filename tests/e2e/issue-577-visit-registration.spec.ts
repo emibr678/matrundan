@@ -88,7 +88,11 @@ test("Tillbaka från steg 2 behåller det ifyllda och ändrar besöket", async (
   await dialog.getByRole("button", { name: /^Ändra besöket:/ }).click();
   await expect(dialog.getByRole("heading", { name: "Registrera besök" })).toBeVisible();
   await chooseVisitMeal(dialog, "Lunch");
+  // Ett gästnamn som skrivits utan Lägg till följer också med.
+  await dialog.getByRole("button", { name: "Lägg till gäst" }).click();
+  await dialog.getByLabel("Gästens namn").fill("Bo");
   await continueToReview(dialog);
+  await expect(dialog.getByRole("button", { name: /^Ändra besöket:.* 2 med$/ })).toBeVisible();
   await expect(visitComment(dialog)).toHaveValue("Mer chili nästa gång.");
   await expect(dialog.getByRole("radio", { name: "Smak: 5 av 5" })).toBeChecked();
   await expect(dialog.getByText("3 kvar, sedan räknas helheten ut.")).toBeVisible();

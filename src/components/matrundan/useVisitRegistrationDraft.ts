@@ -345,6 +345,8 @@ export function useVisitRegistrationDraft({
       toast.error("Den som registrerar besöket måste vara deltagare.");
       return;
     }
+    // Ett skrivet gästnamn följer med även utan tryck på Lägg till.
+    if (normalizeGuestName(guestName)) addGuest();
     setStep(stepAfterVisit({ scored: scoredVisit, guideState, needsClassification }));
   }
 

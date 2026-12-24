@@ -215,6 +215,7 @@ export function EditVisitDialog({
     const keptGuestIds = new Set(
       guests.map((guest) => guest.persistedId).filter((id): id is string => Boolean(id)),
     );
+    const typedGuest = normalizeGuestName(guestName);
     const removedGuestIds = [...initialGuestIds].filter((id) => !keptGuestIds.has(id));
 
     setBusy(true);
@@ -224,7 +225,11 @@ export function EditVisitDialog({
         meal,
         isTakeaway: scoredVisit ? isTakeaway : false,
         participantIds: participants,
-        guests: guests.map((guest) => ({ id: guest.persistedId, name: guest.name })),
+        guests: [
+          ...guests.map((guest) => ({ id: guest.persistedId, name: guest.name })),
+          // Ett skrivet gästnamn följer med även utan tryck på Lägg till.
+          ...(typedGuest ? [{ id: null, name: typedGuest }] : []),
+        ],
         removedGuestIds,
       });
 

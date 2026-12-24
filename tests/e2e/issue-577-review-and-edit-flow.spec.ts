@@ -146,11 +146,15 @@ test("redigera besök lägger till en gäst och sparar datum", async ({ page }) 
   await edit.getByLabel("Gästens namn").press("Enter");
   await edit.getByRole("button", { name: "I går", exact: true }).click();
   await expectNoOverflow(page, edit);
+  // Ett namn som skrivits utan Lägg till följer också med.
+  await edit.getByRole("button", { name: "Lägg till gäst" }).click();
+  await edit.getByLabel("Gästens namn").fill("Bo");
   await edit.getByRole("button", { name: "Spara ändringar" }).click();
   await expect(edit).toHaveCount(0);
 
   edit = await openEditVisit(page);
   await expect(edit.getByRole("button", { name: "Ta bort gästen Aya Berg" })).toBeVisible();
+  await expect(edit.getByRole("button", { name: "Ta bort gästen Bo" })).toBeVisible();
   await expect(edit.getByRole("button", { name: "I går", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
