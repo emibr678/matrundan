@@ -818,6 +818,55 @@ test("registrering sparar bara i aktuell grupp utan aktivt gruppval (#509)", asy
   expect(shares).toEqual([]);
 });
 
+test("kvittot behåller felet för grupper som fortfarande saknar besöket efter nytt försök (#577)", async ({
+  page,
+}) => {
+  await seedSession(page);
+  await mockLive(page, false);
+  let secondTargetWorks = false;
+  await page.route("**/rest/v1/rpc/create_visit_with_review_v5", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(VISIT_ID) }),
+  );
+  await page.route("**/rest/v1/rpc/find_registration_visit_duplicate_v2", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "null" }),
+  );
+  await page.route("**/rest/v1/rpc/share_visit_to_group_*", async (route) => {
+    const target = route.request().postDataJSON()._target_group_id;
+    const works = secondTargetWorks && target === SECOND_TARGET_GROUP_ID;
+    await route.fulfill({
+      status: works ? 200 : 400,
+      contentType: "application/json",
+      body: JSON.stringify(works ? target : { message: "Medlemskapet ändrades" }),
+    });
+  });
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await page.getByRole("button", { name: "Registrera besök" }).click();
+  const form = page.getByRole("dialog", { name: "Registrera besök" });
+  await chooseVisitMeal(form, "Ett glas");
+  await continueToReview(form);
+  await openMoreGroups(form);
+  await form.getByRole("button", { name: "Välj alla", exact: true }).click();
+  await saveVisitButton(form).click();
+  await page.getByRole("button", { name: "Spara besöket i 3 grupper" }).click();
+  await expectVisitReceipt(form);
+  const failure = form.getByRole("alert");
+  await expect(failure).toContainText("Jobbgänget med ett lite längre namn");
+
+  secondTargetWorks = true;
+  await failure.getByRole("button", { name: "Försök igen" }).click();
+  const retryDialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
+  await retryDialog.getByRole("button", { name: "Lägg till besöket i 2 grupper" }).click();
+  await expect(retryDialog.getByText("De här grupperna återstår")).toBeVisible();
+  await retryDialog.getByRole("button", { name: "Avbryt", exact: true }).click();
+  await expect(retryDialog).toHaveCount(0);
+
+  await expect(form.getByText(/^Kompisgänget, /)).toBeVisible();
+  await expect(failure).toContainText("Jobbgänget med ett lite längre namn");
+  await expect(failure.getByRole("button", { name: "Försök igen" })).toBeVisible();
+  await finishVisitReceipt(form);
+});
+
 test("kvittot erbjuder Lägg till besöket i en annan grupp när besöket bara sparades i gruppen (#577)", async ({
   page,
 }, testInfo) => {

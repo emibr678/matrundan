@@ -61,8 +61,8 @@ export function VisitDialog({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) flow.setSharePayload(null);
         }}
-        onShared={(groupNames) => {
-          flow.recordReceiptShares(groupNames);
+        onShared={(groups) => {
+          flow.recordReceiptShares(groups);
           if (typeof window !== "undefined") {
             window.dispatchEvent(new Event("matrundan:reload"));
           }

@@ -795,7 +795,10 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
         >
           <p>
             Besöket kunde inte läggas till i alla grupper:{" "}
-            <span className="font-medium">{receipt.shareFailure.groupNames.join(", ")}</span>.
+            <span className="font-medium">
+              {receipt.shareFailure.groups.map((group) => group.name).join(", ")}
+            </span>
+            .
           </p>
           <button
             type="button"

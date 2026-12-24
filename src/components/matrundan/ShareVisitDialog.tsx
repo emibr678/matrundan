@@ -31,8 +31,8 @@ interface Props {
     photoRevisions?: string[];
   } | null;
   onOpenChange: (open: boolean) => void;
-  /** Anropas med namnen på grupperna som fick besöket. */
-  onShared: (groupNames: string[]) => Promise<void> | void;
+  /** Anropas med grupperna som fick besöket, även när andra mål återstår. */
+  onShared: (groups: Array<{ groupId: string; name: string }>) => Promise<void> | void;
 }
 function canSelect(target: VisitShareTarget) {
   return (
@@ -195,7 +195,9 @@ export function ShareVisitDialog({
             : `Sparat i ${successful.length} grupper.`,
         );
         try {
-          await onShared(successful.map((result) => result.job.label));
+          await onShared(
+            successful.map((result) => ({ groupId: result.job.groupId, name: result.job.label })),
+          );
         } catch {
           toast.warning(
             "Delningen är sparad, men vyn kunde inte uppdateras. Ladda om för att se den.",

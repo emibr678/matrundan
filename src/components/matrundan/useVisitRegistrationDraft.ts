@@ -63,7 +63,10 @@ export interface VisitRegistrationReceipt {
   groupName: string;
   sharedGroupNames: string[];
   /** Grupper som inte fick besöket; kvittot erbjuder ett nytt försök. */
-  shareFailure: { groupNames: string[]; retry: SharePayload } | null;
+  shareFailure: {
+    groups: Array<{ groupId: string; name: string }>;
+    retry: SharePayload;
+  } | null;
   /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i en annan grupp. */
   shareLater: SharePayload | null;
 }
@@ -461,7 +464,6 @@ export function useVisitRegistrationDraft({
     const remaining = results.filter(
       (result) => result.status === "failed" || result.status === "pending",
     );
-    const failed = remaining.map((result) => result.job.label);
     const shared = results.filter((result) => result.status === "success");
     const sharedCount = shared.length;
     if (sharedCount > 0 && typeof window !== "undefined") {
@@ -511,9 +513,12 @@ export function useVisitRegistrationDraft({
           ? { visitId: created.id, groupId: activeGroupId }
           : null,
       shareFailure:
-        failed.length > 0 && activeGroupId && created?.id
+        remaining.length > 0 && activeGroupId && created?.id
           ? {
-              groupNames: failed,
+              groups: remaining.map((result) => ({
+                groupId: result.job.groupId,
+                name: result.job.label,
+              })),
               retry: {
                 visitId: created.id,
                 groupId: activeGroupId,
@@ -640,7 +645,15 @@ export function useVisitRegistrationDraft({
   }
 
   function retryFailedShares() {
-    if (receipt?.shareFailure) setSharePayload(receipt.shareFailure.retry);
+    if (!receipt?.shareFailure) return;
+    const { groups, retry } = receipt.shareFailure;
+    setSharePayload({
+      ...retry,
+      initialSelection: retry.initialSelection && {
+        ...retry.initialSelection,
+        groupIds: groups.map((group) => group.groupId),
+      },
+    });
   }
 
   function shareFromReceipt() {
@@ -649,19 +662,27 @@ export function useVisitRegistrationDraft({
 
   /**
    * En delning från kvittot (nytt försök eller Lägg till i en annan grupp)
-   * lyckades: kvittot visar grupperna och slutar visa felet.
+   * lyckades: kvittot visar grupperna. Mål som fortfarande saknar besöket
+   * ligger kvar i felet.
    */
-  function recordReceiptShares(groupNames: string[]) {
-    setReceipt((current) =>
-      current
-        ? {
-            ...current,
-            shareFailure: null,
-            shareLater: null,
-            sharedGroupNames: [...new Set([...current.sharedGroupNames, ...groupNames])],
-          }
-        : current,
-    );
+  function recordReceiptShares(shared: Array<{ groupId: string; name: string }>) {
+    setReceipt((current) => {
+      if (!current) return current;
+      const missing = (current.shareFailure?.groups ?? []).filter(
+        (group) => !shared.some((item) => item.groupId === group.groupId),
+      );
+      return {
+        ...current,
+        shareFailure:
+          current.shareFailure && missing.length > 0
+            ? { ...current.shareFailure, groups: missing }
+            : null,
+        shareLater: null,
+        sharedGroupNames: [
+          ...new Set([...current.sharedGroupNames, ...shared.map((group) => group.name)]),
+        ],
+      };
+    });
   }
 
   /** Klar i kvittot: stänger flödet och fortsätter till gästkopplingen när den behövs. */
