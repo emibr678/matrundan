@@ -266,7 +266,7 @@ async function mockLive(page: Page, ownHasPhoto: boolean) {
       return;
     }
 
-    if (rpc === "list_visit_share_targets_v5") {
+    if (rpc === "list_visit_share_targets_v6") {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -438,7 +438,7 @@ test("fånga delat besök med bild i exempelgruppen", async ({ page }, testInfo)
   await page.goto("/matstallen/p9?visit=v9", { waitUntil: "domcontentloaded" });
   const visitDialog = page.getByRole("dialog").first();
   await expect(visitDialog.getByText("Delat besök", { exact: true })).toBeVisible();
-  await expect(visitDialog.getByRole("heading", { name: /Bild från besöket|Bilder från besöket/ })).toBeVisible();
+  await expect(visitDialog.getByRole("region", { name: "Bilder från besöket" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-delat-besok-med-bild");
