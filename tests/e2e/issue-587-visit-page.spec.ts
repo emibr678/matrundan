@@ -259,3 +259,24 @@ test("en länk till ett raderat besök förklarar varför sidan är tom", async 
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/besok$/);
 });
+
+test("karusellen kommer hela vägen fram även när rörelsen avbryts", async ({ page }) => {
+  const sheet = await openVisit(page, "/besok?visit=v1");
+  // En mjuk rörelse som stannar på tre fjärdedelar, som när sidan ritas om på vägen.
+  await sheet.getByRole("region", { name: "Bilder från besöket" }).evaluate((element) => {
+    const scrollTo = element.scrollTo.bind(element) as (options: ScrollToOptions) => void;
+    element.style.scrollSnapType = "none";
+    element.scrollTo = ((options: ScrollToOptions) =>
+      scrollTo(
+        options.behavior === "smooth"
+          ? { left: (options.left ?? 0) * 0.75, behavior: "auto" }
+          : options,
+      )) as typeof element.scrollTo;
+  });
+  await sheet.getByRole("button", { name: /^Robin, betyg/ }).click();
+  await expect(sheet.getByRole("group", { name: "Robins bild" })).toBeInViewport({ ratio: 0.99 });
+  await expect(sheet.getByRole("button", { name: /^Robin, betyg/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});

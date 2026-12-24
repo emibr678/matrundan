@@ -67,14 +67,17 @@ const VisitPhotoCarousel = React.forwardRef<
   function syncIndex() {
     const scroller = scrollerRef.current;
     if (!scroller?.clientWidth) return;
+    if (targetRef.current != null) {
+      // Klart först när bilden är helt framme. En rörelse som avbryts på vägen
+      // fullföljs av tidsgränsen i `show`.
+      const left = targetRef.current * scroller.clientWidth;
+      if (Math.abs(scroller.scrollLeft - left) < 2) releaseTarget();
+      return;
+    }
     const index = Math.max(
       0,
       Math.min(photos.length - 1, Math.round(scroller.scrollLeft / scroller.clientWidth)),
     );
-    if (targetRef.current != null) {
-      if (index === targetRef.current) releaseTarget();
-      return;
-    }
     if (index === indexRef.current) return;
     indexRef.current = index;
     onSwipe(index);
