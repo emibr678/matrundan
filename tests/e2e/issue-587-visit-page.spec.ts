@@ -136,11 +136,11 @@ test("reaktionsknappen sitter kvar när en reaktion läggs till och tas bort", a
   const kim = sheet.locator('[data-review-id="review-v2-kim"]');
   const react = kim.getByRole("button", { name: "Lägg till reaktion på Kims omdöme" });
   await expect(kim).toBeInViewport({ ratio: 0.95 });
-  // Vänta in den mjuka scrollen dit länken leder.
-  let previous = -1;
+  // Vänta tills sidan har glidit in och scrollat dit länken leder.
+  let previous = "";
   await expect
     .poll(async () => {
-      const current = await scrollTop(page);
+      const current = JSON.stringify(await react.boundingBox());
       const settled = current === previous;
       previous = current;
       return settled;
@@ -220,4 +220,42 @@ test("Ett glas har kommentarer men inga betyg", async ({ page }) => {
   await expect(sheet.getByText("Fin utsikt.")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Ändra din kommentar" })).toBeVisible();
   await expectNoOverflow(page);
+});
+
+test("telefonens bakåtknapp stänger bilden och frågor, men lämnar besöket öppet", async ({
+  page,
+}) => {
+  await openVisit(page, "/besok?visit=v1");
+  const visit = page.getByRole("dialog", { name: "Kardemummaköket" });
+  await visit.getByRole("button", { name: /^Öppna bild 1/ }).click();
+  const viewer = page.getByRole("dialog", { name: "Bilder från besöket" });
+  await viewer.getByRole("button", { name: "Fler alternativ för din bild" }).click();
+  await page.getByRole("menuitem", { name: "Ta bort din bild" }).click();
+  const deletePhoto = page.getByRole("alertdialog", { name: "Ta bort din bild?" });
+  await expect(deletePhoto).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(viewer).toBeVisible();
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+  await expect(visit).toBeVisible();
+
+  // En fråga om att radera får aldrig bli kvar och dyka upp på ett annat besök.
+  await page.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Radera besöket" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/visit=v1/);
+  await expect(visit).toBeVisible();
+});
+
+test("en länk till ett raderat besök förklarar varför sidan är tom", async ({ page }) => {
+  await page.goto("/exempel");
+  await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
+  await page.goto("/besok?visit=finns-inte");
+  await expect(page.getByText(/^Besöket finns inte här\./)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/besok$/);
 });

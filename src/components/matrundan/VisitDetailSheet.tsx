@@ -11,7 +11,12 @@ import {
   UserRoundCheck,
   UsersRound,
 } from "lucide-react";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import {
+  closeFlowLayer,
+  dismissLayerAbove,
+  useFlowHistory,
+} from "@/components/ui/flow-layer-history";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -95,7 +100,6 @@ function VisitDetailBody({
   const [focusedId, setFocusedId] = React.useState<string | null>(null);
   const [reviewBelow, setReviewBelow] = React.useState(false);
   const [viewerIndex, setViewerIndex] = React.useState<number | null>(null);
-  const [reviewOpen, setReviewOpen] = React.useState(openOwnReview);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const carouselRef = React.useRef<VisitCarouselHandle>(null);
   const openedReviewRef = React.useRef<string | null>(null);
@@ -114,6 +118,7 @@ function VisitDetailBody({
     (scored
       ? !summary.ownReview || !hasCompleteVisitRating(summary.ownReview)
       : !summary.ownReview);
+  const [reviewOpen, setReviewOpen] = React.useState(openOwnReview && canAddOwn);
   const focused = people.find((person) => person.id === focusedId);
   const focusedReviewId = focused?.review?.id ?? null;
 
@@ -177,20 +182,23 @@ function VisitDetailBody({
     setFocusedId(owner?.id ?? null);
   }
 
-  const addOwn = canAddOwn ? (
-    <AddVisitReviewDialog
-      visitId={visit.id}
-      place={place}
-      placeName={place.name}
-      scoreless={!scored}
-      isTakeaway={visit.isTakeaway === true}
-      placeOccasions={place.occasions ?? []}
-      open={reviewOpen}
-      onOpenChange={setReviewOpen}
-      onSaved={onChanged}
-      onExit={onReviewFlowExit}
-    />
-  ) : null;
+  // Flödet ligger kvar tills allt är sparat, även när omdömet hunnit dyka upp
+  // på besöket medan bilderna fortfarande laddas upp.
+  const addOwn =
+    canAddOwn || reviewOpen ? (
+      <AddVisitReviewDialog
+        visitId={visit.id}
+        place={place}
+        placeName={place.name}
+        scoreless={!scored}
+        isTakeaway={visit.isTakeaway === true}
+        placeOccasions={place.occasions ?? []}
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        onSaved={onChanged}
+        onExit={onReviewFlowExit}
+      />
+    ) : null;
   const signpost = focused
     ? focused.own
       ? scored
@@ -305,6 +313,34 @@ function VisitBadges({ visit }: { visit: Visit }) {
   );
 }
 
+/** Så länge får en pågående uppdatering av gruppen på sig att hämta besöket. */
+const MISSING_VISIT_DELAY_MS = 1500;
+
+/** En länk till ett besök som är raderat eller borttaget från gruppen. */
+function MissingVisit({ headingRef }: { headingRef: React.Ref<HTMLHeadingElement> }) {
+  const [missing, setMissing] = React.useState(false);
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setMissing(true), MISSING_VISIT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pr-13">
+      <SheetTitle
+        ref={headingRef}
+        tabIndex={-1}
+        className="flex min-h-11 items-center font-display text-xl leading-tight font-semibold outline-none"
+      >
+        Besök
+      </SheetTitle>
+      <SheetDescription role="status" className="text-[15px] leading-normal">
+        {missing
+          ? "Besöket finns inte här. Det kan ha raderats eller tagits bort från gruppen."
+          : "Hämtar besöket…"}
+      </SheetDescription>
+    </div>
+  );
+}
+
 export function VisitDetailSheet({
   visitId,
   focusReviewId = null,
@@ -327,6 +363,9 @@ export function VisitDetailSheet({
     [visitId, state.visits],
   );
   const place = visit ? getPlace(visit.placeId) : undefined;
+  // Besöket försvinner ur gruppen innan frågan om att radera det hunnit stängas.
+  const placeNameRef = React.useRef("matstället");
+  if (place) placeNameRef.current = place.name;
 
   const isLive = mode === "live" && !!activeGroupId;
   const isDemo = mode === "demo";
@@ -378,7 +417,7 @@ export function VisitDetailSheet({
 
   const [shareOpen, setShareOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
-  const headingRef = React.useRef<HTMLParagraphElement>(null);
+  const headingRef = React.useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   const visitMenuRef = React.useRef<HTMLButtonElement>(null);
   const [guestLinkOpen, setGuestLinkOpen] = React.useState(false);
   const [guestLinkTarget, setGuestLinkTarget] = React.useState<{
@@ -390,6 +429,22 @@ export function VisitDetailSheet({
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [unlinking, setUnlinking] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+
+  // Telefonens bakåtknapp stänger det som ligger ovanpå besöket, inte besöket.
+  useFlowHistory({
+    open: open && (shareOpen || guestLinkOpen || confirmUnlink || confirmDecline || confirmDelete),
+    onSystemBack: () => void dismissLayerAbove(null),
+  });
+  // En fråga om ett besök får aldrig följa med till nästa.
+  React.useEffect(() => {
+    if (open) return;
+    setShareOpen(false);
+    setGuestLinkOpen(false);
+    setGuestLinkTarget(null);
+    setConfirmUnlink(false);
+    setConfirmDecline(false);
+    setConfirmDelete(false);
+  }, [open]);
 
   async function reload() {
     if (typeof window !== "undefined") {
@@ -405,7 +460,7 @@ export function VisitDetailSheet({
     try {
       await removeSharedVisitFromGroup(visit.id, activeGroupId);
       toast.success("Besöket är borttaget från gruppen.");
-      setConfirmUnlink(false);
+      await closeFlowLayer(() => setConfirmUnlink(false));
       onOpenChange(false);
       await reload();
     } catch (error) {
@@ -421,7 +476,7 @@ export function VisitDetailSheet({
     try {
       await deleteVisit(visit.id);
       toast.success("Besöket är raderat.");
-      setConfirmDelete(false);
+      await closeFlowLayer(() => setConfirmDelete(false));
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte radera besöket.");
@@ -561,6 +616,8 @@ export function VisitDetailSheet({
                 }
               />
             </>
+          ) : open && visitId && !deleting && !unlinking ? (
+            <MissingVisit key={visitId} headingRef={headingRef} />
           ) : null}
         </SheetContent>
       </Sheet>
@@ -631,7 +688,7 @@ export function VisitDetailSheet({
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Radera besöket på {place?.name ?? "matstället"}?</AlertDialogTitle>
+            <AlertDialogTitle>Radera besöket på {placeNameRef.current}?</AlertDialogTitle>
             <AlertDialogDescription>
               Besöket, bilderna och alla omdömen tas bort. Nivåer och utmärkelser räknas om. Om
               besöket har lagts till i andra grupper försvinner det även där. Det går inte att

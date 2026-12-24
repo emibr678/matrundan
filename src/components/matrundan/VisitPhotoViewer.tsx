@@ -20,6 +20,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { dismissLayerAbove, useFlowHistory } from "@/components/ui/flow-layer-history";
 import { useStore } from "@/lib/matrundan/store";
 import type { Visit, VisitPhoto } from "@/lib/matrundan/types";
 import { possessiveName, type VisitPerson } from "@/lib/matrundan/visit-people";
@@ -50,16 +51,22 @@ export function VisitPhotoViewer({
 }) {
   const { state, mode, deleteVisitPhoto, submitting } = useStore();
   const [index, setIndex] = React.useState(0);
+  // Bilden ligger kvar medan frågan tonas bort, så att texten inte byts ut på vägen.
   const [pendingDelete, setPendingDelete] = React.useState<VisitPhoto | null>(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [sharePhoto, setSharePhoto] = React.useState<VisitPhoto | null>(null);
   const [busy, setBusy] = React.useState(false);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const open = openIndex != null && photos.length > 0;
 
+  // Telefonens bakåtknapp stänger bilden, eller det som ligger ovanpå den,
+  // och lämnar besöket öppet.
+  useFlowHistory({ open, onSystemBack: () => void dismissLayerAbove(null) });
+
   const groupArchived = state.group.lifecycleStatus === "archived";
   const currentRole = state.members.find((member) => member.id === state.currentUserId)?.role;
   const impact = useVisitContentImpact(
-    mode === "live" && Boolean(pendingDelete),
+    mode === "live" && deleteOpen,
     visit.id,
     state.group.id,
     pendingDelete?.uploadedBy,
@@ -107,7 +114,7 @@ export function VisitPhotoViewer({
           ? "Din bild är borttagen."
           : "Bilden är borttagen.",
       );
-      setPendingDelete(null);
+      setDeleteOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte ta bort bilden.");
     } finally {
@@ -163,7 +170,10 @@ export function VisitPhotoViewer({
                 {canRemove ? (
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
-                    onSelect={() => setPendingDelete(photo)}
+                    onSelect={() => {
+                      setPendingDelete(photo);
+                      setDeleteOpen(true);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" />
                     {own ? "Ta bort din bild" : "Ta bort bild"}
@@ -257,9 +267,9 @@ export function VisitPhotoViewer({
       </Dialog>
 
       <AlertDialog
-        open={pendingDelete != null}
+        open={deleteOpen}
         onOpenChange={(next) => {
-          if (!next && !busy) setPendingDelete(null);
+          if (!next && !busy) setDeleteOpen(false);
         }}
       >
         <AlertDialogContent>
