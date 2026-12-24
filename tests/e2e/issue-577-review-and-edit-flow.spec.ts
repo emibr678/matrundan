@@ -160,3 +160,27 @@ test("redigera besök lägger till en gäst och sparar datum", async ({ page }) 
     "true",
   );
 });
+
+test("telefonens bakåtknapp stänger en fråga ovanpå flödet utan att röra ändringarna", async ({
+  page,
+}) => {
+  await openExample(page, "/matstallen/p2?visit=v1");
+  const edit = await openEditVisit(page);
+  const takeaway = edit.getByRole("switch", { name: "Hämtmat" });
+  await takeaway.click();
+  await edit.getByRole("button", { name: "Spara ändringar" }).click();
+  const question = page.getByRole("alertdialog", { name: "Spara som hämtmat?" });
+  await expect(question).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(takeaway).toBeChecked();
+  await expect(page).toHaveURL(/visit=v1/);
+
+  // Nästa bakåt gäller flödet och skyddar ändringen.
+  await page.goBack();
+  await expect(discardPrompt(page)).toBeVisible();
+  await page.goBack();
+  await expect(discardPrompt(page)).toHaveCount(0);
+  await expect(takeaway).toBeChecked();
+});
