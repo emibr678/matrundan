@@ -64,6 +64,8 @@ export interface VisitRegistrationReceipt {
   sharedGroupNames: string[];
   /** Grupper som inte fick besöket; kvittot erbjuder ett nytt försök. */
   shareFailure: { groupNames: string[]; retry: SharePayload } | null;
+  /** Besöket sparades bara i gruppen: kvittot erbjuder Lägg till i en annan grupp. */
+  shareLater: SharePayload | null;
 }
 
 export interface SharePayload {
@@ -498,6 +500,10 @@ export function useVisitRegistrationDraft({
       classifiedNow: classification.saved,
       groupName: state.group.name,
       sharedGroupNames: shared.map((result) => result.job.label),
+      shareLater:
+        canShare && targets.length === 0 && activeGroupId && created?.id
+          ? { visitId: created.id, groupId: activeGroupId }
+          : null,
       shareFailure:
         failed.length > 0 && activeGroupId && created?.id
           ? {
@@ -631,9 +637,25 @@ export function useVisitRegistrationDraft({
     if (receipt?.shareFailure) setSharePayload(receipt.shareFailure.retry);
   }
 
-  /** Ett nytt försök lyckades: kvittot slutar visa felet. */
-  function resolveShareFailure() {
-    setReceipt((current) => (current ? { ...current, shareFailure: null } : current));
+  function shareFromReceipt() {
+    if (receipt?.shareLater) setSharePayload(receipt.shareLater);
+  }
+
+  /**
+   * En delning från kvittot (nytt försök eller Lägg till i en annan grupp)
+   * lyckades: kvittot visar grupperna och slutar visa felet.
+   */
+  function recordReceiptShares(groupNames: string[]) {
+    setReceipt((current) =>
+      current
+        ? {
+            ...current,
+            shareFailure: null,
+            shareLater: null,
+            sharedGroupNames: [...new Set([...current.sharedGroupNames, ...groupNames])],
+          }
+        : current,
+    );
   }
 
   /** Klar i kvittot: stänger flödet och fortsätter till gästkopplingen när den behövs. */
@@ -727,7 +749,8 @@ export function useVisitRegistrationDraft({
     setGuestLinkPayload,
     receipt,
     retryFailedShares,
-    resolveShareFailure,
+    shareFromReceipt,
+    recordReceiptShares,
     finish,
   };
 }

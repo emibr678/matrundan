@@ -10,6 +10,7 @@ import {
   Soup,
   Star,
   UserRoundCheck,
+  UsersRound,
   UtensilsCrossed,
   Wine,
   X,
@@ -813,6 +814,16 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           </div>
         ))}
       </dl>
+      {receipt.shareLater ? (
+        <button
+          type="button"
+          onClick={flow.shareFromReceipt}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <UsersRound className="h-4 w-4" aria-hidden="true" />
+          Lägg till besöket i en annan grupp
+        </button>
+      ) : null}
     </div>
   );
 }
