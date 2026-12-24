@@ -108,7 +108,7 @@ const VisitPhotoCarousel = React.forwardRef<
               type="button"
               onClick={() => onOpen(index)}
               aria-label={`Öppna bild ${index + 1} av ${photos.length}: ${label.toLocaleLowerCase("sv-SE")}`}
-              className="block aspect-[18/11] w-full bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+              className="block aspect-[2/1] w-full bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
             >
               {photo.url ? (
                 <img src={photo.url} alt="" className="h-full w-full object-cover" />

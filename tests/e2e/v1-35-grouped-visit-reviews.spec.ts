@@ -38,9 +38,7 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await expect(visitDialog.getByRole("heading", { name: "Tacoateljén" })).toBeVisible();
   const reviewSection = visitDialog.locator('section[aria-labelledby="visit-reviews-v2"]');
   await expect(reviewSection).toBeVisible();
-  await expect(
-    visitDialog.locator("[data-group-summary]").getByText("3 omdömen", { exact: true }),
-  ).toBeVisible();
+  await expect(reviewSection.locator("[data-review-id]")).toHaveCount(3);
   await expect(
     reviewSection.locator('[data-review-id="review-v2-sam"]').getByText("Sam", { exact: true }),
   ).toBeVisible();
@@ -89,9 +87,7 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await reviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
 
   await expect(page.getByText("Ditt omdöme är tillagt.")).toBeVisible();
-  await expect(
-    visitDialog.locator("[data-group-summary]").getByText("4 omdömen", { exact: true }),
-  ).toBeVisible();
+  await expect(reviewSection.locator("[data-review-id]")).toHaveCount(4);
   await expect(addOwnReview).toHaveCount(0);
   await expect(reviewSection.getByText("Mitt eget minne från kvällen.")).toBeVisible();
   const ownReview = reviewSection

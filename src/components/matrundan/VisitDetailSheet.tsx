@@ -249,19 +249,22 @@ function VisitDetailBody({
           />
         </div>
         {reviewBelow && focusedReviewId ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-linear-to-b from-transparent to-background to-70% px-4 pt-9 pb-5">
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-4 pb-1.5">
             <Button
               type="button"
-              variant="outline"
-              className="pointer-events-auto min-h-11 max-w-full rounded-full border-primary/40 bg-card px-4 text-[15px] font-semibold text-primary shadow-lg"
+              variant="ghost"
+              className="pointer-events-auto min-h-11 max-w-full rounded-full p-0 hover:bg-transparent"
               onClick={() =>
                 scrollToReview(focusedReviewId, smoothUnlessReduced())?.focus({
                   preventScroll: true,
                 })
               }
             >
-              <span className="min-w-0 truncate">{signpost}</span>
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              {/* Pillret är lägre än tryckytan, så att det täcker så lite som möjligt. */}
+              <span className="flex h-9 min-w-0 items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3.5 text-sm font-semibold text-primary shadow-md">
+                <span className="min-w-0 truncate">{signpost}</span>
+                <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </span>
             </Button>
           </div>
         ) : null}

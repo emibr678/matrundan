@@ -67,14 +67,29 @@ export function VisitRatingCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn(VISIT_CARD, canCompare && "pb-0")}
+      className={cn(VISIT_CARD, canCompare && showAll && "pb-2")}
       data-group-summary
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <h3 id={headingId} className={VISIT_CARD_TITLE}>
           {solo ? "Ditt betyg" : "Gruppens betyg"}
         </h3>
-        {solo ? null : (
+        {canCompare ? (
+          // Bredvid rubriken i stället för på en egen rad: då ryms mer av omdömena.
+          <button
+            type="button"
+            aria-expanded={showAll}
+            aria-controls={showAll ? tableId : undefined}
+            onClick={() => setShowAll((current) => !current)}
+            className="-my-3 -mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {showAll ? "Dölj allas betyg" : "Visa allas betyg"}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("h-4 w-4 transition-transform", showAll && "rotate-180")}
+            />
+          </button>
+        ) : solo ? null : (
           <span className="shrink-0 text-sm text-muted-foreground">
             {reviewCount === 1 ? "1 omdöme" : `${reviewCount} omdömen`}
           </span>
@@ -123,77 +138,54 @@ export function VisitRatingCard({
         ))}
       </div>
 
-      {canCompare ? (
-        <>
-          {showAll ? (
-            <ul
-              id={tableId}
-              aria-label="Allas betyg"
-              className="-mx-2 mt-3 divide-y divide-border/70 border-t border-border/70"
-            >
-              {rated.map((person) => {
-                const review = person.review;
-                const model = effectiveReviewModel(review?.reviewModel, visit.isTakeaway === true);
-                return (
-                  <li
-                    key={person.id}
-                    data-rating-row={person.id}
-                    data-highlighted={person.id === focusedId ? "true" : undefined}
-                    className={cn(
-                      "grid min-h-11 items-center px-2 py-1.5 transition-colors",
-                      person.id === focusedId && "bg-primary/10",
-                    )}
-                    style={columns}
-                  >
-                    <span className="flex min-w-0 items-center gap-2 pr-1">
-                      <MemberAvatar
-                        member={{ ...person, avatar: person.avatar ?? "🙂" }}
-                        size={26}
-                      />
-                      <span className="min-w-0">
-                        <span className="block truncate text-[13px] leading-tight">
-                          {person.own ? "Du" : person.name}
-                        </span>
-                        <span className="flex items-center gap-0.5 text-[13px] leading-tight font-semibold">
-                          <RatingStar className="h-3 w-3" />
-                          {formatRating(person.overall as number)}
-                        </span>
-                      </span>
+      {canCompare && showAll ? (
+        <ul
+          id={tableId}
+          aria-label="Allas betyg"
+          className="-mx-2 mt-3 divide-y divide-border/70 border-t border-border/70"
+        >
+          {rated.map((person) => {
+            const review = person.review;
+            const model = effectiveReviewModel(review?.reviewModel, visit.isTakeaway === true);
+            return (
+              <li
+                key={person.id}
+                data-rating-row={person.id}
+                data-highlighted={person.id === focusedId ? "true" : undefined}
+                className={cn(
+                  "grid min-h-11 items-center px-2 py-1.5 transition-colors",
+                  person.id === focusedId && "bg-primary/10",
+                )}
+                style={columns}
+              >
+                <span className="flex min-w-0 items-center gap-2 pr-1">
+                  <MemberAvatar member={{ ...person, avatar: person.avatar ?? "🙂" }} size={26} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] leading-tight">
+                      {person.own ? "Du" : person.name}
                     </span>
-                    {details.map(({ key, label }) => {
-                      const value =
-                        key === "atmosphere" && !reviewModelIncludesAtmosphere(model)
-                          ? null
-                          : review?.[key];
-                      return (
-                        <span key={key} className="text-center text-[15px]">
-                          <span className="sr-only">{label} </span>
-                          {value != null ? value : "–"}
-                        </span>
-                      );
-                    })}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          <button
-            type="button"
-            aria-expanded={showAll}
-            aria-controls={showAll ? tableId : undefined}
-            onClick={() => setShowAll((current) => !current)}
-            className={cn(
-              "flex min-h-12 w-full items-center justify-center gap-1.5 border-t border-border/70 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              !showAll && "mt-3",
-            )}
-          >
-            {showAll ? "Dölj allas betyg" : "Visa allas betyg"}
-            <ChevronDown
-              aria-hidden="true"
-              className={cn("h-4 w-4 transition-transform", showAll && "rotate-180")}
-            />
-          </button>
-        </>
+                    <span className="flex items-center gap-0.5 text-[13px] leading-tight font-semibold">
+                      <RatingStar className="h-3 w-3" />
+                      {formatRating(person.overall as number)}
+                    </span>
+                  </span>
+                </span>
+                {details.map(({ key, label }) => {
+                  const value =
+                    key === "atmosphere" && !reviewModelIncludesAtmosphere(model)
+                      ? null
+                      : review?.[key];
+                  return (
+                    <span key={key} className="text-center text-[15px]">
+                      <span className="sr-only">{label} </span>
+                      {value != null ? value : "–"}
+                    </span>
+                  );
+                })}
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
     </section>
   );
