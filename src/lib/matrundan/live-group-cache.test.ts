@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { DEMO_STATE } from "./demo-data";
-import { GroupReadError, LiveGroupCache, type LiveGroupRead } from "./live-group-cache";
-import type { AppState } from "./types";
+import {
+  GroupReadError,
+  LiveGroupCache,
+  keepStoredPhotoUrls,
+  type LiveGroupRead,
+} from "./live-group-cache";
+import type { AppState, VisitPhoto } from "./types";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -188,5 +193,63 @@ describe("gruppcache under aktuell session", () => {
     fail = true;
     await cache.load("a");
     expect(cache.getSnapshot("a").error).toBeTruthy();
+  });
+});
+
+describe("bildlänkar när gruppen läses om", () => {
+  const photo = (extra: Partial<VisitPhoto>): VisitPhoto => ({
+    uploadedBy: "user",
+    mimeType: "image/webp",
+    byteSize: 1,
+    width: 1,
+    height: 1,
+    updatedAt: "2026-12-24T12:00:00Z",
+    ...extra,
+  });
+  const withPhotos = (photos: VisitPhoto[]): AppState => ({
+    ...DEMO_STATE,
+    visits: [{ ...DEMO_STATE.visits[0], photos, photo: photos[0] ?? null }],
+  });
+
+  test("samma lagrade bild behåller sin länk, men nya, borttagna och delade gör det inte", () => {
+    const before = withPhotos([
+      photo({ storagePath: "a", url: "https://bild/a" }),
+      photo({ storagePath: "borttagen", url: "https://bild/borttagen" }),
+      photo({ deliveryToken: "delad", url: "blob:delad" }),
+    ]);
+    const after = keepStoredPhotoUrls(
+      before,
+      withPhotos([
+        photo({ storagePath: "a" }),
+        photo({ storagePath: "ny" }),
+        photo({ deliveryToken: "delad" }),
+      ]),
+    );
+    expect(after.visits[0].photos?.map((item) => item.url)).toEqual([
+      "https://bild/a",
+      undefined,
+      undefined,
+    ]);
+    expect(after.visits[0].photo?.url).toBe("https://bild/a");
+  });
+
+  test("en omläsning visar bilden hela tiden", async () => {
+    const later = deferred<AppState>();
+    const loaded = withPhotos([photo({ storagePath: "a", url: "https://bild/1" })]);
+    const base = withPhotos([photo({ storagePath: "a" })]);
+    const live = (loadPhotos: LiveGroupRead["loadPhotos"]): LiveGroupRead => ({
+      state: { ...base, currentUserId: "user", group: { ...base.group, id: "a" } },
+      loadPhotos,
+      dispose() {},
+    });
+    let response = live(async () => loaded);
+    const cache = new LiveGroupCache("user", async () => response);
+    await cache.load("a");
+    await Promise.resolve();
+    const url = () => cache.getSnapshot("a").state?.visits[0].photos?.[0].url;
+    expect(url()).toBe("https://bild/1");
+    response = live(() => later.promise);
+    await cache.load("a", true);
+    expect(url()).toBe("https://bild/1");
   });
 });

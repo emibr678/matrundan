@@ -55,6 +55,7 @@ import { AddVisitReviewDialog } from "./AddVisitReviewDialog";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitGuestParticipationPrompt } from "./VisitGuestParticipationPrompt";
+import { useElapsed } from "./useElapsed";
 import { DeclineParticipationDialog, useOwnVisitParticipation } from "./useOwnVisitParticipation";
 import { VisitMemoryCard, type VisitCarouselHandle } from "./VisitMemoryCard";
 import { VisitPhotoViewer } from "./VisitPhotoViewer";
@@ -318,11 +319,7 @@ const MISSING_VISIT_DELAY_MS = 1500;
 
 /** En länk till ett besök som är raderat eller borttaget från gruppen. */
 function MissingVisit({ headingRef }: { headingRef: React.Ref<HTMLHeadingElement> }) {
-  const [missing, setMissing] = React.useState(false);
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setMissing(true), MISSING_VISIT_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const missing = useElapsed(MISSING_VISIT_DELAY_MS);
   return (
     <div className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pr-13">
       <SheetTitle

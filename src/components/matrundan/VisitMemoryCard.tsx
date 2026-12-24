@@ -11,6 +11,7 @@ import { smoothUnlessReduced } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { MemberAvatar } from "./MemberAvatar";
+import { MissingVisitPhoto } from "./MissingVisitPhoto";
 
 export interface VisitCarouselHandle {
   show: (index: number) => void;
@@ -113,9 +114,7 @@ const VisitPhotoCarousel = React.forwardRef<
               {photo.url ? (
                 <img src={photo.url} alt="" className="h-full w-full object-cover" />
               ) : (
-                <span className="grid h-full place-items-center px-4 text-sm text-muted-foreground">
-                  Bilden kunde inte visas.
-                </span>
+                <MissingVisitPhoto />
               )}
             </button>
             {showOwner && owner ? (

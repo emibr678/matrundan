@@ -28,6 +28,7 @@ import { canDeleteVisitPhoto, photoKey } from "@/lib/matrundan/visit-photo";
 import { cn } from "@/lib/utils";
 
 import { MemberAvatar } from "./MemberAvatar";
+import { MissingVisitPhoto } from "./MissingVisitPhoto";
 import { ShareOwnVisitPhotoDialog } from "./ShareOwnVisitPhotoDialog";
 import { useVisitContentImpact } from "./useVisitContentImpact";
 
@@ -208,9 +209,7 @@ export function VisitPhotoViewer({
                       className="max-h-full min-h-0 max-w-full object-contain"
                     />
                   ) : (
-                    <span className="px-4 text-center text-sm text-muted-foreground">
-                      Bilden kunde inte visas.
-                    </span>
+                    <MissingVisitPhoto />
                   )}
                 </div>
               );
