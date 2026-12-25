@@ -535,7 +535,17 @@ export function PlacePracticalInfoDialog({
         onClick={() => setHoursExpanded(true)}
       >
         <span className={cn("min-w-0 flex-1", !hoursSummary && "text-muted-foreground")}>
-          {hoursSummary ?? "Lägg till öppettider"}
+          {hoursSummary
+            ? // Raden får bara brytas efter ett komma, aldrig mitt i en tid.
+              hoursSummary.split(", ").map((part, index, parts) => (
+                <React.Fragment key={index}>
+                  <span className="whitespace-nowrap">
+                    {part}
+                    {index < parts.length - 1 ? "," : ""}
+                  </span>{" "}
+                </React.Fragment>
+              ))
+            : "Lägg till öppettider"}
         </span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
