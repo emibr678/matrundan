@@ -178,15 +178,13 @@ test("matställets webbplats ligger på samma rad som karta och öppettider på 
     });
   }
 
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v3", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         websiteOverride: null,
         openingHoursOverride: null,
-        sourceUrl: null,
-        sourceNote: null,
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,

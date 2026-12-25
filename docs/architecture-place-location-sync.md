@@ -55,8 +55,11 @@ En extern plats kan föreslås endast när den innehåller:
 
 ## Explicit uppdatering
 
-Endast gruppens ägare och administratörer får välja **Använd ny adress**.
-Handlingen går genom en autentiserad serverfunktion som:
+Endast gruppens ägare och administratörer får frågan **Ny adress på kartan.
+Stämmer den?** Ett nej behåller adressen och sparar vilken adress det gällde
+(`group_places.declined_location_key`), så att samma fråga inte kommer tillbaka.
+En position som bara flyttats några meter är ingen fråga. Ett ja
+går genom en autentiserad serverfunktion som:
 
 1. verifierar medlemskap, roll och exakt aktiv Geoapify-källa;
 2. hämtar platsdetaljerna på nytt från Geoapify;

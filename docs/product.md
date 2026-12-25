@@ -245,8 +245,13 @@ igen?_
   lämnat. Utan omdömen tappar gruppens minne sitt värde.
 - **Rapportera fel** längst ner är för sådant gruppen inte kan ändra själv. Texten
   lovar inte att någon rättar snart.
-- **Nya uppgifter finns** visas bara när kartan har något nytt som användaren kan
-  ta ställning till.
+- Behöver en uppgift kollas visas högst en ja- och nej-fråga åt gången på raden,
+  aldrig som popup eller notis. För öppettider är det en prick, och frågan ligger
+  i den utfällda veckan.
+- **Stängt för gott** är ett märke på ställets sida, i listor, på kartan och i
+  Nästa stopp. Minnena finns kvar, öppettiderna försvinner och alla medlemmar kan
+  välja **Öppet igen**. Ett stängt ställe slumpas aldrig fram som nästa stopp men
+  tas inte bort ur en plan automatiskt.
 
 ### Besökssidan — ett gemensamt minne
 
@@ -400,13 +405,23 @@ datakvalitet, men deras tekniska modell ska inte bli användarens produktmodell.
 **Webbplats och öppettider** är gemensamma sakuppgifter för samma verkliga
 ställe. Gruppen ser den bästa tillgängliga uppgiften med en kort, ärlig
 ursprungsrad (gruppens uppgift, angiven i Matrundan eller enligt
-OpenStreetMap, med månad). När en medlem ändrar en uppgift är förvalet att den
-också hjälper andra grupper med samma ställe, utan att något om gruppen följer
-med; medlemmen kan i stället välja att bara spara för gruppen. Gruppens egen
-uppgift går alltid före. Avvikelser mot kartkällan och rapporter om fel går till
-Matrundans centrala **Platsunderhåll**, som visar en arbetslista per ställe
-(Att göra/Historik) med en tydlig huvudhandling per ärende. Uppgifterna
-kontrolleras regelbundet mot kartkällan i bakgrunden.
+OpenStreetMap, med månad). Grupperna håller uppgifterna rätt åt varandra, utan
+att någon central person behöver godkänna:
+
+- Saknas uppgiften, eller finns den bara från kartkällan, gäller det en medlem
+  lägger in direkt för alla grupper med stället.
+- Har en grupp redan något annat får den en fråga. Ett ja från någon annan än den
+  som lade in uppgiften räcker. Ett nej behåller gruppens uppgift. Svarar ingen
+  inom en månad gäller den nya.
+- Stängt för gott och Öppet igen syns direkt i den egna gruppen men kräver alltid
+  ett ja från någon annan innan det syns i andra grupper.
+- Frågan säger aldrig att den kommer från en annan grupp, och varken person,
+  grupp eller antal går att utläsa.
+
+Avvikelser mot kartkällan, rapporter om fel och uppgifter som ändras fram och
+tillbaka går till Matrundans centrala **Platsunderhåll**, som är en reserv och
+inget steg som måste göras. Uppgifterna kontrolleras regelbundet mot kartkällan i
+bakgrunden.
 
 En maträttssökning kombinerar uttryckliga träffar med ett fåtal starka, riktade
 samband, exempelvis Pasta och italienska restauranger, i en gemensam lista.

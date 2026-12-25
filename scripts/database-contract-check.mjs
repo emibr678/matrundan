@@ -27,6 +27,10 @@ const preflightHistoricalReviewsPath = resolve(
   root,
   "supabase/production-preflight-historical-reviews.sql",
 );
+const preflightPlaceFactQuestionsPath = resolve(
+  root,
+  "supabase/production-preflight-place-fact-questions.sql",
+);
 const preflightPersonalJourneyPath = resolve(
   root,
   "supabase/production-preflight-personal-journey.sql",
@@ -56,7 +60,7 @@ function changedFiles(baseSha) {
 }
 
 function functionPattern(name) {
-  return new RegExp(`CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.${name}\\s*\\(`, "i");
+  return new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+public\\.${name}\\s*\\(`, "i");
 }
 
 const migrationFiles = walk(migrationRoot).filter((file) => extname(file) === ".sql");
@@ -71,6 +75,13 @@ const requiredFunctions = [
   "update_own_review_v3",
   "upgrade_own_review_model_v1",
   "set_group_place_occasions_if_missing_v1",
+  "get_group_place_practical_info_v3",
+  "list_group_closed_places_v1",
+  "update_group_place_practical_info_v4",
+  "answer_place_fact_question_v1",
+  "answer_place_hours_still_valid_v1",
+  "decline_place_location_v1",
+  "set_group_place_closed_v1",
   "get_visit_review_reactions_v1",
   "set_own_review_reaction_v1",
   "replace_group_search_settings",
@@ -240,6 +251,9 @@ if (!existsSync(preflightReviewReactionsPath)) {
 if (!existsSync(preflightHistoricalReviewsPath)) {
   errors.push("supabase/production-preflight-historical-reviews.sql saknas.");
 }
+if (!existsSync(preflightPlaceFactQuestionsPath)) {
+  errors.push("supabase/production-preflight-place-fact-questions.sql saknas.");
+}
 if (!existsSync(preflightPersonalJourneyPath)) {
   errors.push("supabase/production-preflight-personal-journey.sql saknas.");
 }
@@ -251,6 +265,7 @@ if (
   existsSync(preflightVisitParticipationPath) &&
   existsSync(preflightReviewReactionsPath) &&
   existsSync(preflightHistoricalReviewsPath) &&
+  existsSync(preflightPlaceFactQuestionsPath) &&
   existsSync(preflightPersonalJourneyPath)
 ) {
   const preflight = `${readFileSync(preflightPath, "utf8")}\n${readFileSync(
@@ -263,7 +278,7 @@ if (
     preflightReviewReactionsPath,
     "utf8",
   )}\n${readFileSync(preflightHistoricalReviewsPath, "utf8")}`;
-  const completePreflight = `${preflight}\n${readFileSync(preflightPersonalJourneyPath, "utf8")}`;
+  const completePreflight = `${preflight}\n${readFileSync(preflightPersonalJourneyPath, "utf8")}\n${readFileSync(preflightPlaceFactQuestionsPath, "utf8")}`;
   for (const name of requiredFunctions) {
     if (!completePreflight.includes(name)) {
       errors.push(`Produktions-preflight saknar ${name}.`);

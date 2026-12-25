@@ -30,6 +30,7 @@ import {
   archiveGroupPlace as liveArchiveGroupPlace,
   reactivateGroup as liveReactivateGroup,
   restoreGroupPlace as liveRestoreGroupPlace,
+  setGroupPlaceClosed as liveSetGroupPlaceClosed,
   updateGroupPlaceMetadata as liveUpdateGroupPlaceMetadata,
   setGroupPlaceOccasionsIfMissing as liveSetGroupPlaceOccasionsIfMissing,
   updateOwnReview as liveUpdateOwnReview,
@@ -261,6 +262,8 @@ interface StoreContextValue {
   reactivateGroup: () => Promise<void>;
   archivePlace: (placeId: string) => Promise<void>;
   restorePlace: (placeId: string) => Promise<void>;
+  /** Stängt för gott eller Öppet igen. Besök, betyg och planering ändras inte. */
+  setPlaceClosed: (placeId: string, closed: boolean) => Promise<void>;
   updatePlaceMetadata: (placeId: string, input: GroupPlaceMetadataInput) => Promise<void>;
   /** Sparar Typ av upplevelse bara om den saknas och returnerar den typ som gäller. */
   setPlaceOccasionsIfMissing: (placeId: string, occasions: Occasion[]) => Promise<Occasion[]>;
@@ -1049,6 +1052,20 @@ export function StoreProvider({
                   archivedBy: null,
                 }
               : place,
+          ),
+        }));
+      },
+
+      setPlaceClosed: async (placeId, closed) => {
+        if (mode === "live") {
+          await runLive((groupId) => liveSetGroupPlaceClosed(groupId, placeId, closed));
+          return;
+        }
+        assertDemoWritable(state, demoReadOnly);
+        setState((current) => ({
+          ...current,
+          places: current.places.map((place) =>
+            place.id === placeId ? { ...place, permanentlyClosed: closed } : place,
           ),
         }));
       },

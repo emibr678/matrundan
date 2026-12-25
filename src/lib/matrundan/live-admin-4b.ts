@@ -25,6 +25,19 @@ export async function restoreGroupPlace(groupId: string, placeId: string): Promi
   });
 }
 
+/** Stängt för gott eller Öppet igen. Gäller direkt i gruppen; andra får en fråga. */
+export async function setGroupPlaceClosed(
+  groupId: string,
+  placeId: string,
+  closed: boolean,
+): Promise<void> {
+  await rpcClient.callVoid("set_group_place_closed_v1", {
+    _group_id: groupId,
+    _place_id: placeId,
+    _closed: closed,
+  });
+}
+
 export interface GroupPlaceMetadataInput {
   categoryOverride: PlaceCategory | null;
   cuisinesOverride: string[] | null;

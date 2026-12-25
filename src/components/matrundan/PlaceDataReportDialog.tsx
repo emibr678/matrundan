@@ -2,6 +2,7 @@ import * as React from "react";
 import { CircleAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,7 +24,8 @@ import type { Place } from "@/lib/matrundan/types";
 
 /**
  * Det som inte går att ändra själv på sidan. Webbplats och öppettider ändras
- * med pennan. Valets text skickas också som rapportens beskrivning: den säger
+ * med pennan. Stängt för gott syns direkt i gruppen; övriga val blir en rapport.
+ * Valets text skickas också som rapportens beskrivning: den säger
  * allt, och ingen behöver skriva något som den som rättar inte får läsa.
  */
 const REPORT_CHOICES = [
@@ -35,13 +37,25 @@ const REPORT_CHOICES = [
 
 type ReportChoice = (typeof REPORT_CHOICES)[number]["category"];
 
-export function PlaceDataReportDialog({ place }: { place: Place }) {
+export function PlaceDataReportDialog({
+  place,
+  canClose,
+}: {
+  place: Place;
+  /** Stället är aktivt i gruppen och går att märka som stängt. */
+  canClose: boolean;
+}) {
   const { mode, activeGroupId, exampleMode } = useSession();
   const { state, submitting } = useStore();
   const [open, setOpen] = React.useState(false);
   const [category, setCategory] = React.useState<ReportChoice | "">("");
   const [saving, setSaving] = React.useState(false);
   const radioName = React.useId();
+  const { closed, setClosed } = usePlacePracticalInfo();
+  const choices = REPORT_CHOICES.filter(
+    (option) => option.category !== "closed_or_replaced" || (canClose && !closed),
+  );
+  const closing = category === "closed_or_replaced";
   const groupId = mode === "live" ? activeGroupId : state.group.id;
   const reporter = state.members.find((member) => member.id === state.currentUserId);
 
@@ -55,6 +69,20 @@ export function PlaceDataReportDialog({ place }: { place: Place }) {
     }
 
     setSaving(true);
+    if (closing) {
+      try {
+        await setClosed(true);
+        toast.success("Tack! Nu syns det att stället har stängt.");
+        setOpen(false);
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Det gick inte att spara. Försök igen.",
+        );
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     try {
       const report = { category: choice.category, description: choice.label };
       const result =
@@ -114,7 +142,7 @@ export function PlaceDataReportDialog({ place }: { place: Place }) {
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
             <fieldset className="divide-y divide-border/70">
               <legend className="sr-only">Vad är fel?</legend>
-              {REPORT_CHOICES.map((option) => (
+              {choices.map((option) => (
                 <label
                   key={option.category}
                   className="flex min-h-13 cursor-pointer items-center gap-3 text-[15px]"
@@ -132,7 +160,9 @@ export function PlaceDataReportDialog({ place }: { place: Place }) {
               ))}
             </fieldset>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Det kan dröja innan det rättas. Ingen ser vem som har rapporterat.
+              {closing
+                ? "Stället märks som stängt. Era besök och betyg finns kvar."
+                : "Det kan dröja innan det rättas. Ingen ser vem som har rapporterat."}
             </p>
           </div>
 
@@ -144,7 +174,7 @@ export function PlaceDataReportDialog({ place }: { place: Place }) {
               disabled={!category || saving || submitting}
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Skicka
+              {closing ? "Spara" : "Skicka"}
             </Button>
           </DialogFooter>
         </form>

@@ -833,47 +833,66 @@ Ett specifikt matställe får inte implicit flytta användarens sökområde.
 
 ## Praktisk platsinformation
 
-Adress/kartposition, webbplats och öppettider kan komma från extern källa,
-från en gemensam uppgift för samma kanoniska ställe eller från gruppens egen
-override. Varje fält löses för sig i ordningen (högst först):
+Adress/kartposition, webbplats och öppettider kan komma från extern källa eller
+från en medlem. Uppgifterna hör till det kanoniska stället. Varje fält löses för
+sig i ordningen (högst först):
 
-1. gruppens egen uppgift i `group_places`;
-2. gemensam uppgift som en platsunderhållare har bekräftat;
+1. gruppens egen uppgift i `group_places`, tills en annan uppgift gäller (nedan);
+2. gemensam medlemsuppgift i `place_shared_facts`;
 3. extern källa (`place_external_info_snapshots`, därefter äldre
    `places.website`);
-4. giltig gemensam medlemsuppgift i `place_shared_facts`;
-5. ingen uppgift.
+4. ingen uppgift.
 
-`place_shared_facts` saknar grupp och nås bara via SECURITY DEFINER-RPC:er.
-En gemensam uppgift skapas endast när en medlem uttryckligen valt att dela ett
-ändrat fält i samma låsta sparhandling (`update_group_place_practical_info_v3`).
-Sparningen skriver bara de fält som anges i `_fields` (webbplats, öppettider,
-källa); övriga fält och deras ändringstider lämnas orörda. Varje fält har en
-egen ändringstid (`website_override_updated_at`,
-`opening_hours_override_updated_at`), så att en ändrad webbplats inte gör gamla
+### Grupperna håller uppgifterna rätt åt varandra
+
+`place_shared_facts` saknar grupp och nås bara via SECURITY DEFINER-RPC:er. Det
+finns högst en aktiv uppgift per ställe och fält (`website`, `opening_hours`,
+`status`). `private.group_place_field_state_v1` är den enda regeln för vad en
+grupp ser och vilken fråga en medlem får:
+
+- En uppgift gäller när någon annan än den som lade in den har svarat ja
+  (`checked_at`), eller när en månad har gått utan nej (`settles_at`,
+  `disputed_at`). `status` kräver alltid ett ja.
+- Saknar gruppen en tidigare medlemsuppgift gäller en ny webbplats eller nya
+  öppettider direkt. Annars visas det gruppen hade, tillsammans med en fråga.
+- Svaren ligger i `place_fact_answers`. Ett ja gäller för alla. Ett nej gäller
+  hela den egna gruppen och avbryter månadsregeln. Då visas det gruppen hade, eller
+  kartans uppgift. Finns inget annat ligger uppgiften kvar tills någon rättar den
+  eller tömmer fältet. Tabellen läses bara för att inte fråga igen och för att veta
+  att jaet kom från någon annan.
+- Skriver någon annan in samma värde, eller ändras kartkällan till det, räknas
+  det som ett ja. Den som rättar sin egen, ännu inte godtagna uppgift drar
+  tillbaka den gamla.
+- Ändras kartkällan efter en medlems uppgift skrivs inget över. Källans nya värde
+  läggs in som en fråga (`origin = 'source'`).
+- Gemensamma öppettider går inte ut. När det gruppen ser är äldre än sex månader
+  frågar servern om tiderna fortfarande stämmer, högst en gång per halvår.
+- Har ett fält bytt värde minst tre gånger på 90 dagar skapas ett ärende i
+  Platsunderhåll. Ett underhållsbeslut räknas som ett ja.
+
+`update_group_place_practical_info_v4` skriver bara fälten i `_fields`. Varje
+fält har en egen ändringstid, så att en ändrad webbplats inte gör gamla
 öppettider nya. Formuläret binds till grupp, ställe och den version
 (`practical_info_updated_at`) som visades när det öppnades; ett inaktuellt
-formulär sparar och publicerar ingenting. Lokal sparning lyckas även när
-delning inte går; utfallet rapporteras per fält. Befintliga privata
-gruppuppgifter globaliseras aldrig retroaktivt, och en grupp som delar sitt
-värde följer därefter den gemensamma uppgiften i stället för att behålla en
-privat kopia.
+formulär sparar ingenting. En tömd uppgift försvinner bara i gruppen. En
+webbplats som inte är en säker publik https-adress sparas bara för gruppen.
+Servern hämtar aldrig godtyckliga URL:er. Uppgifter som sparades för en enda
+grupp före de här reglerna delas aldrig i efterhand. Äldre sparfunktioner
+(v2/v3) finns kvar för redan publicerade klienter.
 
-Gemensamma öppettider kräver en uttryckligen angiven, säker publik källänk
-(`_share_source_url`: https, ingen inloggnings-, privat- eller IP-adress).
-Gruppens privata webbplats eller tidigare källänk används aldrig som källa i
-smyg; utan källa sparas tiderna bara för gruppen. En delad webbplats är sin
-egen källa. Gemensamma öppettider går ut efter sex månader och visas med datum.
-Servern hämtar aldrig godtyckliga URL:er. En avvikelse mot extern källa eller
-en annan delad uppgift sparas lokalt och blir ett ärende i Platsunderhåll med
-en fryst, neutral jämförelsebas.
+**Stängt för gott** är samma sorts uppgift (`status`).
+`set_group_place_closed_v1` ändrar den egna gruppen direkt
+(`group_places.closed_override`) och ställer frågan till andra. Den skriver också
+den anonyma signal om stängda ställen som sökningen redan använder.
+`list_group_closed_places_v1` ger listor, karta och Nästa stopp samma märke; går
+den inte att läsa visas gruppen utan märken.
 
-Delning, avstämning mot källan och underhållsbeslut serialiseras per ställe och
-fält med ett transaktionslås. Om två grupper ändå kolliderar på den första
-gemensamma uppgiften behålls den lokala sparningen och resultatet blir ett
-ärende. En medlem får rätta sin egen ej bekräftade uppgift inom ett dygn, men
-bara när författaren är känd. Ett underhållsbeslut binds till ärendets version
-och avvisas om ärendet, källans värde eller den gemensamma uppgiften har
+Klienten får aldrig veta vem, vilken grupp eller hur många som ligger bakom en
+uppgift eller fråga; datum rundas till hela dagar.
+
+Sparning, svar, avstämning mot källan och underhållsbeslut serialiseras per
+ställe och fält med ett transaktionslås. Ett underhållsbeslut binds till ärendets
+version och avvisas om ärendet, källans värde eller den gemensamma uppgiften har
 ändrats sedan det visades.
 
 Ärendens fingeravtryck bortser från tidsstämplar och källänk, så att samma
@@ -896,8 +915,8 @@ som tillfälligt otillgängligt. Geoapifys `place_id` kodar koordinater följt a
 OSM-typ och OSM-id, och koordinatdelen kan skilja sig i sista decimalerna
 mellan två svar för samma objekt. Identiteten jämförs därför på OSM-objektet;
 ett id som inte går att avkoda kräver exakt likhet. En ny bekräftad
-källwebbplats ersätter källans tidigare värde, men gruppens egna och bekräftade
-gemensamma uppgifter har fortsatt företräde. Går en sammanslagning inte att
+källwebbplats ersätter källans tidigare värde, men medlemmarnas uppgifter har
+fortsatt företräde. Går en sammanslagning inte att
 spara visas det senast sparade läget, aldrig ett obearbetat leverantörssvar.
 
 Serverfunktioner för praktisk information ska:

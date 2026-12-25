@@ -83,7 +83,8 @@ den. Språket är vardagligt, varmt och lugnt utan att bli tillgjort eller
 | `gruppens admin` | `gruppens administratör` eller `ägare och administratörer` |
 | `Skicka underlag` | `Skicka rapport` |
 | `Gruppens egen uppgift` | `Ändrat i gruppen` |
-| `Använd kartdatans webbplats` | `Använd hittad webbplats`, med källa sekundärt |
+| `Vill ni uppdatera uppgiften?` | `Stämmer det?` med **Ja** och **Nej** |
+| `En annan grupp har ändrat webbplatsen` | `Ny webbplats. Stämmer den?` |
 
 Tabellen visar en riktning, inte globala sök- och ersättningsregler. Den exakta
 formuleringen avgörs av ytan, uppgiften och vad användaren behöver förstå.

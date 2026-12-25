@@ -202,8 +202,8 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   await expect(mapsLink).toBeVisible();
   await expect(websiteAction).toBeVisible();
   await expect(addHours).toBeVisible();
-  // Uppgiftskontrollen syns bara när det finns något nytt (#590).
-  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
+  // En fråga syns bara när en uppgift behöver kollas (#590).
+  await expect(page.getByTestId("place-question")).toHaveCount(0);
   await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
 
   const [mapsBox, websiteBox, hoursBox] = await Promise.all([
@@ -252,29 +252,11 @@ test("exempelgruppen visar nya kartuppgifter utan externa anrop", async ({ page 
   });
 
   await page.goto("/matstallen/p5?demo=1");
-  const trigger = page.getByRole("button", {
-    name: "Nya uppgifter finns",
-  });
-  await expect(trigger).toBeVisible();
-  await trigger.click();
-
-  const sheet = page.getByTestId("place-info-check-sheet");
-  await expect(sheet.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
-  // En bekräftelse per oförändrat fält, aldrig två olika formuleringar.
-  await expect(sheet.getByText("Samma uppgift hittad")).toHaveCount(0);
-  await expect(sheet.getByText(/samma som i kartdatan/i)).toHaveCount(
-    await sheet.getByText("Samma som i kartdatan", { exact: true }).count(),
-  );
-  await expect(sheet.getByText("Ny uppgift finns", { exact: true }).first()).toBeVisible();
-  const applyAddress = sheet.getByRole("button", { name: "Använd ny adress" });
-  await expect(applyAddress).toBeVisible();
-  await applyAddress.click();
-  // Bladet ligger kvar tills det stängs, även när den enda nyheten har använts.
-  await expect(applyAddress).toHaveCount(0);
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
+  const question = page.getByRole("group", { name: "Ny adress på kartan. Stämmer den?" });
+  await expect(question.getByText(/^Utsiktsgränd 25/)).toBeVisible();
+  await question.getByRole("button", { name: "Ja" }).click();
+  await expect(page.getByText("Tack! Nu är det ändrat.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("place-address")).toContainText("Utsiktsgränd 25");
-  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
+  await expect(page.getByTestId("place-question")).toHaveCount(0);
   expect(externalRequests).toEqual([]);
 });

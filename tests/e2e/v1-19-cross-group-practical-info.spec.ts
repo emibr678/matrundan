@@ -203,15 +203,13 @@ async function mockGroup(page: Page, sharedFacts: unknown) {
       });
     });
   }
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v3", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         websiteOverride: null,
         openingHoursOverride: null,
-        sourceUrl: null,
-        sourceNote: null,
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,
@@ -255,13 +253,10 @@ test("en delad uppgift från en annan grupp visas med ärligt ursprung och utan 
     website: {
       value: "https://www.nya-testkoket.se/",
       enteredAt: enteredAt.toISOString(),
-      confirmed: false,
     },
     openingHours: {
       value: openingHours(),
       enteredAt: enteredAt.toISOString(),
-      expiresAt: new Date(Date.now() + 140 * 24 * 60 * 60 * 1000).toISOString(),
-      confirmed: false,
     },
   });
 
@@ -284,21 +279,21 @@ test("en delad uppgift från en annan grupp visas med ärligt ursprung och utan 
   await expectNoHorizontalOverflow(page);
 });
 
-test("en utgången delad öppettid visas inte", async ({ page }) => {
+test("en gammal gemensam tid ligger kvar tills någon säger något annat", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await seedSession(page);
   await mockGroup(page, {
     website: null,
     openingHours: {
       value: openingHours(),
-      enteredAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000).toISOString(),
-      expiresAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
-      confirmed: false,
+      enteredAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000).toISOString(),
     },
   });
 
   await page.goto(`/matstallen/${PLACE_ID}`);
-  await expect(page.getByRole("button", { name: "Lägg till öppettider" })).toBeVisible();
-  await expect(page.getByText("10–22", { exact: true })).toHaveCount(0);
+  await openPracticalInfo(page);
+  await expect(
+    page.getByTestId("place-opening-hours").getByText("10–22", { exact: true }),
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

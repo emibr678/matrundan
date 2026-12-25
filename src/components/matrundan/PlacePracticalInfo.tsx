@@ -1,20 +1,18 @@
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import { ChevronDown, Clock3, Globe2, Loader2, MapPin, Pencil, Plus } from "lucide-react";
+import { toast } from "sonner";
 
-import { PlaceLocationRefresh } from "./PlaceLocationRefresh";
-import { PlacePracticalInfoDialog } from "./PlacePracticalInfoDialog";
+import { PlacePracticalInfoDialog, type PracticalInfoFocus } from "./PlacePracticalInfoDialog";
 import { PlacePracticalInfoProvider, usePlacePracticalInfo } from "./PlacePracticalInfoContext";
+import { OpeningHoursQuestion, PlaceQuestionRow, useVisiblePlaceQuestion } from "./PlaceQuestion";
 import { Button } from "@/components/ui/button";
 import {
   openingHoursDaySummary,
   openingHoursForDate,
   type OpeningHoursSchedule,
 } from "@/lib/matrundan/opening-hours";
-import {
-  groupOpeningHoursLookStale,
-  practicalSourceLabel,
-} from "@/lib/matrundan/practical-info-resolution";
+import { practicalSourceLabel } from "@/lib/matrundan/practical-info-resolution";
 import { googleMapsUrl } from "@/lib/matrundan/store";
 import { useSession } from "@/lib/matrundan/session";
 import type { Place } from "@/lib/matrundan/types";
@@ -98,8 +96,8 @@ function MapCell() {
   );
 }
 
-function WebsiteCell() {
-  const { place, websiteUrl, canEdit, websitePending } = usePlacePracticalInfo();
+function WebsiteCell({ onOpened }: { onOpened: () => void }) {
+  const { place, websiteUrl, canEdit, closed, websitePending } = usePlacePracticalInfo();
 
   if (websiteUrl) {
     return (
@@ -109,6 +107,7 @@ function WebsiteCell() {
         rel="noreferrer"
         aria-label={`Öppna webbplatsen för ${place.name}`}
         className={LINK_CELL}
+        onClick={onOpened}
       >
         <Globe2 aria-hidden="true" className="h-4 w-4 shrink-0" />
         Webbplats
@@ -123,6 +122,7 @@ function WebsiteCell() {
       </span>
     );
   }
+  if (closed) return null;
   if (canEdit) {
     return (
       <PlacePracticalInfoDialog
@@ -155,10 +155,13 @@ function todayLabel(summary: string | null, confirmed: boolean): string[] {
 
 function HoursCell({
   expanded,
+  asking,
   panelId,
   onToggle,
 }: {
   expanded: boolean;
+  /** Någon har lagt in andra tider och frågan väntar i den utfällda veckan. */
+  asking: boolean;
   panelId: string;
   onToggle: () => void;
 }) {
@@ -186,7 +189,7 @@ function HoursCell({
         aria-controls={panelId}
         aria-label={`Öppettider: ${todaySummary ?? (openingHours ? "Ingen uppgift i dag" : "Kunde inte kontrollera")}${
           unconfirmed ? ", inte längre bekräftade i källan" : ""
-        }`}
+        }${asking ? ". Ny uppgift att svara på" : ""}`}
         onClick={onToggle}
         className={cn(CELL, "hover:bg-background/60")}
       >
@@ -206,6 +209,13 @@ function HoursCell({
             <span key={line}>{line}</span>
           ))}
         </span>
+        {asking && !expanded ? (
+          <span
+            aria-hidden="true"
+            data-testid="opening-hours-news"
+            className="h-2 w-2 shrink-0 rounded-full bg-primary"
+          />
+        ) : null}
         <ChevronDown
           aria-hidden="true"
           className={cn(
@@ -244,8 +254,16 @@ function HoursCell({
   );
 }
 
-function OpeningHoursPanel({ id }: { id: string }) {
-  const { details, resolved, openingHours, canEdit, error, practicalInfoError, loadPracticalInfo } =
+function OpeningHoursPanel({
+  id,
+  asking,
+  onEdit,
+}: {
+  id: string;
+  asking: boolean;
+  onEdit: (focus: PracticalInfoFocus) => void;
+}) {
+  const { details, openingHours, canEdit, error, practicalInfoError, loadPracticalInfo } =
     usePlacePracticalInfo();
   const contentError = practicalInfoError ?? (error && !details ? error : null);
 
@@ -255,15 +273,11 @@ function OpeningHoursPanel({ id }: { id: string }) {
       data-testid="place-opening-hours"
       className="space-y-3 border-t border-border/60 p-3"
     >
+      {asking ? <OpeningHoursQuestion onEdit={onEdit} /> : null}
       {openingHours ? (
         <OpeningHoursScheduleList schedule={openingHours} timezone={details?.timezone ?? null} />
       ) : null}
       <PracticalInfoProvenance />
-      {groupOpeningHoursLookStale(resolved.openingHours) ? (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Gruppens öppettider ändrades för över ett halvår sedan. Stämmer de fortfarande?
-        </p>
-      ) : null}
       {contentError ? (
         <div
           role="status"
@@ -328,14 +342,62 @@ function hasVerifiedLocation(place: Place): boolean {
   return place.origin !== "manual" || (Number.isFinite(place.lat) && Number.isFinite(place.lng));
 }
 
+/** Under länkarna på ett stängt ställe: minnena finns kvar och det går att ångra. */
+function ClosedLine({ hasVisits }: { hasVisits: boolean }) {
+  const { canEdit, setClosed } = usePlacePracticalInfo();
+  const [saving, setSaving] = React.useState(false);
+
+  async function reopen() {
+    setSaving(true);
+    try {
+      await setClosed(false);
+      toast.success("Tack! Nu är stället öppet igen.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Det gick inte att spara. Försök igen.");
+      setSaving(false);
+    }
+  }
+
+  if (!hasVisits && !canEdit) return null;
+  return (
+    <div className="flex min-h-11 items-center gap-2 border-t border-border/60 py-1 pr-1.5 pl-3 text-sm">
+      <p className="min-w-0 flex-1">
+        {hasVisits ? "Era minnen finns kvar." : "Har stället öppnat igen?"}
+      </p>
+      {canEdit ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 shrink-0 rounded-full bg-background"
+          disabled={saving}
+          onClick={() => void reopen()}
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Öppet igen
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * En rad med det man vill komma åt snabbt: karta, webbplats, dagens tid och en
  * penna som ändrar just de uppgifterna. Tiden fäller ut hela veckan under raden.
+ * Behöver en uppgift kollas ligger högst en ja- och nej-fråga här, aldrig i vägen
+ * för det man kom för.
  */
-export function PlacePracticalInfoPanel() {
-  const { effectivePlace, websiteUrl, openingHours, canEdit } = usePlacePracticalInfo();
+export function PlacePracticalInfoPanel({ hasVisits }: { hasVisits: boolean }) {
+  const { effectivePlace, websiteUrl, openingHours, canEdit, closed } = usePlacePracticalInfo();
   const [hoursExpanded, setHoursExpanded] = React.useState(false);
+  const [websiteOpened, setWebsiteOpened] = React.useState(false);
+  const [editFocus, setEditFocus] = React.useState<PracticalInfoFocus | null>(null);
+  const openedTimer = React.useRef<number | undefined>(undefined);
   const panelId = React.useId();
+  const question = useVisiblePlaceQuestion(websiteOpened);
+  const askHours = question === "openingHours";
+  const showHours = hoursExpanded && !closed;
+
+  React.useEffect(() => () => window.clearTimeout(openedTimer.current), []);
 
   return (
     <div
@@ -344,14 +406,23 @@ export function PlacePracticalInfoPanel() {
     >
       <div data-testid="place-practical-links" className="flex min-w-0 divide-x divide-border/60">
         {hasVerifiedLocation(effectivePlace) ? <MapCell /> : null}
-        <WebsiteCell />
-        <HoursCell
-          expanded={hoursExpanded}
-          panelId={panelId}
-          onToggle={() => setHoursExpanded((current) => !current)}
+        <WebsiteCell
+          onOpened={() => {
+            // Frågan ligger framme när man kommer tillbaka, inte medan sidan öppnas.
+            window.clearTimeout(openedTimer.current);
+            openedTimer.current = window.setTimeout(() => setWebsiteOpened(true), 1000);
+          }}
         />
+        {closed ? null : (
+          <HoursCell
+            expanded={hoursExpanded}
+            asking={askHours}
+            panelId={panelId}
+            onToggle={() => setHoursExpanded((current) => !current)}
+          />
+        )}
         {/* Saknas båda uppgifterna leder "Lägg till" till samma ruta. */}
-        {canEdit && (websiteUrl || openingHours) ? (
+        {canEdit && !closed && (websiteUrl || openingHours) ? (
           <PlacePracticalInfoDialog
             focus={hoursExpanded ? "opening_hours" : undefined}
             trigger={
@@ -369,8 +440,19 @@ export function PlacePracticalInfoPanel() {
           />
         ) : null}
       </div>
-      {hoursExpanded ? <OpeningHoursPanel id={panelId} /> : null}
-      <PlaceLocationRefresh />
+      {showHours ? (
+        <OpeningHoursPanel id={panelId} asking={askHours} onEdit={setEditFocus} />
+      ) : null}
+      {question && !askHours ? (
+        <div className="border-t border-border/60">
+          <PlaceQuestionRow visible={question} onEdit={setEditFocus} />
+        </div>
+      ) : closed ? (
+        <ClosedLine hasVisits={hasVisits} />
+      ) : null}
+      {editFocus ? (
+        <PlacePracticalInfoDialog focus={editFocus} onClosed={() => setEditFocus(null)} />
+      ) : null}
     </div>
   );
 }

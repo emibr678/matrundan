@@ -1,5 +1,6 @@
 import { Flag, ListX, Pencil, Plus, Star } from "lucide-react";
 import { OccasionGuide } from "@/components/matrundan/OccasionPicker";
+import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
 import { PlaceAdminDialog } from "@/components/matrundan/PlaceAdminDialog";
 import { PlaceThumb } from "@/components/matrundan/PlaceCard";
 import { PlaceSymbolDialog } from "@/components/matrundan/PlaceSymbolDialog";
@@ -45,7 +46,8 @@ export function PlaceOverview({
   belowPhotos: boolean;
 }) {
   // Adressen kan ha uppdaterats från kartan utan att gruppens ställe hunnit laddas om.
-  const { effectivePlace } = usePlacePracticalInfo();
+  const { effectivePlace, closed } = usePlacePracticalInfo();
+  const hasChip = closed || planningStatus !== null;
   const placeRemoved = place.collectionStatus === "archived";
   const [area, city] = placeLocality(effectivePlace);
 
@@ -88,14 +90,13 @@ export function PlaceOverview({
           <div className="flex min-h-5 items-center gap-x-2 text-xs font-medium text-muted-foreground">
             <span
               data-testid="place-type-and-locality"
-              className={cn(planningStatus ? "min-w-0 truncate" : "[overflow-wrap:anywhere]")}
+              className={cn(hasChip ? "min-w-0 truncate" : "[overflow-wrap:anywhere]")}
             >
               {CATEGORY_LABEL[place.category]}
               {area ? ` · ${area}` : ""}
-              {city ? (
-                <span className={cn(planningStatus && "max-sm:hidden")}>{`, ${city}`}</span>
-              ) : null}
+              {city ? <span className={cn(hasChip && "max-sm:hidden")}>{`, ${city}`}</span> : null}
             </span>
+            {closed ? <ClosedBadge /> : null}
             {planningStatus ? <PlanningStatusChip status={planningStatus} /> : null}
           </div>
           <h1 className="font-display text-[1.375rem] font-semibold leading-tight hyphens-auto [overflow-wrap:anywhere] min-[380px]:text-2xl md:text-3xl">
