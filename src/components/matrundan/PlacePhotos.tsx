@@ -22,7 +22,8 @@ export function PlacePhotos({ photos }: { photos: PlacePhoto[] }) {
             label: visitPhotoLabel(people.find((person) => person.id === photo.uploadedBy)),
           }))}
           countAt="bottom"
-          itemClassName="sm:aspect-[3/1]"
+          // På breda mobiler växer bilden annars så att betyget hamnar utanför skärmen.
+          itemClassName="max-h-43 sm:aspect-[3/1] sm:max-h-none"
           onOpen={setOpenIndex}
         />
       ) : null}

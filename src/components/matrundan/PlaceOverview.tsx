@@ -54,8 +54,8 @@ export function PlaceOverview({
       <div
         data-testid="place-identity-grid"
         className={cn(
-          "grid min-h-16 grid-cols-[4rem_minmax(0,1fr)] gap-x-3 min-[390px]:min-h-20 min-[390px]:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-4",
-          belowPhotos ? "items-start" : "items-center",
+          "grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 min-[390px]:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-4",
+          belowPhotos ? "items-start" : "min-h-16 items-center min-[390px]:min-h-20",
         )}
       >
         <div

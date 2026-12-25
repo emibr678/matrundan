@@ -54,6 +54,21 @@ test("bilderna ligger överst, går att svepa mellan och öppnas stort", async (
   await expect(heading).toBeVisible();
 });
 
+test("bilden håller samma höjd på breda mobiler, så att betyget syns", async ({ page }) => {
+  await openPlace(page, "p3");
+  const photo = page
+    .getByRole("region", { name: "Gruppens bilder av stället" })
+    .getByRole("button")
+    .first();
+  for (const width of [360, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = (await photo.boundingBox())!;
+    expect(box.height).toBeGreaterThan(150);
+    expect(box.height).toBeLessThanOrEqual(172);
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
 test("en borttagen bild försvinner från ställets sida", async ({ page }) => {
   await openPlace(page, "p1");
   const photos = page.getByRole("region", { name: "Gruppens bilder av stället" });
