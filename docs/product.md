@@ -415,6 +415,10 @@ att någon central person behöver godkänna:
   inom en månad gäller den nya.
 - Stängt för gott och Öppet igen syns direkt i den egna gruppen men kräver alltid
   ett ja från någon annan innan det syns i andra grupper.
+- En ny webbplats provas när den sparas. Verkar länken inte fungera får man veta
+  det i rutan och kan spara ändå, men då visas den bara för gruppen. Går det inte
+  att avgöra sparas den som vanligt, eftersom många restauranger stoppar
+  automatiska besök.
 - Frågan säger aldrig att den kommer från en annan grupp, och varken person,
   grupp eller antal går att utläsa.
 

@@ -3,10 +3,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = process.cwd();
-const migration = readFileSync(
-  resolve(root, "supabase/migrations/20261226090000_place_fact_questions.sql"),
-  "utf8",
-);
+const migration = ["20261226090000_place_fact_questions", "20261227090000_place_website_check"]
+  .map((name) => readFileSync(resolve(root, `supabase/migrations/${name}.sql`), "utf8"))
+  .join("\n");
 const client = [
   "src/lib/matrundan/practical-info.ts",
   "src/lib/matrundan/live-admin-4b.ts",
@@ -25,7 +24,7 @@ function fn(name: string): string {
 const CLIENT_RPCS = [
   "get_group_place_practical_info_v3",
   "list_group_closed_places_v1",
-  "update_group_place_practical_info_v4",
+  "update_group_place_practical_info_v5",
   "answer_place_fact_question_v1",
   "answer_place_hours_still_valid_v1",
   "decline_place_location_v1",

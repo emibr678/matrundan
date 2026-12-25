@@ -88,6 +88,8 @@ export interface PracticalInfoSaveOptions {
   fields: PracticalInfoField[];
   /** Ändringstiden när formuläret öppnades; ett äldre formulär avvisas. */
   expectedUpdatedAt: string | null;
+  /** Länken fungerade inte när den provades. Då visas den bara i gruppen. */
+  websiteUnreachable?: boolean;
 }
 
 const openingHoursSchema = z.custom<OpeningHoursSchedule>(isOpeningHoursSchedule);
@@ -223,7 +225,7 @@ export async function updateGroupPlacePracticalInfo(
   options: PracticalInfoSaveOptions,
 ): Promise<PracticalInfoSaveResult> {
   return rpcClient.call(
-    "update_group_place_practical_info_v4",
+    "update_group_place_practical_info_v5",
     {
       _group_id: groupId,
       _place_id: placeId,
@@ -231,6 +233,7 @@ export async function updateGroupPlacePracticalInfo(
       _website: normalizeWebsiteUrl(input.website) ?? null,
       _opening_hours: input.openingHours,
       _expected_updated_at: options.expectedUpdatedAt,
+      _website_unreachable: options.websiteUnreachable ?? false,
     },
     saveResultSchema,
     "Servern returnerade ett oväntat format när uppgifterna sparades.",

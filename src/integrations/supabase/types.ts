@@ -2614,6 +2614,10 @@ export type Database = {
         }
         Returns: number
       }
+      begin_place_website_check_v1: {
+        Args: { _group_id: string; _place_id: string }
+        Returns: boolean
+      }
       can_delete_original_visit: {
         Args: { _group_id: string; _user_id: string; _visit_id: string }
         Returns: boolean
@@ -4252,6 +4256,18 @@ export type Database = {
           _opening_hours: Json
           _place_id: string
           _website: string
+        }
+        Returns: Json
+      }
+      update_group_place_practical_info_v5: {
+        Args: {
+          _expected_updated_at: string
+          _fields: string[]
+          _group_id: string
+          _opening_hours: Json
+          _place_id: string
+          _website: string
+          _website_unreachable: boolean
         }
         Returns: Json
       }

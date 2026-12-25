@@ -870,15 +870,37 @@ grupp ser och vilken fråga en medlem får:
 - Har ett fält bytt värde minst tre gånger på 90 dagar skapas ett ärende i
   Platsunderhåll. Ett underhållsbeslut räknas som ett ja.
 
-`update_group_place_practical_info_v4` skriver bara fälten i `_fields`. Varje
+`update_group_place_practical_info_v5` skriver bara fälten i `_fields`. Varje
 fält har en egen ändringstid, så att en ändrad webbplats inte gör gamla
 öppettider nya. Formuläret binds till grupp, ställe och den version
 (`practical_info_updated_at`) som visades när det öppnades; ett inaktuellt
 formulär sparar ingenting. En tömd uppgift försvinner bara i gruppen. En
 webbplats som inte är en säker publik https-adress sparas bara för gruppen.
-Servern hämtar aldrig godtyckliga URL:er. Uppgifter som sparades för en enda
-grupp före de här reglerna delas aldrig i efterhand. Äldre sparfunktioner
-(v2/v3) finns kvar för redan publicerade klienter.
+Uppgifter som sparades för en enda grupp före de här reglerna delas aldrig i
+efterhand. Äldre sparfunktioner (v2–v4) finns kvar för redan publicerade
+klienter.
+
+### Kontroll av en webbplats som sparas
+
+Servern hämtar en adress som en användare skrivit in i ett enda fall: när en
+inloggad medlem sparar en ändrad webbplats i en grupp där den får skriva
+(`website-check.functions.ts`). Kontrollen görs bakom de här gränserna:
+
+- `begin_place_website_check_v1` prövar medlemskap och släpper fram högst 20
+  försök i timmen per person. Bara person och tidpunkt sparas, och rader äldre än
+  en timme rensas vid nästa kontroll.
+- Bara publika domännamn provas, aldrig IP-adresser, lokala namn eller andra
+  portar. Namnet slås upp först (Cloudflares DNS över HTTPS), och pekar det på
+  någon privat adress hämtas inget. Varje vidarebefordran prövas på samma sätt,
+  högst fem steg.
+- Hela kontrollen tar högst fyra sekunder. Sidans innehåll läses, sparas och
+  loggas aldrig, och inget om användaren eller gruppen skickas med.
+
+Svaret är `broken` bara när domänen saknas eller sidan svarar 404 eller 410. Då
+sparas webbplatsen som en uppgift bara för gruppen (`_website_unreachable`). Allt
+annat osäkert är `unknown` och hindrar ingenting. Flaggan kommer från klienten,
+men kan bara minska spridningen, aldrig öka den. En länk som svarar kan ändå vara
+fel, så kontrollen ersätter inte frågan till andra.
 
 **Stängt för gott** är samma sorts uppgift (`status`).
 `set_group_place_closed_v1` ändrar den egna gruppen direkt

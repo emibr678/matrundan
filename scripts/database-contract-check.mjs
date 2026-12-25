@@ -78,6 +78,8 @@ const requiredFunctions = [
   "get_group_place_practical_info_v3",
   "list_group_closed_places_v1",
   "update_group_place_practical_info_v4",
+  "update_group_place_practical_info_v5",
+  "begin_place_website_check_v1",
   "answer_place_fact_question_v1",
   "answer_place_hours_still_valid_v1",
   "decline_place_location_v1",
