@@ -236,7 +236,7 @@ function weeklyDetails(now: string) {
   };
 }
 
-test("platskortet visar adress över en kompakt delad rad på mobil och desktop", async ({
+test("karta, webbplats och tid delar en rad på mobil och desktop, med adressen längst ner", async ({
   page,
 }) => {
   const now = new Date().toISOString();
@@ -249,73 +249,46 @@ test("platskortet visar adress över en kompakt delad rad på mobil och desktop"
   const heading = page.getByRole("heading", { name: "Testköket" });
   const identity = page.getByTestId("place-identity-grid");
   const practicalInfo = page.getByTestId("place-practical-info");
-  const addressRow = page.getByTestId("place-address-row");
-  const compactRow = page.getByTestId("place-practical-links");
   const mapsLink = page.getByRole("link", { name: "Öppna Testköket i Google Maps" });
-  const checkInfo = page.getByRole("button", { name: "Kontrollera uppgifter" });
   const websiteLink = page.getByRole("link", { name: "Öppna webbplatsen för Testköket" });
-  const openingHours = page.getByLabel(/^Öppettider:/);
+  const openingHours = page.getByRole("button", { name: /^Öppettider:/ });
 
   await expect(heading).toBeVisible();
   await expect(identity).toBeVisible();
   await expect(practicalInfo).toBeVisible();
-  await expect(addressRow).toBeVisible();
-  await expect(compactRow).toBeVisible();
   await expect(mapsLink).toBeVisible();
-  await expect(checkInfo).toBeVisible();
   await expect(websiteLink).toBeVisible();
   await expect(openingHours).toBeVisible();
-  await expect(page.getByTestId("place-info-status-dot")).toHaveCount(0);
+  await expect(page.getByTestId("place-type-and-locality")).toHaveText(
+    "Restaurang · Enskede, Stockholm",
+  );
+  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
 
-  const [addressBox, mapsBox, compactBox, websiteBox, openingBox, checkBox] = await Promise.all([
-    addressRow.boundingBox(),
+  const [mapsBox, websiteBox, openingBox] = await Promise.all([
     mapsLink.boundingBox(),
-    compactRow.boundingBox(),
     websiteLink.boundingBox(),
     openingHours.boundingBox(),
-    checkInfo.boundingBox(),
   ]);
-  expect(addressBox).not.toBeNull();
-  expect(mapsBox).not.toBeNull();
-  expect(compactBox).not.toBeNull();
-  expect(websiteBox).not.toBeNull();
-  expect(openingBox).not.toBeNull();
-  expect(checkBox).not.toBeNull();
-  expect(addressBox!.height).toBeGreaterThanOrEqual(44);
-  expect(mapsBox!.height).toBeGreaterThanOrEqual(44);
-  expect(websiteBox!.height).toBeGreaterThanOrEqual(44);
-  expect(openingBox!.height).toBeGreaterThanOrEqual(44);
-  expect(checkBox!.width).toBeGreaterThanOrEqual(44);
-  expect(checkBox!.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(websiteBox!.y - openingBox!.y)).toBeLessThanOrEqual(1);
-  expect(compactBox!.y).toBeGreaterThanOrEqual(addressBox!.y + addressBox!.height - 1);
-  expect(
-    Math.abs(mapsBox!.y + mapsBox!.height / 2 - (addressBox!.y + addressBox!.height / 2)),
-  ).toBeLessThanOrEqual(2);
+  for (const box of [mapsBox, websiteBox, openingBox]) {
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(box!.y - mapsBox!.y)).toBeLessThanOrEqual(1);
+  }
+  const address = page.getByTestId("place-address");
+  await expect(address).toContainText("Testgatan 1");
+  expect((await address.boundingBox())!.y).toBeGreaterThan(openingBox!.y);
   await expectNoHorizontalOverflow(page);
 
   await openingHours.click();
   await expect(page.getByText("Måndag", { exact: true })).toBeVisible();
   await expect(page.getByText("Söndag", { exact: true })).toBeVisible();
-  const openedHours = openingHours.locator("xpath=ancestor::details");
+  await expect(openingHours).toHaveAttribute("aria-expanded", "true");
   const [openedBox, practicalBox] = await Promise.all([
-    openedHours.boundingBox(),
+    page.getByTestId("place-opening-hours").boundingBox(),
     practicalInfo.boundingBox(),
   ]);
-  expect(openedBox).not.toBeNull();
-  expect(practicalBox).not.toBeNull();
   expect(openedBox!.width).toBeGreaterThanOrEqual(practicalBox!.width - 2);
   await expectNoHorizontalOverflow(page);
 
-  await checkInfo.click();
-  const sheet = page.getByTestId("place-info-check-sheet");
-  await expect(sheet.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
-  await expect(sheet.getByText("Adress och kartposition", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Webbplats", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Öppettider", { exact: true })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1024, height: 900 });
   const [desktopPractical, desktopIdentity] = await Promise.all([
     practicalInfo.boundingBox(),
@@ -327,7 +300,7 @@ test("platskortet visar adress över en kompakt delad rad på mobil och desktop"
   await expectNoHorizontalOverflow(page);
 });
 
-test("saknad webbplats och öppettider behåller två kompakta celler", async ({ page }) => {
+test("saknad webbplats och öppettider går att lägga till från raden", async ({ page }) => {
   const now = new Date().toISOString();
   await page.setViewportSize({ width: 360, height: 800 });
   await seedAuthenticatedSession(page, {
@@ -352,7 +325,7 @@ test("saknad webbplats och öppettider behåller två kompakta celler", async ({
 
   const mapsLink = page.getByRole("link", { name: "Öppna Testköket i Google Maps" });
   const addWebsite = page.getByRole("button", { name: "Lägg till webbplats" });
-  const openingHours = page.getByLabel("Öppettider: Saknas");
+  const openingHours = page.getByRole("button", { name: "Lägg till öppettider" });
   const register = page.getByRole("button", { name: "Registrera besök", exact: true });
   const propose = page.getByRole("button", { name: "Föreslå som nästa stopp", exact: true });
 
@@ -379,7 +352,7 @@ test("saknad webbplats och öppettider behåller två kompakta celler", async ({
   expect(registerBox!.y).toBeLessThan(proposeBox!.y);
 
   await addWebsite.click();
-  const dialog = page.getByRole("dialog", { name: "Lägg till webbplats" });
+  const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
   await expect(dialog.getByLabel("Webbplats")).toBeFocused();
   await expectNoHorizontalOverflow(page);
   await dialog.getByRole("button", { name: "Avbryt" }).click();

@@ -23,7 +23,7 @@ import {
 import { dismissLayerAbove, useFlowHistory } from "@/components/ui/flow-layer-history";
 import { useStore } from "@/lib/matrundan/store";
 import type { Visit, VisitPhoto } from "@/lib/matrundan/types";
-import { possessiveName, type VisitPerson } from "@/lib/matrundan/visit-people";
+import { possessiveName, visitPhotoLabel, type VisitPerson } from "@/lib/matrundan/visit-people";
 import { canDeleteVisitPhoto, photoKey } from "@/lib/matrundan/visit-photo";
 import { cn } from "@/lib/utils";
 
@@ -32,20 +32,28 @@ import { MissingVisitPhoto } from "./MissingVisitPhoto";
 import { ShareOwnVisitPhotoDialog } from "./ShareOwnVisitPhotoDialog";
 import { useVisitContentImpact } from "./useVisitContentImpact";
 
+export interface VisitPhotoEntry {
+  visit: Visit;
+  photo: VisitPhoto;
+  /** De som var med på besöket, för bildens upphov. */
+  people: VisitPerson[];
+  /** När bilden togs. Visas när bilderna kommer från flera besök. */
+  caption?: string;
+}
+
 /**
- * Besökets bilder i stort format. Här delas och tas enskilda bilder bort;
- * egna bilder läggs till och byts tillsammans med det egna omdömet.
+ * Bilder från ett eller flera besök i stort format. Här delas och tas enskilda
+ * bilder bort; egna bilder läggs till och byts tillsammans med det egna omdömet.
  */
 export function VisitPhotoViewer({
-  visit,
-  photos,
-  people,
+  entries,
+  source = "besöket",
   openIndex,
   onClose,
 }: {
-  visit: Visit;
-  photos: VisitPhoto[];
-  people: VisitPerson[];
+  entries: VisitPhotoEntry[];
+  /** Det bilderna kommer från, i bestämd form. */
+  source?: "besöket" | "stället";
   /** Bilden som visas när lagret öppnas. Null när det är stängt. */
   openIndex: number | null;
   onClose: () => void;
@@ -53,12 +61,12 @@ export function VisitPhotoViewer({
   const { state, mode, deleteVisitPhoto, submitting } = useStore();
   const [index, setIndex] = React.useState(0);
   // Bilden ligger kvar medan frågan tonas bort, så att texten inte byts ut på vägen.
-  const [pendingDelete, setPendingDelete] = React.useState<VisitPhoto | null>(null);
+  const [pendingDelete, setPendingDelete] = React.useState<VisitPhotoEntry | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [sharePhoto, setSharePhoto] = React.useState<VisitPhoto | null>(null);
+  const [shareEntry, setShareEntry] = React.useState<VisitPhotoEntry | null>(null);
   const [busy, setBusy] = React.useState(false);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
-  const open = openIndex != null && photos.length > 0;
+  const open = openIndex != null && entries.length > 0;
 
   // Telefonens bakåtknapp stänger bilden, eller det som ligger ovanpå den,
   // och lämnar besöket öppet.
@@ -68,9 +76,9 @@ export function VisitPhotoViewer({
   const currentRole = state.members.find((member) => member.id === state.currentUserId)?.role;
   const impact = useVisitContentImpact(
     mode === "live" && deleteOpen,
-    visit.id,
+    pendingDelete?.visit.id ?? "",
     state.group.id,
-    pendingDelete?.uploadedBy,
+    pendingDelete?.photo.uploadedBy,
   );
 
   const show = React.useCallback((next: number) => {
@@ -89,29 +97,41 @@ export function VisitPhotoViewer({
   // En borttagen bild lämnar lagret på närmaste bild som finns kvar.
   React.useEffect(() => {
     if (openIndex == null) return;
-    if (photos.length === 0) onClose();
-    else if (index > photos.length - 1) show(photos.length - 1);
-  }, [index, onClose, openIndex, photos.length, show]);
+    if (entries.length === 0) onClose();
+    else if (index > entries.length - 1) show(entries.length - 1);
+  }, [index, onClose, openIndex, entries.length, show]);
 
-  const personFor = (photo: VisitPhoto | null | undefined) =>
-    people.find((person) => person.id === photo?.uploadedBy);
-  const photo = photos[Math.min(index, photos.length - 1)];
-  const owner = personFor(photo);
-  const own = photo?.uploadedBy === state.currentUserId;
+  const ownerOf = (entry: VisitPhotoEntry | null | undefined) =>
+    entry?.people.find((person) => person.id === entry.photo.uploadedBy);
+  const current = entries[Math.min(index, entries.length - 1)];
+  const owner = ownerOf(current);
+  const own = current?.photo.uploadedBy === state.currentUserId;
   const canRemove =
-    Boolean(photo) &&
-    canDeleteVisitPhoto(visit, photo.uploadedBy, state.currentUserId, currentRole, groupArchived);
-  const canShare = own && mode === "live" && !groupArchived && Boolean(photo?.revision);
-  const pendingOwn = pendingDelete?.uploadedBy === state.currentUserId;
-  const pendingOwner = possessiveName(personFor(pendingDelete)?.name ?? "deltagaren");
+    Boolean(current) &&
+    canDeleteVisitPhoto(
+      current.visit,
+      current.photo.uploadedBy,
+      state.currentUserId,
+      currentRole,
+      groupArchived,
+    );
+  const canShare = own && mode === "live" && !groupArchived && Boolean(current?.photo.revision);
+  const position = [
+    current?.caption,
+    entries.length > 1 ? `${index + 1} av ${entries.length}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const pendingOwn = pendingDelete?.photo.uploadedBy === state.currentUserId;
+  const pendingOwner = possessiveName(ownerOf(pendingDelete)?.name ?? "deltagaren");
 
-  async function remove(target: VisitPhoto) {
+  async function remove(target: VisitPhotoEntry) {
     if (busy || submitting) return;
     setBusy(true);
     try {
-      await deleteVisitPhoto(visit.id, photoKey(target));
+      await deleteVisitPhoto(target.visit.id, photoKey(target.photo));
       toast.success(
-        target.uploadedBy === state.currentUserId
+        target.photo.uploadedBy === state.currentUserId
           ? "Din bild är borttagen."
           : "Bilden är borttagen.",
       );
@@ -137,10 +157,12 @@ export function VisitPhotoViewer({
         >
           <div className="flex min-h-15 shrink-0 items-center pt-[env(safe-area-inset-top)] pr-26 pl-4">
             <DialogTitle className="font-display text-lg font-semibold">
-              {photos.length === 1 ? "Bild från besöket" : "Bilder från besöket"}
+              {entries.length === 1 ? `Bild från ${source}` : `Bilder från ${source}`}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              {photos.length === 1 ? "En bild." : `${photos.length} bilder. Svep för att bläddra.`}
+              {entries.length === 1
+                ? "En bild."
+                : `${entries.length} bilder. Svep för att bläddra.`}
             </DialogDescription>
           </div>
           {canShare || canRemove ? (
@@ -163,7 +185,7 @@ export function VisitPhotoViewer({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {canShare ? (
-                  <DropdownMenuItem onSelect={() => setSharePhoto(photo)}>
+                  <DropdownMenuItem onSelect={() => setShareEntry(current)}>
                     <Share2 className="h-4 w-4" />
                     Dela din bild
                   </DropdownMenuItem>
@@ -172,7 +194,7 @@ export function VisitPhotoViewer({
                   <DropdownMenuItem
                     className="text-destructive focus:text-destructive"
                     onSelect={() => {
-                      setPendingDelete(photo);
+                      setPendingDelete(current);
                       setDeleteOpen(true);
                     }}
                   >
@@ -195,16 +217,17 @@ export function VisitPhotoViewer({
             }}
             className="flex min-h-0 flex-1 snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overflow-y-hidden overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&::-webkit-scrollbar]:hidden"
           >
-            {photos.map((item) => {
-              const person = personFor(item);
+            {entries.map((entry) => {
+              const person = ownerOf(entry);
               return (
                 <div
-                  key={photoKey(item)}
+                  key={`${entry.visit.id}:${photoKey(entry.photo)}`}
                   className="grid h-full w-full shrink-0 snap-center place-items-center"
                 >
-                  {item.url ? (
+                  {entry.photo.url ? (
                     <img
-                      src={item.url}
+                      src={entry.photo.url}
+                      loading="lazy"
                       alt={person ? `Bild från ${person.name}` : "Bild från besöket"}
                       className="max-h-full min-h-0 max-w-full object-contain"
                     />
@@ -217,7 +240,7 @@ export function VisitPhotoViewer({
           </div>
 
           <div className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            {photos.length > 1 ? (
+            {entries.length > 1 ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -235,27 +258,31 @@ export function VisitPhotoViewer({
               className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 text-sm"
             >
               {owner ? (
-                <>
-                  <MemberAvatar member={{ ...owner, avatar: owner.avatar ?? "🙂" }} size={28} />
-                  <span className="min-w-0 truncate font-medium">
-                    {own ? "Din bild" : `${possessiveName(owner.name)} bild`}
-                  </span>
-                </>
+                <MemberAvatar member={{ ...owner, avatar: owner.avatar ?? "🙂" }} size={28} />
               ) : null}
-              {photos.length > 1 ? (
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {index + 1} av {photos.length}
-                </span>
-              ) : null}
+              <span
+                className={cn(
+                  "flex min-w-0",
+                  // Med datum räcker en rad inte på smala skärmar.
+                  current?.caption ? "flex-col leading-snug" : "items-center gap-2",
+                )}
+              >
+                {owner ? (
+                  <span className="min-w-0 truncate font-medium">{visitPhotoLabel(owner)}</span>
+                ) : null}
+                {position ? (
+                  <span className="shrink-0 text-muted-foreground tabular-nums">{position}</span>
+                ) : null}
+              </span>
             </div>
-            {photos.length > 1 ? (
+            {entries.length > 1 ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className={round}
                 aria-label="Nästa bild"
-                disabled={index >= photos.length - 1}
+                disabled={index >= entries.length - 1}
                 onClick={() => show(index + 1)}
               >
                 <ChevronRight className="h-5 w-5" />
@@ -302,12 +329,12 @@ export function VisitPhotoViewer({
       </AlertDialog>
 
       <ShareOwnVisitPhotoDialog
-        photo={sharePhoto ?? undefined}
-        visitId={visit.id}
+        photo={shareEntry?.photo}
+        visitId={shareEntry?.visit.id ?? ""}
         currentGroupId={state.group.id}
-        open={sharePhoto != null}
+        open={shareEntry != null}
         onOpenChange={(next) => {
-          if (!next) setSharePhoto(null);
+          if (!next) setShareEntry(null);
         }}
         onShared={() => {
           window.dispatchEvent(new Event("matrundan:reload"));

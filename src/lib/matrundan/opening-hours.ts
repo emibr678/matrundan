@@ -242,10 +242,7 @@ export function isOpeningHoursSchedule(value: unknown): value is OpeningHoursSch
     const day = rawDay as Partial<OpeningHoursDay>;
     if (!OPENING_HOURS_DAY_CODES.includes(day.code as OpeningHoursDayCode)) return false;
     if (seen.has(day.code as OpeningHoursDayCode)) return false;
-    if (
-      !Array.isArray(day.intervals) ||
-      !day.intervals.every((item) => typeof item === "string")
-    ) {
+    if (!Array.isArray(day.intervals) || !day.intervals.every((item) => typeof item === "string")) {
       return false;
     }
     if (typeof day.closed !== "boolean" || typeof day.known !== "boolean") return false;
@@ -277,6 +274,41 @@ export function openingHoursForDate(
 ): OpeningHoursDay {
   const dayCode = dayCodeForDate(date, timezone);
   return schedule.days.find((day) => day.code === dayCode) ?? schedule.days[0];
+}
+
+const DAY_SHORT: Record<OpeningHoursDayCode, string> = {
+  Mo: "mån",
+  Tu: "tis",
+  We: "ons",
+  Th: "tors",
+  Fr: "fre",
+  Sa: "lör",
+  Su: "sön",
+};
+
+/** Hela veckan på en rad: "Alla dagar 11–23" eller "Mån–fre 11–22, lör 12–23, sön stängt". */
+export function openingHoursWeekSummary(schedule: OpeningHoursSchedule): string {
+  const runs: { from: OpeningHoursDay; to: OpeningHoursDay; text: string }[] = [];
+  for (const day of schedule.days) {
+    const text = openingHoursDaySummary(day);
+    const last = runs[runs.length - 1];
+    if (last?.text === text) last.to = day;
+    else runs.push({ from: day, to: day, text });
+  }
+  if (runs.length === 1) {
+    const { from, text } = runs[0];
+    return from.known && !from.closed ? `Alla dagar ${text}` : text;
+  }
+  const line = runs
+    .filter((run) => run.from.known)
+    .map(({ from, to, text }) => {
+      const days =
+        from === to ? DAY_SHORT[from.code] : `${DAY_SHORT[from.code]}–${DAY_SHORT[to.code]}`;
+      // Hårt blanksteg: dagen och tiden delas aldrig av en radbrytning.
+      return `${days}\u00a0${from.closed ? "stängt" : text}`;
+    })
+    .join(", ");
+  return line.charAt(0).toLocaleUpperCase("sv-SE") + line.slice(1);
 }
 
 export function openingHoursDaySummary(day: OpeningHoursDay): string {

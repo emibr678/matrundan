@@ -88,6 +88,12 @@ export function possessiveName(name: string): string {
   return /[sxz]$/i.test(name.trim()) ? name.trim() : `${name.trim()}s`;
 }
 
+/** Vems bilden är: "Din bild", "Sams bild" eller "Bild från besöket". */
+export function visitPhotoLabel(owner: Pick<VisitPerson, "name" | "own"> | undefined): string {
+  if (!owner) return "Bild från besöket";
+  return owner.own ? "Din bild" : `${possessiveName(owner.name)} bild`;
+}
+
 /** "Fredag 18 december", med årtal när besöket inte gjordes i år. */
 export function visitDateHeading(iso: string, now = new Date()): string {
   const date = new Date(/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(0, 10)}T12:00:00` : iso);

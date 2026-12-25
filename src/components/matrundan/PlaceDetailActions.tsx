@@ -4,9 +4,9 @@ import { formatDate } from "@/lib/matrundan/store";
 import type { Visit } from "@/lib/matrundan/types";
 
 /**
- * Vad gör vi härnäst? En eventuell egen omdömespåminnelse, en tydlig primär
- * handling och en underordnad sekundär. Besökssammanfattningen bor under
- * namnet i platsöversikten.
+ * Vad gör vi härnäst? En tydlig primär handling och en underordnad sekundär.
+ * Väntar ditt omdöme går det först: då är det huvudknappen, att registrera ett
+ * nytt besök är sekundärt och förslaget på nästa stopp får vänta.
  */
 export function PlaceDetailActions({
   visitCount,
@@ -34,12 +34,13 @@ export function PlaceDetailActions({
   onPropose: () => void;
 }) {
   const nextPendingReview = pendingReviewVisits[0] ?? null;
+  const registerLabel = visitCount > 0 ? "Registrera besök igen" : "Registrera besök";
+  const quietAction =
+    "min-h-11 w-full whitespace-normal rounded-full text-muted-foreground hover:bg-background/60 hover:text-foreground";
 
   return (
     <div className="mt-5 space-y-1">
       {nextPendingReview ? (
-        // Samma radmönster som Hem: hela raden öppnar besöket, gul ton för
-        // något som väntar på dig.
         <button
           type="button"
           aria-label={
@@ -48,38 +49,43 @@ export function PlaceDetailActions({
               : `${pendingReviewVisits.length} besök här att tycka till om – öppna det senaste`
           }
           data-testid="place-pending-review"
-          className="mb-2 flex min-h-12 w-full items-center gap-2 rounded-2xl bg-mustard/20 px-3 py-2.5 text-left transition-colors hover:bg-mustard/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-[color:color-mix(in_srgb,var(--primary)_88%,black)] px-4 py-2 text-left text-white shadow-sm transition-colors hover:bg-[color:color-mix(in_srgb,var(--primary)_80%,black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
           onClick={() => onOpenPendingReview(nextPendingReview.id)}
         >
-          <MessageCircle className="size-4 shrink-0 text-mustard-foreground" aria-hidden="true" />
+          <MessageCircle className="size-5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">
+            <span className="block text-base leading-snug font-medium">
               {pendingReviewVisits.length === 1
                 ? "Lämna ditt omdöme"
                 : `${pendingReviewVisits.length} besök här att tycka till om`}
             </span>
-            <span className="block text-xs text-muted-foreground">
+            <span className="block text-[13px] leading-snug">
               {pendingReviewVisits.length === 1
                 ? `Vad tyckte du om besöket ${formatDate(nextPendingReview.date.slice(0, 10))}?`
                 : `Öppna det senaste, från ${formatDate(nextPendingReview.date.slice(0, 10))}.`}
             </span>
           </span>
-          <ChevronRight className="size-4 shrink-0 text-mustard-foreground" aria-hidden="true" />
+          <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
         </button>
       ) : null}
 
-      {writable ? (
+      {writable && nextPendingReview ? (
+        <Button variant="ghost" onClick={onRegister} className={quietAction}>
+          <Plus className="h-4 w-4 shrink-0" />
+          {registerLabel}
+        </Button>
+      ) : writable ? (
         <>
           <Button size="lg" onClick={onRegister} className="h-12 w-full text-base">
             <Plus className="h-4 w-4" />
-            {visitCount > 0 ? "Registrera besök igen" : "Registrera besök"}
+            {registerLabel}
           </Button>
           {!planned ? (
             <Button
               variant="ghost"
               disabled={!canPropose || proposing}
               onClick={onPropose}
-              className="min-h-11 w-full whitespace-normal rounded-full text-muted-foreground hover:bg-background/60 hover:text-foreground"
+              className={quietAction}
             >
               {proposing ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />

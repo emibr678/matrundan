@@ -53,11 +53,12 @@ import {
 import { smoothUnlessReduced } from "@/lib/motion";
 import { AddVisitReviewDialog } from "./AddVisitReviewDialog";
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
+import type { PhotoCarouselHandle } from "./PhotoCarousel";
 import { ShareVisitDialog } from "./ShareVisitDialog";
 import { VisitGuestParticipationPrompt } from "./VisitGuestParticipationPrompt";
 import { useElapsed } from "./useElapsed";
 import { DeclineParticipationDialog, useOwnVisitParticipation } from "./useOwnVisitParticipation";
-import { VisitMemoryCard, type VisitCarouselHandle } from "./VisitMemoryCard";
+import { VisitMemoryCard } from "./VisitMemoryCard";
 import { VisitPhotoViewer } from "./VisitPhotoViewer";
 import { VisitRatingCard } from "./VisitRatingCard";
 import { VisitReviewsSection } from "./VisitReviewsSection";
@@ -98,11 +99,15 @@ function VisitDetailBody({
   const { state } = useStore();
   const { mode, activeGroupId } = useSession();
   const { people, photos, summary, solo } = visitPeople;
+  const photoEntries = React.useMemo(
+    () => photos.map((photo) => ({ visit, photo, people })),
+    [people, photos, visit],
+  );
   const [focusedId, setFocusedId] = React.useState<string | null>(null);
   const [reviewBelow, setReviewBelow] = React.useState(false);
   const [viewerIndex, setViewerIndex] = React.useState<number | null>(null);
   const scrollerRef = React.useRef<HTMLDivElement>(null);
-  const carouselRef = React.useRef<VisitCarouselHandle>(null);
+  const carouselRef = React.useRef<PhotoCarouselHandle>(null);
   const openedReviewRef = React.useRef<string | null>(null);
   const closeViewer = React.useCallback(() => setViewerIndex(null), []);
 
@@ -283,13 +288,7 @@ function VisitDetailBody({
           {addOwn}
         </div>
       ) : null}
-      <VisitPhotoViewer
-        visit={visit}
-        photos={photos}
-        people={people}
-        openIndex={viewerIndex}
-        onClose={closeViewer}
-      />
+      <VisitPhotoViewer entries={photoEntries} openIndex={viewerIndex} onClose={closeViewer} />
     </>
   );
 }

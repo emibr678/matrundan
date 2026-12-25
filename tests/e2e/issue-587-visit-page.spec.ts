@@ -16,6 +16,11 @@ async function openVisit(page: Page, url: string) {
   await page.goto(url);
   const sheet = page.getByRole("dialog").first();
   await expect(sheet.locator("[data-visit-scroller]")).toBeVisible();
+  // Ett klick medan sidan glider in missar knappen, och då rullar Playwright själv
+  // fram den. Testerna mäter att sidan ligger still, så vänta ut rörelsen först.
+  await sheet.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
   return sheet;
 }
 
