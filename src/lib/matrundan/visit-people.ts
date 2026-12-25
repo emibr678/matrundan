@@ -105,3 +105,13 @@ export function visitDateHeading(iso: string, now = new Date()): string {
   });
   return text.charAt(0).toLocaleUpperCase("sv-SE") + text.slice(1);
 }
+
+/** Ungefär sex rader på mobilen, avkortat vid ett ordslut. */
+export function shortenComment(comment: string): string {
+  const lines = comment.split("\n");
+  const text = lines.length > 7 ? lines.slice(0, 6).join("\n") : comment;
+  if (text.length <= 220) return text === comment ? comment : `${text.trimEnd()} …`;
+  const cut = text.slice(0, 200);
+  const wordEnd = cut.search(/\s\S*$/);
+  return `${(wordEnd > 120 ? cut.slice(0, wordEnd) : cut).trimEnd()} …`;
+}

@@ -261,7 +261,8 @@ och en?_
 - Det egna innehållet sköts från det egna omdömet: **Ändra** och **Fler
   grupper**. Handlingar som rör hela besöket eller det egna deltagandet ligger i
   menyn.
-- Enskilda bilder delas och tas bort i den stora bildvisningen.
+- Den stora bildvisningen visar under bilden vad personen som tog den skrev om
+  besöket. Där delas och tas enskilda bilder också bort.
 - Ett besök på egen hand visar **Ditt betyg** och ingen personlista. **Ett glas**
   har kommentarer men inga betyg.
 - Att föreslå nästa stopp hör till ställets sida, inte till besöket.

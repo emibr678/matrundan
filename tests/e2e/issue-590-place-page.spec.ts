@@ -44,6 +44,12 @@ test("bilderna ligger överst, går att svepa mellan och öppnas stort", async (
   const viewer = page.getByRole("dialog", { name: "Bilder från stället" });
   await expect(viewer.getByText(/^För 2 veckor sedan · 2 av 3$/)).toBeVisible();
   await expect(viewer.getByText("Sams bild", { exact: true })).toBeVisible();
+  // Det personen skrev ligger under bilden och täcker den inte.
+  const comment = viewer.getByText("Bra tempo och generösa portioner.").nth(1);
+  await expect(comment).toBeInViewport({ ratio: 1 });
+  const openPhoto = viewer.getByAltText("Bild från Sam").nth(1);
+  const photoBox = (await openPhoto.boundingBox())!;
+  expect((await comment.boundingBox())!.y).toBeGreaterThanOrEqual(photoBox.y + photoBox.height);
   await viewer.getByRole("button", { name: "Nästa bild" }).click();
   await expect(viewer.getByText(/3 av 3$/)).toBeVisible();
   await expect(viewer.getByText("Kims bild", { exact: true })).toBeVisible();

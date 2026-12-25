@@ -23,7 +23,12 @@ import {
 import { dismissLayerAbove, useFlowHistory } from "@/components/ui/flow-layer-history";
 import { useStore } from "@/lib/matrundan/store";
 import type { Visit, VisitPhoto } from "@/lib/matrundan/types";
-import { possessiveName, visitPhotoLabel, type VisitPerson } from "@/lib/matrundan/visit-people";
+import {
+  possessiveName,
+  shortenComment,
+  visitPhotoLabel,
+  type VisitPerson,
+} from "@/lib/matrundan/visit-people";
 import { canDeleteVisitPhoto, photoKey } from "@/lib/matrundan/visit-photo";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +44,32 @@ export interface VisitPhotoEntry {
   people: VisitPerson[];
   /** När bilden togs. Visas när bilderna kommer från flera besök. */
   caption?: string;
+}
+
+/**
+ * Det personen som tog bilden skrev om besöket. Ligger under bilden, aldrig
+ * ovanpå, och följer med när man sveper.
+ */
+function PhotoComment({ comment }: { comment: string }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const short = shortenComment(comment);
+  return (
+    <figcaption className="max-h-[50%] w-full max-w-prose shrink-0 overflow-y-auto px-6 pt-4 text-center">
+      <p className="font-display text-lg leading-snug font-medium text-balance whitespace-pre-line italic [overflow-wrap:anywhere]">
+        {expanded ? comment : short}
+      </p>
+      {short !== comment ? (
+        <button
+          type="button"
+          className="min-h-11 px-3 text-sm font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? "Visa mindre" : "Visa mer"}
+        </button>
+      ) : null}
+    </figcaption>
+  );
 }
 
 /**
@@ -219,10 +250,13 @@ export function VisitPhotoViewer({
           >
             {entries.map((entry) => {
               const person = ownerOf(entry);
+              const comment = person?.review?.commentVisible
+                ? person.review.comment?.trim()
+                : undefined;
               return (
-                <div
+                <figure
                   key={`${entry.visit.id}:${photoKey(entry.photo)}`}
-                  className="grid h-full w-full shrink-0 snap-center place-items-center"
+                  className="flex h-full w-full shrink-0 snap-center flex-col items-center justify-center"
                 >
                   {entry.photo.url ? (
                     <img
@@ -234,7 +268,8 @@ export function VisitPhotoViewer({
                   ) : (
                     <MissingVisitPhoto />
                   )}
-                </div>
+                  {comment ? <PhotoComment comment={comment} /> : null}
+                </figure>
               );
             })}
           </div>
