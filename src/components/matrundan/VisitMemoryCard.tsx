@@ -5,137 +5,14 @@ import { ChevronRight, Star, Users2 } from "lucide-react";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import type { VisitPhoto } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
-import { possessiveName, type VisitPerson } from "@/lib/matrundan/visit-people";
+import { visitPhotoLabel, type VisitPerson } from "@/lib/matrundan/visit-people";
 import { photoKey } from "@/lib/matrundan/visit-photo";
-import { smoothUnlessReduced } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 import { MemberAvatar } from "./MemberAvatar";
-import { MissingVisitPhoto } from "./MissingVisitPhoto";
+import { PhotoCarousel, type PhotoCarouselHandle } from "./PhotoCarousel";
 
-export interface VisitCarouselHandle {
-  show: (index: number) => void;
-}
-
-/** Så länge får en påbörjad rörelse på sig innan svepet räknas som användarens. */
-const PROGRAMMATIC_SCROLL_MS = 900;
 const MANY_PEOPLE = 6;
-
-/**
- * Besökets bilder i en karusell. `onSwipe` anropas bara när personen själv
- * bläddrar, aldrig när karusellen flyttas av ett tryck på ett ansikte.
- */
-const VisitPhotoCarousel = React.forwardRef<
-  VisitCarouselHandle,
-  {
-    photos: VisitPhoto[];
-    people: VisitPerson[];
-    showOwner: boolean;
-    onSwipe: (index: number) => void;
-    onOpen: (index: number) => void;
-  }
->(function VisitPhotoCarousel({ photos, people, showOwner, onSwipe, onOpen }, ref) {
-  const scrollerRef = React.useRef<HTMLDivElement>(null);
-  const indexRef = React.useRef(0);
-  const targetRef = React.useRef<number | null>(null);
-  const timerRef = React.useRef<number | undefined>(undefined);
-
-  const releaseTarget = React.useCallback(() => {
-    window.clearTimeout(timerRef.current);
-    targetRef.current = null;
-  }, []);
-
-  React.useEffect(() => releaseTarget, [releaseTarget]);
-
-  React.useImperativeHandle(ref, () => ({
-    show(index) {
-      const scroller = scrollerRef.current;
-      if (!scroller || index < 0 || index === indexRef.current) return;
-      targetRef.current = index;
-      indexRef.current = index;
-      window.clearTimeout(timerRef.current);
-      // Webbläsaren kan avbryta en mjuk rörelse, till exempel om sidan ritas om på vägen.
-      // Då hoppar karusellen sista biten, så att bilden alltid hör till den markerade.
-      timerRef.current = window.setTimeout(() => {
-        scroller.scrollTo({ left: index * scroller.clientWidth, behavior: "auto" });
-        releaseTarget();
-      }, PROGRAMMATIC_SCROLL_MS);
-      scroller.scrollTo({ left: index * scroller.clientWidth, behavior: smoothUnlessReduced() });
-    },
-  }));
-
-  function syncIndex() {
-    const scroller = scrollerRef.current;
-    if (!scroller?.clientWidth) return;
-    if (targetRef.current != null) {
-      // Klart först när bilden är helt framme. En rörelse som avbryts på vägen
-      // fullföljs av tidsgränsen i `show`.
-      const left = targetRef.current * scroller.clientWidth;
-      if (Math.abs(scroller.scrollLeft - left) < 2) releaseTarget();
-      return;
-    }
-    const index = Math.max(
-      0,
-      Math.min(photos.length - 1, Math.round(scroller.scrollLeft / scroller.clientWidth)),
-    );
-    if (index === indexRef.current) return;
-    indexRef.current = index;
-    onSwipe(index);
-  }
-
-  return (
-    <section
-      ref={scrollerRef}
-      aria-label="Bilder från besöket"
-      onScroll={syncIndex}
-      onPointerDown={releaseTarget}
-      onWheel={releaseTarget}
-      className="flex snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
-    >
-      {photos.map((photo, index) => {
-        const owner = people.find((person) => person.id === photo.uploadedBy);
-        const label = owner
-          ? owner.own
-            ? "Din bild"
-            : `${possessiveName(owner.name)} bild`
-          : "Bild från besöket";
-        const tag =
-          "pointer-events-none absolute top-2.5 rounded-full bg-card px-2.5 py-1 text-[13px] leading-tight font-semibold text-card-foreground shadow-sm";
-        return (
-          <div
-            key={photoKey(photo)}
-            role="group"
-            aria-label={label}
-            className="relative w-full shrink-0 snap-start"
-          >
-            <button
-              type="button"
-              onClick={() => onOpen(index)}
-              aria-label={`Öppna bild ${index + 1} av ${photos.length}: ${label.toLocaleLowerCase("sv-SE")}`}
-              className="block aspect-[2/1] w-full bg-muted focus-visible:ring-4 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-            >
-              {photo.url ? (
-                <img src={photo.url} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <MissingVisitPhoto />
-              )}
-            </button>
-            {showOwner && owner ? (
-              <span aria-hidden="true" className={cn(tag, "left-2.5 max-w-[60%] truncate")}>
-                {label}
-              </span>
-            ) : null}
-            {photos.length > 1 ? (
-              <span aria-hidden="true" className={cn(tag, "right-2.5 tabular-nums")}>
-                {index + 1} av {photos.length}
-              </span>
-            ) : null}
-          </div>
-        );
-      })}
-    </section>
-  );
-});
 
 const SEAT =
   "pointer-events-auto flex max-w-21 min-w-0 flex-col items-center gap-0.5 rounded-xl text-center outline-none";
@@ -277,7 +154,7 @@ function VisitSeats({
 
 /** Besökskortet överst på besökssidan: stället, bilderna och de som var med. */
 export const VisitMemoryCard = React.forwardRef<
-  VisitCarouselHandle,
+  PhotoCarouselHandle,
   {
     placeId: string;
     placeName: string;
@@ -331,11 +208,19 @@ export const VisitMemoryCard = React.forwardRef<
         <ChevronRight className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
       </Link>
       {photos.length > 0 ? (
-        <VisitPhotoCarousel
+        <PhotoCarousel
           ref={carouselRef}
-          photos={photos}
-          people={people}
-          showOwner={!solo}
+          label="Bilder från besöket"
+          items={photos.map((photo) => {
+            const owner = people.find((person) => person.id === photo.uploadedBy);
+            const label = visitPhotoLabel(owner);
+            return {
+              key: photoKey(photo),
+              url: photo.url,
+              label,
+              tag: !solo && owner ? label : undefined,
+            };
+          })}
           onSwipe={onSwipe}
           onOpen={onOpenPhoto}
         />

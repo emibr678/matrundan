@@ -1,5 +1,14 @@
 import * as React from "react";
-import { CheckCircle2, Clock3, Globe2, Loader2, MapPin, PencilLine, RefreshCw } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Globe2,
+  Loader2,
+  MapPin,
+  PencilLine,
+  RefreshCw,
+} from "lucide-react";
 
 import { OpeningHoursScheduleList } from "./PlacePracticalInfo";
 import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
@@ -140,7 +149,13 @@ export function PlaceLocationRefresh() {
 
   if (!hasExternalSource) return null;
 
-  const hasAttention = Boolean(locationDiff?.hasChanges || websiteConflict || openingHoursConflict);
+  // Raden visas bara för den som kan göra något åt det. Bladet ligger kvar tills
+  // det stängs, även när den sista nyheten har använts.
+  const hasNews = Boolean(
+    (locationDiff?.hasChanges && canApplyLocation) ||
+    (canEdit && (websiteConflict || openingHoursConflict)),
+  );
+  if (!hasNews && !open) return null;
   const currentLocationLabel = placeLocationLabel(effectivePlace) || "Ingen säker adress";
   const externalLocationLabel = details?.location
     ? placeLocationLabel(details.location)
@@ -161,25 +176,15 @@ export function PlaceLocationRefresh() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
-          className="relative h-11 w-11 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-          aria-label={
-            hasAttention ? "Kontrollera uppgifter – nya uppgifter finns" : "Kontrollera uppgifter"
-          }
           data-testid="place-info-check-trigger"
+          className="flex min-h-11 w-full items-center gap-2 border-t border-border/60 px-3 text-left text-sm font-medium transition-colors hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <RefreshCw className="h-4 w-4" />
-          {hasAttention ? (
-            <span
-              aria-hidden="true"
-              data-testid="place-info-status-dot"
-              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-mustard ring-2 ring-background"
-            />
-          ) : null}
-        </Button>
+          <span aria-hidden="true" className="mx-1 h-2 w-2 shrink-0 rounded-full bg-mustard" />
+          <span className="min-w-0 flex-1">Nya uppgifter finns</span>
+          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
       </SheetTrigger>
 
       <SheetContent

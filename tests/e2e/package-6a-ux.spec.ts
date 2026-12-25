@@ -180,9 +180,9 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   const registerVisit = page.getByRole("button", { name: "Registrera besök igen" }).first();
   const proposeNextStop = page.getByRole("button", { name: "Föreslå som nästa stopp" });
   await expect(registerVisit).toBeVisible();
-  await expect(proposeNextStop).toBeVisible();
-  // Förslaget är en vanlig handling; planeringsläget visas som status (#565).
-  await expect(proposeNextStop).not.toHaveAttribute("aria-pressed");
+  // Ett omdöme väntar här och går före förslaget på nästa stopp (#590).
+  await expect(page.getByRole("button", { name: /^Lämna ditt omdöme/ })).toBeVisible();
+  await expect(proposeNextStop).toHaveCount(0);
 
   const favorite = page.getByRole("button", { name: "Markera som favorit" });
   const favoriteBox = await favorite.boundingBox();
@@ -191,55 +191,37 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
 
   const identityGrid = page.getByTestId("place-identity-grid");
   const practicalInfo = page.getByTestId("place-practical-info");
-  const addressRow = page.getByTestId("place-address-row");
   const compactRow = page.getByTestId("place-practical-links");
   const mapsLink = page.getByRole("link", { name: /Öppna .* i Google Maps/ });
   const websiteAction = page.getByRole("button", { name: "Lägg till webbplats" });
-  const openingHours = page.getByLabel(/^Öppettider:/);
-  const checkInfo = page.getByRole("button", { name: "Kontrollera uppgifter" });
+  const addHours = page.getByRole("button", { name: "Lägg till öppettider" });
 
   await expect(identityGrid).toBeVisible();
   await expect(practicalInfo).toBeVisible();
-  await expect(addressRow).toBeVisible();
   await expect(compactRow).toBeVisible();
   await expect(mapsLink).toBeVisible();
   await expect(websiteAction).toBeVisible();
-  await expect(openingHours).toBeVisible();
-  await expect(checkInfo).toBeVisible();
-  await expect(page.getByTestId("place-info-status-dot")).toHaveCount(0);
+  await expect(addHours).toBeVisible();
+  // Uppgiftskontrollen syns bara när det finns något nytt (#590).
+  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
   await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
 
-  const compactLayout = await compactRow.evaluate((element) => {
-    const style = window.getComputedStyle(element);
-    return { display: style.display, columns: style.gridTemplateColumns };
-  });
-  expect(compactLayout.display).toBe("grid");
-  expect(compactLayout.columns.split(" ")).toHaveLength(2);
+  const [mapsBox, websiteBox, hoursBox] = await Promise.all([
+    mapsLink.boundingBox(),
+    websiteAction.boundingBox(),
+    addHours.boundingBox(),
+  ]);
+  for (const box of [mapsBox, websiteBox, hoursBox]) {
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(box!.y - mapsBox!.y)).toBeLessThanOrEqual(1);
+  }
 
-  const [addressBox, compactBox, websiteBox, openingBox, checkBox, registerBoxBefore] =
-    await Promise.all([
-      addressRow.boundingBox(),
-      compactRow.boundingBox(),
-      websiteAction.boundingBox(),
-      openingHours.boundingBox(),
-      checkInfo.boundingBox(),
-      registerVisit.boundingBox(),
-    ]);
-  expect(addressBox).not.toBeNull();
-  expect(compactBox).not.toBeNull();
-  expect(websiteBox).not.toBeNull();
-  expect(openingBox).not.toBeNull();
-  expect(checkBox).not.toBeNull();
-  expect(registerBoxBefore).not.toBeNull();
-  expect(addressBox!.height).toBeGreaterThanOrEqual(44);
-  expect(websiteBox!.height).toBeGreaterThanOrEqual(44);
-  expect(openingBox!.height).toBeGreaterThanOrEqual(44);
-  expect(checkBox!.width).toBeGreaterThanOrEqual(44);
-  expect(checkBox!.height).toBeGreaterThanOrEqual(44);
-  expect(Math.abs(websiteBox!.y - openingBox!.y)).toBeLessThanOrEqual(1);
-  expect(compactBox!.y).toBeGreaterThanOrEqual(addressBox!.y + addressBox!.height - 1);
-
-  const registerVisitTopBefore = registerBoxBefore!.y;
+  // Ett ställe utan väntande omdöme kan föreslås som nästa stopp.
+  await page.goto("/matstallen/p9?demo=1");
+  await expect(proposeNextStop).toBeVisible();
+  // Förslaget är en vanlig handling; planeringsläget visas som status (#565).
+  await expect(proposeNextStop).not.toHaveAttribute("aria-pressed");
+  const registerVisitTopBefore = (await registerVisit.boundingBox())!.y;
   const practicalInfoTopBefore = practicalInfo.boundingBox().then((box) => box?.y ?? 0);
   await proposeNextStop.click();
   // Planeringsläget är en status vid typen, inte en avaktiverad knapp (#565).
@@ -259,19 +241,7 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   ).toBeLessThanOrEqual(1);
   expect(Math.abs(registerVisitBoxWithNextStop!.y - registerVisitTopBefore)).toBeLessThanOrEqual(1);
 
-  await checkInfo.click();
-  const checkSheet = page.getByTestId("place-info-check-sheet");
-  await expect(checkSheet).toBeVisible();
-  await expect(checkSheet.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
-  await expect(checkSheet.getByText("Adress och kartposition", { exact: true })).toBeVisible();
-  await expect(checkSheet.getByText("Webbplats", { exact: true })).toBeVisible();
-  await expect(checkSheet.getByText("Öppettider", { exact: true })).toBeVisible();
-  // En bekräftelse per oförändrat fält, aldrig två olika formuleringar.
-  await expect(checkSheet.getByText("Samma uppgift hittad")).toHaveCount(0);
-  await expect(checkSheet.getByText(/samma som i kartdatan/i)).toHaveCount(
-    await checkSheet.getByText("Samma som i kartdatan", { exact: true }).count(),
-  );
-  await expectNoHorizontalOverflow(page, "Kontrollera uppgifter i exempelgruppen");
+  await expectNoHorizontalOverflow(page, "Platsdetaljen i exempelgruppen");
 });
 
 test("exempelgruppen visar nya kartuppgifter utan externa anrop", async ({ page }) => {
@@ -283,20 +253,28 @@ test("exempelgruppen visar nya kartuppgifter utan externa anrop", async ({ page 
 
   await page.goto("/matstallen/p5?demo=1");
   const trigger = page.getByRole("button", {
-    name: "Kontrollera uppgifter – nya uppgifter finns",
+    name: "Nya uppgifter finns",
   });
   await expect(trigger).toBeVisible();
-  await expect(page.getByTestId("place-info-status-dot")).toBeVisible();
   await trigger.click();
 
   const sheet = page.getByTestId("place-info-check-sheet");
+  await expect(sheet.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
+  // En bekräftelse per oförändrat fält, aldrig två olika formuleringar.
+  await expect(sheet.getByText("Samma uppgift hittad")).toHaveCount(0);
+  await expect(sheet.getByText(/samma som i kartdatan/i)).toHaveCount(
+    await sheet.getByText("Samma som i kartdatan", { exact: true }).count(),
+  );
   await expect(sheet.getByText("Ny uppgift finns", { exact: true }).first()).toBeVisible();
   const applyAddress = sheet.getByRole("button", { name: "Använd ny adress" });
   await expect(applyAddress).toBeVisible();
   await applyAddress.click();
+  // Bladet ligger kvar tills det stängs, även när den enda nyheten har använts.
+  await expect(applyAddress).toHaveCount(0);
+  await expect(sheet).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  await expect(page.getByTestId("place-address-row")).toContainText("Utsiktsgränd 25");
-  await expect(page.getByTestId("place-info-status-dot")).toHaveCount(0);
+  await expect(page.getByTestId("place-address")).toContainText("Utsiktsgränd 25");
+  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
   expect(externalRequests).toEqual([]);
 });

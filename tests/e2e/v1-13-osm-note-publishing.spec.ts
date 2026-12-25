@@ -47,20 +47,21 @@ test("rapporten lämnar gruppens privata arbetskö och hanteras centralt", async
   await page.goto("/matstallen/p5?demo=1");
 
   await expect(page.getByTestId("place-group-description")).toBeVisible();
-  await page.getByRole("button", { name: "Rapportera felaktig information" }).click();
-  const reportDialog = page.getByRole("dialog", { name: "Rapportera felaktig information" });
+  await page.getByRole("button", { name: "Rapportera fel" }).click();
+  const reportDialog = page.getByRole("dialog", { name: "Rapportera fel" });
+  await expect(reportDialog.getByRole("radio")).toHaveCount(4);
+  // Varken fritext eller löfte om att någon rättar snart (#590).
+  await expect(reportDialog.getByRole("textbox")).toHaveCount(0);
   await expect(
-    reportDialog.getByText(
-      /ser bara ställe och typ av fel – inte vem du är, gruppen eller det du skriver/,
-    ),
+    reportDialog.getByText("Det kan dröja innan det rättas. Ingen ser vem som har rapporterat."),
   ).toBeVisible();
-  await reportDialog.getByLabel("Vad gäller det?").selectOption("wrong_website");
-  await reportDialog
-    .getByLabel("Vad har du sett?")
-    .fill("Verksamhetens egen skylt visar en annan webbplats än den som är sparad.");
+  const send = reportDialog.getByRole("button", { name: "Skicka" });
+  await expect(send).toBeDisabled();
+  await reportDialog.getByLabel("Adressen är fel").check();
   await expectNoHorizontalOverflow(page, "Rapportdialog på mobil");
-  await reportDialog.getByRole("button", { name: "Skicka rapport" }).click();
+  await send.click();
   await expect(reportDialog).toBeHidden();
+  await expect(page.getByText("Vi har tagit emot rapporten.")).toBeVisible();
 
   await page.goto("/rapporterade-fel?demo=1");
   await expect(page.getByRole("heading", { name: "Rapporterade fel", level: 1 })).toBeVisible();

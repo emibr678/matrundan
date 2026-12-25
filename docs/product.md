@@ -229,6 +229,25 @@ Här hör bland annat hemma:
 Gruppen är inte en social feed. Aktivitet och gamification ska hjälpa igenkänning
 och gemenskap utan att konkurrera med matresan.
 
+### Ställets sida — gruppens minne av stället
+
+**Ställets sida** svarar främst på: _Vad har vi upplevt här, och vill vi gå hit
+igen?_
+
+- Bilderna från gruppens besök kommer först, sedan namnet med typ och ort,
+  betyget och besöken. Utan bilder visas ställets symbol.
+- **Karta**, **Webbplats** och dagens öppettider ligger på en rad. Tiden fäller
+  ut hela veckan. Gatuadressen står längst ner.
+- Pennan på raden ändrar bara webbplats och öppettider. **Ändra** högst upp
+  gäller gruppens egna uppgifter om stället.
+- Väntar det egna omdömet är det huvudhandlingen. Att registrera ett nytt besök
+  går fortfarande, men förslaget på nästa stopp visas först när omdömet är
+  lämnat. Utan omdömen tappar gruppens minne sitt värde.
+- **Rapportera fel** längst ner är för sådant gruppen inte kan ändra själv. Texten
+  lovar inte att någon rättar snart.
+- **Nya uppgifter finns** visas bara när kartan har något nytt som användaren kan
+  ta ställning till.
+
 ### Besökssidan — ett gemensamt minne
 
 **Besökssidan** svarar främst på: _Vad gjorde vi tillsammans och vad tyckte var
@@ -242,7 +261,8 @@ och en?_
 - Det egna innehållet sköts från det egna omdömet: **Ändra** och **Fler
   grupper**. Handlingar som rör hela besöket eller det egna deltagandet ligger i
   menyn.
-- Enskilda bilder delas och tas bort i den stora bildvisningen.
+- Den stora bildvisningen visar under bilden vad personen som tog den skrev om
+  besöket. Där delas och tas enskilda bilder också bort.
 - Ett besök på egen hand visar **Ditt betyg** och ingen personlista. **Ett glas**
   har kommentarer men inga betyg.
 - Att föreslå nästa stopp hör till ställets sida, inte till besöket.

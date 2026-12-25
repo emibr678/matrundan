@@ -27,7 +27,8 @@ test("platsmetadata använder enkla begrepp och återgår tyst till ställets ty
   await resetDemoStateBeforeNavigation(page);
   await page.goto("/matstallen/p2?demo=1");
 
-  await expect(page.getByText("Café", { exact: true }).first()).toBeVisible();
+  const typeLine = page.getByTestId("place-type-and-locality");
+  await expect(typeLine).toHaveText(/^Café · /);
   await expect(page.getByRole("list", { name: "Kök och inriktning" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Typ av upplevelse" })).toBeVisible();
   await expect(page.getByText(/grundtyp|grunduppgift/i)).toHaveCount(0);
@@ -43,14 +44,14 @@ test("platsmetadata använder enkla begrepp och återgår tyst till ställets ty
   await dialog.getByRole("combobox", { name: "Typ av ställe" }).click();
   await page.getByRole("option", { name: "Restaurang", exact: true }).click();
   await dialog.getByRole("button", { name: "Spara ändringar" }).click();
-  await expect(page.getByText("Restaurang", { exact: true }).first()).toBeVisible();
+  await expect(typeLine).toHaveText(/^Restaurang · /);
 
   await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
   dialog = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
   await dialog.getByRole("combobox", { name: "Typ av ställe" }).click();
   await page.getByRole("option", { name: "Café", exact: true }).click();
   await dialog.getByRole("button", { name: "Spara ändringar" }).click();
-  await expect(page.getByText("Café", { exact: true }).first()).toBeVisible();
+  await expect(typeLine).toHaveText(/^Café · /);
 
   const savedCategoryOverride = await page.evaluate(() => {
     const raw = window.localStorage.getItem("matrundan.state.v1");

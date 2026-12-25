@@ -234,7 +234,7 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function openPracticalInfo(page: Page) {
-  const openingHours = page.getByText("Öppettider", { exact: true });
+  const openingHours = page.getByRole("button", { name: /^Öppettider:/ });
   await expect(openingHours).toBeVisible();
   await openingHours.click();
 }
@@ -272,7 +272,9 @@ test("en delad uppgift från en annan grupp visas med ärligt ursprung och utan 
   );
   await openPracticalInfo(page);
   await expect(page.getByText("Fredag", { exact: true })).toBeVisible();
-  await expect(page.getByText("10–22", { exact: true })).toBeVisible();
+  await expect(
+    page.getByTestId("place-opening-hours").getByText("10–22", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByText(`Angivet i Matrundan · ${monthLabel(enteredAt)}`, { exact: false }).first(),
   ).toBeVisible();
@@ -296,7 +298,7 @@ test("en utgången delad öppettid visas inte", async ({ page }) => {
   });
 
   await page.goto(`/matstallen/${PLACE_ID}`);
-  await expect(page.getByLabel("Öppettider: Saknas")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lägg till öppettider" })).toBeVisible();
   await expect(page.getByText("10–22", { exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });

@@ -8,6 +8,7 @@ import { formatRating } from "@/lib/matrundan/version";
 import { visitHasScore } from "@/lib/matrundan/visit-context";
 import {
   possessiveName,
+  shortenComment,
   visitReviewElementId,
   type VisitPeople,
   type VisitPerson,
@@ -158,16 +159,6 @@ export function VisitReviewsSection({
       </section>
     </VisitReviewReactionsProvider>
   );
-}
-
-/** Ungefär sex rader på mobilen, avkortat vid ett ordslut. */
-function shortenComment(comment: string): string {
-  const lines = comment.split("\n");
-  const text = lines.length > 7 ? lines.slice(0, 6).join("\n") : comment;
-  if (text.length <= 220) return text === comment ? comment : `${text.trimEnd()} …`;
-  const cut = text.slice(0, 200);
-  const wordEnd = cut.search(/\s\S*$/);
-  return `${(wordEnd > 120 ? cut.slice(0, wordEnd) : cut).trimEnd()} …`;
 }
 
 function ReviewRow({

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { Visit, VisitParticipant } from "./types";
-import { getVisitPeople, possessiveName, visitDateHeading } from "./visit-people";
+import { getVisitPeople, possessiveName, shortenComment, visitDateHeading } from "./visit-people";
 
 const person = (id: string, status: VisitParticipant["status"] = "active"): VisitParticipant => ({
   id,
@@ -102,4 +102,13 @@ test("visitDateHeading visar året bara när det inte är i år", () => {
   const now = new Date("2026-12-24T12:00:00.000Z");
   expect(visitDateHeading("2026-12-18T12:00:00.000Z", now)).toBe("Fredag 18 december");
   expect(visitDateHeading("2025-12-18T12:00:00.000Z", now)).toBe("Torsdag 18 december 2025");
+});
+
+describe("shortenComment", () => {
+  test("korta kommentarer lämnas orörda, långa kortas vid ett ordslut", () => {
+    expect(shortenComment("Åt mat")).toBe("Åt mat");
+    const short = shortenComment("Fantastiskt gott bröd ".repeat(20).trim());
+    expect(short.length).toBeLessThanOrEqual(202);
+    expect(short).toMatch(/(Fantastiskt|gott|bröd) …$/);
+  });
 });

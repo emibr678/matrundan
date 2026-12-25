@@ -1,9 +1,9 @@
-import { Flag, ListX, Pencil, Plus } from "lucide-react";
+import { Flag, ListX, Pencil, Plus, Star } from "lucide-react";
 import { OccasionGuide } from "@/components/matrundan/OccasionPicker";
 import { PlaceAdminDialog } from "@/components/matrundan/PlaceAdminDialog";
 import { PlaceThumb } from "@/components/matrundan/PlaceCard";
 import { PlaceSymbolDialog } from "@/components/matrundan/PlaceSymbolDialog";
-import { RatingStars } from "@/components/matrundan/Rating";
+import { usePlacePracticalInfo } from "@/components/matrundan/PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import { normalizeOccasionClassification } from "@/lib/matrundan/occasions";
 import { formatDate } from "@/lib/matrundan/store";
@@ -15,6 +15,7 @@ import {
   type Place,
 } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
+import { cn } from "@/lib/utils";
 
 export type PlacePlanningStatus = "next" | "queued" | null;
 
@@ -34,39 +35,67 @@ export function PlaceOverview({
   planningStatus,
   canChangeSymbol,
   summary,
+  belowPhotos,
 }: {
   place: Place;
   planningStatus: PlacePlanningStatus;
   canChangeSymbol: boolean;
   summary: PlaceVisitSummary;
+  /** Gruppens bilder ligger direkt ovanför; symbolen lappar då över dem. */
+  belowPhotos: boolean;
 }) {
+  // Adressen kan ha uppdaterats från kartan utan att gruppens ställe hunnit laddas om.
+  const { effectivePlace } = usePlacePracticalInfo();
   const placeRemoved = place.collectionStatus === "archived";
+  const [area, city] = placeLocality(effectivePlace);
 
   return (
     <>
       <div
         data-testid="place-identity-grid"
-        className="grid min-h-16 grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 min-[390px]:min-h-20 min-[390px]:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-4"
-      >
-        {canChangeSymbol ? (
-          <PlaceSymbolDialog
-            place={place}
-            trigger={
-              <button
-                type="button"
-                className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                aria-label={`Ändra symbol för ${place.name}`}
-              >
-                <PlaceThumb place={place} size="detail" />
-              </button>
-            }
-          />
-        ) : (
-          <PlaceThumb place={place} size="detail" />
+        className={cn(
+          "grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 min-[390px]:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-4",
+          belowPhotos ? "items-start" : "min-h-16 items-center min-[390px]:min-h-20",
         )}
-        <div className="min-w-0 self-center">
-          <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium tracking-wide text-muted-foreground">
-            <span>{CATEGORY_LABEL[place.category]}</span>
+      >
+        <div
+          className={cn(
+            "grid",
+            belowPhotos &&
+              "relative z-10 -mt-10 rounded-xl bg-secondary ring-4 ring-secondary min-[390px]:-mt-11",
+          )}
+        >
+          {canChangeSymbol ? (
+            <PlaceSymbolDialog
+              place={place}
+              trigger={
+                <button
+                  type="button"
+                  className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  aria-label={`Ändra symbol för ${place.name}`}
+                >
+                  <PlaceThumb place={place} size="detail" />
+                </button>
+              }
+            />
+          ) : (
+            <PlaceThumb place={place} size="detail" />
+          )}
+        </div>
+        <div className={cn("min-w-0", belowPhotos ? "-mt-1" : "self-center")}>
+          {/* Märket får plats på samma rad, så att inget flyttas när stället föreslås:
+              orten kortas i stället, och hela adressen står längst ner på sidan. */}
+          <div className="flex min-h-5 items-center gap-x-2 text-xs font-medium text-muted-foreground">
+            <span
+              data-testid="place-type-and-locality"
+              className={cn(planningStatus ? "min-w-0 truncate" : "[overflow-wrap:anywhere]")}
+            >
+              {CATEGORY_LABEL[place.category]}
+              {area ? ` · ${area}` : ""}
+              {city ? (
+                <span className={cn(planningStatus && "max-sm:hidden")}>{`, ${city}`}</span>
+              ) : null}
+            </span>
             {planningStatus ? <PlanningStatusChip status={planningStatus} /> : null}
           </div>
           <h1 className="font-display text-[1.375rem] font-semibold leading-tight hyphens-auto [overflow-wrap:anywhere] min-[380px]:text-2xl md:text-3xl">
@@ -88,28 +117,45 @@ export function PlaceOverview({
   );
 }
 
+/** Område och ort, till exempel Norrmalm och Stockholm. Området upprepas inte när det är samma som orten. */
+function placeLocality(place: Pick<Place, "area" | "city">): string[] {
+  const parts = [place.area?.trim(), place.city?.trim()].filter(Boolean) as string[];
+  return parts.filter(
+    (part, index) =>
+      parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index,
+  );
+}
+
 function PlaceVisitSummaryLine({ summary }: { summary: PlaceVisitSummary }) {
   const { visitCount, rating, latestVisitDate } = summary;
+  // Punkten före varje del ligger i en vänsterkant som klipps, så att den bara
+  // syns mellan delar på samma rad och aldrig först eller sist på en rad.
+  const part =
+    "relative pl-3 before:absolute before:left-1 before:top-1/2 before:-translate-y-1/2 before:content-['·']";
   return (
     <div
       data-testid="place-visit-summary"
-      className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground"
+      className="mt-1 overflow-hidden text-[13px] text-muted-foreground"
     >
       {visitCount === 0 || !latestVisitDate ? (
         <span>Inga besök än</span>
       ) : (
-        <>
+        <div className="-ml-3 flex flex-wrap items-center gap-y-0.5">
           {rating.count > 0 ? (
-            <span className="inline-flex items-center gap-1.5">
-              <RatingStars value={rating.overall} size={13} />
-              <span className="font-semibold text-foreground">{formatRating(rating.overall)}</span>
-              <span aria-hidden="true">·</span>
+            <span className={cn(part, "inline-flex items-center gap-1")}>
+              <Star
+                aria-hidden="true"
+                className="size-3.5 fill-mustard stroke-mustard-foreground/50"
+              />
+              <span className="font-semibold text-foreground">
+                <span className="sr-only">Betyg </span>
+                {formatRating(rating.overall)}
+              </span>
             </span>
           ) : null}
-          <span>{visitCount} besök</span>
-          <span aria-hidden="true">·</span>
-          <span>senast {formatDate(latestVisitDate.slice(0, 10))}</span>
-        </>
+          <span className={part}>{visitCount} besök</span>
+          <span className={part}>senast {formatDate(latestVisitDate.slice(0, 10))}</span>
+        </div>
       )}
     </div>
   );
@@ -119,7 +165,7 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
   return (
     <span
       data-testid="place-planning-status"
-      className="inline-flex h-5 items-center gap-1 rounded-full bg-primary/12 px-2 text-[11px] font-medium tracking-normal text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"
+      className="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-primary/12 px-2 text-[11px] font-medium tracking-normal text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"
     >
       <Flag className="h-3 w-3 shrink-0" aria-hidden="true" />
       {status === "next" ? "Nästa stopp" : "På tur"}

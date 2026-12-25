@@ -54,7 +54,9 @@ async function seedAuthenticatedSession(page: Page) {
   );
 }
 
-test("matställets webbplats visas under adressen i en fullbred mobilsektion", async ({ page }) => {
+test("matställets webbplats ligger på samma rad som karta och öppettider på mobil", async ({
+  page,
+}) => {
   const now = new Date().toISOString();
   await page.setViewportSize({ width: 360, height: 800 });
   await seedAuthenticatedSession(page);
@@ -227,21 +229,10 @@ test("matställets webbplats visas under adressen i en fullbred mobilsektion", a
   expect(websiteBox!.x + websiteBox!.width).toBeLessThanOrEqual(
     practicalInfoBox!.x + practicalInfoBox!.width + 1,
   );
-  expect(websiteBox!.y).toBeGreaterThanOrEqual(mapsBox!.y + mapsBox!.height - 1);
+  expect(Math.abs(websiteBox!.y - mapsBox!.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(websiteBox!.y - openingHoursBox!.y)).toBeLessThanOrEqual(1);
 
-  const addressContent = maps.locator("span").first();
-  const addressMetrics = await addressContent.evaluate((element) => {
-    const style = window.getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight);
-    return {
-      height: element.getBoundingClientRect().height,
-      lineHeight,
-      lineClamp: style.getPropertyValue("-webkit-line-clamp"),
-    };
-  });
-  expect(addressMetrics.lineClamp).toBe("none");
-  expect(addressMetrics.height).toBeLessThanOrEqual(addressMetrics.lineHeight * 3 + 1);
+  await expect(page.getByTestId("place-address")).toBeVisible();
 
   const widths = await page.evaluate(() => ({
     documentClient: document.documentElement.clientWidth,

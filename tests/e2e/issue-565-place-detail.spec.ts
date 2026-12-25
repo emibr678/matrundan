@@ -211,6 +211,7 @@ test("ett möjligt dubblettställe förklaras i en egen rad före huvudhandlinge
   await expect(duplicate).toBeVisible();
   await expect(duplicate).toContainText("Jämför och avgör om det är samma. Besöken följer med.");
   const register = page.getByRole("button", { name: "Registrera besök igen" });
+  await expect(register).toBeVisible();
   expect((await duplicate.boundingBox())!.y).toBeLessThan((await register.boundingBox())!.y);
   await expectNoHorizontalOverflow(page, "dubblettraden på platsdetaljen");
 

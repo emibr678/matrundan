@@ -14,6 +14,7 @@ import { ArrowLeft, Heart } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { PlaceDataReportDialog } from "@/components/matrundan/PlaceDataReportDialog";
+import { PlacePhotos } from "@/components/matrundan/PlacePhotos";
 import { PlaceDetailActions } from "@/components/matrundan/PlaceDetailActions";
 import {
   PlaceEditButton,
@@ -21,6 +22,7 @@ import {
   type PlacePlanningStatus,
 } from "@/components/matrundan/PlaceOverview";
 import {
+  PlaceAddressLine,
   PlacePracticalInfoAttribution,
   PlacePracticalInfoPanel,
   PlacePracticalInfoProvider,
@@ -33,6 +35,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { appPageTitle } from "@/lib/app-environment";
 import { getAttentionPendingVisitReviews } from "@/lib/matrundan/pending-visit-reviews";
+import { getPlacePhotos } from "@/lib/matrundan/place-photos";
+import { visitDisplayParticipants } from "@/lib/matrundan/visit-display";
 import { formatDate, useStore } from "@/lib/matrundan/store";
 import { nextStopProposalRevealStorageKey } from "@/lib/matrundan/next-stop-v2";
 import { useNextStopV2 } from "@/lib/matrundan/use-next-stop-v2";
@@ -105,6 +109,16 @@ function PlaceDetail() {
   const pendingReviewVisitIds = React.useMemo(
     () => new Set(pendingReviewVisits.map((visit) => visit.id)),
     [pendingReviewVisits],
+  );
+
+  const photos = React.useMemo(
+    () =>
+      getPlacePhotos(
+        visits,
+        (visit) => visitDisplayParticipants(visit, memberById),
+        state.currentUserId,
+      ),
+    [memberById, state.currentUserId, visits],
   );
 
   const [unresolved, setUnresolved] = React.useState("");
@@ -232,6 +246,7 @@ function PlaceDetail() {
           data-next-stop={isNext ? "true" : "false"}
           className="relative overflow-hidden rounded-3xl border-border/70 p-0"
         >
+          <PlacePhotos photos={photos} />
           <div className="bg-gradient-to-br from-secondary to-secondary/40 p-4 sm:p-5">
             <PlaceOverview
               place={place}
@@ -242,6 +257,7 @@ function PlaceDetail() {
                 rating,
                 latestVisitDate: latestVisit?.date ?? null,
               }}
+              belowPhotos={photos.length > 0}
             />
             <PlacePracticalInfoPanel />
             {!groupArchived && <PlaceMergeAction placeIds={[place.id]} layout="row" />}
@@ -284,12 +300,11 @@ function PlaceDetail() {
         />
 
         <footer className="space-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+          <PlaceAddressLine />
           <p className="px-1">
             Tillagt av {memberById(place.addedBy)?.name ?? "någon"} · {formatDate(place.addedAt)}
           </p>
-          {!demoReadOnly && !groupArchived ? (
-            <PlaceDataReportDialog place={place} triggerLabel="Rapportera felaktig information" />
-          ) : null}
+          {!demoReadOnly && !groupArchived ? <PlaceDataReportDialog place={place} /> : null}
           <PlacePracticalInfoAttribution />
         </footer>
       </PlacePracticalInfoProvider>

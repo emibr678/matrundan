@@ -207,7 +207,10 @@ test("exempelgruppens centrala scenarier går att nå utan privat dataläckage",
     page.getByRole("link", {
       name: /Öppna Det lilla långbordet vid Tegelbackens gröna gård i Google Maps/,
     }),
-  ).toContainText("Sankt Eriksgatan 123, gårdshuset längst in till vänster, Stockholm");
+  ).toBeVisible();
+  await expect(page.getByTestId("place-address")).toContainText(
+    "Sankt Eriksgatan 123, gårdshuset längst in till vänster, Stockholm",
+  );
   await expectNoHorizontalOverflow(page, "Långt exempelställe på 360 px");
 });
 
