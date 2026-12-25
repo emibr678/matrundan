@@ -74,6 +74,8 @@ export interface Place {
   collectionStatus?: PlaceCollectionStatus;
   archivedAt?: string | null;
   archivedBy?: string | null;
+  /** Gruppen ser stället som stängt för gott. Besök, betyg och bilder är kvar. */
+  permanentlyClosed?: boolean;
   /**
    * Ursprung för gruppens koppling till stället (`group_places.origin`):
    * - `manual`: skapat i denna grupp

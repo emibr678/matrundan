@@ -259,7 +259,7 @@ function PlaceDetail() {
               }}
               belowPhotos={photos.length > 0}
             />
-            <PlacePracticalInfoPanel />
+            <PlacePracticalInfoPanel hasVisits={visits.length > 0} />
             {!groupArchived && <PlaceMergeAction placeIds={[place.id]} layout="row" />}
 
             <PlaceDetailActions
@@ -304,7 +304,9 @@ function PlaceDetail() {
           <p className="px-1">
             Tillagt av {memberById(place.addedBy)?.name ?? "någon"} · {formatDate(place.addedAt)}
           </p>
-          {!demoReadOnly && !groupArchived ? <PlaceDataReportDialog place={place} /> : null}
+          {!demoReadOnly && !groupArchived ? (
+            <PlaceDataReportDialog place={place} canClose={writable} />
+          ) : null}
           <PlacePracticalInfoAttribution />
         </footer>
       </PlacePracticalInfoProvider>

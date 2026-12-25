@@ -1,50 +1,48 @@
 import { describe, expect, test } from "bun:test";
 
+import type { PracticalInfoSaveOutcome } from "./practical-info";
 import { practicalInfoSaveMessage } from "./practical-info-save-message";
 
-const live = { canShare: true, websiteFallback: false, openingHoursFallback: false };
+const saved = (website: PracticalInfoSaveOutcome, openingHours: PracticalInfoSaveOutcome) => ({
+  website,
+  openingHours,
+  updatedAt: null,
+});
+const live = { browserOnly: false };
 
 describe("practicalInfoSaveMessage", () => {
-  test("blandat utfall visas per fält", () => {
-    const message = practicalInfoSaveMessage(
-      { website: "shared", openingHours: "local_insufficient", updatedAt: null },
-      live,
-    );
-    expect(message.title).toBe("Sparat och delat");
-    expect(message.description).toContain("Webbplatsen delas nu med andra grupper.");
-    expect(message.description).toContain("Öppettiderna sparades bara för gruppen.");
+  test("tackar kort, utan att förklara hur uppgifterna fördelas", () => {
+    for (const outcome of ["shared", "already_known"] as const) {
+      expect(practicalInfoSaveMessage(saved(outcome, "unchanged"), live)).toEqual({
+        title: "Tack! Nu är det ändrat.",
+      });
+    }
   });
 
-  test("återgång till gemensam uppgift skiljs från borttagning", () => {
-    expect(
-      practicalInfoSaveMessage(
-        { website: "cleared", openingHours: "unchanged", updatedAt: null },
-        { ...live, websiteFallback: true },
-      ).description,
-    ).toBe("Gruppen visar nu den gemensamma webbplatsen.");
-    expect(
-      practicalInfoSaveMessage(
-        { website: "cleared", openingHours: "unchanged", updatedAt: null },
-        live,
-      ).description,
-    ).toBe("Gruppens webbplats är borttagen.");
+  test("en borttagen uppgift kallas inte ändrad", () => {
+    expect(practicalInfoSaveMessage(saved("cleared", "unchanged"), live).title).toBe(
+      "Tack! Uppgiften är borttagen.",
+    );
+    expect(practicalInfoSaveMessage(saved("cleared", "shared"), live).title).toBe(
+      "Tack! Nu är det ändrat.",
+    );
   });
 
-  test("lokalt läge säger att ändringen stannar i webbläsaren", () => {
-    const message = practicalInfoSaveMessage(
-      { website: "unchanged", openingHours: "local", updatedAt: null },
-      { ...live, canShare: false },
+  test("en länk som inte kan visas för andra sägs rakt ut", () => {
+    expect(practicalInfoSaveMessage(saved("local", "unchanged"), live).description).toBe(
+      "Länken visas bara för gruppen.",
     );
-    expect(message.title).toBe("Sparat");
-    expect(message.description).toContain("bara i webbläsaren");
+  });
+
+  test("exempelgruppen lovar inget utanför webbläsaren", () => {
+    expect(
+      practicalInfoSaveMessage(saved("unchanged", "local"), { browserOnly: true }).description,
+    ).toContain("bara i webbläsaren");
   });
 
   test("inget ändrat", () => {
-    expect(
-      practicalInfoSaveMessage(
-        { website: "unchanged", openingHours: "unchanged", updatedAt: null },
-        live,
-      ).title,
-    ).toBe("Inga ändringar att spara.");
+    expect(practicalInfoSaveMessage(saved("unchanged", "unchanged"), live).title).toBe(
+      "Inga ändringar att spara.",
+    );
   });
 });

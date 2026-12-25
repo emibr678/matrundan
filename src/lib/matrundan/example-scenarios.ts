@@ -292,6 +292,7 @@ export function buildExampleState(nowInput: Date): AppState {
       addedAt: timestamp(now, -70),
       photo: "🧆",
       origin: "manual",
+      permanentlyClosed: true,
     }),
     examplePlace({
       id: places.limitedInfo,

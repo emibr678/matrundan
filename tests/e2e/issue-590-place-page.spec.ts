@@ -90,6 +90,7 @@ test("en borttagen bild försvinner från ställets sida", async ({ page }) => {
 
 test("utan bilder visas symbolen, och obekräftade tider står inte som dagens", async ({ page }) => {
   await openPlace(page, "p6");
+  await page.getByRole("button", { name: "Öppet igen" }).click();
   await expect(page.getByRole("region", { name: "Gruppens bilder av stället" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Ändra symbol för/ })).toBeVisible();
   const hours = page.getByRole("button", { name: /^Öppettider: .*inte längre bekräftade/ });
@@ -126,4 +127,39 @@ test("en tid räcker för hela veckan när öppettider läggs till", async ({ pa
   await expect(
     dialog.getByRole("button", { name: /^Öppettider: Alla dagar 11:30–14, 17–22/ }),
   ).toBeVisible();
+});
+
+test("ett stängt ställe märks i listan, behåller minnena och kan öppnas igen", async ({ page }) => {
+  await openPlace(page, "p6");
+  await expect(page.getByTestId("place-closed-badge")).toHaveText("Stängt för gott");
+  await expect(page.getByText("Era minnen finns kvar.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Öppettider:/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await page.goto("/matstallen");
+  await expect(page.getByTestId("place-closed-badge")).toHaveCount(1);
+  await expect(page.getByTestId("place-closed-badge")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  await page
+    .getByRole("link", { name: /Köttbulleklubben/ })
+    .last()
+    .click();
+  await page.getByRole("button", { name: "Öppet igen" }).click();
+  await expect(page.getByText("Tack! Nu är stället öppet igen.")).toBeVisible();
+  await expect(page.getByTestId("place-closed-badge")).toHaveCount(0);
+});
+
+test("ett ja på att stället har stängt visar märket, och frågan är borta", async ({ page }) => {
+  await openPlace(page, "p8");
+  const question = page.getByRole("group", { name: "Har stället stängt för gott?" });
+  await expect(page.getByTestId("place-question")).toHaveCount(1);
+  await expectNoHorizontalOverflow(page);
+  await question.getByRole("button", { name: "Ja" }).click();
+  await expect(page.getByText("Tack! Nu syns det att stället har stängt.")).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByTestId("place-closed-badge")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Öppet igen" })).toBeVisible();
 });

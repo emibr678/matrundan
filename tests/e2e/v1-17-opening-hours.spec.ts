@@ -177,15 +177,13 @@ async function mockLiveGroup(
     });
   }
 
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v2", async (route) => {
+  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v3", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         websiteOverride: null,
         openingHoursOverride: null,
-        sourceUrl: null,
-        sourceNote: null,
         updatedBy: null,
         updatedByName: null,
         updatedAt: null,
@@ -262,7 +260,7 @@ test("karta, webbplats och tid delar en rad på mobil och desktop, med adressen 
   await expect(page.getByTestId("place-type-and-locality")).toHaveText(
     "Restaurang · Enskede, Stockholm",
   );
-  await expect(page.getByTestId("place-info-check-trigger")).toHaveCount(0);
+  await expect(page.getByTestId("place-question")).toHaveCount(0);
 
   const [mapsBox, websiteBox, openingBox] = await Promise.all([
     mapsLink.boundingBox(),

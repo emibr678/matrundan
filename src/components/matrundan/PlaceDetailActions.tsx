@@ -1,4 +1,5 @@
 import { ChevronRight, Flag, Loader2, MessageCircle, Plus } from "lucide-react";
+import { usePlacePracticalInfo } from "@/components/matrundan/PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/matrundan/store";
 import type { Visit } from "@/lib/matrundan/types";
@@ -6,7 +7,8 @@ import type { Visit } from "@/lib/matrundan/types";
 /**
  * Vad gör vi härnäst? En tydlig primär handling och en underordnad sekundär.
  * Väntar ditt omdöme går det först: då är det huvudknappen, att registrera ett
- * nytt besök är sekundärt och förslaget på nästa stopp får vänta.
+ * nytt besök är sekundärt och förslaget på nästa stopp får vänta. På ett stängt
+ * ställe går det fortfarande att registrera ett besök man glömt.
  */
 export function PlaceDetailActions({
   visitCount,
@@ -33,6 +35,7 @@ export function PlaceDetailActions({
   onRegister: () => void;
   onPropose: () => void;
 }) {
+  const { closed } = usePlacePracticalInfo();
   const nextPendingReview = pendingReviewVisits[0] ?? null;
   const registerLabel = visitCount > 0 ? "Registrera besök igen" : "Registrera besök";
   const quietAction =
@@ -69,7 +72,7 @@ export function PlaceDetailActions({
         </button>
       ) : null}
 
-      {writable && nextPendingReview ? (
+      {writable && (nextPendingReview || closed) ? (
         <Button variant="ghost" onClick={onRegister} className={quietAction}>
           <Plus className="h-4 w-4 shrink-0" />
           {registerLabel}

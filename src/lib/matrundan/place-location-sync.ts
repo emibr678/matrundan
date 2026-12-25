@@ -76,3 +76,23 @@ export function placeLocationLabel(location: {
 }): string {
   return [location.address?.trim(), location.city?.trim()].filter(Boolean).join(", ");
 }
+
+/**
+ * Är skillnaden något en människa kan svara på? En annan gatuadress eller ort,
+ * eller en plats på kartan när stället saknar en. Att punkten flyttats några
+ * meter är ingen fråga.
+ */
+export function locationNeedsAnswer(
+  current: CurrentPlaceLocation,
+  external: ExternalPlaceLocation | null | undefined,
+): external is ExternalPlaceLocation {
+  const diff = comparePlaceLocation(current, external);
+  return Boolean(
+    diff && (diff.addressChanged || diff.cityChanged || current.lat == null || current.lng == null),
+  );
+}
+
+/** Känner igen en adress som gruppen redan sagt nej till. */
+export function placeLocationKey(location: ExternalPlaceLocation): string {
+  return [normalizedText(location.address), normalizedText(location.city)].join("|").slice(0, 200);
+}

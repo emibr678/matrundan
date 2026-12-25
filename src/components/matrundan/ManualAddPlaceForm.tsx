@@ -29,7 +29,6 @@ import type { ManualPlaceMutationHints } from "@/lib/matrundan/live-mutations";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
 import {
   getGroupPlacePracticalInfo,
-  getLocalGroupPlacePracticalInfo,
   updateGroupPlacePracticalInfo,
   updateLocalGroupPlacePracticalInfo,
 } from "@/lib/matrundan/practical-info";
@@ -223,32 +222,15 @@ export function ManualAddPlaceForm({
         await updateGroupPlacePracticalInfo(
           groupId,
           placeId,
-          {
-            websiteOverride: normalizedWebsite,
-            openingHoursOverride: current.openingHoursOverride,
-            sourceUrl: current.sourceUrl,
-            sourceNote: current.sourceNote,
-          },
-          // Skaparens webbplats gäller gruppen; delning är ett senare, synligt val.
-          {
-            fields: ["website"],
-            shareFields: [],
-            shareSourceUrl: null,
-            expectedUpdatedAt: current.updatedAt,
-          },
+          { website: normalizedWebsite, openingHours: null },
+          { fields: ["website"], expectedUpdatedAt: current.updatedAt },
         );
       } else {
-        const current = getLocalGroupPlacePracticalInfo(groupId, placeId, localStorageKind);
         const actor = state.members.find((member) => member.id === state.currentUserId);
         updateLocalGroupPlacePracticalInfo(
           groupId,
           placeId,
-          {
-            websiteOverride: normalizedWebsite,
-            openingHoursOverride: current.openingHoursOverride,
-            sourceUrl: current.sourceUrl,
-            sourceNote: current.sourceNote,
-          },
+          { website: normalizedWebsite, openingHours: null },
           {
             id: state.currentUserId,
             name: actor?.name ?? "Du",

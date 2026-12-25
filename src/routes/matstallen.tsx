@@ -246,7 +246,9 @@ function PlacesIndex() {
     lat: place.lat,
     lng: place.lng,
     category: place.category,
-    eyebrow: CATEGORY_LABEL[place.category],
+    eyebrow: place.permanentlyClosed
+      ? `${CATEGORY_LABEL[place.category]} · Stängt för gott`
+      : CATEGORY_LABEL[place.category],
     description: [place.address, place.area, place.city].filter(Boolean).join(" · "),
     markerLabel: resolvePlaceSymbol(place),
   }));

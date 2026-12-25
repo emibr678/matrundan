@@ -317,6 +317,20 @@ function groupReadFailure(error: { code?: string; message?: string } | null): Gr
   return new GroupReadError(denied);
 }
 
+/** Märket för stängda ställen är ett tillägg: utan det går gruppen fortfarande att använda. */
+async function readClosedPlaceIds(groupId: string): Promise<ReadonlySet<string>> {
+  try {
+    const { data, error } = await supabase.rpc("list_group_closed_places_v1", {
+      _group_id: groupId,
+    });
+    if (error) throw error;
+    return new Set(data ?? []);
+  } catch (error) {
+    console.error("[Matrundan] kunde inte läsa stängda ställen", error);
+    return new Set();
+  }
+}
+
 async function readGroupPayload(groupId: string): Promise<Payload> {
   const current = await supabase.rpc(CURRENT_GROUP_STATE_RPC as "get_group_app_state", {
     _group_id: groupId,
@@ -344,7 +358,10 @@ async function readGroupPayload(groupId: string): Promise<Payload> {
 }
 
 export async function loadLiveGroup(groupId: string): Promise<LiveGroupRead> {
-  const p = await readGroupPayload(groupId);
+  const [p, closedPlaceIds] = await Promise.all([
+    readGroupPayload(groupId),
+    readClosedPlaceIds(groupId),
+  ]);
 
   const home = p.group.homeLocation;
   const configuredRadius = p.group.defaultSearchRadiusKm ?? 1;
@@ -440,6 +457,7 @@ export async function loadLiveGroup(groupId: string): Promise<LiveGroupRead> {
       collectionStatus: (pl.collectionStatus ?? "active") as PlaceCollectionStatus,
       archivedAt: pl.archivedAt ?? null,
       archivedBy: pl.archivedBy ?? null,
+      permanentlyClosed: closedPlaceIds.has(pl.id),
       // group_places.origin i DB använder värdena 'manual', 'provider' och
       // 'shared_visit' (delning via visits). Vi normaliserar till Place.origin
       // och behandlar okända värden som "shared" så att Fullträff-badgen inte
