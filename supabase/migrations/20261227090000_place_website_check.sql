@@ -168,3 +168,7 @@ AS $function$
   SELECT public.update_group_place_practical_info_v5(
     _group_id, _place_id, _fields, _website, _opening_hours, _expected_updated_at, false);
 $function$;
+REVOKE ALL ON FUNCTION public.update_group_place_practical_info_v4(
+  uuid, uuid, text[], text, jsonb, timestamptz) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_group_place_practical_info_v4(
+  uuid, uuid, text[], text, jsonb, timestamptz) TO authenticated;
