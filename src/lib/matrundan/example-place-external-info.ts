@@ -1,7 +1,11 @@
 import { EXAMPLE_IDS, exampleIsoTimestamp } from "./example-scenarios";
 import { parseOpeningHours } from "./opening-hours";
 import type { PlaceExternalDetails } from "./place-external-details";
-import type { SharedPlaceFacts } from "./practical-info";
+import {
+  emptyPlaceFactQuestions,
+  type PlaceFactQuestions,
+  type SharedPlaceFacts,
+} from "./practical-info";
 import type { ExternalPlaceLocation } from "./place-location-sync";
 import type { Place } from "./types";
 
@@ -12,6 +16,8 @@ export interface ExampleExternalInfoScenario {
   error: string | null;
   /** Gemensamma uppgifter som exempelgruppen ser utan att något delas. */
   sharedFacts: SharedPlaceFacts;
+  /** Frågor som visar hur uppgifter hålls rätt. Svaren sparas bara i webbläsaren. */
+  questions: PlaceFactQuestions;
 }
 
 const NO_SHARED_FACTS: SharedPlaceFacts = { website: null, openingHours: null };
@@ -67,12 +73,45 @@ function scenarioSharedFacts(place: Place, now: Date): SharedPlaceFacts {
       website: {
         value: "https://det-lilla-langbordet.example/",
         enteredAt: daysBefore(now, 40),
-        confirmed: false,
       },
       openingHours: null,
     };
   }
   return NO_SHARED_FACTS;
+}
+
+function scenarioQuestions(place: Place): PlaceFactQuestions {
+  const none = emptyPlaceFactQuestions();
+  // Webbplatsen gäller redan. Frågan kommer när man har öppnat länken.
+  if (place.id === EXAMPLE_IDS.places.longLayout) {
+    return {
+      ...none,
+      website: {
+        id: "example-website-check",
+        kind: "check",
+        value: "https://det-lilla-langbordet.example/",
+      },
+    };
+  }
+  // Någon har ändrat måndagen. Gruppen ser sina tider tills någon svarar ja.
+  const changedHours =
+    place.id === EXAMPLE_IDS.places.sharedVisit
+      ? parseOpeningHours("Mo off; Tu-Th 15:00-23:00; Fr-Sa 15:00-01:00; Su 15:00-22:00")
+      : null;
+  if (changedHours) {
+    return {
+      ...none,
+      openingHours: { id: "example-hours-changed", kind: "changed", value: changedHours },
+    };
+  }
+  // Uppgifterna går inte att hämta, och någon har sagt att stället har stängt.
+  if (place.id === EXAMPLE_IDS.places.externalError) {
+    return {
+      ...none,
+      status: { id: "example-status-closed", kind: "changed", value: "closed" },
+    };
+  }
+  return none;
 }
 
 function scenarioDetails(place: Place, now: Date): PlaceExternalDetails {
@@ -113,12 +152,14 @@ export function exampleExternalInfoForPlace(
       details: null,
       error: "Uppgifterna kunde inte kontrolleras just nu. Försök igen senare.",
       sharedFacts: NO_SHARED_FACTS,
+      questions: scenarioQuestions(place),
     };
   }
   return {
     details: scenarioDetails(place, now),
     error: null,
     sharedFacts: scenarioSharedFacts(place, now),
+    questions: scenarioQuestions(place),
   };
 }
 

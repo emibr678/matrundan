@@ -87,13 +87,31 @@ Det är alltid de **faktiska deltagarna** som räknas. Den som registrerar besö
 får ingen extra progression om personen inte var med. Återbesök är nya verkliga
 besök och räknas därför igen.
 
+**Registrera besök** har två steg i ett eget lager: först det som hände (dag,
+tillfälle, Hämtmat och vilka som var med), sedan hur det var (betyg, kommentar,
+bilder och valfritt fler grupper). Förklaringen inför det första betyget och
+valet av Typ av upplevelse visas mellan stegen när de behövs. Efter sparandet
+visar ett kvitto vad som sparades och vilka andra deltagare som kan lägga till
+sina egna betyg eller kommentarer. Kvittot bekräftar bara; fler grupper väljs
+före sparandet eller senare på besökssidan. Ett påbörjat utkast släpps aldrig
+utan en fråga.
+
+**Lägg till ditt omdöme**, **Redigera omdöme** och **Redigera besök** använder
+samma lager och samma steg. Omdömet och besöket ändras var för sig: omdömet är
+deltagarens eget, medan ändringar av besöket gäller alla grupper där det finns.
+Den som stänger omdömet kommer tillbaka dit det öppnades, till exempel Hem eller
+Min matresa.
+
 Gäster kan förekomma utan konto. När en gäst senare kopplas till en medlem ska
 identiteten hanteras uttryckligt och inte antas utifrån namn.
 
 ### Omdömen beskriver upplevelsen i rätt sammanhang
 
 Ett omdöme hör till en faktisk deltagares erfarenhet av ett verkligt besök.
-Besöket kan sparas direkt, även utan typ av upplevelse. Kommentar och bild är
+Besöket kan sparas utan betyg, kommentar och bild. Ett undantag gäller Typ av
+upplevelse: registreras ett besök på plats (inte Hämtmat eller Ett glas) på ett
+ställe som saknar typ, väljer den som registrerar typ innan besöket sparas.
+Valet gäller stället i gruppen och kan ändras senare. Kommentar och bild är
 frivilliga och kräver inget betyg. Den som börjar betygsätta fyller i alla
 tillämpliga aspekter eller rensar betygen. En deltagare som väntar med betyget
 kan komplettera senare, även om personen själv registrerade besöket. Den egna
@@ -211,10 +229,54 @@ Här hör bland annat hemma:
 Gruppen är inte en social feed. Aktivitet och gamification ska hjälpa igenkänning
 och gemenskap utan att konkurrera med matresan.
 
+### Ställets sida — gruppens minne av stället
+
+**Ställets sida** svarar främst på: _Vad har vi upplevt här, och vill vi gå hit
+igen?_
+
+- Bilderna från gruppens besök kommer först, sedan namnet med typ och ort,
+  betyget och besöken. Utan bilder visas ställets symbol.
+- **Karta**, **Webbplats** och dagens öppettider ligger på en rad. Tiden fäller
+  ut hela veckan. Gatuadressen står längst ner.
+- Pennan på raden ändrar bara webbplats och öppettider. **Ändra** högst upp
+  gäller gruppens egna uppgifter om stället.
+- Väntar det egna omdömet är det huvudhandlingen. Att registrera ett nytt besök
+  går fortfarande, men förslaget på nästa stopp visas först när omdömet är
+  lämnat. Utan omdömen tappar gruppens minne sitt värde.
+- **Rapportera fel** längst ner är för sådant gruppen inte kan ändra själv. Texten
+  lovar inte att någon rättar snart.
+- Behöver en uppgift kollas visas högst en ja- och nej-fråga åt gången på raden,
+  aldrig som popup eller notis. För öppettider är det en prick, och frågan ligger
+  i den utfällda veckan.
+- **Stängt för gott** är ett märke på ställets sida, i listor, på kartan och i
+  Nästa stopp. Minnena finns kvar, öppettiderna försvinner och alla medlemmar kan
+  välja **Öppet igen**. Ett stängt ställe slumpas aldrig fram som nästa stopp men
+  tas inte bort ur en plan automatiskt.
+
+### Besökssidan — ett gemensamt minne
+
+**Besökssidan** svarar främst på: _Vad gjorde vi tillsammans och vad tyckte var
+och en?_
+
+- **Besökskortet** visar stället, dagen, bilderna och de som var med. Sedan
+  följer **Gruppens betyg** och ett omdöme per person, det egna först.
+- Bilder, ansikten och omdömen hör ihop. Den som trycker på ett ansikte eller
+  sveper till en bild ser vems den är och vad personen tyckte. Sidan scrollar
+  inte av sig själv, utom när en länk leder till ett visst omdöme.
+- Det egna innehållet sköts från det egna omdömet: **Ändra** och **Fler
+  grupper**. Handlingar som rör hela besöket eller det egna deltagandet ligger i
+  menyn.
+- Den stora bildvisningen visar under bilden vad personen som tog den skrev om
+  besöket. Där delas och tas enskilda bilder också bort.
+- Ett besök på egen hand visar **Ditt betyg** och ingen personlista. **Ett glas**
+  har kommentarer men inga betyg.
+- Att föreslå nästa stopp hör till ställets sida, inte till besöket.
+
 ### Lägg till ett besök i fler grupper
 
-Efterhandsdelning utgår från besöksdetaljens handling **Lägg till besöket i en
-annan grupp**. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
+Efterhandsdelning utgår från **Fler grupper** vid det egna omdömet på
+besökssidan. Den som ännu inte lämnat något omdöme hittar **Lägg till i fler
+grupper** i menyn. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
 flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
 eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
 Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
@@ -309,11 +371,11 @@ innehåll följer inte med automatiskt.
 
 Gruppspecifika saker som favoriter, nästa stopp, reaktioner, anteckningar och
 platsmetadata förblir gruppspecifika. Samma ställe får ha olika Typ av upplevelse
-i olika grupper. När ett besök läggs till i fler grupper kan den aktiva gruppens
-typer föreslås för mål som saknar klassificering. Användaren måste uttryckligen
-bekräfta dialogens synliga val med sparhandlingen. Ett befintligt förslag är aktivt
-som standard och kan väljas bort; befintliga typer i målgruppen lämnas alltid
-orörda. Att avstå hindrar inte delningen och historiska omdömen ändras inte.
+i olika grupper. När ett besök läggs till i fler grupper följer typen i gruppen
+det delas från med till mål som saknar typ, utan någon fråga. Befintliga typer i
+målgruppen lämnas alltid orörda, och saknar gruppen det delas från typ sätts
+ingen. Typen kan ändras i målgruppen via Ändra stället, och historiska omdömen
+ändras inte.
 
 ## Sökning, geografi och platsdata
 
@@ -343,13 +405,27 @@ datakvalitet, men deras tekniska modell ska inte bli användarens produktmodell.
 **Webbplats och öppettider** är gemensamma sakuppgifter för samma verkliga
 ställe. Gruppen ser den bästa tillgängliga uppgiften med en kort, ärlig
 ursprungsrad (gruppens uppgift, angiven i Matrundan eller enligt
-OpenStreetMap, med månad). När en medlem ändrar en uppgift är förvalet att den
-också hjälper andra grupper med samma ställe, utan att något om gruppen följer
-med; medlemmen kan i stället välja att bara spara för gruppen. Gruppens egen
-uppgift går alltid före. Avvikelser mot kartkällan och rapporter om fel går till
-Matrundans centrala **Platsunderhåll**, som visar en arbetslista per ställe
-(Att göra/Historik) med en tydlig huvudhandling per ärende. Uppgifterna
-kontrolleras regelbundet mot kartkällan i bakgrunden.
+OpenStreetMap, med månad). Grupperna håller uppgifterna rätt åt varandra, utan
+att någon central person behöver godkänna:
+
+- Saknas uppgiften, eller finns den bara från kartkällan, gäller det en medlem
+  lägger in direkt för alla grupper med stället.
+- Har en grupp redan något annat får den en fråga. Ett ja från någon annan än den
+  som lade in uppgiften räcker. Ett nej behåller gruppens uppgift. Svarar ingen
+  inom en månad gäller den nya.
+- Stängt för gott och Öppet igen syns direkt i den egna gruppen men kräver alltid
+  ett ja från någon annan innan det syns i andra grupper.
+- En ny webbplats provas när den sparas. Verkar länken inte fungera får man veta
+  det i rutan och kan spara ändå, men då visas den bara för gruppen. Går det inte
+  att avgöra sparas den som vanligt, eftersom många restauranger stoppar
+  automatiska besök.
+- Frågan säger aldrig att den kommer från en annan grupp, och varken person,
+  grupp eller antal går att utläsa.
+
+Avvikelser mot kartkällan, rapporter om fel och uppgifter som ändras fram och
+tillbaka går till Matrundans centrala **Platsunderhåll**, som är en reserv och
+inget steg som måste göras. Uppgifterna kontrolleras regelbundet mot kartkällan i
+bakgrunden.
 
 En maträttssökning kombinerar uttryckliga träffar med ett fåtal starka, riktade
 samband, exempelvis Pasta och italienska restauranger, i en gemensam lista.

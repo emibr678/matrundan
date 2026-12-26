@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { normalizeOccasionClassification } from "./occasions";
 import type { Occasion, PlaceCategory, VisibleReview } from "./types";
 import { rpcClient } from "./rpc-client";
 
@@ -20,6 +22,19 @@ export async function restoreGroupPlace(groupId: string, placeId: string): Promi
   await rpcClient.callVoid("restore_group_place", {
     _group_id: groupId,
     _place_id: placeId,
+  });
+}
+
+/** Stängt för gott eller Öppet igen. Gäller direkt i gruppen; andra får en fråga. */
+export async function setGroupPlaceClosed(
+  groupId: string,
+  placeId: string,
+  closed: boolean,
+): Promise<void> {
+  await rpcClient.callVoid("set_group_place_closed_v1", {
+    _group_id: groupId,
+    _place_id: placeId,
+    _closed: closed,
   });
 }
 
@@ -65,6 +80,23 @@ export async function updateGroupPlaceMetadata(
     }
     throw error;
   }
+}
+
+/**
+ * Sparar Typ av upplevelse bara om gruppen saknar den och returnerar den typ som
+ * faktiskt gäller. Rör ingen annan metadata (Issue #577).
+ */
+export async function setGroupPlaceOccasionsIfMissing(
+  groupId: string,
+  placeId: string,
+  occasions: Occasion[],
+): Promise<Occasion[]> {
+  const effective = await rpcClient.call(
+    "set_group_place_occasions_if_missing_v1",
+    { _group_id: groupId, _place_id: placeId, _occasions: occasions },
+    z.array(z.string()),
+  );
+  return normalizeOccasionClassification(effective);
 }
 
 export type ReviewEditInput = Pick<

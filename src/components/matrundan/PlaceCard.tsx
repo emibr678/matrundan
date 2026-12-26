@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { CATEGORY_LABEL, type Place } from "@/lib/matrundan/types";
 import { useStore } from "@/lib/matrundan/store";
+import { ClosedBadge } from "./ClosedBadge";
 import { PlaceIdentityMark, type PlaceIdentityMarkSize } from "./PlaceIdentityMark";
 import { PlaceSummary } from "./SummaryCardContent";
 import { StatusBadge } from "./StatusBadge";
@@ -92,7 +93,8 @@ export function PlaceCard({ place, readOnly = false }: { place: Place; readOnly?
               ) : null}
             </div>
             <div className="shrink-0">
-              <StatusBadge placeId={place.id} />
+              {/* Vem som har provat är ointressant när stället inte längre går att besöka. */}
+              {place.permanentlyClosed ? <ClosedBadge /> : <StatusBadge placeId={place.id} />}
             </div>
           </div>
         }

@@ -67,6 +67,22 @@ describe("publik exempeldata", () => {
     }
   });
 
+  test("visar ett stängt ställe och en fråga av varje sort, utan att något döljs", () => {
+    const state = buildExampleState(FIXED_NOW);
+    const closed = state.places.filter((place) => place.permanentlyClosed);
+    expect(closed.map((place) => place.id)).toEqual([EXAMPLE_IDS.places.formerMemberHistory]);
+    expect(state.visits.some((visit) => visit.placeId === closed[0].id)).toBe(true);
+
+    const questions = state.places.flatMap((place) => {
+      const scenario = exampleExternalInfoForPlace(place, FIXED_NOW);
+      const asked = Object.values(scenario?.questions ?? {}).filter(Boolean);
+      // Ett ställe visar aldrig fler än en fråga i taget.
+      expect(asked.length).toBeLessThan(2);
+      return asked.map((question) => question!.kind);
+    });
+    expect(questions.sort()).toEqual(["changed", "changed", "check"]);
+  });
+
   test("har sammanhängande referenser mellan medlemmar, ställen, besök och aktivitet", () => {
     const state = buildExampleState(FIXED_NOW);
     const memberIds = new Set(state.members.map((member) => member.id));

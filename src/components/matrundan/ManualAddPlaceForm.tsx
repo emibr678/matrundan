@@ -29,7 +29,6 @@ import type { ManualPlaceMutationHints } from "@/lib/matrundan/live-mutations";
 import { normalizeWebsiteUrl } from "@/lib/matrundan/place-links";
 import {
   getGroupPlacePracticalInfo,
-  getLocalGroupPlacePracticalInfo,
   updateGroupPlacePracticalInfo,
   updateLocalGroupPlacePracticalInfo,
 } from "@/lib/matrundan/practical-info";
@@ -39,6 +38,7 @@ import {
   listReusableManualPlaceCandidates,
   type ReusableManualPlaceCandidate,
 } from "@/lib/matrundan/reusable-manual-places";
+import { checkWebsite } from "@/lib/matrundan/website-check";
 import { useSession } from "@/lib/matrundan/session";
 import { useStore } from "@/lib/matrundan/store";
 import { CATEGORY_LABEL, type Place, type PlaceCategory } from "@/lib/matrundan/types";
@@ -212,43 +212,42 @@ export function ManualAddPlaceForm({
     return false;
   }
 
-  async function saveOptionalWebsite(placeId: string): Promise<boolean> {
-    if (!normalizedWebsite) return true;
+  /**
+   * Stället är redan tillagt här, så webbplatsen får aldrig stoppa något. Gick
+   * den inte som väntat returneras det användaren behöver veta.
+   */
+  async function saveOptionalWebsite(
+    placeId: string,
+  ): Promise<{ title: string; description: string } | null> {
+    if (!normalizedWebsite) return null;
     try {
       const groupId = isLive ? activeGroupId : state.group.id;
       if (!groupId) throw new Error("Ingen aktiv grupp.");
 
       if (isLive) {
-        const current = await getGroupPlacePracticalInfo(groupId, placeId);
+        const [current, status] = await Promise.all([
+          getGroupPlacePracticalInfo(groupId, placeId),
+          checkWebsite(groupId, placeId, normalizedWebsite),
+        ]);
+        const websiteUnreachable = status === "broken";
         await updateGroupPlacePracticalInfo(
           groupId,
           placeId,
-          {
-            websiteOverride: normalizedWebsite,
-            openingHoursOverride: current.openingHoursOverride,
-            sourceUrl: current.sourceUrl,
-            sourceNote: current.sourceNote,
-          },
-          // Skaparens webbplats gäller gruppen; delning är ett senare, synligt val.
-          {
-            fields: ["website"],
-            shareFields: [],
-            shareSourceUrl: null,
-            expectedUpdatedAt: current.updatedAt,
-          },
+          { website: normalizedWebsite, openingHours: null },
+          { fields: ["website"], expectedUpdatedAt: current.updatedAt, websiteUnreachable },
         );
+        if (websiteUnreachable) {
+          return {
+            title: "Länken verkar inte fungera",
+            description: "Den visas bara för gruppen. Du kan ändra den på ställets sida.",
+          };
+        }
       } else {
-        const current = getLocalGroupPlacePracticalInfo(groupId, placeId, localStorageKind);
         const actor = state.members.find((member) => member.id === state.currentUserId);
         updateLocalGroupPlacePracticalInfo(
           groupId,
           placeId,
-          {
-            websiteOverride: normalizedWebsite,
-            openingHoursOverride: current.openingHoursOverride,
-            sourceUrl: current.sourceUrl,
-            sourceNote: current.sourceNote,
-          },
+          { website: normalizedWebsite, openingHours: null },
           {
             id: state.currentUserId,
             name: actor?.name ?? "Du",
@@ -257,10 +256,13 @@ export function ManualAddPlaceForm({
           ["website"],
         );
       }
-      return true;
+      return null;
     } catch (error) {
       console.warn("[Matrundan] kunde inte spara webbplats från fallbacken:", error);
-      return false;
+      return {
+        title: "Webbplatsen kunde inte sparas",
+        description: "Matstället är tillagt. Webbplatsen kan kompletteras senare.",
+      };
     }
   }
 
@@ -269,13 +271,11 @@ export function ManualAddPlaceForm({
     setBusy(true);
     try {
       if (candidate.groupStatus === "active") {
-        const websiteSaved = await saveOptionalWebsite(candidate.placeId);
-        toast.info(`${candidate.name} finns redan i gruppen.`, {
-          description:
-            normalizedWebsite && !websiteSaved
-              ? "Webbplatsen kunde inte sparas. Du kan komplettera den senare."
-              : undefined,
-        });
+        const websiteWarning = await saveOptionalWebsite(candidate.placeId);
+        toast.info(`${candidate.name} finns redan i gruppen.`);
+        if (websiteWarning) {
+          toast.warning(websiteWarning.title, { description: websiteWarning.description });
+        }
         onClose();
         return;
       }
@@ -309,7 +309,7 @@ export function ManualAddPlaceForm({
         placeId = added.id;
       }
 
-      const websiteSaved = await saveOptionalWebsite(placeId);
+      const websiteWarning = await saveOptionalWebsite(placeId);
       toast.success(
         candidate.groupStatus === "archived"
           ? `${candidate.name} lades tillbaka i gruppen`
@@ -318,10 +318,8 @@ export function ManualAddPlaceForm({
           description: "Matrundan återanvände samma matställe i stället för att skapa en dubblett.",
         },
       );
-      if (normalizedWebsite && !websiteSaved) {
-        toast.warning("Webbplatsen kunde inte sparas", {
-          description: "Matstället är tillagt. Webbplatsen kan kompletteras senare.",
-        });
+      if (websiteWarning) {
+        toast.warning(websiteWarning.title, { description: websiteWarning.description });
       }
       onClose();
     } catch (error) {
@@ -386,12 +384,10 @@ export function ManualAddPlaceForm({
           .map((c) => ({ placeId: c.placeId, version: c.version! })),
       };
       const added = await addPlace(input);
-      const websiteSaved = await saveOptionalWebsite(added.id);
+      const websiteWarning = await saveOptionalWebsite(added.id);
       toast.success(`${added.name} tillagd i gruppen`);
-      if (normalizedWebsite && !websiteSaved) {
-        toast.warning("Webbplatsen kunde inte sparas", {
-          description: "Matstället är tillagt. Webbplatsen kan kompletteras senare.",
-        });
+      if (websiteWarning) {
+        toast.warning(websiteWarning.title, { description: websiteWarning.description });
       }
       onClose();
     } catch (error) {

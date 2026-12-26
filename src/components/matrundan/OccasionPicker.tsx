@@ -19,6 +19,7 @@ import {
   toggleOccasionSelection,
 } from "@/lib/matrundan/occasions";
 import {
+  OCCASION_CONTRAST_EXAMPLE,
   OCCASION_DESCRIPTION,
   OCCASION_LABEL,
   OCCASION_VALUES,
@@ -52,11 +53,14 @@ export function OccasionGuideContent({
   showHeading = true,
   showIntro = true,
   showConclusion = true,
+  showTypes = true,
   compact = false,
 }: {
   showHeading?: boolean;
   showIntro?: boolean;
   showConclusion?: boolean;
+  /** Dölj typlistan där typerna och beskrivningarna redan syns intill. */
+  showTypes?: boolean;
   compact?: boolean;
 }) {
   return (
@@ -74,14 +78,13 @@ export function OccasionGuideContent({
             </p>
             {!compact ? (
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                Ett enkelt gatukök och en finkrog är olika slags matupplevelser. Båda kan få lika
-                höga betyg – fast av olika skäl.
+                {OCCASION_CONTRAST_EXAMPLE}
               </p>
             ) : null}
           </>
         ) : null}
       </div>
-      {!compact ? (
+      {!compact && showTypes ? (
         <div className="space-y-2.5">
           {OCCASION_VALUES.map((occasion) => (
             <div key={occasion}>
@@ -197,27 +200,6 @@ export function OccasionClassificationChoices({
           <OccasionGuideContent />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-export function OccasionSummary({ value }: { value: Occasion[] }) {
-  const selected = normalizeOccasionClassification(value);
-  if (selected.length === 0) return null;
-
-  return (
-    <div className="space-y-1.5 px-1" aria-label="Typ av upplevelse">
-      <div className="flex items-center gap-1">
-        <span className="text-xs font-medium text-muted-foreground">Typ av upplevelse</span>
-        <OccasionGuide compact />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {selected.map((occasion) => (
-          <Badge key={occasion} variant="secondary" className="rounded-full px-2.5 py-0.5 text-xs">
-            {OCCASION_LABEL[occasion]}
-          </Badge>
-        ))}
-      </div>
     </div>
   );
 }

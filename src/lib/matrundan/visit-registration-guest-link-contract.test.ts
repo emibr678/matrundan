@@ -1,29 +1,25 @@
 import { describe, expect, test } from "bun:test";
 
-const visitDialogCore = await Bun.file("src/components/matrundan/VisitDialogCore.tsx").text();
+const draft = await Bun.file("src/components/matrundan/useVisitRegistrationDraft.ts").text();
 
 describe("registrering + delning för Issue #214", () => {
   test("fortsätter till precis gästkoppling först efter sparat och delat besök", () => {
-    expect(visitDialogCore).toContain("const continueToGuestLink");
-    expect(visitDialogCore).toContain('mode === "live"');
-    expect(visitDialogCore).toContain("guests.length > 0");
-    expect(visitDialogCore).toContain("sharedCount > 0");
-    expect(visitDialogCore).toContain("!!created?.id");
-    expect(visitDialogCore).toContain(
-      "setGuestLinkPayload({ visitId: created.id, sourceGroupId: activeGroupId })",
-    );
+    expect(draft).toContain("const continueToGuestLink");
+    expect(draft).toContain('mode === "live"');
+    expect(draft).toContain("guests.length > 0");
+    expect(draft).toContain("sharedCount > 0");
+    expect(draft).toContain("!!created?.id");
+    expect(draft).toContain("{ visitId: created.id, sourceGroupId: activeGroupId }");
   });
 
-  test("stänger registreringsdialogen innan gästkopplingsdialogen tar över", () => {
-    const continuation = visitDialogCore.slice(
-      visitDialogCore.indexOf("const continueToGuestLink"),
-      visitDialogCore.indexOf('toast.success("Besök registrerat"'),
+  test("gästkopplingen tar över först när kvittot stängs med Klar (#577)", () => {
+    const finish = draft.slice(draft.indexOf("function finish()"));
+    expect(finish).toContain("onOpenChange(false)");
+    expect(finish).toContain("setGuestLinkPayload(continuation)");
+    expect(finish.indexOf("onOpenChange(false)")).toBeLessThan(
+      finish.indexOf("setGuestLinkPayload(continuation)"),
     );
-
-    expect(continuation).toContain("onOpenChange(false)");
-    expect(continuation).toContain("setGuestLinkPayload");
-    expect(continuation.indexOf("onOpenChange(false)")).toBeLessThan(
-      continuation.indexOf("setGuestLinkPayload"),
-    );
+    // Kvittot ersätter toasten (#577, beslut 3).
+    expect(draft).not.toContain('toast.success("Besök registrerat"');
   });
 });

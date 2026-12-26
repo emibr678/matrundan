@@ -157,10 +157,10 @@ test("fri platstext kräver ett uttryckligt val och märks som ej verifierad", a
   await expect(page.getByText("Plats ej verifierad", { exact: true }).first()).toBeVisible();
 
   await placeLink.click();
-  const addressRow = page.getByTestId("place-address-row");
+  const addressRow = page.getByTestId("place-address");
   await expect(addressRow).toContainText("Skolvägen 3");
   await expect(addressRow).toContainText("Plats ej verifierad");
-  await expect(addressRow.getByRole("link", { name: /Google Maps/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /i Google Maps$/ })).toHaveCount(0);
 });
 
 test("ändrad fri text efter ett verifierat val rensar verifieringsstatus", async ({ page }) => {

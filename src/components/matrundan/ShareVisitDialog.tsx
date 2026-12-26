@@ -18,8 +18,7 @@ import { listVisitShareTargets, type VisitShareTarget } from "@/lib/matrundan/li
 import { useSession } from "@/lib/matrundan/session";
 import { useVisitShareBatch } from "./useVisitShareBatch";
 import { useStore } from "@/lib/matrundan/store";
-import type { Occasion } from "@/lib/matrundan/types";
-import { VisitShareExperience } from "./VisitShareExperience";
+import { inheritedShareExperience } from "@/lib/matrundan/occasions";
 
 interface Props {
   visitId: string | null;
@@ -30,11 +29,10 @@ interface Props {
     shareComment: boolean;
     sharePhoto: boolean;
     photoRevisions?: string[];
-    experience?: Occasion[];
-    experienceConfirmed?: boolean;
   } | null;
   onOpenChange: (open: boolean) => void;
-  onShared: () => Promise<void> | void;
+  /** Anropas med grupperna som fick besöket, även när andra mål återstår. */
+  onShared: (groups: Array<{ groupId: string; name: string }>) => Promise<void> | void;
 }
 function canSelect(target: VisitShareTarget) {
   return (
@@ -53,9 +51,6 @@ export function ShareVisitDialog({
 }: Props) {
   const { userGroups } = useSession();
   const { state } = useStore();
-  const [experience, setExperience] = React.useState<Occasion[] | null>(null);
-  // null follows the visible suggestion; false is a persistent opt-out.
-  const [experienceSave, setExperienceConfirmed] = React.useState<boolean | null>(null);
   const [targets, setTargets] = React.useState<VisitShareTarget[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -80,8 +75,6 @@ export function ShareVisitDialog({
     setFailures([]);
     setShareComment(initialSelection?.shareComment ?? true);
     setSharePhoto(initialSelection?.sharePhoto ?? true);
-    setExperience(initialSelection?.experience ?? null);
-    setExperienceConfirmed(initialSelection?.experienceConfirmed ?? null);
     listVisitShareTargets(visitId)
       .then((rows) => {
         if (cancelled) return;
@@ -120,14 +113,13 @@ export function ShareVisitDialog({
   const otherGroups = targets.filter((target) => target.groupId !== currentGroupId);
   const chosen = otherGroups.filter((target) => selected.includes(target.groupId));
   const visit = state.visits.find((item) => item.id === visitId);
-  const suggestedExperience =
+  // Typ av upplevelse följer med från gruppen besöket delas från till mål som
+  // saknar typ; befintliga typer i målgruppen lämnas orörda (#577).
+  const inheritedExperience = inheritedShareExperience(
     state.group.id === currentGroupId
-      ? (state.places.find((place) => place.id === visit?.placeId)?.occasions ?? [])
-      : [];
-  const experienceValue = experience ?? suggestedExperience;
-  const experienceConfirmed =
-    (experienceSave ?? true) && experienceValue.length > 0 && experienceValue.length <= 2;
-  const unclassified = chosen.filter((target) => !target.hasExperienceClassification);
+      ? state.places.find((place) => place.id === visit?.placeId)?.occasions
+      : undefined,
+  );
   const hasComment = chosen.some(
     (target) => target.ownHasComment && (!target.alreadyLinked || !target.ownCommentShared),
   );
@@ -149,9 +141,6 @@ export function ShareVisitDialog({
     if (!visitId || submitting || jobs.length === 0) return;
     setSubmitting(true);
     setFailures([]);
-    // Keep this submitted draft intact if only some groups succeed.
-    setExperience([...experienceValue]);
-    setExperienceConfirmed(experienceConfirmed);
     try {
       const results = await batch.run(
         jobs.map((target) => ({
@@ -162,10 +151,7 @@ export function ShareVisitDialog({
           shareComment: target.ownHasComment && shareComment,
           sharePhoto: sharePhoto && missing(target).length > 0,
           photoRevisions: missing(target),
-          confirmedExperience:
-            !target.hasExperienceClassification && experienceConfirmed
-              ? experienceValue
-              : undefined,
+          confirmedExperience: target.hasExperienceClassification ? undefined : inheritedExperience,
         })),
       );
       const successful = results.filter((result) => result.status === "success");
@@ -188,8 +174,7 @@ export function ShareVisitDialog({
                   ...target,
                   alreadyLinked: true,
                   hasExperienceClassification:
-                    target.hasExperienceClassification ||
-                    (experienceConfirmed && experienceValue.length > 0),
+                    target.hasExperienceClassification || inheritedExperience !== undefined,
                   ownCommentShared:
                     target.ownCommentShared || (target.ownHasComment && shareComment),
                   ownPhotos: target.ownPhotos.map((p) => ({
@@ -210,7 +195,9 @@ export function ShareVisitDialog({
             : `Sparat i ${successful.length} grupper.`,
         );
         try {
-          await onShared();
+          await onShared(
+            successful.map((result) => ({ groupId: result.job.groupId, name: result.job.label })),
+          );
         } catch {
           toast.warning(
             "Delningen är sparad, men vyn kunde inte uppdateras. Ladda om för att se den.",
@@ -402,15 +389,6 @@ export function ShareVisitDialog({
                 </p>
               </div>
             ) : null}
-            <VisitShareExperience
-              id="share-experience"
-              groups={unclassified.map((target) => target.name)}
-              value={experienceValue}
-              onChange={setExperience}
-              confirmed={experienceConfirmed}
-              onConfirmedChange={setExperienceConfirmed}
-              disabled={submitting}
-            />
             {failures.length > 0 ? (
               <div role="alert" className="space-y-1 text-sm">
                 <p className="font-medium">De här grupperna återstår</p>

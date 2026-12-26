@@ -27,6 +27,31 @@ const EMPTY: Snapshot = { state: null, error: null };
 const MAX_GROUPS = 5;
 const MAX_AGE_MS = 5 * 60 * 1000;
 
+/**
+ * En ny läsning kommer utan bildlänkar, som hämtas efteråt. Samma lagrade bild
+ * behåller länken den redan har, så att bilderna inte försvinner en stund varje
+ * gång gruppen uppdateras. Delade bilders blob-länkar frigörs med läsningen och
+ * följer inte med.
+ */
+export function keepStoredPhotoUrls(previous: AppState | null, next: AppState): AppState {
+  const urls = new Map<string, string>();
+  for (const visit of previous?.visits ?? [])
+    for (const photo of visit.photos ?? [])
+      if (photo.storagePath && photo.url) urls.set(photo.storagePath, photo.url);
+  if (urls.size === 0) return next;
+  return {
+    ...next,
+    visits: next.visits.map((visit) => {
+      if (!visit.photos?.some((photo) => photo.storagePath && urls.has(photo.storagePath)))
+        return visit;
+      const photos = visit.photos.map((photo) =>
+        photo.url || !photo.storagePath ? photo : { ...photo, url: urls.get(photo.storagePath) },
+      );
+      return { ...visit, photos, photo: photos[0] ?? null };
+    }),
+  };
+}
+
 /** One instance per signed-in account; every cache use still revalidates on the server. */
 export class LiveGroupCache {
   private entries = new Map<string, Entry>();
@@ -133,7 +158,10 @@ export class LiveGroupCache {
         current.read?.dispose();
         current.read = read;
         current.updatedAt = this.now();
-        current.snapshot = { state: read.state, error: null };
+        current.snapshot = {
+          state: keepStoredPhotoUrls(current.snapshot.state, read.state),
+          error: null,
+        };
         this.publish();
         // Media never holds back the base snapshot or mutation acknowledgement.
         void read

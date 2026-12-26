@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -272,8 +273,10 @@ export function NextStopCard({
     }
 
     const alreadyProposed = new Set(proposals.map((item) => item.place.id));
-    const preferredPool = untried.filter((place) => !alreadyProposed.has(place.id));
-    const fallbackPool = activePlaces.filter((place) => !alreadyProposed.has(place.id));
+    // Ett stängt ställe kan ligga kvar i planeringen men slumpas aldrig fram.
+    const canBeDrawn = (place: Place) => !place.permanentlyClosed && !alreadyProposed.has(place.id);
+    const preferredPool = untried.filter(canBeDrawn);
+    const fallbackPool = activePlaces.filter(canBeDrawn);
     const pool = preferredPool.length > 0 ? preferredPool : fallbackPool;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (!pick) {
@@ -639,6 +642,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
         <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
           <span className="sr-only">Nästa stopp</span>
           <span>{CATEGORY_LABEL[item.place.category]}</span>
+          {item.place.permanentlyClosed ? <ClosedBadge /> : null}
         </div>
         <Link
           to="/matstallen/$placeId"
@@ -791,6 +795,7 @@ function AlternativeProposalCard({
               På tur
             </span>
             <span className="text-muted-foreground">{CATEGORY_LABEL[item.place.category]}</span>
+            {item.place.permanentlyClosed ? <ClosedBadge /> : null}
           </div>
           <Link
             to="/matstallen/$placeId"

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { Visit, VisibleReview } from "./types";
-import { getVisitReviewSummary, visitReviewProgressLabel } from "./visit-reviews";
+import { getVisitReviewSummary } from "./visit-reviews";
 
 function visibleReview(
   id: string,
@@ -142,11 +142,5 @@ describe("reviewunderlag för besöksvyn", () => {
     });
 
     expect(getVisitReviewSummary(input, "me").legacyComment).toBe("Äldre notering från besöket");
-  });
-
-  test("formulerar inkomna omdömen transparent", () => {
-    expect(visitReviewProgressLabel(3, 4)).toBe("3 av 4 deltagare i gruppen har lämnat omdöme");
-    expect(visitReviewProgressLabel(0, 4)).toBe("0 av 4 deltagare i gruppen har lämnat omdöme");
-    expect(visitReviewProgressLabel(0, 0)).toBe("Inga omdömen ännu");
   });
 });

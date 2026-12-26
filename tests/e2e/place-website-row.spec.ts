@@ -1,13 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-// Webbplatsraden bredvid öppettiderna: länken och redigeringspennan har var sin
-// tryckyta, och ingen symbol hamnar i den andras (PR #560).
+// Raden med karta, webbplats, dagens tid och penna: varje del har sin egen
+// tryckyta, och ingen symbol hamnar i den andras (PR #560, Issue #590).
 for (const [width, height] of [
   [360, 800],
   [412, 915],
   [1280, 900],
 ] as const) {
-  test(`webbplatslänk och penna krockar inte vid ${width} px`, async ({ page, context }) => {
+  test(`karta, webbplats, tid och penna krockar inte vid ${width} px`, async ({
+    page,
+    context,
+  }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/exempel");
     await page.getByRole("link", { name: "Matställen" }).first().click();
@@ -16,30 +19,27 @@ for (const [width, height] of [
 
     const row = page.getByTestId("place-practical-links");
     const link = row.getByRole("link", { name: /Öppna webbplatsen/ });
-    const pen = row.getByRole("button", { name: "Ändra webbplats" });
+    const pen = row.getByRole("button", { name: "Ändra webbplats och öppettider" });
     await expect(link).toBeVisible();
     await expect(pen).toBeVisible();
     await expect(row.getByLabel(/^Öppettider:/)).toBeVisible();
 
-    // Webbplatsens och adressens symboler och texter står i samma vänsterkant.
-    const mapsLink = page.getByRole("link", { name: /i Google Maps$/ }).first();
-    const leftOf = (locator: typeof link, selector: string) =>
-      locator.evaluate(
-        (element, query) => element.querySelector(query)!.getBoundingClientRect().left,
-        selector,
-      );
-    expect(Math.abs((await leftOf(link, "svg")) - (await leftOf(mapsLink, "svg")))).toBeLessThan(
-      0.5,
+    // Alla delar ligger på samma rad och är minst 44 px höga.
+    const mapsLink = row.getByRole("link", { name: /i Google Maps$/ });
+    const hours = row.getByRole("button", { name: /^Öppettider:/ });
+    const boxes = await Promise.all(
+      [mapsLink, link, hours, pen].map(async (part) => (await part.boundingBox())!),
     );
-    expect(Math.abs((await leftOf(link, "span")) - (await leftOf(mapsLink, "span")))).toBeLessThan(
-      0.5,
-    );
+    boxes.forEach((box, index) => {
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(box.y - boxes[0].y)).toBeLessThanOrEqual(1);
+      if (index > 0) {
+        const previous = boxes[index - 1];
+        expect(previous.x + previous.width).toBeLessThanOrEqual(box.x + 0.5);
+      }
+    });
 
-    const linkBox = (await link.boundingBox())!;
-    const penBox = (await pen.boundingBox())!;
-    expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(penBox.x + 0.5);
-    expect(penBox.width).toBeGreaterThanOrEqual(44);
-    expect(penBox.height).toBeGreaterThanOrEqual(44);
+    expect(boxes[3].width).toBeGreaterThanOrEqual(44);
     // Varje symbol ligger inom sin egen tryckyta, och länktexten klipps inte.
     const outside = await row.evaluate(
       (element) =>
@@ -58,7 +58,7 @@ for (const [width, height] of [
       `Ställesvy ${width} px ska inte flöda över i sidled`,
     ).toBe(true);
 
-    // Länken öppnar webbplatsen i en ny flik; pennan öppnar formuläret med fokus.
+    // Länken öppnar webbplatsen i en ny flik; pennan öppnar rutan för båda uppgifterna.
     const href = await link.getAttribute("href");
     expect(href).toMatch(/^https?:\/\//);
     await context.route(href!, (route) => route.fulfill({ status: 200, body: "ok" }));
@@ -66,7 +66,7 @@ for (const [width, height] of [
     expect(popup.url()).toBe(href);
     await popup.close();
     await pen.click();
-    const dialog = page.getByRole("dialog", { name: "Ändra webbplats" });
-    await expect(dialog.getByLabel("Webbplats")).toBeFocused();
+    const dialog = page.getByRole("dialog", { name: "Webbplats och öppettider" });
+    await expect(dialog.getByLabel("Webbplats")).toHaveValue(href!);
   });
 }

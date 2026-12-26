@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">Fiktiv besöksbild med tillbehör</title>
+  <desc id="desc">Illustration av skålar med salsa, guacamole och chips sedda uppifrån.</desc>
+  <rect width="1200" height="800" fill="#c98f66"/>
+  <circle cx="330" cy="330" r="190" fill="#f7efe3"/><circle cx="330" cy="330" r="150" fill="#7a9b45"/>
+  <circle cx="290" cy="300" r="16" fill="#d9532e"/><circle cx="370" cy="350" r="18" fill="#f3ead7"/><circle cx="330" cy="390" r="14" fill="#d9532e"/>
+  <circle cx="720" cy="250" r="150" fill="#f7efe3"/><circle cx="720" cy="250" r="116" fill="#c4362a"/>
+  <circle cx="690" cy="230" r="14" fill="#7a9b45"/><circle cx="752" cy="270" r="16" fill="#7a9b45"/>
+  <g fill="#e2b550"><path d="M620 520l150-60-20 160Z"/><path d="M790 470l160 20-100 130Z"/><path d="M930 330l130 90-150 50Z"/><path d="M560 640l170 10-70 110Z"/><path d="M870 620l150 30-110 100Z"/></g>
+</svg>

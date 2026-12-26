@@ -145,6 +145,28 @@ function isMapFile(file) {
   return MAP_FILES.has(file);
 }
 
+// The OSM index is maintained by Python and SQL outside the Supabase migration
+// flow, so its PostGIS contracts run whenever this code or the CI job changes.
+const OSM_INDEX_FILES = new Set([
+  "scripts/osm-index-maintenance-512.py",
+  "scripts/osm-index-maintenance-512.sql",
+  "scripts/osm-index-maintenance-512-test.py",
+  "scripts/osm-index-production-529.py",
+  "scripts/osm-index-snapshot-512.py",
+  "scripts/osm-index-snapshot-512-test.py",
+  "scripts/diagnostics/osm-staging-prepare-516.py",
+  "scripts/diagnostics/osm-staging-upload-516.py",
+  "scripts/diagnostics/osm-staging-smoke-516.sql",
+  "scripts/diagnostics/osm-search-v2-smoke-512.sql",
+  ".github/workflows/osm-index-staging-maintenance-512.yml",
+  ".github/workflows/osm-index-production-maintenance-529.yml",
+  ".github/workflows/ci.yml",
+]);
+
+function isOsmIndexFile(file) {
+  return OSM_INDEX_FILES.has(file);
+}
+
 function isDatabaseFile(file) {
   return (
     file.startsWith("supabase/migrations/") ||
@@ -164,6 +186,7 @@ function classify(files) {
     browser: files.filter(isBrowserFile),
     map: files.filter(isMapFile),
     database: files.filter(isDatabaseFile),
+    osmIndex: files.filter(isOsmIndexFile),
     migrations: files.filter((file) => file.startsWith("supabase/migrations/")),
     workflows: files.filter((file) => file.startsWith(".github/workflows/")),
     dependencies: files.filter((file) => file === "package.json" || file === "bun.lock"),
@@ -333,6 +356,7 @@ function ciFlags(explicitBase) {
   console.log(`has_browser=${bool(changed.browser.length > 0)}`);
   console.log(`has_map=${bool(changed.map.length > 0)}`);
   console.log(`has_db=${bool(changed.database.length > 0)}`);
+  console.log(`has_osm_index=${bool(changed.osmIndex.length > 0)}`);
   console.log(`has_migrations=${bool(changed.migrations.length > 0)}`);
   console.log(`has_workflow=${bool(changed.workflows.length > 0)}`);
   console.log(`has_dependencies=${bool(changed.dependencies.length > 0)}`);

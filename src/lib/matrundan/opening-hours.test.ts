@@ -6,6 +6,7 @@ import {
   openingHoursDayInput,
   openingHoursDaySummary,
   openingHoursForDate,
+  openingHoursWeekSummary,
   parseOpeningHours,
   type OpeningHoursDayCode,
 } from "./opening-hours";
@@ -87,5 +88,22 @@ describe("gruppens öppettider", () => {
     expect(() => buildOpeningHoursScheduleFromInputs(inputs({ Mo: "lunch till sent" }))).toThrow(
       /Måndag har ett ogiltigt tidsformat/,
     );
+  });
+});
+
+describe("veckan på en rad", () => {
+  test("lika dagar slås ihop och skrivs inte ut sju gånger", () => {
+    expect(openingHoursWeekSummary(parseOpeningHours("Mo-Su 11:00-23:00")!)).toBe(
+      "Alla dagar 11–23",
+    );
+    const mixed = openingHoursWeekSummary(
+      parseOpeningHours("Mo-Fr 11:00-22:00; Sa 12:00-23:00; Su off")!,
+    );
+    expect(mixed.replaceAll("\u00a0", " ")).toBe("Mån–fre 11–22, lör 12–23, sön stängt");
+  });
+
+  test("dagar utan uppgift hoppas över", () => {
+    const schedule = buildOpeningHoursScheduleFromInputs(inputs({ Mo: "11–22" }))!;
+    expect(openingHoursWeekSummary(schedule).replaceAll("\u00a0", " ")).toBe("Mån 11–22");
   });
 });

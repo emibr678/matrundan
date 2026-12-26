@@ -31,6 +31,4 @@
     <path d="M292 95h42c78 0 78 125 0 125h-42" fill="none" stroke="#f4efe5" stroke-width="32" stroke-linecap="round"/>
     <path d="M106 42c-20-42 28-50 12-92M164 35c-14-43 30-48 19-94M218 44c-12-38 28-48 19-84" fill="none" stroke="#fff5e5" stroke-width="12" stroke-linecap="round" opacity=".75"/>
   </g>
-  <text x="145" y="110" fill="#51352d" font-family="system-ui, sans-serif" font-size="34" font-weight="700">Fredagsfika i Stockholm</text>
-  <text x="148" y="742" fill="#51352d" font-family="system-ui, sans-serif" font-size="25" opacity=".8">Fiktiv exempelbild · privata minnen stannar i gruppen</text>
 </svg>

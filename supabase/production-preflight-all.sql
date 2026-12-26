@@ -23,3 +23,4 @@
 
 \ir production-preflight-place-discovery.sql
 \ir production-preflight-place-merge.sql
+\ir production-preflight-place-fact-questions.sql

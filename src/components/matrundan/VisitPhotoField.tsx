@@ -26,18 +26,12 @@ export function VisitPhotoField({
   visit,
   userId,
   disabled,
-  detail = false,
-  replaceKey,
-  onReplaceDone,
   allowRemove = false,
 }: {
   draft: Draft;
   visit?: Visit;
   userId: string;
   disabled: boolean;
-  detail?: boolean;
-  replaceKey?: string;
-  onReplaceDone?: () => void;
   allowRemove?: boolean;
 }) {
   const own = visit ? getOwnVisitPhotos(visit, userId) : [];
@@ -46,7 +40,7 @@ export function VisitPhotoField({
   const input = React.useRef<HTMLInputElement>(null);
   const target = React.useRef<string | undefined>(undefined);
   const count = own.length + changes.filter((t) => "prepared" in t && !t.replace).length;
-  const showTiles = detail ? changes.length > 0 : count > 0;
+  const showTiles = count > 0;
   const locked = disabled || preparing;
   function pick(key?: string) {
     target.current = key;
@@ -55,12 +49,6 @@ export function VisitPhotoField({
       input.current.click();
     }
   }
-  React.useEffect(() => {
-    if (replaceKey) {
-      pick(replaceKey);
-      onReplaceDone?.();
-    }
-  }, [replaceKey, onReplaceDone]);
   async function choose(files: File[]) {
     const replace = target.current;
     const limit = replace ? 1 : 3 - count;
@@ -181,14 +169,14 @@ export function VisitPhotoField({
           <Button
             type="button"
             className="min-h-11"
-            variant={detail ? "ghost" : "outline"}
+            variant="outline"
             disabled={locked}
             onClick={() => pick()}
           >
-            {detail ? <Plus className="size-4" /> : <ImagePlus className="size-4" />}
-            {detail ? "Lägg till bild" : "Lägg till bilder"}
+            <ImagePlus className="size-4" />
+            Lägg till bilder
           </Button>
-          {!detail && !preparing ? (
+          {!preparing ? (
             <span className="text-xs text-muted-foreground">Frivilligt · max 3</span>
           ) : null}
         </div>
@@ -205,23 +193,16 @@ export function VisitPhotoField({
       ) : null}
       {showTiles ? (
         <div className="grid grid-cols-3 gap-2">
-          {!detail &&
-            own.map((photo, i) =>
-              tile(
-                photo,
-                changes.find((t) => ("remove" in t ? t.remove : t.replace) === photoKey(photo)),
-                i,
-              ),
-            )}
+          {own.map((photo, i) =>
+            tile(
+              photo,
+              changes.find((t) => ("remove" in t ? t.remove : t.replace) === photoKey(photo)),
+              i,
+            ),
+          )}
           {changes
-            .filter((t) => "prepared" in t && (detail || !t.replace))
-            .map((t, i) =>
-              tile(
-                "prepared" in t ? own.find((p) => photoKey(p) === t.replace) : undefined,
-                t,
-                i + own.length,
-              ),
-            )}
+            .filter((t) => "prepared" in t && !t.replace)
+            .map((t, i) => tile(undefined, t, i + own.length))}
           {count < 3 ? (
             <button
               type="button"

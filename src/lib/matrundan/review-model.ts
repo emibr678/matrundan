@@ -1,5 +1,4 @@
 import { normalizeOccasionClassification } from "./occasions";
-import { OCCASION_LABEL } from "./types";
 import type { Occasion, ReviewModel, VisibleReview } from "./types";
 
 export type { ReviewModel } from "./types";
@@ -30,6 +29,47 @@ export function reviewModelForContext({
 
 export function reviewModelIncludesAtmosphere(model: ReviewModel | null | undefined): boolean {
   return model === "food_v1_atmosphere";
+}
+
+export type ReviewRatingKey = "taste" | "service" | "value" | "atmosphere";
+export type ReviewRatings = Record<ReviewRatingKey, number>;
+
+export const EMPTY_REVIEW_RATINGS: ReviewRatings = {
+  taste: 0,
+  service: 0,
+  value: 0,
+  atmosphere: 0,
+};
+
+/** Delbetygen som modellen använder, i den ordning de visas. */
+export function reviewRatingKeys(model: ReviewModel | null | undefined): ReviewRatingKey[] {
+  if (!reviewModelUsesDetailedRatings(model)) return [];
+  return reviewModelIncludesAtmosphere(model)
+    ? ["taste", "service", "value", "atmosphere"]
+    : ["taste", "service", "value"];
+}
+
+export function filledReviewRatings(
+  model: ReviewModel | null | undefined,
+  ratings: ReviewRatings,
+): number {
+  return reviewRatingKeys(model).filter((key) => ratings[key] > 0).length;
+}
+
+/**
+ * Typerna ett sparat omdöme kan visas med. Modellen är låst när omdömet skrivs,
+ * medan ställets typ kan ha ändrats sedan dess. Bara en typ som stämmer med
+ * modellen visas; annars är listan tom hellre än missvisande.
+ */
+export function reviewModelOccasions(
+  model: ReviewModel | null | undefined,
+  placeOccasions: readonly Occasion[],
+): Occasion[] {
+  if (model === "food_v1_quick") return ["snabbt"];
+  if (model !== "food_v1_atmosphere") return [];
+  return reviewModelForContext({ isTakeaway: false, occasions: placeOccasions }) === model
+    ? normalizeOccasionClassification(placeOccasions)
+    : [];
 }
 
 export function reviewModelUsesDetailedRatings(model: ReviewModel | null | undefined): boolean {
@@ -102,16 +142,6 @@ export function effectiveReviewOverall(
 export function hasCompleteVisitRating(review: VisibleReview): boolean {
   const overall = effectiveReviewOverall(review, false);
   return overall != null && overall >= 1 && overall <= 5;
-}
-
-export function reviewModelExplanation(model: ReviewModel): string | null {
-  if (model === "food_v1_takeaway") {
-    return "Atmosfär ingår inte vid Hämtmat.";
-  }
-  if (model === "food_v1_quick") {
-    return `Atmosfär ingår inte för ${OCCASION_LABEL.snabbt}.`;
-  }
-  return null;
 }
 
 function isWholeStar(value: number | null | undefined): value is number {

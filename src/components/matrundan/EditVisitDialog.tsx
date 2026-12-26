@@ -1,8 +1,7 @@
 import * as React from "react";
-import { Loader2, UserPlus, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,39 +13,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FlowLayer } from "@/components/ui/flow-layer";
 import { useStore } from "@/lib/matrundan/store";
 import { reviewModelIncludesAtmosphere } from "@/lib/matrundan/review-model";
 import type { Place, Visit } from "@/lib/matrundan/types";
 import { VISIT_MEALS, VISIT_MEAL_LABEL, visitMealHasScore } from "@/lib/matrundan/visit-context";
+import { guestNameError, normalizeGuestName } from "@/lib/matrundan/visit-guests";
 import { canEditOriginalVisit } from "@/lib/matrundan/visit-permissions";
 
+import { VisitPlaceCard, VisitWhenCard, VisitWhoCard } from "./VisitFlowCards";
+
 interface DraftGuest {
-  key: string;
+  id: string;
   persistedId: string | null;
   name: string;
-}
-
-function normalizeGuestName(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
 }
 
 function persistedGuestId(id: string): string | null {
@@ -57,18 +37,41 @@ function persistedGuestId(id: string): string | null {
     : null;
 }
 
+interface VisitDraft {
+  date: string;
+  meal: Visit["meal"];
+  isTakeaway: boolean;
+  participants: string[];
+  guests: DraftGuest[];
+}
+
+/** Jämförbar form av utkastet: ordningen på deltagarna spelar ingen roll. */
+function draftKey(draft: VisitDraft): string {
+  return JSON.stringify([
+    draft.date,
+    draft.meal,
+    draft.isTakeaway,
+    [...draft.participants].sort(),
+    draft.guests.map((guest) => [guest.persistedId, guest.name]),
+  ]);
+}
+
+/** Rätta ett besök i samma steg och skal som när det registrerades (Issue #577). */
 export function EditVisitDialog({
   visit,
   place,
   open,
   onOpenChange,
   onSaved,
+  returnFocusRef,
 }: {
   visit: Visit;
   place: Place;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void | Promise<void>;
+  /** Menyvalet som öppnade flödet försvinner; hit går fokus vid stängning. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const { state, mode, demoReadOnly, submitting, updateVisit } = useStore();
   const groupArchived = state.group.lifecycleStatus === "archived";
@@ -81,7 +84,8 @@ export function EditVisitDialog({
         id: member.id,
         name: member.name,
         avatar: member.avatar ?? "🙂",
-        status: "active" as const,
+        avatarImage: member.avatarImage ?? null,
+        left: false,
       })),
       ...(visit.participants ?? [])
         .filter((participant) => participant.status === "left" && !currentIds.has(participant.id))
@@ -89,16 +93,24 @@ export function EditVisitDialog({
           id: participant.id,
           name: participant.name,
           avatar: participant.avatar ?? "🙂",
-          status: "left" as const,
+          avatarImage: participant.avatarImage ?? null,
+          left: true,
         })),
     ];
   }, [state.members, visit.participants]);
 
-  const [date, setDate] = React.useState(visit.date.slice(0, 10));
-  const [meal, setMeal] = React.useState<Visit["meal"]>(visit.meal);
-  const [isTakeaway, setIsTakeaway] = React.useState(visit.isTakeaway === true);
-  const [participants, setParticipants] = React.useState<string[]>([]);
-  const [guests, setGuests] = React.useState<DraftGuest[]>([]);
+  const [draft, setDraft] = React.useState<VisitDraft>({
+    date: visit.date.slice(0, 10),
+    meal: visit.meal,
+    isTakeaway: visit.isTakeaway === true,
+    participants: [],
+    guests: [],
+  });
+  const [savedKey, setSavedKey] = React.useState("");
+  const { date, meal, isTakeaway, participants, guests } = draft;
+  function change(next: Partial<VisitDraft>) {
+    setDraft((current) => ({ ...current, ...next }));
+  }
   const [guestInputOpen, setGuestInputOpen] = React.useState(false);
   const [guestName, setGuestName] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -121,55 +133,48 @@ export function EditVisitDialog({
         reviewModelIncludesAtmosphere(review.reviewModel),
     );
 
+  // Fälten fylls när flödet öppnas. En omladdning av gruppen i bakgrunden får
+  // inte skriva över det som håller på att ändras.
+  const filledRef = React.useRef(false);
   React.useEffect(() => {
-    if (!open) return;
-
-    setDate(visit.date.slice(0, 10));
-    setMeal(visit.meal);
-    setIsTakeaway(visit.isTakeaway === true);
+    if (!open) {
+      filledRef.current = false;
+      return;
+    }
+    if (filledRef.current) return;
+    filledRef.current = true;
 
     const editableIds = new Set(memberCandidates.map((member) => member.id));
     const initialParticipants = visit.participantIds.filter((id) => editableIds.has(id));
-    setParticipants(
-      initialParticipants.includes(state.currentUserId)
+    const initial: VisitDraft = {
+      date: visit.date.slice(0, 10),
+      meal: visit.meal,
+      isTakeaway: visit.isTakeaway === true,
+      participants: initialParticipants.includes(state.currentUserId)
         ? initialParticipants
         : [state.currentUserId, ...initialParticipants],
-    );
-
-    setGuests(
-      (visit.participants ?? [])
+      guests: (visit.participants ?? [])
         .filter((participant) => participant.status === "guest")
         .map((participant) => ({
-          key: participant.id,
+          id: participant.id,
           persistedId: mode === "live" ? persistedGuestId(participant.id) : null,
           name: participant.name,
         })),
-    );
+    };
+    setDraft(initial);
+    setSavedKey(draftKey(initial));
     setGuestInputOpen(false);
     setGuestName("");
     setConfirmTakeaway(false);
-  }, [
-    memberCandidates,
-    mode,
-    open,
-    state.currentUserId,
-    visit.date,
-    visit.id,
-    visit.isTakeaway,
-    visit.meal,
-    visit.participantIds,
-    visit.participants,
-  ]);
-
-  React.useEffect(() => {
-    if (meal === "dryck") setIsTakeaway(false);
-  }, [meal]);
+  }, [memberCandidates, mode, open, state.currentUserId, visit]);
 
   function toggleParticipant(id: string) {
     if (id === state.currentUserId) return;
-    setParticipants((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
+    change({
+      participants: participants.includes(id)
+        ? participants.filter((item) => item !== id)
+        : [...participants, id],
+    });
   }
 
   function closeGuestInput() {
@@ -179,22 +184,14 @@ export function EditVisitDialog({
 
   function addGuest() {
     const name = normalizeGuestName(guestName);
-    if (!name) {
-      toast.error("Skriv gästens namn.");
+    const problem = guestNameError(name, guests.length);
+    if (problem) {
+      toast.error(problem);
       return;
     }
-    if (name.length > 60) {
-      toast.error("Gästnamnet får vara högst 60 tecken.");
-      return;
-    }
-    if (guests.length >= 10) {
-      toast.error("Högst 10 gäster kan finnas på ett besök.");
-      return;
-    }
-    setGuests((current) => [
-      ...current,
-      { key: `new-${Date.now()}-${current.length}`, persistedId: null, name },
-    ]);
+    change({
+      guests: [...guests, { id: `new-${Date.now()}-${guests.length}`, persistedId: null, name }],
+    });
     closeGuestInput();
   }
 
@@ -218,6 +215,7 @@ export function EditVisitDialog({
     const keptGuestIds = new Set(
       guests.map((guest) => guest.persistedId).filter((id): id is string => Boolean(id)),
     );
+    const typedGuest = normalizeGuestName(guestName);
     const removedGuestIds = [...initialGuestIds].filter((id) => !keptGuestIds.has(id));
 
     setBusy(true);
@@ -227,7 +225,11 @@ export function EditVisitDialog({
         meal,
         isTakeaway: scoredVisit ? isTakeaway : false,
         participantIds: participants,
-        guests: guests.map((guest) => ({ id: guest.persistedId, name: guest.name })),
+        guests: [
+          ...guests.map((guest) => ({ id: guest.persistedId, name: guest.name })),
+          // Ett skrivet gästnamn följer med även utan tryck på Lägg till.
+          ...(typedGuest ? [{ id: null, name: typedGuest }] : []),
+        ],
         removedGuestIds,
       });
 
@@ -255,220 +257,108 @@ export function EditVisitDialog({
   const mealOptions: Visit["meal"][] =
     visit.meal === "kväll" ? ["kväll", ...VISIT_MEALS] : [...VISIT_MEALS];
 
+  const removedReviewer = (visit.visibleReviews ?? []).some(
+    (review) =>
+      visit.participantIds.includes(review.userId) && !participants.includes(review.userId),
+  );
+  const externalCount = visit.externalParticipantCount ?? 0;
+  const guestsEditable = visit.linkType !== "shared";
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Redigera besök</DialogTitle>
-          <DialogDescription>
-            {place.name} · ändringarna gäller alla grupper där besöket finns.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor={`edit-visit-date-${visit.id}`}>Datum</Label>
-              <input
-                id={`edit-visit-date-${visit.id}`}
-                type="date"
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                disabled={isBusy}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Tillfälle</Label>
-              <Select
-                value={meal}
-                onValueChange={(next) => setMeal(next as Visit["meal"])}
-                disabled={isBusy}
-              >
-                <SelectTrigger aria-label="Tillfälle">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {mealOptions.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {option === "kväll" ? "Kväll (äldre)" : VISIT_MEAL_LABEL[option]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {scoredVisit ? (
-            <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border/70 bg-secondary/35 px-3 py-2.5">
-              <div className="min-w-0">
-                <Label htmlFor={`edit-visit-takeaway-${visit.id}`}>Hämtmat</Label>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  Markera om maten inte åts på plats.
-                </p>
-              </div>
-              <Switch
-                id={`edit-visit-takeaway-${visit.id}`}
-                checked={isTakeaway}
-                onCheckedChange={setIsTakeaway}
-                disabled={isBusy}
-              />
-            </div>
-          ) : null}
-
-          {scoreBoundaryChanged && ownReview ? (
-            <div className="rounded-xl bg-secondary/40 px-3 py-2.5">
-              <p className="text-sm font-medium">Omdömet bevaras</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Du ändrar mellan ett matbesök och {VISIT_MEAL_LABEL.dryck}. Ditt befintliga omdöme
-                skrivs inte om och kan redigeras separat från besöksdetaljen efter att du har
-                sparat.
-              </p>
-            </div>
-          ) : null}
-
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Deltagare</legend>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Rätta vilka i gruppen som faktiskt var med. Omdömen från borttagna deltagare bevaras
-              historiskt men räknas inte så länge personen inte är deltagare.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {memberCandidates.map((member) => {
-                const active = participants.includes(member.id);
-                const registrar = member.id === state.currentUserId;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => toggleParticipant(member.id)}
-                    aria-pressed={active}
-                    disabled={registrar || isBusy}
-                    className="min-h-11 rounded-full disabled:cursor-default disabled:opacity-100"
-                  >
-                    <Badge
-                      variant={active ? "default" : "outline"}
-                      className="min-h-9 max-w-full gap-1 rounded-full px-3 py-1"
-                    >
-                      <span aria-hidden>{member.avatar}</span>
-                      <span className="truncate">{member.name}</span>
-                      {registrar ? (
-                        <span className="ml-0.5 text-[10px] font-semibold opacity-75">Du</span>
-                      ) : member.status === "left" ? (
-                        <span className="ml-0.5 text-[10px] opacity-75">Tidigare medlem</span>
-                      ) : null}
-                    </Badge>
-                  </button>
-                );
-              })}
-            </div>
-
-            {(visit.externalParticipantCount ?? 0) > 0 ? (
-              <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-                {visit.externalParticipantCount}{" "}
-                {visit.externalParticipantCount === 1 ? "person" : "personer"} utanför den här
-                gruppen är kopplade till samma besök och bevaras automatiskt.
-              </p>
-            ) : null}
-
-            {visit.linkType === "shared" ? (
-              <p className="text-xs text-muted-foreground">
-                Gäster ändras i gruppen där besöket registrerades.
-              </p>
-            ) : (
-              <>
-                {guests.length > 0 ? (
-                  <div className="flex flex-wrap gap-2" aria-label="Gäster på besöket">
-                    {guests.map((guest) => (
-                      <Badge
-                        key={guest.key}
-                        variant="secondary"
-                        className="min-h-9 max-w-full gap-1 rounded-full pr-1 pl-3"
-                      >
-                        <span aria-hidden>👤</span>
-                        <span className="truncate">{guest.name}</span>
-                        <button
-                          type="button"
-                          className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          onClick={() =>
-                            setGuests((current) => current.filter((item) => item.key !== guest.key))
-                          }
-                          disabled={isBusy}
-                          aria-label={`Ta bort gästen ${guest.name}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </Badge>
-                    ))}
-                  </div>
-                ) : null}
-
-                {guestInputOpen ? (
-                  <div className="space-y-2 rounded-xl border border-border/70 p-3">
-                    <Label htmlFor={`edit-visit-guest-${visit.id}`} className="sr-only">
-                      Gästens namn
-                    </Label>
-                    <Input
-                      id={`edit-visit-guest-${visit.id}`}
-                      value={guestName}
-                      maxLength={60}
-                      placeholder="Gästens namn"
-                      onChange={(event) => setGuestName(event.target.value)}
-                      disabled={isBusy}
-                      autoFocus
-                    />
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={closeGuestInput}
-                        disabled={isBusy}
-                      >
-                        Avbryt
-                      </Button>
-                      <Button type="button" variant="outline" onClick={addGuest} disabled={isBusy}>
-                        Lägg till
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="min-h-11 w-fit rounded-full px-3 text-primary"
-                    onClick={() => setGuestInputOpen(true)}
-                    disabled={isBusy || guests.length >= 10}
-                  >
-                    <UserPlus className="h-4 w-4" /> Lägg till gäst
-                  </Button>
-                )}
-              </>
-            )}
-          </fieldset>
-        </div>
-
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <>
+      <FlowLayer
+        open={open}
+        label="Redigera besök"
+        title="Redigera besök"
+        subtitle="Gäller alla grupper där besöket finns."
+        stepKey="visit"
+        onClose={() => onOpenChange(false)}
+        dirty={(savedKey !== "" && draftKey(draft) !== savedKey) || guestName.trim().length > 0}
+        discardDescription={`Det du har ändrat i besöket på ${place.name} sparas inte.`}
+        busy={isBusy}
+        returnFocusRef={returnFocusRef}
+        footer={
           <Button
             type="button"
-            variant="ghost"
-            className="w-full sm:w-auto"
-            onClick={() => onOpenChange(false)}
-            disabled={isBusy}
-          >
-            Avbryt
-          </Button>
-          <Button
-            type="button"
-            className="w-full sm:w-auto"
+            className="min-h-12 w-full rounded-2xl text-base"
             onClick={requestSave}
             disabled={isBusy}
           >
             {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Spara ändringar
           </Button>
-        </DialogFooter>
-      </DialogContent>
+        }
+      >
+        <div className="space-y-3">
+          <VisitPlaceCard
+            name={place.name}
+            line={[place.area || place.city, state.group.name].filter(Boolean).join(" · ")}
+          />
+          <VisitWhenCard
+            idPrefix="edit-visit"
+            date={date}
+            onDateChange={(next) => change({ date: next })}
+            meals={mealOptions}
+            meal={meal}
+            onMealChange={(next) =>
+              change(visitMealHasScore(next) ? { meal: next } : { meal: next, isTakeaway: false })
+            }
+            showTakeaway={scoredVisit}
+            isTakeaway={isTakeaway}
+            onTakeawayChange={(next) => change({ isTakeaway: next })}
+            disabled={isBusy}
+          />
+          {scoreBoundaryChanged && ownReview ? (
+            <div className="rounded-2xl bg-secondary/60 px-4 py-3">
+              <p className="text-sm font-semibold">Omdömet bevaras</p>
+              <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                Du ändrar mellan ett matbesök och {VISIT_MEAL_LABEL.dryck}. Det du redan har skrivit
+                finns kvar, och du kan ändra det från besöket när du har sparat.
+              </p>
+            </div>
+          ) : null}
+          <VisitWhoCard
+            idPrefix="edit-visit"
+            members={memberCandidates}
+            currentUserId={state.currentUserId}
+            selectedIds={participants}
+            onToggle={toggleParticipant}
+            guests={guests}
+            onRemoveGuest={(id) => change({ guests: guests.filter((guest) => guest.id !== id) })}
+            guestInput={
+              guestsEditable
+                ? {
+                    open: guestInputOpen,
+                    name: guestName,
+                    onNameChange: setGuestName,
+                    onOpen: () => setGuestInputOpen(true),
+                    onClose: closeGuestInput,
+                    onAdd: addGuest,
+                  }
+                : undefined
+            }
+            disabled={isBusy}
+          >
+            {removedReviewer ? (
+              <p role="status" className="text-[13px] leading-relaxed text-muted-foreground">
+                Omdömen från personer du tar bort finns kvar, men räknas inte så länge de inte är
+                med på besöket.
+              </p>
+            ) : null}
+            {externalCount > 0 ? (
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                {externalCount} {externalCount === 1 ? "person" : "personer"} från en annan grupp
+                var också med och ligger kvar på besöket.
+              </p>
+            ) : null}
+            {guestsEditable ? null : (
+              <p className="text-[13px] leading-relaxed text-muted-foreground">
+                Gäster ändras i gruppen där besöket registrerades.
+              </p>
+            )}
+          </VisitWhoCard>
+        </div>
+      </FlowLayer>
       <AlertDialog open={confirmTakeaway} onOpenChange={setConfirmTakeaway}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -486,6 +376,6 @@ export function EditVisitDialog({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Dialog>
+    </>
   );
 }

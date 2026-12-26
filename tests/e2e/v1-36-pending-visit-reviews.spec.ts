@@ -61,12 +61,14 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await expect(visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" })).toBeVisible();
   await expect(visitDialog.getByText("Ditt deltagande", { exact: true })).toHaveCount(0);
   await expect(visitDialog.getByText("Du var med", { exact: true })).toHaveCount(0);
-  await expect(visitDialog.getByRole("button", { name: "Jag var inte med" })).toBeVisible();
+  await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
+  await expect(page.getByRole("menuitem", { name: "Jag var inte med" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await expectNoLocatorOverflow(visitDialog, "pending-besökets detalj");
 
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
   let reviewDialog = page.getByRole("dialog").last();
-  await reviewDialog.getByRole("button", { name: "Avbryt" }).click();
+  await reviewDialog.getByRole("button", { name: "Stäng" }).click();
   await expect(page).toHaveURL(/\/exempel$/);
   await expect(page.getByText("Du har 2 besök att tycka till om")).toBeVisible();
 
@@ -80,7 +82,7 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
   reviewDialog = page.getByRole("dialog").last();
   for (const dimension of ["Smak", "Service", "Prisvärdhet", "Atmosfär"]) {
-    await reviewDialog.getByRole("button", { name: `${dimension}: 5 av 5` }).click();
+    await reviewDialog.getByRole("radio", { name: `${dimension}: 5 av 5` }).click();
   }
   await reviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
 
@@ -109,12 +111,15 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
   await enterExampleGroup(page);
   await page.goto("/matstallen/p3");
 
-  // En enda rad, som på Hem: hela raden öppnar besöket.
+  // Omdömet går först: det är huvudknappen, och förslaget på nästa stopp får vänta (#590).
   const pending = page.getByRole("button", { name: /^Lämna ditt omdöme från besöket/ });
   await expect(pending).toBeVisible();
   await expect(pending).toContainText("Lämna ditt omdöme");
   await expect(pending).toContainText(/Vad tyckte du om besöket .+\?/);
-  await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
+  const register = page.getByRole("button", { name: "Registrera besök igen" });
+  await expect(register).toBeVisible();
+  expect((await pending.boundingBox())!.y).toBeLessThan((await register.boundingBox())!.y);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
 
   const pendingVisitRow = page
     .locator("article")

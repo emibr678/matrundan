@@ -32,9 +32,7 @@ async function expectNoHorizontalOverflow(page: Page, context: string) {
   ).toBeLessThanOrEqual(widths.bodyClient);
 }
 
-test("exempelgruppen visar samma kompakta uppgiftskontroll utan externa anrop", async ({
-  page,
-}) => {
+test("en ny adress på kartan är en ja- och nej-fråga under länkarna", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   const externalRequests: string[] = [];
   page.on("request", (request) => {
@@ -47,58 +45,49 @@ test("exempelgruppen visar samma kompakta uppgiftskontroll utan externa anrop", 
   await page.getByRole("link", { name: /Gröna Terrassen/ }).click();
 
   const practicalInfo = page.getByTestId("place-practical-info");
-  const addressRow = page.getByTestId("place-address-row");
   const compactRow = page.getByTestId("place-practical-links");
   const website = page.getByRole("link", { name: "Öppna webbplatsen för Gröna Terrassen" });
   const openingHours = page.getByLabel(/^Öppettider:/);
-  const trigger = page.getByRole("button", {
-    name: "Kontrollera uppgifter – nya uppgifter finns",
-  });
+  const question = page.getByRole("group", { name: "Ny adress på kartan. Stämmer den?" });
+  const yes = question.getByRole("button", { name: "Ja" });
+  const no = question.getByRole("button", { name: "Nej" });
 
   await expect(practicalInfo).toBeVisible();
-  await expect(addressRow).toBeVisible();
   await expect(compactRow).toBeVisible();
   await expect(website).toBeVisible();
   await expect(openingHours).toBeVisible();
-  await expect(trigger).toBeVisible();
-  await expect(page.getByTestId("place-info-status-dot")).toBeVisible();
+  await expect(question).toBeVisible();
   await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
 
-  const [addressBox, compactBox, websiteBox, openingBox, triggerBox] = await Promise.all([
-    addressRow.boundingBox(),
+  const [compactBox, websiteBox, openingBox, questionBox, yesBox, noBox] = await Promise.all([
     compactRow.boundingBox(),
     website.boundingBox(),
     openingHours.boundingBox(),
-    trigger.boundingBox(),
+    question.boundingBox(),
+    yes.boundingBox(),
+    no.boundingBox(),
   ]);
-  expect(addressBox).not.toBeNull();
   expect(compactBox).not.toBeNull();
   expect(websiteBox).not.toBeNull();
   expect(openingBox).not.toBeNull();
-  expect(triggerBox).not.toBeNull();
-  expect(addressBox!.height).toBeGreaterThanOrEqual(44);
   expect(websiteBox!.height).toBeGreaterThanOrEqual(44);
   expect(openingBox!.height).toBeGreaterThanOrEqual(44);
-  expect(triggerBox!.width).toBeGreaterThanOrEqual(44);
-  expect(triggerBox!.height).toBeGreaterThanOrEqual(44);
+  for (const box of [yesBox, noBox]) {
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
   expect(Math.abs(websiteBox!.y - openingBox!.y)).toBeLessThanOrEqual(1);
-  expect(compactBox!.y).toBeGreaterThanOrEqual(addressBox!.y + addressBox!.height - 1);
+  // Frågan är en egen rad under karta, webbplats och tid.
+  expect(questionBox!.y).toBeGreaterThanOrEqual(compactBox!.y + compactBox!.height - 1);
   await expectNoHorizontalOverflow(page, "Kompakt platsinformation i exempelgruppen");
 
-  await trigger.click();
-  const sheet = page.getByTestId("place-info-check-sheet");
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("heading", { name: "Kontrollera uppgifter" })).toBeVisible();
-  await expect(sheet.getByText("Adress och kartposition", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Webbplats", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Öppettider", { exact: true })).toBeVisible();
-  await expect(sheet.getByText("Ny uppgift finns", { exact: true }).first()).toBeVisible();
-  await expectNoHorizontalOverflow(page, "Uppgiftskontroll i exempelgruppen");
-
-  await sheet.getByRole("button", { name: "Använd ny adress" }).click();
-  await page.keyboard.press("Escape");
-  await expect(sheet).toBeHidden();
-  await expect(page.getByTestId("place-address-row")).toContainText("Utsiktsgränd 25");
-  await expect(page.getByTestId("place-info-status-dot")).toHaveCount(0);
+  // Ett nej behåller adressen, och samma fråga kommer inte tillbaka.
+  await no.click();
+  await expect(question).toHaveCount(0);
+  await expect(page.getByTestId("place-address")).toContainText("Utsiktsgränd 23");
+  await page.reload();
+  await expect(practicalInfo).toBeVisible();
+  await expect(openingHours).toBeVisible();
+  await expect(question).toHaveCount(0);
   expect(externalRequests).toEqual([]);
 });

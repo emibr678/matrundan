@@ -66,15 +66,3 @@ export function getVisitReviewSummary(visit: Visit, currentUserId: string): Visi
     legacyComment: visitComment && !commentAlreadyRepresented ? visitComment : undefined,
   };
 }
-
-export function visitReviewProgressLabel(reviewCount: number, participantCount: number): string {
-  if (participantCount <= 0) {
-    if (reviewCount === 0) return "Inga omdömen ännu";
-    return reviewCount === 1 ? "1 omdöme" : `${reviewCount} omdömen`;
-  }
-
-  // Nämnaren är identifierade faktiska gruppmedlemmar på besöket. Gäster och
-  // anonyma externa deltagare kan synas i deltagarlistan men har inget eget
-  // medlemskonto att koppla ett deltagaromdöme till i den här leveransen.
-  return `${reviewCount} av ${participantCount} deltagare i gruppen har lämnat omdöme`;
-}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="title desc">
+  <title id="title">Fiktiv besöksbild med dryck</title>
+  <desc id="desc">Illustration av tre glas med lime på ett bord i kvällsljus.</desc>
+  <rect width="1200" height="800" fill="#e0a458"/>
+  <circle cx="930" cy="230" r="150" fill="#f0c987"/>
+  <rect y="540" width="1200" height="260" fill="#8a4b34"/>
+  <g id="glass">
+    <path d="M190 240h210l-26 340H216Z" fill="#f7efe3" opacity=".75"/>
+    <path d="M197 320h196l-20 246H218Z" fill="#c4562f" opacity=".85"/>
+    <circle cx="392" cy="244" r="52" fill="#8fb04f"/><circle cx="392" cy="244" r="38" fill="#dfe8b8"/>
+  </g>
+  <use href="#glass" x="300" y="30"/><use href="#glass" x="600"/>
+</svg>
