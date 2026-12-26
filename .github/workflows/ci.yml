@@ -199,6 +199,25 @@ jobs:
         run: bash scripts/supabase-types.sh check src/integrations/supabase/types.ts
       - name: Run database security tests
         run: npx --yes "supabase@${{ env.SUPABASE_CLI_VERSION }}" test db
+      - name: Run production preflight against migration-built database
+        # Every check must hold on the schema the migrations build, so a preflight
+        # that has drifted from the migrations fails here and not during a release.
+        run: |
+          set -euo pipefail
+          output="$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres \
+            -X --no-psqlrc --tuples-only --no-align --field-separator='|' \
+            --set ON_ERROR_STOP=1 -f supabase/production-preflight-all.sql)"
+          checks="$(grep -cE '[|][tf]$' <<<"$output" || true)"
+          failed="$(awk -F'|' '$NF == "f" { print $1 }' <<<"$output")"
+          if [ -n "$failed" ]; then
+            printf 'Falska preflightkontroller:\n%s\n' "$failed" >&2
+            exit 1
+          fi
+          if [ "$checks" -lt 100 ]; then
+            echo "Preflighten gav bara $checks kontroller; förväntade hela den samlade preflighten." >&2
+            exit 1
+          fi
+          echo "Produktionspreflight: $checks kontroller godkända mot migrationsbyggd databas."
       - name: Race-test canonical place creation in separate sessions
         run: bash scripts/place-identity-race.sh
       - name: Race-test concurrent sharing of place facts

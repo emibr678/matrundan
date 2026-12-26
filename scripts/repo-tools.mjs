@@ -171,9 +171,13 @@ function isDatabaseFile(file) {
   return (
     file.startsWith("supabase/migrations/") ||
     file.startsWith("supabase/tests/") ||
+    file.startsWith("supabase/production-preflight") ||
     file === "supabase/config.toml" ||
     file === "src/integrations/supabase/types.ts" ||
-    file === "scripts/supabase-types.sh"
+    file === "scripts/supabase-types.sh" ||
+    file === "scripts/place-identity-race.sh" ||
+    file === "scripts/shared-place-fact-race.sh" ||
+    file === "scripts/occasion-classification-race.sh"
   );
 }
 
