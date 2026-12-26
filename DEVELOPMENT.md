@@ -325,6 +325,8 @@ När PR:n markeras ready kör **CI** en kandidat-DAG:
 - `Quality and contracts`, `Unit tests`, `TypeScript` och `Build` kör
   oberoende och parallellt så flera fel kan synas i samma körning;
 - `Supabase type drift` kör bara när databas-/typfiler berörs;
+- `OSM index contracts` kör bara när OSM-indexets underhållskod, röktest eller
+  workflows berörs;
 - `Staging DB readiness` är read-only och ligger i samma DAG;
 - full mobile Chromium körs över två Playwright-shards med oförändrad testsuite; Playwrights ordinarie enda CI-retry behålls för enstaka browserflakiness, medan ett persistent fel fortsatt gör kandidaten röd;
 - kartrelaterade kandidater kör dessutom WebKit/iPhone och desktop Chromium;
@@ -506,8 +508,11 @@ Aktiv och senaste pensionerade bevaras även om den nya importen misslyckas.
 En ofärdig generation rensas aldrig automatiskt. Ingen rensning utan ny källa.
 En äldre cursor vars generation har rensats behöver starta om sökningen.
 
-Kör `OSM index maintenance contract (Issue 512)` för offline-felinjektion
-samt isolerade PostgreSQL/PostGIS-kontrakt inklusive automatisk rotation.
+CI-jobbet `OSM index contracts` ingår i **CI / required** och körs när
+OSM-underhållets skript, röktest eller workflows ändras. Det bygger två
+engångsdatabaser i PostGIS från migrationerna och kör sökschemats,
+generationernas, cursorns och behörigheternas kontrakt samt offline-felinjektion
+och hela underhållstransaktionen inklusive automatisk rotation.
 Om retention- eller datakvalitetsvakterna inte håller avbryts uppdateringen;
 aktivt index och återställningsversion fortsätter fungera.
 Status och färskhet rapporteras i Actions (varning från 14 dagar, kritisk från
