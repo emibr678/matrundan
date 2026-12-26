@@ -43,6 +43,8 @@ they are. Work autonomously within approval and minimise manual handovers.
 - `docs/development-workflow.md` — planning, implementation, verification,
   Lovable, merge, database deployment and publication.
 - [DEVELOPMENT.md](DEVELOPMENT.md) — environment, code conventions and commands.
+- [The test strategy](docs/testing.md) — before adding, changing, removing or
+  reviewing tests or CI checks.
 - `CHANGELOG.md` and `src/lib/matrundan/version.ts` — releases.
 
 Inspect current code, docs, `main` and relevant open PRs before assuming paths,
@@ -142,6 +144,10 @@ For non-trivial bugs: reproduce with runtime evidence, state a falsifiable
 hypothesis, make the smallest targeted change and remove temporary diagnostics
 once the root cause is resolved.
 
+Tests must exercise current behaviour at the lowest level that can catch the
+failure. Do not add assertions on source text beyond the exceptions listed in
+[the test strategy](docs/testing.md).
+
 Start with the narrowest check that can falsify the candidate. Keep the PR
 in draft during implementation and UX iteration. Follow
 [the delivery workflow](docs/development-workflow.md) for branch previews,
@@ -174,6 +180,7 @@ Each durable fact should have one natural owner:
 - architecture + specialist architecture docs — durable design/privacy/security
   decisions.
 - DEVELOPMENT — environment and commands.
+- testing — test strategy: test levels, scope, structure and test review.
 - development-workflow — delivery process and chat receipt.
 - visual-review — rendered UX and opt-in Lovable rules.
 - CHANGELOG + in-app version history — released user-facing history.

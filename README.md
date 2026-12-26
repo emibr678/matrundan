@@ -114,6 +114,7 @@ Olika dokument har olika ansvar:
 | [docs/architecture.md](./docs/architecture.md) | Varaktiga arkitektur-, integritets- och säkerhetsbeslut |
 | [DEVELOPMENT.md](./DEVELOPMENT.md) | Miljösetup och kanoniska kommandon |
 | [docs/development-workflow.md](./docs/development-workflow.md) | Planering, implementation, verifiering och leverans |
+| [docs/testing.md](./docs/testing.md) | Teststrategi: testnivåer, omfattning, struktur och granskning av tester |
 | [docs/visual-review.md](./docs/visual-review.md) | Renderad UX-granskning, Lovable och preview |
 | [CHANGELOG.md](./CHANGELOG.md) | Släppt och ännu inte publicerad användarhistorik |
 
