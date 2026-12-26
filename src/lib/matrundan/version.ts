@@ -3,6 +3,36 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_50_0_CHANGELOG: ChangelogEntry = {
+  version: "1.50.0",
+  date: "2026-12-26",
+  summary: "Besök och ställen blir gemensamma minnen, och det är enklare att registrera besök.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "Besökssidan är ny: bilderna och de som var med syns först, och ett tryck på en person visar personens bild och omdöme.",
+        "På besökssidan ser du allas betyg per del, reagerar direkt vid namnet och lägger till besöket i fler grupper vid ditt eget omdöme.",
+        "Ställets sida börjar med bilderna från era besök, och karta, webbplats och dagens öppettider ligger på en rad. Har du ett omdöme kvar att lämna står det först.",
+        "När du öppnar en bild ser du också vad personen skrev om besöket.",
+        "Ställen som har stängt för gott märks på sidan, i listan, på kartan och i Nästa stopp. Era minnen finns kvar, och det går att ångra med Öppet igen.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Registrera besök har två steg: först vad som hände, sedan hur det var, med betyg, kommentar och bilder.",
+        "Att lägga till eller ändra ditt omdöme och att redigera ett besök ser ut och fungerar som när du registrerar besöket.",
+        "Bekräftelsen efter ett sparat besök är kort och visar vad som sparades och vilka som kan lägga till sina egna betyg.",
+        "Det du har börjat skriva i ett besök eller omdöme försvinner inte av misstag. Appen frågar innan det släpps.",
+        "Webbplats och öppettider hålls rätt tillsammans: Matrundan frågar kort om en ny uppgift stämmer, och ett ja räcker.",
+        "När du lägger in en webbplats kollar Matrundan att länken fungerar och säger till om den verkar felstavad.",
+        "När du delar ett besök följer ställets typ av upplevelse med till grupper som saknar den.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_49_0_CHANGELOG: ChangelogEntry = {
   version: "1.49.0",
   date: "2026-12-22",
@@ -680,6 +710,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_50_0_CHANGELOG,
   VERSION_1_49_0_CHANGELOG,
   VERSION_1_48_0_CHANGELOG,
   VERSION_1_47_0_CHANGELOG,
