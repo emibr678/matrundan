@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       visual_path:
-        description: Optional app route for a targeted 360 px visual smoke
+        description: Optional app route for a targeted visual smoke in the phone profile (393 x 852)
         required: false
         default: ''
         type: string

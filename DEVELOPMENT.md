@@ -383,7 +383,8 @@ Tillåtna utvecklings-/verifieringskommandon är:
 `fast-verify` kräver att angiven branch fortfarande pekar exakt på SHA:n. Den
 checkar ut just den kandidaten på GitHub-hostad `ubuntu-24.04`, kör
 `verify:changed` och, när UI påverkas, changed mobile Playwright. Om en
-`visual-path` anges körs dessutom en riktad 360 px visual smoke för den routen.
+`visual-path` anges körs dessutom en riktad visual smoke i telefonprofilen
+(393 × 852) för den routen.
 Denna väg använder inga produktionshemligheter och har endast `contents: read`.
 Full redo-CI och den stabila **CI / required**-gaten krävs fortfarande som mergekvitto för färdig kandidat.
 

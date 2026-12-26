@@ -31,7 +31,7 @@ test("namnsökning för mobilt och desktop i exempelgruppen (#465)", async ({ pa
       path: path.join(dir, "issue-465-small-keyboard.png"),
       fullPage: false,
     });
-    await page.setViewportSize({ width: 360, height: 800 });
+    await page.setViewportSize(viewport);
     await dialog.getByRole("button", { name: "Tillbaka till resultaten" }).click();
   } else {
     await input.evaluate((element) => (element as HTMLInputElement).blur());
