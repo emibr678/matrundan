@@ -90,7 +90,7 @@ falsifiera det.
 - **Ändrat användarflöde:** e2e för huvudvägen och den viktigaste felvägen. Testa
   både exempelgrupp och live-läge när beteendet skiljer sig.
 - **Copy eller styling utan beteendeändring:** inget nytt test. Uppdatera
-  berörda locators och granska renderat på minst 360 px enligt
+  berörda locators och granska renderat i telefonvy enligt
   `visual-review.md`. Mätbara krav, som 360 px utan horisontell overflow,
   fortsätter att testas.
 - **Ändrat beteende uppdaterar befintliga tester** i stället för att lägga till

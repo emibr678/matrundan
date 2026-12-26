@@ -1,6 +1,5 @@
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { captureScreens as capture } from "./capture";
 
 const AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
@@ -27,12 +26,6 @@ async function stabilize(page: Page) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
   });
-}
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
 }
 
 async function expectNoHorizontalOverflow(page: Page, dialog: Locator) {
@@ -357,9 +350,7 @@ test("#307 gästflödet är progressivt och går att stänga", async ({ page }, 
   await expect(dialog.getByRole("button", { name: "Ta bort gästen Maja" })).toBeVisible();
 });
 
-test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async ({
-  page,
-}, testInfo) => {
+test("#307 Hämtmat utelämnar Atmosfär och härleder tre dimensioner", async ({ page }, testInfo) => {
   const dialog = await openVisitDialog(page, ["avslappnat"]);
   await dialog.getByRole("switch", { name: "Markera besöket som Hämtmat" }).click();
   await continueToReview(dialog);

@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { captureScreens as capture } from "./capture";
 
 async function stabilize(page: Page) {
   await page.addStyleTag({
@@ -21,12 +22,6 @@ async function stabilize(page: Page) {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
   });
-}
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
 }
 
 async function captureElement(element: Locator, testInfo: TestInfo, name: string) {
@@ -108,7 +103,9 @@ test("fånga nytt förslag sist på tur", async ({ page }, testInfo) => {
   await expect(page.getByText("3 på tur", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("4 av 4");
   await expectCarouselIndex(page, 3);
-  const newest = page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p2"]');
+  const newest = page.locator(
+    '[data-next-stop-proposal="alternative"][data-next-stop-place-id="p2"]',
+  );
   await expect(newest).toBeVisible();
   await expect(newest.getByText("Efter Tacoateljén", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);

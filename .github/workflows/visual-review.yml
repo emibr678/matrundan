@@ -97,6 +97,8 @@ jobs:
       - name: Capture review screenshots
         env:
           VISUAL_REVIEW_PATHS: ${{ github.event.inputs.paths || '' }}
+          # The artifact is read by people, so capture at phone-like pixel density.
+          VISUAL_REVIEW_SCALE: "2"
         run: bun run test:visual-review
 
       - name: Upload visual review artifact

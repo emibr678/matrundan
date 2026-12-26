@@ -13,8 +13,9 @@ import {
 
 const commandArguments = process.argv.slice(2).filter((argument) => argument !== "--");
 const prepareOnly = commandArguments.length === 1 && commandArguments[0] === "--prepare";
-const includeDesktop = commandArguments.includes("--desktop");
-const routes = commandArguments.filter((argument) => argument !== "--desktop");
+const SMOKE_FLAGS = ["--desktop", "--narrow", "--hd", "--full-page"];
+const smokeFlags = commandArguments.filter((argument) => SMOKE_FLAGS.includes(argument));
+const routes = commandArguments.filter((argument) => !SMOKE_FLAGS.includes(argument));
 
 if (!prepareOnly && routes.length === 0) {
   console.error(
@@ -197,9 +198,8 @@ if (!prepareOnly) {
   for (const [index, route] of routes.entries()) {
     const environment = { ...browserEnvironment };
     if (index > 0) environment.VISUAL_REVIEW_PRESERVE_EXISTING = "1";
-    await run(
-      ["bun", "run", "test:visual-smoke", "--", route, ...(includeDesktop ? ["--desktop"] : [])],
-      { env: environment },
-    );
+    await run(["bun", "run", "test:visual-smoke", "--", route, ...smokeFlags], {
+      env: environment,
+    });
   }
 }

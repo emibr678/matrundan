@@ -53,11 +53,12 @@ function reviewDocument(nonce: string): string {
     select { max-width: 100%; min-height: 32px; padding: 4px; border: 1px solid #ccc; border-radius: 3px; color: inherit; background: #fafafa; font: inherit; }
     a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 2px; }
     #stage { flex: 1; min-height: 0; max-width: 100%; overflow: auto; }
-    iframe { display: block; width: 360px; height: 800px; margin: 0 auto; border: 0; background: #fffaf2; }
+    iframe { display: block; width: 393px; height: 852px; margin: 0 auto; border: 0; background: #fffaf2; }
     output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     @media (max-width: 600px) {
       h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+      fieldset label { white-space: normal; line-height: 1.2; }
       .secondary { width: 100%; justify-content: space-between; gap: 0 4px; }
       select { width: 128px; min-height: 44px; }
     }
@@ -68,8 +69,9 @@ function reviewDocument(nonce: string): string {
     <h1>UX-granskning</h1>
       <fieldset>
         <legend>Visningsstorlek</legend>
-        <label><input type="radio" name="viewport" value="mobile" checked> Mobil 360 × 800</label>
-        <label><input type="radio" name="viewport" value="desktop"> Desktop 1280 × 900</label>
+        <label><input type="radio" name="viewport" value="393x852" checked> Telefon 393&nbsp;×&nbsp;852</label>
+        <label><input type="radio" name="viewport" value="360x800"> Smal 360&nbsp;×&nbsp;800</label>
+        <label><input type="radio" name="viewport" value="1280x900"> Desktop 1280&nbsp;×&nbsp;900</label>
       </fieldset>
       <div class="secondary">
         <label>Startvy <select id="start-view"><option value="/exempel">Exempelgruppen</option><option value="/">Vanliga appen</option></select></label>
@@ -96,9 +98,11 @@ function reviewDocument(nonce: string): string {
     });
     document.querySelectorAll('input[name="viewport"]').forEach(input => {
       input.addEventListener('change', () => {
-        const desktop = input.value === 'desktop';
-        frame.style.width = (desktop ? 1280 : 360) + 'px';
-        frame.style.height = (desktop ? 900 : 800) + 'px';
+        // Fixed sizes only; same reference sizes as playwright.visual.config.ts.
+        const size = { '393x852': [393, 852], '360x800': [360, 800], '1280x900': [1280, 900] }[input.value];
+        if (!size) return;
+        frame.style.width = size[0] + 'px';
+        frame.style.height = size[1] + 'px';
         // A previous outer scroll must not clip a dialog's top after resizing.
         document.querySelector('#stage').scrollTo(0, 0);
         requestAnimationFrame(reportSize);
