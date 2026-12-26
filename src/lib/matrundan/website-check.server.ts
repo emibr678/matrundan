@@ -61,20 +61,17 @@ async function resolveHost(
   type: "A" | "AAAA",
   fetcher: Fetch,
   signal: AbortSignal,
-): Promise<{ missing: boolean; addresses: DnsAnswer[] }> {
+): Promise<DnsAnswer[]> {
   const response = await fetcher(`${DNS_ENDPOINT}?name=${encodeURIComponent(host)}&type=${type}`, {
     headers: { accept: "application/dns-json" },
     signal,
   });
   if (!response.ok) throw new Error("Namnuppslaget misslyckades.");
   const payload = (await response.json()) as { Status?: unknown; Answer?: unknown };
-  if (payload.Status === DNS_NO_SUCH_NAME) return { missing: true, addresses: [] };
+  if (payload.Status === DNS_NO_SUCH_NAME) return [];
   if (payload.Status !== 0) throw new Error("Namnuppslaget gav inget säkert svar.");
   const answers = Array.isArray(payload.Answer) ? (payload.Answer as DnsAnswer[]) : [];
-  return {
-    missing: false,
-    addresses: answers.filter(({ type }) => type === DNS_TYPE_A || type === DNS_TYPE_AAAA),
-  };
+  return answers.filter(({ type }) => type === DNS_TYPE_A || type === DNS_TYPE_AAAA);
 }
 
 /** Finns domänen, och leder den bara till publika adresser? */
@@ -83,8 +80,9 @@ async function hostIsReachable(host: string, fetcher: Fetch, signal: AbortSignal
     resolveHost(host, "A", fetcher, signal),
     resolveHost(host, "AAAA", fetcher, signal),
   ]);
-  if (results.some(({ missing }) => missing)) return false;
-  const addresses = results.flatMap(({ addresses }) => addresses);
+  // En del namnservrar säger felaktigt att domänen saknas när man frågar efter
+  // IPv6. Domänen räknas därför som borta bara när ingen fråga ger en adress.
+  const addresses = results.flat();
   return (
     addresses.length > 0 &&
     addresses.every(({ type, data }) =>

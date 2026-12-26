@@ -5,7 +5,11 @@ import { checkWebsiteReachable } from "./website-check.server";
 type Page = { status: number; location?: string } | "hang" | "refuse";
 
 /** Låtsasnät: namnuppslag och sidor. Loggar varje sida som faktiskt hämtas. */
-function network(dns: Record<string, string[] | "servfail">, pages: Record<string, Page>) {
+function network(
+  dns: Record<string, string[] | "servfail">,
+  pages: Record<string, Page>,
+  brokenIpv6: string[] = [],
+) {
   const fetched: string[] = [];
   const inits: RequestInit[] = [];
   const fetcher = async (input: string, init: RequestInit): Promise<Response> => {
@@ -15,6 +19,8 @@ function network(dns: Record<string, string[] | "servfail">, pages: Record<strin
       if (entry === "servfail") return Response.json({ Status: 2 });
       if (!entry) return Response.json({ Status: 3 });
       const v6 = url.searchParams.get("type") === "AAAA";
+      if (v6 && brokenIpv6.includes(url.searchParams.get("name")!))
+        return Response.json({ Status: 3 });
       const answers = entry
         .filter((data) => data.includes(":") === v6)
         .map((data) => ({ type: v6 ? 28 : 1, data }));
@@ -62,6 +68,13 @@ describe("kontroll av att en webbplats fungerar (#590)", () => {
     expect(net.fetched).toHaveLength(0);
     expect(await checkWebsiteReachable("https://krogen.se/meny", net.fetcher)).toBe("broken");
     expect(await checkWebsiteReachable("https://krogen.se/gammal", net.fetcher)).toBe("broken");
+  });
+
+  test("en namnserver som svarar fel om IPv6 ger inget falskt larm", async () => {
+    const net = network({ "krogen.se": PUBLIC }, { "https://krogen.se/": { status: 200 } }, [
+      "krogen.se",
+    ]);
+    expect(await checkWebsiteReachable("https://krogen.se/", net.fetcher)).toBe("ok");
   });
 
   test("nekade besök, tillfälliga fel och långsamma sidor ger inget falskt larm", async () => {
