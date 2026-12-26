@@ -1,0 +1,112 @@
+-- Delade fixturer för pgTAP-testerna. Inkludera efter BEGIN:
+--
+--   \ir helpers/fixtures.psql
+--
+-- Filändelsen gör att `supabase test db` inte kör filen som ett eget test.
+-- Funktionerna skapas i pg_temp och försvinner med testets transaktion.
+-- Fixturerna namnges med läsbara etiketter; pg_temp.uid() ger samma UUID för
+-- samma etikett, så testerna slipper UUID-literaler.
+
+CREATE FUNCTION pg_temp.uid(_label text)
+RETURNS uuid
+LANGUAGE sql
+IMMUTABLE
+AS $$ SELECT md5('matrundan-test:' || _label)::uuid $$;
+
+-- Kör efterföljande satser som en inloggad användare via PostgREST-rollen.
+CREATE FUNCTION pg_temp.act_as(_user text)
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM set_config('role', 'authenticated', true);
+  PERFORM set_config('request.jwt.claim.sub', pg_temp.uid(_user)::text, true);
+END;
+$$;
+
+-- Återgå till testets administratörsroll för förberedelser och kontroller.
+CREATE FUNCTION pg_temp.act_as_admin()
+RETURNS void
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM set_config('role', 'postgres', true);
+  PERFORM set_config('request.jwt.claim.sub', '', true);
+END;
+$$;
+
+CREATE FUNCTION pg_temp.create_user(_user text)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO auth.users (id, email, raw_user_meta_data)
+  VALUES (
+    pg_temp.uid(_user),
+    _user || '@example.invalid',
+    jsonb_build_object('full_name', _user)
+  );
+  INSERT INTO public.profiles (id, display_name)
+  VALUES (pg_temp.uid(_user), _user)
+  ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name;
+  RETURN pg_temp.uid(_user);
+END;
+$$;
+
+-- Skapar en aktiv grupp där _owner är ägare och _members aktiva medlemmar.
+CREATE FUNCTION pg_temp.create_group(_group text, _owner text, _members text[] DEFAULT '{}')
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO public.groups (id, name, created_by)
+  VALUES (pg_temp.uid(_group), _group, pg_temp.uid(_owner));
+  INSERT INTO public.memberships (group_id, user_id, role, status)
+  VALUES (pg_temp.uid(_group), pg_temp.uid(_owner), 'owner', 'active');
+  INSERT INTO public.memberships (group_id, user_id, role, status)
+  SELECT pg_temp.uid(_group), pg_temp.uid(member), 'member', 'active'
+  FROM unnest(_members) AS member;
+  RETURN pg_temp.uid(_group);
+END;
+$$;
+
+-- Skapar ett matställe i gruppens aktiva lista med valfri Typ av upplevelse.
+CREATE FUNCTION pg_temp.create_place(_place text, _group text, _occasions text[] DEFAULT '{}')
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  _owner uuid := (SELECT created_by FROM public.groups WHERE id = pg_temp.uid(_group));
+BEGIN
+  INSERT INTO public.places (id, name, category, address, city, added_by)
+  VALUES (pg_temp.uid(_place), _place, 'restaurang', 'Testgatan 1', 'Teststad', _owner);
+  INSERT INTO public.group_places (group_id, place_id, added_by, occasions)
+  VALUES (pg_temp.uid(_group), pg_temp.uid(_place), _owner, _occasions);
+  RETURN pg_temp.uid(_place);
+END;
+$$;
+
+-- Skapar ett besök direkt i tabellerna, för tester där registreringen inte är
+-- det som prövas. Registreringens regler prövas via create_visit_with_review_v6.
+CREATE FUNCTION pg_temp.create_visit(
+  _visit text,
+  _group text,
+  _place text,
+  _registrar text,
+  _participants text[],
+  _meal_type text DEFAULT 'lunch'
+)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO public.visits (id, place_id, visited_on, meal_type, created_by)
+  VALUES (pg_temp.uid(_visit), pg_temp.uid(_place), DATE '2026-09-20', _meal_type, pg_temp.uid(_registrar));
+  INSERT INTO public.visit_group_links (visit_id, group_id, link_type, linked_by)
+  VALUES (pg_temp.uid(_visit), pg_temp.uid(_group), 'original', pg_temp.uid(_registrar));
+  INSERT INTO public.visit_participants (visit_id, user_id)
+  SELECT pg_temp.uid(_visit), pg_temp.uid(participant)
+  FROM unnest(_participants) AS participant;
+  RETURN pg_temp.uid(_visit);
+END;
+$$;
