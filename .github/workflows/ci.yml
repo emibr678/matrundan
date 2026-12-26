@@ -48,6 +48,7 @@ jobs:
       has_browser: ${{ steps.changes.outputs.has_browser }}
       has_map: ${{ steps.changes.outputs.has_map }}
       has_db: ${{ steps.changes.outputs.has_db }}
+      has_osm_index: ${{ steps.changes.outputs.has_osm_index }}
       has_migrations: ${{ steps.changes.outputs.has_migrations }}
       has_dependencies: ${{ steps.changes.outputs.has_dependencies }}
     steps:
@@ -218,6 +219,84 @@ jobs:
       - name: Stop local Supabase database
         if: always()
         run: npx --yes "supabase@${{ env.SUPABASE_CLI_VERSION }}" stop --no-backup
+
+  osm_index:
+    name: OSM index contracts
+    needs: classify
+    if: needs.classify.outputs.has_osm_index == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgis/postgis:17-3.6
+        env:
+          POSTGRES_DB: osm_poc
+          POSTGRES_USER: poc
+          POSTGRES_PASSWORD: poc
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U poc -d osm_poc"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 8
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: poc
+      PGPASSWORD: poc
+      LC_ALL: C.UTF-8
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          show-progress: false
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y postgresql-client
+      - name: Build disposable OSM databases from migrations
+        run: |
+          set -euo pipefail
+          # Maintenance and search contracts get separate databases because the
+          # maintenance transaction needs an empty index.
+          psql -d osm_poc -v ON_ERROR_STOP=1 -c 'CREATE DATABASE osm_search'
+          psql -d osm_poc -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          SQL
+          for database in osm_poc osm_search; do
+            # The PostGIS image installs PostGIS in public; Supabase uses the extensions schema.
+            psql -d "$database" -v ON_ERROR_STOP=1 -c 'DROP EXTENSION IF EXISTS postgis_topology CASCADE; DROP EXTENSION IF EXISTS postgis CASCADE;'
+            psql -d "$database" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA auth;
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE SET search_path='' AS $$
+            SELECT nullif(pg_catalog.current_setting('request.jwt.claim.sub',true),'')::uuid;
+          $$;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          SQL
+            psql -d "$database" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261030205113_issue_516_isolated_osm_staging_index.sql
+            psql -d "$database" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129081723_issue_512_osm_search_v2.sql
+          done
+      - name: Search schema, generation, cursor and ACL contracts
+        env:
+          PGDATABASE: osm_search
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-staging-smoke-516.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/diagnostics/osm-search-v2-smoke-512.sql
+      - name: Offline retries, manifests, due state and artifact isolation
+        env:
+          PGDATABASE: osm_poc
+        run: python3 scripts/osm-index-snapshot-512-test.py
+      - name: Full maintenance transaction
+        env:
+          PGDATABASE: osm_poc
+        run: python3 scripts/osm-index-maintenance-512-test.py
 
   staging_db_readiness:
     name: Staging DB readiness
@@ -422,6 +501,7 @@ jobs:
       - typecheck
       - build
       - supabase_types
+      - osm_index
       - staging_db_readiness
       - browser
       - map_browser
@@ -435,6 +515,7 @@ jobs:
       TYPECHECK_RESULT: ${{ needs.typecheck.result }}
       BUILD_RESULT: ${{ needs.build.result }}
       SUPABASE_TYPES_RESULT: ${{ needs.supabase_types.result }}
+      OSM_INDEX_RESULT: ${{ needs.osm_index.result }}
       STAGING_DB_RESULT: ${{ needs.staging_db_readiness.result }}
       BROWSER_RESULT: ${{ needs.browser.result }}
       MAP_BROWSER_RESULT: ${{ needs.map_browser.result }}
@@ -450,6 +531,7 @@ jobs:
             "typecheck:$TYPECHECK_RESULT" \
             "build:$BUILD_RESULT" \
             "supabase-types:$SUPABASE_TYPES_RESULT" \
+            "osm-index:$OSM_INDEX_RESULT" \
             "staging-db:$STAGING_DB_RESULT" \
             "browser:$BROWSER_RESULT" \
             "map-browser:$MAP_BROWSER_RESULT" \
@@ -476,6 +558,7 @@ jobs:
       - typecheck
       - build
       - supabase_types
+      - osm_index
       - staging_db_readiness
       - browser
       - map_browser
@@ -491,6 +574,7 @@ jobs:
         needs.typecheck.result == 'failure' ||
         needs.build.result == 'failure' ||
         needs.supabase_types.result == 'failure' ||
+        needs.osm_index.result == 'failure' ||
         needs.staging_db_readiness.result == 'failure' ||
         needs.browser.result == 'failure' ||
         needs.map_browser.result == 'failure'
