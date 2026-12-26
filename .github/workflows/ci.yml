@@ -92,8 +92,9 @@ jobs:
           MATRUNDAN_BASE_SHA: ${{ needs.classify.outputs.base_sha }}
         run: bun scripts/repo-tools.mjs guard-tooling
       - name: Workflow lint
-        # actionlint 1.7.12, pinned by image digest. Shellcheck runs at warning
-        # level because info-level SC2016 flags Markdown backticks in summaries.
+        # actionlint 1.7.12, pinned by image digest and updated by hand together
+        # with DEVELOPMENT.md. Shellcheck runs at warning level because
+        # info-level SC2016 flags Markdown backticks in summaries.
         run: |
           docker run --rm \
             -e SHELLCHECK_OPTS=--severity=warning \

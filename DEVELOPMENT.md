@@ -349,17 +349,31 @@ blind sleep/fetch-loop.
 Alla normala CI-jobb kör på GitHub-hostad `ubuntu-24.04`. Delad Node/Bun/cache-
 setup ligger i `.github/actions/setup-ci`.
 
-`Quality and contracts` kör även actionlint, låst till image-digest, över alla
-workflows. Lokalt:
+`Quality and contracts` kör även actionlint 1.7.12, låst till image-digest, över
+alla workflows. Lokalt, med samma digest:
 
 ```bash
-docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
+docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD:/repo" -w /repo \
+  rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
 ```
 
+Dependabot följer inte imagen i ett `run`-steg, så den uppdateras manuellt. Byt
+version och digest tillsammans i `ci.yml` och här. Kör då också en gång utan
+`SHELLCHECK_OPTS` och kontrollera vad varningsnivån döljer; i dag är det bara
+SC2016 för Markdown-backticks i stegsammanfattningar.
+
 Databasjobbet kör hela `supabase/tests`, inklusive katalogkontrollen
-`security-definer-functions.test.sql`: alla `SECURITY DEFINER`-funktioner i
-appens scheman har fast `search_path`, ingen kan köras via `PUBLIC` och bara
-uttryckligt listade undantag kan köras av `anon`.
+`security-definer-functions.test.sql` för `SECURITY DEFINER`-funktioner i
+`public`, `private`, `osm_search_api` och `osm_staging`:
+
+- `search_path` är uttryckligt satt, saknar `$user` och innehåller bara
+  scheman där klientrollerna inte kan skapa objekt (`pg_temp` bara sist);
+- ingen funktion kan köras via `PUBLIC`;
+- bara funktioner i undantagslistan kan köras av `anon`, angivna med schema,
+  namn och argumenttyper.
+
+Ett nytt appschema läggs till i urvalet i samma PR. Kontrollen gäller
+funktioner; tabellrättigheter prövas i respektive domäns tester.
 
 ### Agent Operations i connector-läge
 
