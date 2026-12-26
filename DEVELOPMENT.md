@@ -324,10 +324,14 @@ När PR:n markeras ready kör **CI** en kandidat-DAG:
 
 - `Quality and contracts`, `Unit tests`, `TypeScript` och `Build` kör
   oberoende och parallellt så flera fel kan synas i samma körning;
-- `Supabase type drift` kör bara när databas-, preflight-, race- eller typfiler
-  berörs. Jobbet bygger en databas från migrationerna och kör typkontrollen,
-  `supabase/tests`, den samlade produktionspreflighten och race-testerna.
-  pgTAP-testerna delar fixturer via `\ir helpers/fixtures.psql`;
+- `Supabase type drift` kör när databas-, preflight-, race- eller typfiler
+  berörs, även när de bara tas bort, och när `ci.yml` eller klassificeringen i
+  `scripts/repo-tools.mjs` ändras. Jobbet bygger en databas från migrationerna
+  och kör typkontrollen, `supabase/tests`, produktionspreflighten och
+  race-testerna. `scripts/production-preflight-check.mjs` kör varje del i
+  `production-preflight-all.sql` för sig. Varje del måste ge minst en kontroll,
+  och varje kontroll måste vara exakt `namn|t`. pgTAP-testerna delar fixturer
+  och regler via `\ir helpers/fixtures.psql`;
 - `OSM index contracts` kör bara när OSM-indexets underhållskod, röktest eller
   workflows berörs;
 - `Staging DB readiness` är read-only och ligger i samma DAG;

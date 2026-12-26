@@ -6,6 +6,15 @@
 -- Funktionerna skapas i pg_temp och försvinner med testets transaktion.
 -- Fixturerna namnges med läsbara etiketter; pg_temp.uid() ger samma UUID för
 -- samma etikett, så testerna slipper UUID-literaler.
+--
+-- Regler:
+-- - Samma etikett ger samma UUID oavsett objekttyp. Ge användare, grupper,
+--   ställen, besök och gäster olika etiketter inom ett test.
+-- - Roll och användare gäller tills nästa act_as eller act_as_admin. Varje
+--   behörighetsfall sätter sin aktör, och act_as_admin anropas före
+--   kontroller som läser tabeller direkt.
+-- - Ett negativt fall ska ha alla övriga förutsättningar uppfyllda, så att
+--   just den prövade gränsen avgör utfallet.
 
 CREATE FUNCTION pg_temp.uid(_label text)
 RETURNS uuid
@@ -109,4 +118,20 @@ BEGIN
   FROM unnest(_participants) AS participant;
   RETURN pg_temp.uid(_visit);
 END;
+$$;
+
+-- Klientrollernas effektiva rättigheter på en tabell, inklusive rättigheter på
+-- enskilda kolumner. En tabell som bara ska nås via RPC ska ge en tom lista.
+CREATE FUNCTION pg_temp.client_table_privileges(_table regclass)
+RETURNS text[]
+LANGUAGE sql
+AS $$
+  SELECT COALESCE(array_agg(role_name || ':' || privilege ORDER BY role_name, privilege), '{}')
+  FROM unnest(ARRAY['anon', 'authenticated']) AS role_name,
+    unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) AS privilege
+  WHERE has_table_privilege(role_name, _table, privilege)
+    OR (
+      privilege IN ('SELECT', 'INSERT', 'UPDATE', 'REFERENCES')
+      AND has_any_column_privilege(role_name, _table, privilege)
+    )
 $$;

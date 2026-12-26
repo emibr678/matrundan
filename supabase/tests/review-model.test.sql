@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 \ir helpers/fixtures.psql
 
-SELECT plan(15);
+SELECT plan(17);
 
 -- Härledd reviewmodell (Issue #307): servern väljer modell och räknar fram
 -- helhetsbetyget. Klienten skickar bara delbetyg.
@@ -15,6 +15,7 @@ SELECT pg_temp.create_place('Middagsstället', 'Vännerna', ARRAY['middag']);
 SELECT pg_temp.create_place('Hämtstället', 'Vännerna', ARRAY['middag']);
 SELECT pg_temp.create_place('Oklassat ställe', 'Vännerna');
 SELECT pg_temp.create_place('Oklassat hämtställe', 'Vännerna');
+SELECT pg_temp.create_place('Klassat hämtställe', 'Vännerna');
 SELECT pg_temp.create_place('Arkiverat ställe', 'Vännerna', ARRAY['snabbt']);
 
 CREATE FUNCTION pg_temp.own_review(_place text, _user text)
@@ -101,6 +102,12 @@ SELECT public.create_visit_with_review_v6(
   _visited_on => DATE '2026-09-05', _meal_type => 'middag', _participant_ids => ARRAY[pg_temp.uid('anna')],
   _is_takeaway => true, _taste => 3::smallint, _value => 3::smallint, _service => 3::smallint
 );
+SELECT public.create_visit_with_review_v6(
+  _group_id => pg_temp.uid('Vännerna'), _place_id => pg_temp.uid('Klassat hämtställe'),
+  _visited_on => DATE '2026-09-06', _meal_type => 'middag', _participant_ids => ARRAY[pg_temp.uid('anna')],
+  _is_takeaway => true, _taste => 3::smallint, _value => 4::smallint, _service => 5::smallint,
+  _review_occasions => ARRAY['middag']
+);
 SELECT pg_temp.act_as_admin();
 
 SELECT is(
@@ -130,6 +137,12 @@ SELECT is(
   ('food_v1_takeaway'::text, ARRAY[]::text[]),
   'Hämtmat kan sparas utan att stället klassas'
 );
+SELECT is(
+  ((pg_temp.own_review('Klassat hämtställe', 'anna')).review_model,
+   (SELECT occasions FROM public.group_places WHERE place_id = pg_temp.uid('Klassat hämtställe'))),
+  ('food_v1_takeaway'::text, ARRAY['middag']::text[]),
+  'en frivillig klassning vid Hämtmat sparas utan att modellen byts'
+);
 
 -- Historiska besök kan kompletteras även om stället senare arkiverats.
 SELECT pg_temp.create_visit('Gammalt besök', 'Vännerna', 'Arkiverat ställe', 'anna', ARRAY['anna', 'bertil']);
@@ -137,6 +150,16 @@ UPDATE public.group_places
 SET collection_status = 'archived', archived_at = now(), archived_by = pg_temp.uid('anna')
 WHERE place_id = pg_temp.uid('Arkiverat ställe');
 SELECT pg_temp.act_as('bertil');
+SELECT throws_ok(
+  $$SELECT public.create_visit_with_review_v6(
+    _group_id => pg_temp.uid('Vännerna'), _place_id => pg_temp.uid('Arkiverat ställe'),
+    _visited_on => DATE '2026-09-10', _meal_type => 'lunch', _participant_ids => ARRAY[pg_temp.uid('bertil')],
+    _taste => 3::smallint, _value => 4::smallint, _service => 5::smallint
+  )$$,
+  'P0001',
+  'Matstället finns inte i gruppens aktiva lista',
+  'ett nytt besök kan inte registreras på ett arkiverat ställe'
+);
 SELECT lives_ok(
   $$SELECT public.save_own_review_for_visit_v2(
     pg_temp.uid('Vännerna'), pg_temp.uid('Gammalt besök'), 3::smallint, 4::smallint, 5::smallint, NULL, NULL

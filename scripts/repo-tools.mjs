@@ -90,20 +90,22 @@ function resolveBase(explicitBase) {
   return candidates.find(validCommit) ?? null;
 }
 
-function collectChangedFiles(explicitBase) {
+// CI classification includes removed files and the old name of a rename, so a
+// change that only deletes a migration or test still runs the job that checks
+// it. Formatting and linting only see files that still exist.
+function collectChangedFiles(explicitBase, { includeRemoved = false } = {}) {
   const files = new Set();
   const base = resolveBase(explicitBase);
+  const diff = includeRemoved
+    ? ["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]
+    : ["diff", "--name-only", "--diff-filter=ACMR"];
 
   if (base) {
-    lines(git(["diff", "--name-only", "--diff-filter=ACMR", base, "HEAD"], true)).forEach((file) =>
-      files.add(file),
-    );
+    lines(git([...diff, base, "HEAD"], true)).forEach((file) => files.add(file));
   }
 
-  lines(git(["diff", "--name-only", "--diff-filter=ACMR"], true)).forEach((file) =>
-    files.add(file),
-  );
-  lines(git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"], true)).forEach((file) =>
+  lines(git(diff, true)).forEach((file) => files.add(file));
+  lines(git([...diff.slice(0, 1), "--cached", ...diff.slice(1)], true)).forEach((file) =>
     files.add(file),
   );
   lines(git(["ls-files", "--others", "--exclude-standard"], true)).forEach((file) =>
@@ -111,7 +113,7 @@ function collectChangedFiles(explicitBase) {
   );
 
   return [...files]
-    .filter((file) => existsSync(resolve(root, file)))
+    .filter((file) => includeRemoved || existsSync(resolve(root, file)))
     .sort((left, right) => left.localeCompare(right));
 }
 
@@ -175,6 +177,9 @@ function isDatabaseFile(file) {
     file === "supabase/config.toml" ||
     file === "src/integrations/supabase/types.ts" ||
     file === "scripts/supabase-types.sh" ||
+    file === "scripts/production-preflight-check.mjs" ||
+    file === "scripts/repo-tools.mjs" ||
+    file === ".github/workflows/ci.yml" ||
     file === "scripts/place-identity-race.sh" ||
     file === "scripts/shared-place-fact-race.sh" ||
     file === "scripts/occasion-classification-race.sh"
@@ -350,7 +355,7 @@ function verifyAgent(explicitBase) {
 
 function ciFlags(explicitBase) {
   const base = resolveBase(explicitBase);
-  const changed = classify(collectChangedFiles(base));
+  const changed = classify(collectChangedFiles(base, { includeRemoved: true }));
   const bool = (value) => (value ? "true" : "false");
 
   console.log(`base_sha=${base ?? ""}`);
