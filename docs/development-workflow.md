@@ -323,7 +323,8 @@ fortfarande verifierad health/head-SHA och de ordinarie kandidatgrindarna.
 ## 6. Verifiering och CI
 
 Kanoniska kommandon och aktuell runnerinformation finns i `package.json` och
-[DEVELOPMENT.md](../DEVELOPMENT.md).
+[DEVELOPMENT.md](../DEVELOPMENT.md). Vilken sorts test som hör hemma var, hur
+mycket som ska testas och hur tester granskas ägs av [testing.md](./testing.md).
 
 Verifieringsprincipen är:
 
@@ -505,6 +506,8 @@ beslut, inte en kopia av PR-mallen.
 - detta dokument — arbets- och leveransprocess.
 - `docs/ux-principles.md` — varaktiga produkt-UX-, interaktions- och
   copyprinciper.
+- `docs/testing.md` — teststrategi: testnivåer, omfattning, struktur och
+  granskning av tester.
 - `docs/visual-review.md` — renderad UX och villkorad Lovable-granskning.
 - `CHANGELOG.md` + in-app-version — materialiserad användarsynlig releasehistorik;
   feature-PR:ers tillfälliga releaseunderlag hör hemma i PR-metadata fram till
