@@ -91,6 +91,14 @@ jobs:
         env:
           MATRUNDAN_BASE_SHA: ${{ needs.classify.outputs.base_sha }}
         run: bun scripts/repo-tools.mjs guard-tooling
+      - name: Workflow lint
+        # actionlint 1.7.12, pinned by image digest. Shellcheck runs at warning
+        # level because info-level SC2016 flags Markdown backticks in summaries.
+        run: |
+          docker run --rm \
+            -e SHELLCHECK_OPTS=--severity=warning \
+            -v "$PWD:/repo" -w /repo \
+            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
       - name: Shell scripts
         run: bun run check:shell
       - name: Release and changelog contract

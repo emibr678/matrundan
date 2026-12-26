@@ -349,6 +349,18 @@ blind sleep/fetch-loop.
 Alla normala CI-jobb kör på GitHub-hostad `ubuntu-24.04`. Delad Node/Bun/cache-
 setup ligger i `.github/actions/setup-ci`.
 
+`Quality and contracts` kör även actionlint, låst till image-digest, över alla
+workflows. Lokalt:
+
+```bash
+docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12
+```
+
+Databasjobbet kör hela `supabase/tests`, inklusive katalogkontrollen
+`security-definer-functions.test.sql`: alla `SECURITY DEFINER`-funktioner i
+appens scheman har fast `search_path`, ingen kan köras via `PUBLIC` och bara
+uttryckligt listade undantag kan köras av `anon`.
+
 ### Agent Operations i connector-läge
 
 När GitHub-connectorn inte kan starta `workflow_dispatch` direkt används den
