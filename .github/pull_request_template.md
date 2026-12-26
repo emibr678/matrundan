@@ -89,7 +89,7 @@ Lista endast kontroller som faktiskt har körts och deras resultat.
 
 ```
 
-- Tester: tillagda / ändrade / borttagna, och vad som ersätter borttagen täckning (se `docs/testing.md`)
+- Tester: tillagda / ändrade / borttagna; för borttagen täckning, vilket test som täcker beteendet eller varför ingen täckning försvinner (se `docs/testing.md`)
 - CI: grön / röd / väntar / ej körd
 - CI-runner: hosted / self-hosted / ej relevant
 - Ej verifierat eller kvarvarande begränsning:

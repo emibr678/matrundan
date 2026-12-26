@@ -145,7 +145,8 @@ hypothesis, make the smallest targeted change and remove temporary diagnostics
 once the root cause is resolved.
 
 Tests must exercise current behaviour at the lowest level that can catch the
-failure; do not add assertions on source text.
+failure. Do not add assertions on source text beyond the exceptions listed in
+[the test strategy](docs/testing.md).
 
 Start with the narrowest check that can falsify the candidate. Keep the PR
 in draft during implementation and UX iteration. Follow
