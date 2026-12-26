@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readPreflightAggregate } from "./production-preflight-parts.mjs";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -9,38 +10,18 @@ import {
 
 const root = process.cwd();
 const supabaseRoot = resolve(root, "supabase");
-const aggregatePath = resolve(supabaseRoot, "production-preflight-all.sql");
 const readModelPath = resolve(supabaseRoot, "production-preflight-read-model.sql");
 const restorePath = resolve(root, "scripts/restore-supabase-local.sh");
 
-const aggregate = readFileSync(aggregatePath, "utf8");
 const readModel = readFileSync(readModelPath, "utf8");
 const restore = readFileSync(restorePath, "utf8");
-const errors = [];
+const { expected: focusedPreflights, includes, errors } = readPreflightAggregate(supabaseRoot);
 
-const focusedPreflights = readdirSync(supabaseRoot)
-  .filter(
-    (name) =>
-      name.startsWith("production-preflight") &&
-      name.endsWith(".sql") &&
-      name !== "production-preflight-all.sql",
-  )
-  .sort((left, right) => left.localeCompare(right));
-
-for (const name of focusedPreflights) {
-  if (!aggregate.includes(`\\ir ${name}`)) {
-    errors.push(`Aggregate production-preflight saknar ${name}.`);
-  }
-}
-
-const readModelInclude = "\\ir production-preflight-read-model.sql";
-const legacyBaseInclude = "\\ir production-preflight.sql";
-if (aggregate.indexOf(readModelInclude) < 0) {
+const readModelIndex = includes.indexOf("production-preflight-read-model.sql");
+const legacyBaseIndex = includes.indexOf("production-preflight.sql");
+if (readModelIndex < 0) {
   errors.push("Aggregate production-preflight saknar read-model-grinden.");
-} else if (
-  aggregate.indexOf(legacyBaseInclude) >= 0 &&
-  aggregate.indexOf(readModelInclude) > aggregate.indexOf(legacyBaseInclude)
-) {
+} else if (legacyBaseIndex >= 0 && readModelIndex > legacyBaseIndex) {
   errors.push("Aktuell read-model-grind ska köras före den historiska baspreflighten.");
 }
 

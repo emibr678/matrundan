@@ -178,6 +178,7 @@ function isDatabaseFile(file) {
     file === "src/integrations/supabase/types.ts" ||
     file === "scripts/supabase-types.sh" ||
     file === "scripts/production-preflight-check.mjs" ||
+    file === "scripts/production-preflight-parts.mjs" ||
     file === "scripts/repo-tools.mjs" ||
     file === ".github/workflows/ci.yml" ||
     file === "scripts/place-identity-race.sh" ||

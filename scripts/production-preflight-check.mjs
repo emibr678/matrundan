@@ -1,37 +1,30 @@
 #!/usr/bin/env bun
 
 // Kör den samlade produktionspreflighten mot en lokal engångsdatabas, del för
-// del i den ordning production-preflight-all.sql inkluderar dem. Varje del ska
-// ge minst en kontroll, och varje rad ska vara exakt `namn|t`. Allt annat
-// räknas som fel: falskt eller NULL-resultat, saknat namn, fel antal fält, en
-// del utan kontroller och SQL-fel.
+// del i den ordning production-preflight-all.sql inkluderar dem. Samlingsfilen
+// tolkas som i preflight-contract-check.mjs: varje fokuserad del ska vara
+// aktivt inkluderad och inga andra körbara rader får finnas. Varje del ska ge
+// minst en kontroll, och varje rad ska vara exakt `namn|t`. Allt annat räknas
+// som fel: falskt eller NULL-resultat, saknat namn, fel antal fält, en del utan
+// kontroller och SQL-fel.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readPreflightAggregate } from "./production-preflight-parts.mjs";
 
 const supabaseDir = resolve(process.env.MATRUNDAN_PREFLIGHT_DIR ?? "supabase");
-const databaseUrl =
-  process.env.MATRUNDAN_PREFLIGHT_DATABASE_URL ??
-  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+// Bara porten kan väljas; värden är alltid loopback.
+const port = process.env.MATRUNDAN_PREFLIGHT_DB_PORT ?? "54322";
 
-if (!/^postgresql:\/\/[^@]+@(127\.0\.0\.1|localhost):/.test(databaseUrl)) {
-  console.error("Preflightkörningen kräver en lokal engångsdatabas byggd från migrationerna.");
+if (!/^[0-9]{2,5}$/.test(port)) {
+  console.error("Preflightkörningen kräver en lokal engångsdatabas; ange bara ett portnummer.");
   process.exit(2);
 }
+const databaseUrl = `postgresql://postgres:postgres@127.0.0.1:${port}/postgres`;
 
-const aggregate = readFileSync(resolve(supabaseDir, "production-preflight-all.sql"), "utf8");
-const parts = aggregate
-  .split("\n")
-  .map((line) => line.match(/^\\ir\s+(\S+)\s*$/)?.[1])
-  .filter(Boolean);
-
-const failures = [];
+const { includes: parts, errors } = readPreflightAggregate(supabaseDir);
+const failures = [...errors];
 let passed = 0;
-
-if (parts.length === 0) {
-  failures.push("production-preflight-all.sql inkluderar inga delar");
-}
 
 for (const part of parts) {
   const result = spawnSync(

@@ -14,9 +14,13 @@ afterEach(() => {
     rmSync(directory, { recursive: true, force: true });
 });
 
+function aggregateOf(includes: string[], extra = "") {
+  return `-- Samlad preflight\n\\set ON_ERROR_STOP on\n\n${includes.map((part) => `\\ir ${part}`).join("\n")}\n${extra}`;
+}
+
 function runPreflight(
   parts: Record<string, string>,
-  options: { include?: string[]; databaseUrl?: string } = {},
+  options: { aggregate?: string; port?: string } = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "preflight-check-"));
   directories.push(directory);
@@ -25,10 +29,9 @@ function runPreflight(
   mkdirSync(supabaseDir);
   mkdirSync(binDir);
 
-  const include = options.include ?? Object.keys(parts);
   writeFileSync(
     join(supabaseDir, "production-preflight-all.sql"),
-    `\\set ON_ERROR_STOP on\n\n${include.map((part) => `\\ir ${part}`).join("\n")}\n`,
+    options.aggregate ?? aggregateOf(Object.keys(parts)),
   );
   for (const [part, output] of Object.entries(parts)) {
     writeFileSync(join(supabaseDir, part), output);
@@ -44,7 +47,7 @@ function runPreflight(
     PATH: `${binDir}:${process.env.PATH ?? ""}`,
     MATRUNDAN_PREFLIGHT_DIR: supabaseDir,
   };
-  if (options.databaseUrl) env.MATRUNDAN_PREFLIGHT_DATABASE_URL = options.databaseUrl;
+  if (options.port) env.MATRUNDAN_PREFLIGHT_DB_PORT = options.port;
 
   const result = spawnSync("bun", [script], { encoding: "utf8", env });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -91,17 +94,63 @@ describe("produktionspreflighten mot migrationsbyggd databas", () => {
     expect(result.stderr).toContain("b:three är inte sann");
   });
 
-  test("underkänner en samlad preflight utan delar", () => {
-    const result = runPreflight({}, { include: [] });
+  test("underkänner när det inte finns några delar", () => {
+    const result = runPreflight({}, { aggregate: aggregateOf([]) });
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("inkluderar inga delar");
+    expect(result.stderr).toContain("inga fokuserade preflightfiler");
   });
 
-  test("vägrar köra mot en databas som inte är lokal", () => {
+  const parts = {
+    "production-preflight-a.sql": "a:check|t\n",
+    "production-preflight-b.sql": "b:check|t\n",
+  };
+
+  test.each([
+    [
+      "en bortkommenterad del",
+      aggregateOf(["production-preflight-a.sql"], "-- \\ir production-preflight-b.sql\n"),
+      "saknar aktiv inkludering av production-preflight-b.sql",
+    ],
+    [
+      "en del som saknas i samlingsfilen",
+      aggregateOf(["production-preflight-a.sql"]),
+      "saknar aktiv inkludering av production-preflight-b.sql",
+    ],
+    [
+      "SQL direkt i samlingsfilen",
+      aggregateOf(Object.keys(parts), "SELECT 'x:check', true;\n"),
+      "rad 6 är inte en kommentar eller inkludering",
+    ],
+    [
+      "en del som inkluderas två gånger",
+      aggregateOf([...Object.keys(parts), "production-preflight-a.sql"]),
+      "inkluderar production-preflight-a.sql mer än en gång",
+    ],
+    [
+      "en okänd fil",
+      aggregateOf([...Object.keys(parts), "annan.sql"]),
+      "inkluderar okänd fil annan.sql",
+    ],
+  ])("underkänner %s även när övriga delar är gröna", (_label, aggregate, message) => {
+    const result = runPreflight(parts, { aggregate });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+  });
+
+  test("tillåter kommentarer och tomrader i samlingsfilen", () => {
+    const result = runPreflight(parts, {
+      aggregate: aggregateOf(Object.keys(parts), "\n  -- kommentar\n\n"),
+    });
+
+    expect(result.status).toBe(0);
+  });
+
+  test("vägrar köra mot något annat än en lokal port", () => {
     const result = runPreflight(
       { "production-preflight-a.sql": "a:check|t\n" },
-      { databaseUrl: "postgresql://postgres:secret@db.example.com:5432/postgres" },
+      { port: "5432@db.example.com:5432" },
     );
 
     expect(result.status).toBe(2);
