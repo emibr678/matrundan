@@ -23,7 +23,7 @@ const RPC_UNAVAILABLE_MESSAGES: Partial<Record<string, string>> = {
     "Typ av upplevelse kan inte sparas just nu. Ladda om appen och försök igen.",
   get_group_place_practical_info_v3:
     "Webbplats och öppettider kan inte hämtas just nu. Ladda om appen och försök igen.",
-  update_group_place_practical_info_v4:
+  update_group_place_practical_info_v5:
     "Uppgifterna kan inte sparas just nu. Ladda om appen och försök igen.",
   set_group_place_closed_v1: "Det går inte att spara just nu. Ladda om appen och försök igen.",
   create_place_data_report_from_suggestion_v1:

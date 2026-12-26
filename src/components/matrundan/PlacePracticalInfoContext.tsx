@@ -42,6 +42,7 @@ import {
   type PracticalInfoSaveResult,
   type UpdateGroupPlacePracticalInfoInput,
 } from "@/lib/matrundan/practical-info";
+import { checkWebsite, type WebsiteCheckStatus } from "@/lib/matrundan/website-check";
 import {
   resolvePracticalInfo,
   sameOpeningHours,
@@ -156,6 +157,8 @@ export interface PlacePracticalInfoContextValue {
     input: UpdateGroupPlacePracticalInfoInput,
     options: PracticalInfoSaveOptions,
   ) => Promise<PracticalInfoSaveResult>;
+  /** Provar en ny länk innan den sparas. Bara i riktiga grupper. */
+  checkWebsite: (website: string) => Promise<WebsiteCheckStatus>;
   /** Svarar och läser om. Returnerar false när frågan redan var löst. */
   answerQuestion: (field: PlaceFactQuestionField, answer: boolean) => Promise<boolean>;
   answerLocation: (answer: boolean) => Promise<void>;
@@ -403,6 +406,12 @@ export function PlacePracticalInfoProvider({
     ],
   );
 
+  const checkPlaceWebsite = React.useCallback(
+    async (website: string): Promise<WebsiteCheckStatus> =>
+      mode === "live" ? checkWebsite(groupId, place.id, website) : "unknown",
+    [groupId, mode, place.id],
+  );
+
   const answerQuestion = React.useCallback(
     async (field: PlaceFactQuestionField, answer: boolean): Promise<boolean> => {
       const question = practicalInfo.questions[field];
@@ -509,6 +518,7 @@ export function PlacePracticalInfoProvider({
       practicalInfoError,
       loadPracticalInfo,
       savePracticalInfo,
+      checkWebsite: checkPlaceWebsite,
       answerQuestion,
       answerLocation,
       setClosed,
@@ -535,6 +545,7 @@ export function PlacePracticalInfoProvider({
       practicalInfoError,
       loadPracticalInfo,
       savePracticalInfo,
+      checkPlaceWebsite,
       answerQuestion,
       answerLocation,
       setClosed,

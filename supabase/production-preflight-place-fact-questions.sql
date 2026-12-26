@@ -4,6 +4,8 @@ WITH client_functions(signature) AS (VALUES
  ('public.get_group_place_practical_info_v3(uuid,uuid)'),
  ('public.list_group_closed_places_v1(uuid)'),
  ('public.update_group_place_practical_info_v4(uuid,uuid,text[],text,jsonb,timestamptz)'),
+ ('public.update_group_place_practical_info_v5(uuid,uuid,text[],text,jsonb,timestamptz,boolean)'),
+ ('public.begin_place_website_check_v1(uuid,uuid)'),
  ('public.answer_place_fact_question_v1(uuid,uuid,uuid,boolean)'),
  ('public.answer_place_hours_still_valid_v1(uuid,uuid,boolean)'),
  ('public.decline_place_location_v1(uuid,uuid,text)'),

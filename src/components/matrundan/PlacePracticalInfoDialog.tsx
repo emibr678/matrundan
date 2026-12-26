@@ -85,6 +85,9 @@ function dayInputError(code: OpeningHoursDayCode, value: string): string | null 
 const closeButtonClass =
   "[&>button:last-child]:right-2 [&>button:last-child]:top-3 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-3 sm:[&>button:last-child]:top-4";
 
+const warningClass =
+  "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100";
+
 /**
  * Tiden som kan fyllas i för hela veckan: den enda som är inskriven medan andra
  * dagar är tomma. Stängt föreslås aldrig för alla dagar.
@@ -117,8 +120,16 @@ export function PlacePracticalInfoDialog({
   trigger?: React.ReactNode;
   onClosed?: () => void;
 }) {
-  const { place, groupId, practicalInfo, resolved, canEdit, browserOnly, savePracticalInfo } =
-    usePlacePracticalInfo();
+  const {
+    place,
+    groupId,
+    practicalInfo,
+    resolved,
+    canEdit,
+    browserOnly,
+    savePracticalInfo,
+    checkWebsite,
+  } = usePlacePracticalInfo();
   const [open, setOpen] = React.useState(false);
   const [opening, setOpening] = React.useState<OpeningState | null>(null);
   const [website, setWebsite] = React.useState("");
@@ -126,6 +137,8 @@ export function PlacePracticalInfoDialog({
     React.useState<Record<OpeningHoursDayCode, string>>(emptyDayInputs);
   const [saving, setSaving] = React.useState(false);
   const [websiteError, setWebsiteError] = React.useState<string | null>(null);
+  /** Länken som inte fungerade när den provades. Den går att spara ändå. */
+  const [unreachableWebsite, setUnreachableWebsite] = React.useState<string | null>(null);
   const [touchedDays, setTouchedDays] = React.useState<ReadonlySet<OpeningHoursDayCode>>(
     () => new Set(),
   );
@@ -153,6 +166,7 @@ export function PlacePracticalInfoDialog({
       setWebsite(initialWebsite);
       setDayInputs(initialDays);
       setWebsiteError(null);
+      setUnreachableWebsite(null);
       setTouchedDays(new Set());
       setShowAllHourErrors(false);
       setHoursExpanded(focus === "opening_hours");
@@ -189,6 +203,8 @@ export function PlacePracticalInfoDialog({
   const hoursDirty = Boolean(opening && !sameDayInputs(dayInputs, opening.dayInputs));
   const versionChanged = Boolean(opening && !saving && practicalInfo.updatedAt !== opening.version);
   const hasDraft = websiteDirty || hoursDirty;
+  const websiteUnreachable =
+    websiteDirty && normalizedWebsite !== null && normalizedWebsite === unreachableWebsite;
 
   const repeatable = repeatableHours(dayInputs);
   const hoursSummary = parsedHours ? openingHoursWeekSummary(parsedHours) : null;
@@ -233,12 +249,23 @@ export function PlacePracticalInfoDialog({
 
     setSaving(true);
     try {
+      if (websiteDirty && normalizedWebsite && !websiteUnreachable) {
+        const status = await checkWebsite(normalizedWebsite);
+        if (status === "broken") {
+          setUnreachableWebsite(normalizedWebsite);
+          // Fältet kan ligga ovanför veckans dagar; beskedet ska synas direkt.
+          window.requestAnimationFrame(() =>
+            websiteRef.current?.parentElement?.scrollIntoView({ block: "nearest" }),
+          );
+          return;
+        }
+      }
       const result = await savePracticalInfo(
         {
           website: websiteDirty ? normalizedWebsite : null,
           openingHours: hoursDirty ? parsedHours : null,
         },
-        { fields, expectedUpdatedAt: opening.version },
+        { fields, expectedUpdatedAt: opening.version, websiteUnreachable },
       );
       const message = practicalInfoSaveMessage(result, { browserOnly });
       toast.success(message.title, { description: message.description });
@@ -281,7 +308,7 @@ export function PlacePracticalInfoDialog({
         placeholder={mapWebsite ?? "https://…"}
         aria-invalid={Boolean(websiteError)}
         aria-describedby={
-          websiteError || (mapWebsite && website.trim() === "")
+          websiteError || websiteUnreachable || (mapWebsite && website.trim() === "")
             ? `${idPrefix}-website-hint`
             : undefined
         }
@@ -294,7 +321,13 @@ export function PlacePracticalInfoDialog({
         <p id={`${idPrefix}-website-hint`} className="text-xs text-muted-foreground">
           Lämna tomt för att visa webbplatsen från kartan.
         </p>
-      ) : normalizedWebsite ? (
+      ) : null}
+      {websiteUnreachable ? (
+        <p id={`${idPrefix}-website-hint`} role="alert" className={warningClass}>
+          Länken verkar inte fungera. Kolla stavningen. Sparar du ändå visas den bara för gruppen.
+        </p>
+      ) : null}
+      {normalizedWebsite && !websiteError ? (
         <a
           href={normalizedWebsite}
           target="_blank"
@@ -448,10 +481,7 @@ export function PlacePracticalInfoDialog({
           </DialogTitle>
           <DialogDescription className="break-words">{place.name}</DialogDescription>
           {versionChanged ? (
-            <p
-              role="alert"
-              className="mt-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100"
-            >
+            <p role="alert" className={cn("mt-2", warningClass)}>
               Någon i gruppen har just ändrat uppgifterna. Stäng och öppna igen för att utgå från
               det senaste.
             </p>
@@ -465,11 +495,13 @@ export function PlacePracticalInfoDialog({
           {websiteSection}
           {hoursExpanded ? hoursSection : collapsedHours}
 
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {browserOnly
-              ? "I det här läget sparas ändringen bara i webbläsaren."
-              : "Ändringen hjälper alla som har stället, utan att visa vem den kom från."}
-          </p>
+          {websiteUnreachable && !hoursDirty ? null : (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {browserOnly
+                ? "I det här läget sparas ändringen bara i webbläsaren."
+                : "Ändringen hjälper alla som har stället, utan att visa vem den kom från."}
+            </p>
+          )}
         </div>
 
         <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t border-border/60 bg-background px-4 py-3 sm:space-x-0 sm:px-6">
@@ -489,7 +521,7 @@ export function PlacePracticalInfoDialog({
             onClick={() => void save()}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Spara
+            {websiteUnreachable ? "Spara ändå" : "Spara"}
           </Button>
         </DialogFooter>
       </DialogContent>

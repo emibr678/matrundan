@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { fromJSON } from "seroval";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -112,6 +113,23 @@ async function mockLiveGroup(
   const answers: Record<string, unknown>[] = [];
   const closings: Record<string, unknown>[] = [];
   const updates: Record<string, unknown>[] = [];
+  const website = { status: "ok", checked: [] as string[] };
+
+  // Länkkontrollen går via servern och får aldrig nå riktiga adresser i testerna.
+  await page.route("**/_serverFn/*", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
+    if (!Buffer.from(id, "base64url").toString().includes("checkPlaceWebsite")) {
+      await route.continue();
+      return;
+    }
+    const body = fromJSON(route.request().postDataJSON()) as { data: { website: string } };
+    website.checked.push(body.data.website);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ result: website.status, context: {} }),
+    });
+  });
 
   await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
     await route.fulfill({
@@ -226,7 +244,7 @@ async function mockLiveGroup(
     });
   });
 
-  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v4", async (route) => {
+  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v5", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     updates.push(body);
     const fields = (body._fields as string[] | null) ?? [];
@@ -305,7 +323,7 @@ async function mockLiveGroup(
     });
   }
 
-  return { practical, updates, answers, closings, reportCount: () => reportCount };
+  return { practical, updates, answers, closings, website, reportCount: () => reportCount };
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -850,4 +868,86 @@ test("webbplatsen kan ändras medan tiderna är framme utan att tiderna skickas 
     _website: "https://gruppen.example/",
     _opening_hours: null,
   });
+});
+
+test("en länk som inte fungerar ger ett besked men går att spara ändå (#590)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  });
+  mocked.website.status = "broken";
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: PEN }).click();
+  const dialog = page.getByRole("dialog", { name: DIALOG_TITLE });
+  const field = dialog.getByLabel("Webbplats");
+  const warning = dialog.getByRole("alert");
+  await field.fill("https://felstavad.example");
+  // Även när man står längst ner bland tiderna ska beskedet synas.
+  await dialog.getByLabel("Söndag").scrollIntoViewIfNeeded();
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(warning).toHaveText(
+    "Länken verkar inte fungera. Kolla stavningen. Sparar du ändå visas den bara för gruppen.",
+  );
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  await expect(field).toHaveAccessibleDescription(/Kolla stavningen/);
+  await expect(dialog.getByRole("link", { name: "Öppna och kolla länken" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Spara ändå" })).toBeEnabled();
+  expect(mocked.updates).toHaveLength(0);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({ path: "visual-review/issue-590-broken-link.png" });
+
+  // En rättad länk är en ny länk: beskedet försvinner och den provas igen.
+  await field.fill("https://fortfarande-fel.example");
+  await expect(warning).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(warning).toBeVisible();
+  await dialog.getByRole("button", { name: "Spara ändå" }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.website.checked).toEqual([
+    "https://felstavad.example/",
+    "https://fortfarande-fel.example/",
+  ]);
+  expect(mocked.updates).toHaveLength(1);
+  expect(mocked.updates[0]).toMatchObject({
+    _website: "https://fortfarande-fel.example/",
+    _website_unreachable: true,
+  });
+});
+
+test("en länk som inte går att kontrollera sparas som vanligt (#590)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedAuthenticatedSession(page);
+  const mocked = await mockLiveGroup(page, {
+    websiteOverride: null,
+    openingHoursOverride: null,
+    updatedBy: null,
+    updatedByName: null,
+    updatedAt: null,
+  });
+  mocked.website.status = "unknown";
+
+  await page.goto(`/matstallen/${PLACE_ID}`);
+  await page.getByRole("button", { name: PEN }).click();
+  const dialog = page.getByRole("dialog", { name: DIALOG_TITLE });
+  await dialog.getByLabel("Webbplats").fill("https://nekar.example");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.updates[0]).toMatchObject({ _website_unreachable: false });
+
+  // Bara tider ändras: då provas ingen länk.
+  mocked.website.checked.length = 0;
+  await openPracticalInfo(page);
+  await page.getByRole("button", { name: PEN }).click();
+  await dialog.getByLabel("Måndag").fill("Stängt");
+  await dialog.getByRole("button", { name: "Spara", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(mocked.website.checked).toHaveLength(0);
+  expect(mocked.updates).toHaveLength(2);
 });
