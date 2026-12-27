@@ -25,6 +25,12 @@ ser ut som den gör är kostnad utan skydd.
 | Hur en vy ser ut                                                                  | Granskning, inte regressionsgrind                              | `tests/visual-review` enligt `visual-review.md` |
 | Workflows och CI                                                                  | Statisk kontroll och ett fåtal invariantvakter                 | se nedan                                        |
 
+Två katalogtester täcker nya funktioner utan att något behöver läggas till:
+`security-definer-functions.test.sql` för databasens funktioner och
+`server-functions-auth.test.ts`, som anropar varje serverfunktion utan
+inloggning. En serverfunktion som avsiktligt är öppen listas där med motivering.
+Arbetsflödenas invariantvakter finns i `workflow-invariants.test.ts`.
+
 Lägg presentationslogik i rena funktioner och håll komponenterna tunna, som i
 `location-presentation.ts` och `place-data-report-view.ts`. Då testas varianter
 av ett tillstånd snabbt med enhetstester, och e2e behövs bara för själva flödet.
