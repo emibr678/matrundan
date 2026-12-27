@@ -537,12 +537,8 @@ test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, test
   const commentSwitch = shareDialog.getByRole("switch", { name: "Dela min kommentar" });
   await expect(photoSwitch).toBeVisible();
   await expect(photoSwitch).toBeChecked();
-  const photoChoice = shareDialog.getByRole("button", { name: "Dela bild 1", exact: true });
-  await expect(photoChoice).toHaveAttribute("aria-pressed", "true");
-  await photoChoice.click();
-  await expect(photoChoice).toHaveAttribute("aria-pressed", "false");
-  await photoChoice.click();
-  await expect(photoChoice).toHaveAttribute("aria-pressed", "true");
+  // Med en enda bild räcker reglaget; ingen miniatyr att välja (#597).
+  await expect(shareDialog.getByRole("button", { name: /^Dela bild/ })).toHaveCount(0);
   await expect(commentSwitch).toBeChecked();
   await expect(shareDialog.getByText("Stället läggs till", { exact: true })).toBeVisible();
   // Bara det som inte är självklart sägs: deltagare utanför gruppen visas anonymt.
@@ -551,6 +547,49 @@ test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, test
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-179-dela-besok-med-egen-bild");
+});
+
+test("bildvalet visas bara med flera bilder och påslaget reglage (#597)", async ({ page }) => {
+  await seedSession(page);
+  await mockLive(page, true);
+  const second = {
+    revision: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    deliveryToken: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    shared: false,
+  };
+  const target = {
+    groupId: TARGET_GROUP_ID,
+    name: "Jobbgänget med ett lite längre namn",
+    emoji: "🥘",
+    alreadyLinked: false,
+    placeExistsInGroup: false,
+    hasExperienceClassification: true,
+    externalParticipantCount: 0,
+    visibleParticipants: [
+      { id: USER_ID, name: "Emil", avatar: "🙂", avatarImage: null, status: "active" },
+    ],
+    relevantReviewCount: 1,
+    ownHasComment: true,
+    ownCommentShared: false,
+    ownHasPhoto: true,
+    ownPhotos: [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }, second],
+    ownPhotoShared: false,
+    sharedVisitsCountForProgression: true,
+  };
+  await page.route("**/rest/v1/rpc/list_visit_share_targets_v6", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([target]) }),
+  );
+  await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("dialog").first().getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Lägg till i fler grupper" }).click();
+  const dialog = page.getByRole("dialog", { name: "Lägg till besöket i fler grupper" });
+  await shareGroup(dialog, target.name).click();
+  const choices = dialog.getByRole("button", { name: /^Dela bild/ });
+  await expect(choices).toHaveCount(2);
+  await dialog.getByRole("switch", { name: "Dela mina bilder" }).click();
+  // Avstängt reglage visar inga valda miniatyrer som motsäger det.
+  await expect(choices).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("dölj bildvalet när användaren saknar egen bild", async ({ page }, testInfo) => {
@@ -669,7 +708,9 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
     });
     await dialog.getByRole("button", { name: "Lägg till i 2 grupper" }).click();
     await expect(dialog.getByText("De här grupperna återstår")).toBeVisible();
-    await expect(shareGroup(dialog, "Familjen")).not.toBeChecked();
+    // Familjen har nu besöket och innehållet, och sammanfattas i stället för att vara valbar.
+    await expect(shareGroup(dialog, "Familjen")).toHaveCount(0);
+    await expect(dialog.getByText("Finns redan i Familjen.")).toBeVisible();
     await expect(shareGroup(dialog, "Jobbgänget med ett lite längre namn")).toBeChecked();
     await expectNoHorizontalOverflow(page);
     await capture(page, testInfo, "issue-398-partiell-framgang");

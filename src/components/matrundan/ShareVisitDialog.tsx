@@ -208,15 +208,22 @@ export function ShareVisitDialog({
       setSubmitting(false);
     }
   }
-  const groupOptions = otherGroups.map((target) => ({
+  // Grupper där både besöket och ditt innehåll redan finns går inte att välja;
+  // de sammanfattas på en rad i stället för att se ut som ovalda grupper.
+  const complete = otherGroups.filter((target) => !canSelect(target));
+  const groupOptions = otherGroups.filter(canSelect).map((target) => ({
     groupId: target.groupId,
     name: target.name,
     emoji: target.emoji,
     placeExistsInGroup: target.placeExistsInGroup,
+    alreadyLinked: target.alreadyLinked,
     hint: target.alreadyLinked ? "Besöket finns redan" : undefined,
     detail: shareVisibilityLine(target, state.currentUserId),
-    disabled: !canSelect(target),
   }));
+  const completeLine =
+    complete.length > 0
+      ? `Finns redan i ${joinSwedishList(complete.map((target) => target.name))}.`
+      : null;
   const primaryLabel = submitting
     ? "Sparar…"
     : failures.length
@@ -252,6 +259,10 @@ export function ShareVisitDialog({
               <p className="py-6 text-sm text-muted-foreground">
                 Du har ingen annan aktiv grupp att lägga till besöket i.
               </p>
+            ) : groupOptions.length === 0 ? (
+              <p className="py-6 text-sm text-muted-foreground">
+                Besöket och ditt innehåll finns redan i dina andra grupper.
+              </p>
             ) : (
               <ShareGroupList
                 groups={groupOptions}
@@ -267,6 +278,11 @@ export function ShareVisitDialog({
                 idPrefix="share-visit"
               />
             )}
+            {completeLine && groupOptions.length > 0 ? (
+              <p className="-mt-2 px-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {completeLine}
+              </p>
+            ) : null}
             {hasComment || hasPhoto ? (
               <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
                 {hasComment ? (
@@ -297,7 +313,8 @@ export function ShareVisitDialog({
                     />
                   </div>
                 ) : null}
-                {hasPhoto ? (
+                {/* Med en bild räcker reglaget; med flera väljs bilderna när reglaget är på. */}
+                {hasPhoto && sharePhoto && choices.length > 1 ? (
                   <PhotoChoices
                     photos={choices}
                     selected={revisions}

@@ -3,7 +3,6 @@ import { ChevronDown } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { orderShareTargets, visibleShareTargets } from "@/lib/matrundan/sharing-selection";
-import { cn } from "@/lib/utils";
 
 export interface ShareGroupOption {
   groupId: string;
@@ -14,7 +13,8 @@ export interface ShareGroupOption {
   hint?: string;
   /** Visas när gruppen är vald, till exempel vad gruppen får se. */
   detail?: string | null;
-  disabled?: boolean;
+  /** Besöket finns redan; sorteras sist. */
+  alreadyLinked?: boolean;
 }
 
 /**
@@ -43,22 +43,18 @@ export function ShareGroupList({
     <div className="space-y-1.5">
       {visible.map((group) => {
         const checked = selectedIds.includes(group.groupId);
-        const rowDisabled = disabled || group.disabled === true;
         const hintId = `${idPrefix}-${group.groupId}-hint`;
         const detail = checked ? group.detail : null;
         const detailId = `${idPrefix}-${group.groupId}-detail`;
         return (
           <label
             key={group.groupId}
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2 text-sm",
-              group.disabled ? "opacity-60" : "cursor-pointer",
-            )}
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2 text-sm"
           >
             <Checkbox
               checked={checked}
               onCheckedChange={() => onToggle(group.groupId)}
-              disabled={rowDisabled}
+              disabled={disabled}
               aria-label={`Lägg till besöket i ${group.name}`}
               aria-describedby={detail ? `${hintId} ${detailId}` : hintId}
             />

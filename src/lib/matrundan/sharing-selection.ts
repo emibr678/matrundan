@@ -33,15 +33,21 @@ export interface ShareTargetLike {
   groupId: string;
   name: string;
   placeExistsInGroup: boolean;
+  /** Besöket finns redan i gruppen; bara eget innehåll kan läggas till. */
+  alreadyLinked?: boolean;
 }
 
 /** Så många grupper visas innan resten fälls ut med Visa alla (Issue #597). */
 export const COLLAPSED_SHARE_TARGET_COUNT = 3;
 
-/** Grupper där stället redan finns först, sedan gruppens namn i svensk ordning. */
+/**
+ * Grupper som kan få besöket först och grupper som redan har det sist. Inom
+ * dem kommer grupper där stället finns först, sedan namnet i svensk ordning.
+ */
 export function orderShareTargets<T extends ShareTargetLike>(targets: readonly T[]): T[] {
   return [...targets].sort(
     (a, b) =>
+      Number(a.alreadyLinked === true) - Number(b.alreadyLinked === true) ||
       Number(b.placeExistsInGroup) - Number(a.placeExistsInGroup) ||
       a.name.localeCompare(b.name, "sv"),
   );

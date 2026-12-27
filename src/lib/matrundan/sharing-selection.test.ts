@@ -67,6 +67,15 @@ describe("kvittots grupper (Issue #597)", () => {
     ]);
   });
 
+  test("grupper som redan har besöket kommer sist", () => {
+    const ordered = orderShareTargets([
+      { ...group("Familjen", true), alreadyLinked: true },
+      group("Ankorna"),
+      group("Kusinerna", true),
+    ]);
+    expect(ordered.map((target) => target.name)).toEqual(["Kusinerna", "Ankorna", "Familjen"]);
+  });
+
   test("visar alla när högst fyra grupper kan väljas", () => {
     const four = ["A", "B", "C", "D"].map((name) => group(name));
     expect(visibleShareTargets(four, [], false)).toEqual({ visible: four, collapsed: false });
