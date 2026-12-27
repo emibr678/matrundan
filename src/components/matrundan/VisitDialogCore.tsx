@@ -1,22 +1,15 @@
 import { Loader2 } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { FlowLayer } from "@/components/ui/flow-layer";
 import { visitRegistrationHeader } from "@/lib/matrundan/visit-registration-flow";
 
 import { GuestMemberLinkDialog } from "./GuestMemberLinkDialog";
 import { ShareVisitDialog } from "./ShareVisitDialog";
-import { useVisitRegistrationDraft } from "./useVisitRegistrationDraft";
+import {
+  useVisitRegistrationDraft,
+  type VisitRegistrationDraft,
+} from "./useVisitRegistrationDraft";
 import { VisitDuplicatePrompt } from "./VisitDuplicatePrompt";
 import {
   VisitRegistrationGuideStep,
@@ -48,7 +41,7 @@ export function VisitDialog({
     placeId,
     completeNextStopOnSave,
   });
-  const { place, state, step } = flow;
+  const { place, step } = flow;
 
   // Gästkopplingen kan ta över efter att flödet stängts.
   const continuation = (
@@ -82,7 +75,6 @@ export function VisitDialog({
   if (!place) return continuation;
 
   const header = visitRegistrationHeader(step, flow.scoredVisit);
-  const shareCount = flow.shareGroupIds.length + 1;
 
   const footer =
     step === "visit" ? (
@@ -124,9 +116,7 @@ export function VisitDialog({
         </Button>
       </div>
     ) : (
-      <Button className="min-h-12 w-full rounded-2xl text-base" onClick={flow.finish}>
-        Klar
-      </Button>
+      <ReceiptFooterButton flow={flow} />
     );
 
   return (
@@ -142,7 +132,7 @@ export function VisitDialog({
         onClose={step === "receipt" ? flow.finish : () => onOpenChange(false)}
         dirty={flow.dirty}
         discardDescription={`Det du har fyllt i om besöket på ${place.name} försvinner.`}
-        busy={flow.busy && step !== "receipt"}
+        busy={step === "receipt" ? flow.receiptSharing : flow.busy}
         footer={footer}
       >
         {step === "visit" ? (
@@ -158,74 +148,6 @@ export function VisitDialog({
         )}
       </FlowLayer>
 
-      <AlertDialog
-        open={open && flow.canShare && flow.confirmGroups}
-        onOpenChange={flow.setConfirmGroups}
-      >
-        <AlertDialogContent className="flex max-h-[90dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[16px] p-0 sm:rounded-lg">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-6">
-            <AlertDialogHeader className="text-left">
-              <AlertDialogTitle>Spara besöket i {shareCount} grupper?</AlertDialogTitle>
-              <AlertDialogDescription asChild>
-                <div className="space-y-3">
-                  <p>Besöket sparas i:</p>
-                  <ul role="list" className="list-none space-y-2 p-0">
-                    <li className="flex items-start gap-3">
-                      <span aria-hidden="true" className="shrink-0">
-                        {state.group.emoji}
-                      </span>
-                      <span className="min-w-0 break-words">{state.group.name}</span>
-                    </li>
-                    {flow.shareableGroups
-                      .filter((group) => flow.shareGroupIds.includes(group.groupId))
-                      .map((group) => (
-                        <li key={group.groupId} className="flex items-start gap-3">
-                          <span aria-hidden="true" className="shrink-0">
-                            {group.emoji}
-                          </span>
-                          <span className="min-w-0 break-words">{group.name}</span>
-                        </li>
-                      ))}
-                  </ul>
-                  {flow.hasComment &&
-                  flow.shareComment &&
-                  flow.photoCount > 0 &&
-                  flow.sharePhoto ? (
-                    <p>
-                      Din kommentar och {flow.photoCount}{" "}
-                      {flow.photoCount === 1 ? "bild" : "bilder"} delas också.
-                    </p>
-                  ) : flow.hasComment && flow.shareComment ? (
-                    <p>Din kommentar delas också.</p>
-                  ) : flow.photoCount > 0 && flow.sharePhoto ? (
-                    <p>
-                      {flow.photoCount} {flow.photoCount === 1 ? "bild delas" : "bilder delas"}{" "}
-                      också.
-                    </p>
-                  ) : null}
-                </div>
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-          </div>
-          <AlertDialogFooter className="shrink-0 gap-2 border-t border-border/70 bg-background px-6 py-3">
-            <AlertDialogCancel className="min-h-11" disabled={flow.busy}>
-              Tillbaka
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="min-h-11"
-              disabled={flow.busy}
-              onClick={(event) => {
-                event.preventDefault();
-                flow.setConfirmGroups(false);
-                void flow.saveRegistration();
-              }}
-            >
-              Spara besöket i {shareCount} grupper
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       {continuation}
 
       <VisitDuplicatePrompt
@@ -238,5 +160,36 @@ export function VisitDialog({
       />
       {flow.shareBatch.duplicatePrompt}
     </>
+  );
+}
+
+/**
+ * Kvittots knapp (Issue #597): Klar utan valda grupper, annars Lägg till i …
+ * så att ett ikryssat val inte kan förväxlas med att besöket redan är tillagt.
+ */
+function ReceiptFooterButton({ flow }: { flow: VisitRegistrationDraft }) {
+  const chosen = flow.canShare
+    ? flow.shareableGroups.filter((group) => flow.shareGroupIds.includes(group.groupId))
+    : [];
+  if (chosen.length === 0) {
+    return (
+      <Button className="min-h-12 w-full rounded-2xl text-base" onClick={flow.finish}>
+        Klar
+      </Button>
+    );
+  }
+  return (
+    <Button
+      className="min-h-12 w-full rounded-2xl text-base"
+      disabled={flow.receiptSharing}
+      onClick={() => void flow.shareFromReceipt()}
+    >
+      {flow.receiptSharing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+      <span className="min-w-0 truncate">
+        {chosen.length === 1
+          ? `Lägg till i ${chosen[0].name}`
+          : `Lägg till i ${chosen.length} grupper`}
+      </span>
+    </Button>
   );
 }

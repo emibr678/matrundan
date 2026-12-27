@@ -88,13 +88,12 @@ får ingen extra progression om personen inte var med. Återbesök är nya verkl
 besök och räknas därför igen.
 
 **Registrera besök** har två steg i ett eget lager: först det som hände (dag,
-tillfälle, Hämtmat och vilka som var med), sedan hur det var (betyg, kommentar,
-bilder och valfritt fler grupper). Förklaringen inför det första betyget och
-valet av Typ av upplevelse visas mellan stegen när de behövs. Efter sparandet
-visar ett kvitto vad som sparades och vilka andra deltagare som kan lägga till
-sina egna betyg eller kommentarer. Kvittot bekräftar bara; fler grupper väljs
-före sparandet eller senare på besökssidan. Ett påbörjat utkast släpps aldrig
-utan en fråga.
+tillfälle, Hämtmat och vilka som var med), sedan hur det var (betyg, kommentar
+och bilder). Förklaringen inför det första betyget och valet av Typ av
+upplevelse visas mellan stegen när de behövs. Efter sparandet visar ett kvitto
+vad som sparades och vilka andra deltagare som kan lägga till sina egna betyg
+eller kommentarer. Den som har fler grupper får sist på kvittot frågan om
+besöket ska läggas till i dem. Ett påbörjat utkast släpps aldrig utan en fråga.
 
 **Lägg till ditt omdöme**, **Redigera omdöme** och **Redigera besök** använder
 samma lager och samma steg. Omdömet och besöket ändras var för sig: omdömet är
@@ -274,20 +273,28 @@ och en?_
 
 ### Lägg till ett besök i fler grupper
 
-Efterhandsdelning utgår från **Fler grupper** vid det egna omdömet på
+Efterhandsdelning utgår från **Lägg i grupp** vid det egna omdömet på
 besökssidan. Den som ännu inte lämnat något omdöme hittar **Lägg till i fler
 grupper** i menyn. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
-flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
-eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
+flera mål kan väljas i samma lista med kryssrutor som på kvittot efter en
+registrering. En vald grupp visar bara det som inte är självklart: vilka andra
+deltagare som syns med namn och hur många som visas anonymt. **Dela min
+kommentar** och **Dela mina bilder** är förvalda när eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
 Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
 de valda grupperna. Ett nytt foto ärver aldrig en annan bilds delning. Tidigare besök som
 erbjuds när ett ställe läggs till börjar däremot ovalda.
 
-Vid nyregistrering sparas besöket som standard endast i aktuell grupp. Andra
-behöriga grupper visas som möjliga mål men börjar ovalda, även där stället redan
-finns. Om användaren aktivt väljer fler grupper visas en bekräftelse med aktuella
-gruppnamn och valt eget innehåll innan någon skrivning. **Tillbaka** återgår
-till det bevarade utkastet. Utan extra grupper sparas besöket direkt.
+Vid nyregistrering sparas besöket alltid först bara i aktuell grupp. Kvittot
+frågar sedan **Lägg till i fler grupper?** med personens andra behöriga grupper
+som kryssrutor. De börjar ovalda, även där stället redan finns, och grupper där
+stället finns visas först. Med många grupper visas de tre första och resten
+bakom **Visa alla**. När en grupp väljs kan deltagaren välja om den egna
+kommentaren och de sparade bilderna följer med. Kvittots knapp heter då
+**Lägg till i** följt av gruppen eller antalet grupper i stället för **Klar**,
+så inget skrivs förrän valet är bekräftat. Lyckas tillägget stängs flödet med
+en kort bekräftelse. Om någon grupp inte fick besöket stannar kvittot med
+**Försök igen**. Frågan visas bara inloggat och för den som själv var med på
+besöket.
 
 En befintlig besökslänk kan kompletteras med deltagarens eget innehåll. Den
 skapar ingen ny händelse. Ändrad kommentar eller utbytt/borttagen bild påverkar

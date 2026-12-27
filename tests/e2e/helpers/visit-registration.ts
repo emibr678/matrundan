@@ -3,7 +3,7 @@ import { expect, type Locator } from "@playwright/test";
 /**
  * Hjälpare för Registrera besök i två steg (Issue #577). Steg 1 är det som
  * hände (dag, tillfälle, Hämtmat, deltagare) och steg 2 hur det var (betyg,
- * kommentar, bilder och fler grupper). Kvittot ersätter toasten.
+ * kommentar och bilder). Kvittot ersätter toasten och frågar om fler grupper.
  */
 
 export async function chooseVisitDate(dialog: Locator, isoDate: string) {
@@ -30,12 +30,6 @@ export function visitComment(dialog: Locator): Locator {
 
 export function saveVisitButton(dialog: Locator): Locator {
   return dialog.getByRole("button", { name: "Spara besök", exact: true });
-}
-
-/** Öppnar Lägg till i fler grupper i steg 2 om den är ihopfälld. */
-export async function openMoreGroups(dialog: Locator) {
-  const toggle = dialog.getByRole("button", { name: /^Lägg till i fler grupper/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 }
 
 /** Kvittot visas efter sparat besök; Klar stänger flödet. */
