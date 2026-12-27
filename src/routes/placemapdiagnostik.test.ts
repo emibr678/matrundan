@@ -1,4 +1,5 @@
-/// <reference path="../routeTree.gen.ts" />
+// Routeträdets typer registrerar sökvägen för createFileRoute.
+import type {} from "../routeTree.gen";
 import { afterEach, describe, expect, test } from "bun:test";
 import { isNotFound } from "@tanstack/react-router";
 import { Route } from "./placemapdiagnostik";
