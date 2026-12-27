@@ -20,6 +20,14 @@ WITH checks(name, ok) AS (
         JOIN public.visits visit ON visit.id = review_row.visit_id
         WHERE visit.meal_type <> 'dryck'
           AND review_row.review_model IS NULL
+          -- Ett omdöme med bara kommentar saknar modell och betyg och är giltigt.
+          AND (
+            review_row.overall IS NOT NULL
+            OR review_row.taste IS NOT NULL
+            OR review_row.value IS NOT NULL
+            OR review_row.service IS NOT NULL
+            OR review_row.atmosphere IS NOT NULL
+          )
       )
     ),
     (
