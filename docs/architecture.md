@@ -221,6 +221,12 @@ Historiska grupphändelser får bevaras när produktens integritet och referense
 kräver det, men direkta användarreferenser ska nullas eller ersättas när det är
 säkert och semantiskt korrekt.
 
+Kontoraderingen är det enda undantaget från att arkiverade grupper bara kan
+läsas. Medan `prepare_own_account_deletion` kör sätter den den
+transaktionslokala flaggan `matrundan.account_deletion`, och då släpper
+`enforce_group_writable` igenom ändringar och borttagningar men aldrig nya rader.
+Ny städning i kontoraderingen behöver därför inget eget arkivundantag.
+
 Nya tabeller som innehåller `created_by`, `updated_by`, submitter-ID eller annan
 användarreferens ska därför granskas mot kontoraderingsflödet innan de räknas som
 färdiga. `visit_participation_self_corrections.user_id` refererar profilen med

@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 \ir helpers/fixtures.psql
 
-SELECT plan(19);
+SELECT plan(30);
 
 -- Profil och kontoradering. Användaren väljer kontobild, genererad avatar
 -- eller emoji. Vid kontoradering måste varje grupp med andra medlemmar få en
@@ -24,9 +24,6 @@ SELECT pg_temp.create_place('Lunchstället', 'Vännerna', ARRAY['snabbt']);
 SELECT pg_temp.create_visit('Besöket', 'Vännerna', 'Lunchstället', 'anna', ARRAY['anna', 'bertil']);
 SELECT pg_temp.create_place('Ensamstället', 'Ensamgruppen');
 SELECT pg_temp.create_visit('Ensambesöket', 'Ensamgruppen', 'Ensamstället', 'anna', ARRAY['anna']);
--- Ensamgruppen har ett eget besök men inga ställen kvar i sin lista; se det
--- kända felet längst ned.
-DELETE FROM public.group_places WHERE group_id = pg_temp.uid('Ensamgruppen');
 UPDATE auth.users
 SET raw_user_meta_data = raw_user_meta_data || '{"avatar_url": "https://bilder.example.invalid/anna.jpg"}'
 WHERE id = pg_temp.uid('anna');
@@ -189,20 +186,128 @@ SELECT is(
   'besöksfoton ligger i en privat bucket som bara tar emot JPEG upp till 1,5 MB'
 );
 
--- Känt fel, se Issue #595: när användaren är ensam i en grupp som har ställen
--- stoppar arkivskyddet på group_places raderingen av gruppen, så hela
--- kontoraderingen misslyckas. Kontrollen ska bli grön när felet är rättat.
+-- Arkiverade grupper får bara läsas, men kontoraderingen städar ändå där.
+-- David är ensam i en arkiverad och en aktiv grupp och medlem i Filips
+-- arkiverade Klubben. Där har han en favorit, en egen inbjudan, en kommentar,
+-- aktivitet och ett besök som han delat från sin aktiva grupp.
 SELECT pg_temp.create_user('david');
+SELECT pg_temp.create_user('filip');
+SELECT pg_temp.create_group('Davids arkiv', 'david');
+SELECT pg_temp.create_place('Arkivstället', 'Davids arkiv');
+SELECT pg_temp.create_visit('Arkivbesöket', 'Davids arkiv', 'Arkivstället', 'david', ARRAY['david']);
 SELECT pg_temp.create_group('Davids lista', 'david');
 SELECT pg_temp.create_place('Davids ställe', 'Davids lista');
+SELECT pg_temp.create_visit('Davids besök', 'Davids lista', 'Davids ställe', 'david', ARRAY['david']);
+SELECT pg_temp.create_group('Klubben', 'filip', ARRAY['david']);
+SELECT pg_temp.create_place('Klubbstället', 'Klubben', ARRAY['snabbt']);
+SELECT pg_temp.create_visit('Klubbesöket', 'Klubben', 'Klubbstället', 'filip', ARRAY['filip', 'david']);
+INSERT INTO public.visit_group_links (visit_id, group_id, link_type, linked_by, source_group_id)
+VALUES (pg_temp.uid('Davids besök'), pg_temp.uid('Klubben'), 'shared', pg_temp.uid('david'), pg_temp.uid('Davids lista'));
 SELECT pg_temp.act_as('david');
-SELECT todo_start('kontoradering stoppas av arkivskyddet när ensamgruppen har ställen');
+SELECT public.save_own_review_for_visit_v2(
+  pg_temp.uid('Klubben'), pg_temp.uid('Klubbesöket'), 4::smallint, 4::smallint, 4::smallint, NULL, 'Bästa pizzan'
+);
+SELECT pg_temp.act_as_admin();
+UPDATE public.review_group_visibility SET comment_visible = true
+WHERE group_id = pg_temp.uid('Klubben')
+  AND review_id = (SELECT id FROM public.reviews WHERE user_id = pg_temp.uid('david'));
+INSERT INTO public.favorites (user_id, place_id, group_id)
+VALUES (pg_temp.uid('david'), pg_temp.uid('Klubbstället'), pg_temp.uid('Klubben'));
+INSERT INTO public.invitations (group_id, invited_user_id, role, invited_by, expires_at)
+VALUES (pg_temp.uid('Klubben'), pg_temp.uid('bertil'), 'member', pg_temp.uid('david'), now() + interval '7 days');
+INSERT INTO public.activity (group_id, kind, actor_id, place_id, payload)
+VALUES (pg_temp.uid('Klubben'), 'place_added', pg_temp.uid('david'), pg_temp.uid('Klubbstället'), '{"text": "David lade till Klubbstället"}');
+UPDATE public.groups
+SET lifecycle_status = 'archived', archived_at = now(), archived_by = created_by
+WHERE id IN (pg_temp.uid('Davids arkiv'), pg_temp.uid('Klubben'));
+
+SELECT throws_ok(
+  $$DELETE FROM public.favorites WHERE user_id = pg_temp.uid('david')$$,
+  'P0001',
+  'Gruppen är arkiverad och kan bara läsas',
+  'utan kontoradering går en arkiverad grupp bara att läsa'
+);
+
+SELECT set_config('matrundan.account_deletion', 'on', true);
+SELECT throws_ok(
+  $$INSERT INTO public.favorites (user_id, place_id, group_id)
+    VALUES (pg_temp.uid('filip'), pg_temp.uid('Klubbstället'), pg_temp.uid('Klubben'))$$,
+  'P0001',
+  'Gruppen är arkiverad och kan bara läsas',
+  'kontoraderingens undantag släpper aldrig in nya rader i en arkiverad grupp'
+);
+SELECT set_config('matrundan.account_deletion', 'off', true);
+
+SELECT pg_temp.act_as('david');
 SELECT lives_ok(
   $$SELECT public.prepare_own_account_deletion('{}'::jsonb, true)$$,
-  'en bekräftad ensamgrupp med ställen kan raderas'
+  'kontot kan raderas trots arkiverade grupper och en ensamgrupp med ställen'
 );
-SELECT todo_end();
 SELECT pg_temp.act_as_admin();
+
+SELECT is(
+  (SELECT count(*)::int FROM public.groups WHERE id IN (pg_temp.uid('Davids arkiv'), pg_temp.uid('Davids lista')))
+    + (SELECT count(*)::int FROM public.visits WHERE id IN (pg_temp.uid('Arkivbesöket'), pg_temp.uid('Davids besök'))),
+  0,
+  'ensamgrupperna raderas med sina besök, även den arkiverade'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.visit_group_links
+   WHERE group_id = pg_temp.uid('Klubben') AND visit_id = pg_temp.uid('Davids besök')),
+  0,
+  'besöket från ensamgruppen försvinner också ur den arkiverade gruppen'
+);
+
+SELECT is(
+  (SELECT count(*)::int FROM public.favorites WHERE user_id = pg_temp.uid('david')),
+  0,
+  'favoriten i den arkiverade gruppen tas bort'
+);
+
+SELECT ok(
+  (SELECT revoked_at IS NOT NULL FROM public.invitations
+   WHERE group_id = pg_temp.uid('Klubben') AND invited_by = pg_temp.uid('david')),
+  'den väntande inbjudan i den arkiverade gruppen återkallas'
+);
+
+SELECT is(
+  (SELECT jsonb_build_array(review.taste, review.comment, visibility.comment_visible)
+   FROM public.reviews review
+   JOIN public.review_group_visibility visibility ON visibility.review_id = review.id
+   WHERE review.user_id = pg_temp.uid('david') AND visibility.group_id = pg_temp.uid('Klubben')),
+  '[4, null, false]'::jsonb,
+  'kommentaren i den arkiverade gruppen tas bort och döljs, betyget ligger kvar'
+);
+
+SELECT is(
+  (SELECT jsonb_build_array(actor_id, payload ->> 'text') FROM public.activity
+   WHERE group_id = pg_temp.uid('Klubben') AND kind = 'place_added'),
+  '[null, "Tidigare medlem bidrog till gruppens historik"]'::jsonb,
+  'aktiviteten i den arkiverade gruppen anonymiseras'
+);
+
+SELECT is(
+  (SELECT role || ':' || status FROM public.memberships
+   WHERE group_id = pg_temp.uid('Klubben') AND user_id = pg_temp.uid('david')),
+  'member:left',
+  'användaren lämnar den arkiverade gruppen'
+);
+
+SELECT is(
+  (SELECT lifecycle_status FROM public.groups WHERE id = pg_temp.uid('Klubben'))
+    || ':' || (SELECT count(*) FROM public.visit_group_links
+               WHERE group_id = pg_temp.uid('Klubben') AND visit_id = pg_temp.uid('Klubbesöket')),
+  'archived:1',
+  'den arkiverade gruppen och dess gemensamma besök finns kvar'
+);
+
+SELECT throws_ok(
+  $$DELETE FROM public.activity WHERE group_id = pg_temp.uid('Klubben')$$,
+  'P0001',
+  'Gruppen är arkiverad och kan bara läsas',
+  'efter kontoraderingen går den arkiverade gruppen åter bara att läsa'
+);
 
 SELECT is(
   pg_temp.client_table_privileges('public.account_deletion_jobs'),
