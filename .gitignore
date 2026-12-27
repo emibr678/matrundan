@@ -19,6 +19,10 @@ dist-ssr
 # Python bytecode from the OSM maintenance scripts
 __pycache__/
 
+# Local Supabase CLI state
+supabase/.branches/
+supabase/.temp/
+
 # Local environment and secrets
 # Deployment/browser configuration is supplied per environment. Keep only the
 # documented template in Git; local values belong in ignored env files.
