@@ -208,6 +208,10 @@ jobs:
         run: bash scripts/supabase-types.sh check src/integrations/supabase/types.ts
       - name: Run database security tests
         run: npx --yes "supabase@${{ env.SUPABASE_CLI_VERSION }}" test db
+      - name: Run production preflight against migration-built database
+        # Every check must hold on the schema the migrations build, so a preflight
+        # that has drifted from the migrations fails here and not during a release.
+        run: bun scripts/production-preflight-check.mjs
       - name: Race-test canonical place creation in separate sessions
         run: bash scripts/place-identity-race.sh
       - name: Race-test concurrent sharing of place facts
