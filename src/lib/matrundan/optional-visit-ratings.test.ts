@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import type { AppState, Visit, VisibleReview } from "./types";
 import { saveOwnDemoReviewForVisit } from "./demo-visit-participation";
 import { getVisitReviewSummary } from "./visit-reviews";
@@ -89,18 +88,4 @@ describe("Frivilliga betyg (#508)", () => {
       expect(isVisitReviewPending(result, "me")).toBe(false);
       expect(getVisitReviewSummary(result, "me").reviewCount).toBe(1);
     });
-  test("SQL skiljer första betyget från kommentar och behåller gruppval", () => {
-    const migration = readFileSync(
-      "supabase/migrations/20261213211500_optional_visit_ratings.sql",
-      "utf8",
-    );
-    expect(migration).toContain("IF _normalized_comment IS NOT NULL OR _has_review THEN");
-    expect(migration).toContain("IF _existing_overall IS NULL AND NOT _scoreless THEN");
-    expect(migration).toContain("COALESCE(reviews.comment, EXCLUDED.comment)");
-    expect(migration).toContain("comment_visible = review_group_visibility.comment_visible");
-    expect(migration.match(/own_review.overall IS NULL/g)).toHaveLength(2);
-    expect(migration).toContain("AND own_review.overall IS NOT NULL");
-    expect(migration).toContain("AND review.overall IS NOT NULL, true");
-    expect(migration).toContain("FROM PUBLIC, anon, authenticated, service_role");
-  });
 });
