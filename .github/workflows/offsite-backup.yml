@@ -43,8 +43,10 @@ jobs:
   backup:
     name: Daily production backup to off-site object storage
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '17 2 * * *') ||
-      (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup')
+      github.ref == 'refs/heads/main' && (
+        (github.event_name == 'schedule' && github.event.schedule == '17 2 * * *') ||
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'backup')
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     environment: production
@@ -268,8 +270,10 @@ jobs:
   rpo-watch:
     name: Off-site backup RPO watch
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') ||
-      (github.event_name == 'workflow_dispatch' && inputs.mode == 'check-rpo')
+      github.ref == 'refs/heads/main' && (
+        (github.event_name == 'schedule' && github.event.schedule != '17 2 * * *') ||
+        (github.event_name == 'workflow_dispatch' && inputs.mode == 'check-rpo')
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: production

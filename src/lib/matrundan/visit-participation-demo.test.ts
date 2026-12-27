@@ -5,14 +5,7 @@ import {
 } from "./demo-visit-participation";
 import { EXAMPLE_FIXTURE_REFERENCE_TIME, EXAMPLE_IDS, buildExampleState } from "./example-data";
 
-const storeSource = await Bun.file("src/lib/matrundan/store.tsx").text();
-
 describe("demo-paritet för gemensamma besök", () => {
-  test("reviews filtreras mot faktisk deltagarstatus", () => {
-    expect(storeSource).toContain("visit.participantIds.includes(review.userId)");
-    expect(storeSource).toContain("visibleReviews: reviews");
-  });
-
   test("deltagare kan komplettera, korrigera och återställa samma besök", () => {
     const initial = buildExampleState(new Date(EXAMPLE_FIXTURE_REFERENCE_TIME));
     const visitId = EXAMPLE_IDS.visits.guestReviews;

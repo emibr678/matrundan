@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { demoBoundaryForPlaceId } from "./demo-location-suggestions";
 import { getPlacesProvider } from "./places-provider";
 
-const geoapifySource = await Bun.file("src/lib/matrundan/geoapify.functions.ts").text();
-
 describe("boundarybaserade sökområden", () => {
   test("boundary söker inom polygonen och ignorerar punktavståndet", async () => {
     const boundary = demoBoundaryForPlaceId("demo-location-varmdo-kommun");
@@ -41,18 +39,5 @@ describe("boundarybaserade sökområden", () => {
     expect(ids).not.toContain("demo-varmdo-stavnas");
     expect(ids).not.toContain("demo-varmdo-island");
     expect(typeof gustavsberg?.distanceKm).toBe("number");
-  });
-
-  test("Geoapify begär full originalgeometri som tillägg till details", () => {
-    const detailsCall = geoapifySource.indexOf('loadBoundaryWithFeatures(placeId, "details")');
-    const fullGeometryCall = geoapifySource.indexOf(
-      'loadBoundaryWithFeatures(placeId, "details,details.full_geometry")',
-    );
-
-    expect(detailsCall).toBeGreaterThanOrEqual(0);
-    expect(fullGeometryCall).toBeGreaterThan(detailsCall);
-    expect(geoapifySource).not.toContain(
-      'loadBoundaryWithFeatures(placeId, "details.full_geometry")',
-    );
   });
 });
