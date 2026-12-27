@@ -35,7 +35,7 @@ beforeAll(() => {
   globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
     outboundRequests.push(String(input));
     throw new Error("Inga nätverksanrop i testet");
-  }) as typeof fetch;
+  }) as unknown as typeof fetch;
 });
 
 afterAll(() => {
@@ -60,7 +60,7 @@ async function callWithoutSession(fn: ServerFunction, authorization?: string) {
       () => fn.__executeServer({ method: fn.method ?? "POST", data: {}, context: {} }),
     );
     return new Response(null, { status: 204 });
-  })(request);
+  })(request, undefined as never);
   return outcome;
 }
 
