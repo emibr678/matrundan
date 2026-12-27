@@ -2,6 +2,7 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { createDeliveredVisitPhotoUrls } from "@/lib/matrundan/visit-photo";
 import type { PhotoChoice, VisitShareTarget } from "@/lib/matrundan/live-sharing";
+import { joinSwedishList } from "@/lib/matrundan/visit-registration-flow";
 
 function Choice({
   photo,
@@ -90,7 +91,7 @@ export function PhotoChoices({
         const shared = t.ownPhotos.flatMap((p, i) => (p.shared ? [i + 1] : []));
         return shared.length ? (
           <p key={t.groupId} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            Bild {shared.join(", ")} visas redan i {t.name} och fortsätter visas där.
+            Bild {joinSwedishList(shared.map(String))} finns redan i {t.name}.
           </p>
         ) : null;
       })}
