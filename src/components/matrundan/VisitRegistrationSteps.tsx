@@ -1,11 +1,11 @@
 import * as React from "react";
-import { Check, ChevronDown, Loader2, UserRoundCheck } from "lucide-react";
+import { Check, ChevronDown, UserRoundCheck } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { orderShareTargets, visibleShareTargets } from "@/lib/matrundan/sharing-selection";
 import { OCCASION_LABEL } from "@/lib/matrundan/types";
-import { cn } from "@/lib/utils";
 import { formatRating } from "@/lib/matrundan/version";
 import { VISIT_MEALS } from "@/lib/matrundan/visit-context";
 import {
@@ -124,143 +124,6 @@ export function VisitRegistrationTypeStep({ flow }: { flow: VisitRegistrationDra
   );
 }
 
-function ShareCard({ flow }: { flow: VisitRegistrationDraft }) {
-  const [open, setOpen] = React.useState(flow.shareGroupIds.length > 0);
-  const chosen = flow.shareableGroups
-    .filter((group) => flow.shareGroupIds.includes(group.groupId))
-    .map((group) => group.name);
-  const panelId = "visit-share-groups";
-
-  if (!flow.showShareSection) return null;
-  if (flow.shareTargetsLoading) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-11 items-center gap-2 rounded-3xl border border-border/70 bg-card px-4 py-3 text-sm text-muted-foreground"
-      >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Hämtar dina andra grupper…
-      </div>
-    );
-  }
-  if (flow.shareTargetsError) {
-    return (
-      <div role="alert" className="rounded-3xl border border-border/70 bg-card px-4 py-3 text-sm">
-        <p>{flow.shareTargetsError}</p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Besöket kan fortfarande sparas i den här gruppen.
-        </p>
-      </div>
-    );
-  }
-  if (!flow.canShare) return null;
-
-  return (
-    <section className="space-y-2.5 rounded-3xl border border-border/70 bg-card p-4">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
-        className="flex min-h-11 w-full items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-[17px] leading-tight font-semibold">
-            Lägg till i fler grupper
-          </span>
-          <span className="block text-[13px] text-muted-foreground [overflow-wrap:anywhere]">
-            {chosen.length > 0 ? chosen.join(", ") : "Valfritt"}
-          </span>
-        </span>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("h-5 w-5 shrink-0 transition-transform", open && "rotate-180")}
-        />
-      </button>
-      {open ? (
-        <div id={panelId} className="space-y-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0 text-[13px] text-muted-foreground">
-              Samma besök visas där, utan att {flow.state.group.name} syns.
-            </p>
-            <button
-              type="button"
-              onClick={flow.toggleAllShareGroups}
-              disabled={flow.busy}
-              className="min-h-8 shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-            >
-              {flow.allShareGroupsSelected ? "Rensa val" : "Välj alla"}
-            </button>
-          </div>
-          <div className="space-y-1.5">
-            {flow.shareableGroups.map((group) => {
-              const checked = flow.shareGroupIds.includes(group.groupId);
-              return (
-                <label
-                  key={group.groupId}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2 text-sm"
-                >
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={() => flow.toggleShareGroup(group.groupId)}
-                    disabled={flow.busy}
-                    aria-label={`Dela besöket med ${group.name}`}
-                  />
-                  <span aria-hidden>{group.emoji ?? "🍽️"}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block [overflow-wrap:anywhere]">{group.name}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {group.placeExistsInGroup ? "Stället finns i gruppen" : "Stället läggs till"}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          {flow.shareGroupIds.length > 0 && (flow.hasComment || flow.photoCount > 0) ? (
-            <div className="space-y-1">
-              {flow.hasComment ? (
-                <div className="flex min-h-11 items-center justify-between gap-3">
-                  <Label htmlFor="share-comment" className="text-sm font-normal">
-                    Dela min kommentar
-                  </Label>
-                  <Switch
-                    id="share-comment"
-                    checked={flow.shareComment}
-                    onCheckedChange={flow.setShareComment}
-                    disabled={flow.busy}
-                  />
-                </div>
-              ) : null}
-              {flow.photoCount > 0 ? (
-                <div className="flex min-h-11 items-center justify-between gap-3">
-                  <Label htmlFor="share-photo" className="text-sm font-normal">
-                    {flow.photoCount === 1 ? "Dela min bild" : "Dela mina bilder"}
-                  </Label>
-                  <Switch
-                    id="share-photo"
-                    checked={flow.sharePhoto}
-                    onCheckedChange={flow.setSharePhoto}
-                    disabled={flow.busy}
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-          {flow.guests.length > 0 && flow.shareGroupIds.length > 0 ? (
-            <div className="flex gap-2 rounded-xl bg-secondary/40 px-3 py-2.5 text-xs text-muted-foreground">
-              <UserRoundCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-              <p>
-                Efter sparandet kan du koppla en gäst till en medlem i en vald grupp. Personen
-                bekräftar själv.
-              </p>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
 export function VisitRegistrationReviewStep({ flow }: { flow: VisitRegistrationDraft }) {
   return (
     <div className="space-y-3">
@@ -298,8 +161,114 @@ export function VisitRegistrationReviewStep({ flow }: { flow: VisitRegistrationD
           disabled={flow.busy}
         />
       </ReviewCommentCard>
-      <ShareCard flow={flow} />
     </div>
+  );
+}
+
+/**
+ * Kvittots fråga om fler grupper (Issue #597). Inget skrivs förrän knappen
+ * nederst, som då heter Lägg till i …, trycks. Kortet visas inte medan
+ * grupperna hämtas eller om de inte kunde hämtas; Fler grupper på besökssidan
+ * finns kvar.
+ */
+function ReceiptShareCard({ flow }: { flow: VisitRegistrationDraft }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const ordered = React.useMemo(
+    () => orderShareTargets(flow.shareableGroups),
+    [flow.shareableGroups],
+  );
+  if (!flow.canShare || flow.receiptShareDone || flow.shareTargetsLoading) return null;
+  const { visible, collapsed } = visibleShareTargets(ordered, flow.shareGroupIds, expanded);
+  const showContent =
+    flow.shareGroupIds.length > 0 && (flow.hasComment || flow.savedPhotoCount > 0);
+
+  return (
+    <section
+      aria-labelledby="receipt-share-title"
+      className="space-y-2.5 rounded-3xl border border-border/70 bg-card p-4"
+    >
+      <div>
+        <h4
+          id="receipt-share-title"
+          className="font-display text-[17px] leading-tight font-semibold"
+        >
+          Lägg till i fler grupper?
+        </h4>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">
+          Besöket hamnar också i deras historik.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        {visible.map((group) => (
+          <label
+            key={group.groupId}
+            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2 text-sm"
+          >
+            <Checkbox
+              checked={flow.shareGroupIds.includes(group.groupId)}
+              onCheckedChange={() => flow.toggleShareGroup(group.groupId)}
+              disabled={flow.receiptSharing}
+              aria-label={`Lägg till besöket i ${group.name}`}
+            />
+            <span aria-hidden>{group.emoji || "🍽️"}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block [overflow-wrap:anywhere]">{group.name}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {group.placeExistsInGroup ? "Stället finns i gruppen" : "Stället läggs till"}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Visa alla {ordered.length} grupper
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
+      {showContent ? (
+        <div className="space-y-1">
+          {flow.hasComment ? (
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <Label htmlFor="receipt-share-comment" className="text-sm font-normal">
+                Dela min kommentar
+              </Label>
+              <Switch
+                id="receipt-share-comment"
+                checked={flow.shareComment}
+                onCheckedChange={flow.setShareComment}
+                disabled={flow.receiptSharing}
+              />
+            </div>
+          ) : null}
+          {flow.savedPhotoCount > 0 ? (
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <Label htmlFor="receipt-share-photo" className="text-sm font-normal">
+                {flow.savedPhotoCount === 1 ? "Dela min bild" : "Dela mina bilder"}
+              </Label>
+              <Switch
+                id="receipt-share-photo"
+                checked={flow.sharePhoto}
+                onCheckedChange={flow.setSharePhoto}
+                disabled={flow.receiptSharing}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {flow.guests.length > 0 && flow.shareGroupIds.length > 0 ? (
+        <div className="flex gap-2 rounded-xl bg-secondary/40 px-3 py-2.5 text-xs text-muted-foreground">
+          <UserRoundCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <p>
+            Sedan kan du koppla en gäst till en medlem i en vald grupp. Personen bekräftar själv.
+          </p>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -347,20 +316,31 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
 
   return (
     <div className="space-y-5 pt-4">
-      <span
-        aria-hidden="true"
-        className="grid h-14 w-14 place-items-center rounded-full bg-sage/45 text-sage-foreground"
-      >
-        <Check className="h-7 w-7" strokeWidth={2.6} />
-      </span>
       <div>
-        <h3 className="font-display text-[26px] leading-tight font-semibold [overflow-wrap:anywhere]">
-          Besöket på {receipt.placeName} är sparat
-        </h3>
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sage/45 text-sage-foreground"
+          >
+            <Check className="h-5 w-5" strokeWidth={2.6} />
+          </span>
+          <h3 className="min-w-0 font-display text-[26px] leading-tight font-semibold [overflow-wrap:anywhere]">
+            Besöket på {receipt.placeName} är sparat
+          </h3>
+        </div>
         {others ? (
           <p className="mt-2 text-[15px] leading-relaxed text-foreground/80">{others}</p>
         ) : null}
       </div>
+      {flow.receiptAddedNames.length > 0 ? (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-2xl bg-sage/25 px-4 py-3 text-sm [overflow-wrap:anywhere]"
+        >
+          <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Besöket finns nu också i {joinNames(flow.receiptAddedNames)}.</span>
+        </p>
+      ) : null}
       {receipt.shareFailure ? (
         <div
           role="alert"
@@ -390,6 +370,14 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           </div>
         ))}
       </dl>
+      <ReceiptShareCard flow={flow} />
     </div>
   );
+}
+
+/** "A", "A och B", "A, B och C". */
+function joinNames(names: string[]) {
+  return names.length < 2
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} och ${names[names.length - 1]}`;
 }

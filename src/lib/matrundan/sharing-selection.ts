@@ -28,6 +28,45 @@ export function toggleAllSelection(allIds: string[], selectedIds: string[]): str
   return allSelected ? [] : uniqueIds;
 }
 
+export interface ShareTargetLike {
+  groupId: string;
+  name: string;
+  placeExistsInGroup: boolean;
+}
+
+/** Så många grupper visas innan resten fälls ut med Visa alla (Issue #597). */
+export const COLLAPSED_SHARE_TARGET_COUNT = 3;
+
+/** Grupper där stället redan finns först, sedan gruppens namn i svensk ordning. */
+export function orderShareTargets<T extends ShareTargetLike>(targets: readonly T[]): T[] {
+  return [...targets].sort(
+    (a, b) =>
+      Number(b.placeExistsInGroup) - Number(a.placeExistsInGroup) ||
+      a.name.localeCompare(b.name, "sv"),
+  );
+}
+
+/**
+ * Med fler än fyra grupper visas de tre första tills listan fälls ut. Det är
+ * meningslöst att gömma en enda grupp. En vald grupp syns alltid.
+ */
+export function visibleShareTargets<T extends ShareTargetLike>(
+  ordered: readonly T[],
+  selectedIds: readonly string[],
+  expanded: boolean,
+): { visible: T[]; collapsed: boolean } {
+  const collapsed = !expanded && ordered.length > COLLAPSED_SHARE_TARGET_COUNT + 1;
+  return {
+    visible: collapsed
+      ? ordered.filter(
+          (target, index) =>
+            index < COLLAPSED_SHARE_TARGET_COUNT || selectedIds.includes(target.groupId),
+        )
+      : [...ordered],
+    collapsed,
+  };
+}
+
 export function availableOwnVisits<T extends OwnVisitForPlaceLike>(visits: T[]): T[] {
   return visits.filter((visit) => !visit.alreadySharedToTarget);
 }

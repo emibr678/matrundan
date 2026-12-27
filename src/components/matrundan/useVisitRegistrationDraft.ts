@@ -21,7 +21,6 @@ import {
 } from "@/lib/matrundan/review-model";
 import { useSession } from "@/lib/matrundan/session";
 import { inheritedShareExperience } from "@/lib/matrundan/occasions";
-import { toggleAllSelection } from "@/lib/matrundan/sharing-selection";
 import { useStore } from "@/lib/matrundan/store";
 import type { Occasion, VisitParticipant } from "@/lib/matrundan/types";
 import { VISIT_MEALS, visitMealHasScore } from "@/lib/matrundan/visit-context";
@@ -87,8 +86,9 @@ export interface SharePayload {
 
 /**
  * Tillstånd, härledd modell, validering och sparordning för Registrera besök
- * (Issue #577): dubblettkontroll, sparande, bilder, delning till fler grupper
- * och därefter gästkoppling. Stegen själva renderas av VisitDialog.
+ * (Issue #577): dubblettkontroll, sparande och bilder. Fler grupper väljs på
+ * kvittot efter sparandet (Issue #597), och därefter kommer gästkopplingen.
+ * Stegen själva renderas av VisitDialog.
  */
 export function useVisitRegistrationDraft({
   open,
@@ -122,7 +122,6 @@ export function useVisitRegistrationDraft({
 
   const [step, setStep] = React.useState<VisitRegistrationStep>("visit");
   const [busy, setBusy] = React.useState(false);
-  const [confirmGroups, setConfirmGroups] = React.useState(false);
   // null följer det synliga förslaget; false är ett bestående nej.
   const savingRegistration = React.useRef(false);
   const [duplicateBusy, setDuplicateBusy] = React.useState(false);
@@ -138,10 +137,14 @@ export function useVisitRegistrationDraft({
     sourceGroupId: string;
   } | null>(null);
   const [receipt, setReceipt] = React.useState<VisitRegistrationReceipt | null>(null);
+  // Kvittots val av fler grupper (Issue #597).
+  const [savedPhotoRevisions, setSavedPhotoRevisions] = React.useState<string[]>([]);
+  const [receiptSharing, setReceiptSharing] = React.useState(false);
+  const [receiptShareDone, setReceiptShareDone] = React.useState(false);
+  const [receiptAddedNames, setReceiptAddedNames] = React.useState<string[]>([]);
 
   const draft = usePhotoDraft(state.group.id + state.currentUserId + String(open) + placeId);
   const photoCount = draft.changes.length;
-  const hasPhotos = photoCount > 0;
   const classification = useOccasionClassification(placeId ?? undefined);
   const isBusy = draft.preparing || busy || duplicateBusy || submitting || classification.saving;
   const place = placeId ? getPlace(placeId) : undefined;
@@ -187,7 +190,10 @@ export function useVisitRegistrationDraft({
       setShareTargetsContext(null);
       setShareTargetsError(null);
       setShareGroupIds([]);
-      setConfirmGroups(false);
+      setSavedPhotoRevisions([]);
+      setReceiptSharing(false);
+      setReceiptShareDone(false);
+      setReceiptAddedNames([]);
       setDuplicateCandidate(null);
       setDuplicateBusy(false);
       setReceipt(null);
@@ -207,7 +213,6 @@ export function useVisitRegistrationDraft({
     setShareTargetsContext(null);
     setShareTargets([]);
     setShareGroupIds([]);
-    setConfirmGroups(false);
     if (!open || mode !== "live" || !placeId) return;
     let cancelled = false;
     setShareTargetsLoading(true);
@@ -231,14 +236,6 @@ export function useVisitRegistrationDraft({
       cancelled = true;
     };
   }, [shareContext, open, mode, placeId]);
-
-  React.useEffect(() => {
-    setSharePhoto(hasPhotos);
-  }, [hasPhotos]);
-
-  React.useEffect(() => {
-    setShareComment(hasComment);
-  }, [hasComment]);
 
   const placeOccasions = classification.saved ?? place?.occasions ?? [];
   const needsClassification = visitNeedsOccasionClassification({
@@ -279,7 +276,6 @@ export function useVisitRegistrationDraft({
         filledRatings > 0 ||
         comment.trim().length > 0 ||
         photoCount > 0 ||
-        shareGroupIds.length > 0 ||
         classification.selected.length > 0 ||
         classification.saved != null;
 
@@ -303,19 +299,6 @@ export function useVisitRegistrationDraft({
 
   function toggleShareGroup(id: string) {
     setShareGroupIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  }
-
-  const allShareGroupsSelected =
-    shareableGroups.length > 0 &&
-    shareableGroups.every((group) => shareGroupIds.includes(group.groupId));
-
-  function toggleAllShareGroups() {
-    setShareGroupIds(
-      toggleAllSelection(
-        shareableGroups.map((group) => group.groupId),
-        shareGroupIds,
-      ),
-    );
   }
 
   function closeGuestInput() {
@@ -429,39 +412,14 @@ export function useVisitRegistrationDraft({
     const outcome = created?.id
       ? await saveDraft(draft, created, saveVisitPhoto)
       : { saved: [], failures: [] };
-    const photoRevisions = sharePhoto ? outcome.saved : [];
-    const targets = canShare && created?.id ? shareGroupIds : [];
-    const results = await shareBatch.run(
-      targets.map((groupId) => ({
-        visitId: created!.id,
-        groupId,
-        label: shareableGroups.find((group) => group.groupId === groupId)?.name ?? "Gruppen",
-        shareComment: hasComment && shareComment,
-        sharePhoto: photoRevisions.length > 0,
-        photoRevisions,
-        confirmedExperience: shareableGroups.find((group) => group.groupId === groupId)
-          ?.hasExperienceClassification
-          ? undefined
-          : inheritedExperience,
-      })),
-    );
-    const remaining = results.filter(
-      (result) => result.status === "failed" || result.status === "pending",
-    );
-    const shared = results.filter((result) => result.status === "success");
-    const sharedCount = shared.length;
-    if (sharedCount > 0 && typeof window !== "undefined") {
-      window.dispatchEvent(new Event("matrundan:reload"));
-    }
-
-    // Gästkopplingen tar över först när kvittot stängs med Klar.
-    const continueToGuestLink =
-      mode === "live" && guests.length > 0 && sharedCount > 0 && !!activeGroupId && !!created?.id;
-    setPendingGuestLink(
-      continueToGuestLink && activeGroupId && created?.id
-        ? { visitId: created.id, sourceGroupId: activeGroupId }
-        : null,
-    );
+    // Fler grupper väljs på kvittot. Där följer bara bilder som faktiskt sparades.
+    setSavedPhotoRevisions(outcome.saved);
+    setSharePhoto(outcome.saved.length > 0);
+    setShareComment(hasComment);
+    setShareGroupIds([]);
+    setReceiptShareDone(false);
+    setReceiptAddedNames([]);
+    setPendingGuestLink(null);
 
     const memberNames = new Map(state.members.map((member) => [member.id, member.name]));
     setReceipt({
@@ -485,36 +443,12 @@ export function useVisitRegistrationDraft({
       photoCount: outcome.saved.length,
       classifiedNow: classification.saved,
       groupName: state.group.name,
-      sharedGroupNames: shared.map((result) => result.job.label),
-      shareFailure:
-        remaining.length > 0 && activeGroupId && created?.id
-          ? {
-              groups: remaining.map((result) => ({
-                groupId: result.job.groupId,
-                name: result.job.label,
-              })),
-              retry: {
-                visitId: created.id,
-                groupId: activeGroupId,
-                initialSelection: {
-                  groupIds: remaining.map((result) => result.job.groupId),
-                  shareComment: hasComment && shareComment,
-                  sharePhoto: photoRevisions.length > 0,
-                  photoRevisions,
-                },
-              },
-            }
-          : null,
+      sharedGroupNames: [],
+      shareFailure: null,
     });
     setStep("receipt");
 
-    reportPhotoErrors(
-      outcome,
-      "Besöket är sparat." +
-        (sharedCount && sharePhoto
-          ? " " + photoRevisions.length + " bilder följde med till " + sharedCount + " grupper."
-          : ""),
-    );
+    reportPhotoErrors(outcome, "Besöket är sparat.");
   }
 
   function validateVisitDraft(): boolean {
@@ -570,8 +504,7 @@ export function useVisitRegistrationDraft({
 
   function submit() {
     if (isBusy || !validateVisitDraft()) return;
-    if (canShare && shareGroupIds.length > 0) setConfirmGroups(true);
-    else void saveRegistration();
+    void saveRegistration();
   }
 
   async function registerDifferentVisit() {
@@ -635,6 +568,12 @@ export function useVisitRegistrationDraft({
    * fortfarande saknar besöket ligger kvar i felet.
    */
   function recordReceiptShares(shared: Array<{ groupId: string; name: string }>) {
+    if (shared.length > 0 && guests.length > 0 && receipt?.visitId && activeGroupId) {
+      setPendingGuestLink({ visitId: receipt.visitId, sourceGroupId: activeGroupId });
+    }
+    setReceiptAddedNames((current) => [
+      ...new Set([...current, ...shared.map((group) => group.name)]),
+    ]);
     setReceipt((current) => {
       if (!current) return current;
       const missing = (current.shareFailure?.groups ?? []).filter(
@@ -651,6 +590,82 @@ export function useVisitRegistrationDraft({
         ],
       };
     });
+  }
+
+  /**
+   * Kvittots Lägg till (Issue #597): lägger det sparade besöket i de valda
+   * grupperna med vald kommentar och sparade bilder. Grupper som inte fick
+   * besöket ligger kvar i felet med Försök igen.
+   */
+  async function shareFromReceipt() {
+    const visitId = receipt?.visitId;
+    if (!visitId || !activeGroupId || !canShare || receiptSharing) return;
+    const targets = shareableGroups.filter((group) => shareGroupIds.includes(group.groupId));
+    if (targets.length === 0) return;
+    const includeComment = hasComment && shareComment;
+    const photoRevisions = sharePhoto ? savedPhotoRevisions : [];
+
+    setReceiptSharing(true);
+    try {
+      const results = await shareBatch.run(
+        targets.map((group) => ({
+          visitId,
+          groupId: group.groupId,
+          label: group.name,
+          shareComment: includeComment,
+          sharePhoto: photoRevisions.length > 0,
+          photoRevisions,
+          confirmedExperience: group.hasExperienceClassification ? undefined : inheritedExperience,
+        })),
+      );
+      const remaining = results.filter(
+        (result) => result.status === "failed" || result.status === "pending",
+      );
+      const shared = results
+        .filter((result) => result.status === "success")
+        .map((result) => ({ groupId: result.job.groupId, name: result.job.label }));
+      if (shared.length > 0) {
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("matrundan:reload"));
+        // Gästkopplingen tar över först när kvittot stängs med Klar.
+        if (guests.length > 0) setPendingGuestLink({ visitId, sourceGroupId: activeGroupId });
+      }
+      setReceipt((current) =>
+        current
+          ? {
+              ...current,
+              sharedGroupNames: [
+                ...new Set([...current.sharedGroupNames, ...shared.map((group) => group.name)]),
+              ],
+              shareFailure:
+                remaining.length > 0
+                  ? {
+                      groups: remaining.map((result) => ({
+                        groupId: result.job.groupId,
+                        name: result.job.label,
+                      })),
+                      retry: {
+                        visitId,
+                        groupId: activeGroupId,
+                        initialSelection: {
+                          groupIds: remaining.map((result) => result.job.groupId),
+                          shareComment: includeComment,
+                          sharePhoto: photoRevisions.length > 0,
+                          photoRevisions,
+                        },
+                      },
+                    }
+                  : null,
+            }
+          : current,
+      );
+      setReceiptAddedNames(shared.map((group) => group.name));
+      setShareGroupIds([]);
+      setReceiptShareDone(true);
+    } catch (error) {
+      toast.error((error as Error).message || "Besöket kunde inte läggas till i fler grupper.");
+    } finally {
+      setReceiptSharing(false);
+    }
   }
 
   /** Klar i kvittot: stänger flödet och fortsätter till gästkopplingen när den behövs. */
@@ -714,14 +729,15 @@ export function useVisitRegistrationDraft({
     shareableGroups,
     shareGroupIds,
     toggleShareGroup,
-    allShareGroupsSelected,
-    toggleAllShareGroups,
     sharePhoto,
     setSharePhoto,
     shareComment,
     setShareComment,
-    confirmGroups,
-    setConfirmGroups,
+    savedPhotoCount: savedPhotoRevisions.length,
+    receiptSharing,
+    receiptShareDone,
+    receiptAddedNames,
+    shareFromReceipt,
     // Sparande
     submit,
     saveRegistration,
