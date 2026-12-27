@@ -273,11 +273,13 @@ och en?_
 
 ### Lägg till ett besök i fler grupper
 
-Efterhandsdelning utgår från **Fler grupper** vid det egna omdömet på
+Efterhandsdelning utgår från **Lägg i grupp** vid det egna omdömet på
 besökssidan. Den som ännu inte lämnat något omdöme hittar **Lägg till i fler
 grupper** i menyn. **Redigera besök** korrigerar händelsen och deltagandet. Ett eller
-flera mål kan väljas; **Dela min kommentar** och **Dela mina bilder** är förvalda när
-eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
+flera mål kan väljas i samma lista med kryssrutor som på kvittot efter en
+registrering. En vald grupp visar bara det som inte är självklart: vilka andra
+deltagare som syns med namn och hur många som visas anonymt. **Dela min
+kommentar** och **Dela mina bilder** är förvalda när eget innehåll finns. Varje deltagare kan spara upp till tre bilder per besök.
 Vid efterhandsdelning väljer deltagaren vilka egna bilder som följer med till
 de valda grupperna. Ett nytt foto ärver aldrig en annan bilds delning. Tidigare besök som
 erbjuds när ett ställe läggs till börjar däremot ovalda.

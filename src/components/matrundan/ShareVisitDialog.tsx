@@ -1,7 +1,7 @@
 import { PhotoChoices } from "./PhotoChoices";
 import * as React from "react";
 import { toast } from "sonner";
-import { Check, Image as ImageIcon, MessageSquare } from "lucide-react";
+import { Image as ImageIcon, MessageSquare } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,14 +11,15 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { listVisitShareTargets, type VisitShareTarget } from "@/lib/matrundan/live-sharing";
-import { useSession } from "@/lib/matrundan/session";
 import { useVisitShareBatch } from "./useVisitShareBatch";
 import { useStore } from "@/lib/matrundan/store";
 import { inheritedShareExperience } from "@/lib/matrundan/occasions";
+import { shareVisibilityLine } from "@/lib/matrundan/sharing-selection";
+import { joinSwedishList } from "@/lib/matrundan/visit-registration-flow";
+import { ShareGroupList } from "./ShareGroupList";
 
 interface Props {
   visitId: string | null;
@@ -49,13 +50,11 @@ export function ShareVisitDialog({
   onOpenChange,
   onShared,
 }: Props) {
-  const { userGroups } = useSession();
   const { state } = useStore();
   const [targets, setTargets] = React.useState<VisitShareTarget[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<string[]>([]);
-  const [query, setQuery] = React.useState("");
   const [shareComment, setShareComment] = React.useState(true);
   const [revisions, setRevisions] = React.useState<string[]>([]);
   const [sharePhoto, setSharePhoto] = React.useState(true);
@@ -71,7 +70,6 @@ export function ShareVisitDialog({
     setError(null);
     setTargets([]);
     setSelected([]);
-    setQuery("");
     setFailures([]);
     setShareComment(initialSelection?.shareComment ?? true);
     setSharePhoto(initialSelection?.sharePhoto ?? true);
@@ -189,10 +187,11 @@ export function ShareVisitDialog({
               : target,
           ),
         );
+        const names = joinSwedishList(successful.map((result) => result.job.label));
         toast.success(
-          successful.length === 1
-            ? `Sparat i ${successful[0].job.label}.`
-            : `Sparat i ${successful.length} grupper.`,
+          successful.every((result) => result.job.alreadyLinked)
+            ? `Ditt innehåll finns nu också i ${names}.`
+            : `Besöket finns nu också i ${names}.`,
         );
         try {
           await onShared(
@@ -209,9 +208,24 @@ export function ShareVisitDialog({
       setSubmitting(false);
     }
   }
-  const allSelected = otherGroups
-    .filter(canSelect)
-    .every((target) => selected.includes(target.groupId));
+  const groupOptions = otherGroups.map((target) => ({
+    groupId: target.groupId,
+    name: target.name,
+    emoji: target.emoji,
+    placeExistsInGroup: target.placeExistsInGroup,
+    hint: target.alreadyLinked ? "Besöket finns redan" : undefined,
+    detail: shareVisibilityLine(target, state.currentUserId),
+    disabled: !canSelect(target),
+  }));
+  const primaryLabel = submitting
+    ? "Sparar…"
+    : failures.length
+      ? "Försök igen"
+      : jobs.length === 0
+        ? "Välj grupp"
+        : jobs.length === 1
+          ? `Lägg till i ${jobs[0].name}`
+          : `Lägg till i ${jobs.length} grupper`;
   return (
     <>
       <Dialog
@@ -223,9 +237,7 @@ export function ShareVisitDialog({
         <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-[16px] p-0 sm:max-w-md sm:rounded-lg">
           <DialogHeader className="shrink-0 px-6 pt-6">
             <DialogTitle>Lägg till besöket i fler grupper</DialogTitle>
-            <DialogDescription>
-              Välj vilka grupper som också ska ha besöket i sin historik.
-            </DialogDescription>
+            <DialogDescription>Besöket hamnar också i deras historik.</DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
             {loading ? (
@@ -241,109 +253,19 @@ export function ShareVisitDialog({
                 Du har ingen annan aktiv grupp att lägga till besöket i.
               </p>
             ) : (
-              <div className="space-y-2">
-                {otherGroups.length > 6 ? (
-                  <Input
-                    aria-label="Sök grupp"
-                    placeholder="Sök grupp"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    disabled={submitting}
-                  />
-                ) : null}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="min-h-11"
-                  disabled={submitting || !otherGroups.some(canSelect)}
-                  onClick={() =>
-                    setSelected(
-                      allSelected
-                        ? []
-                        : otherGroups.filter(canSelect).map((target) => target.groupId),
-                    )
-                  }
-                >
-                  {allSelected ? "Rensa val" : "Välj alla"}
-                </Button>
-                {otherGroups
-                  .filter((target) =>
-                    target.name.toLocaleLowerCase("sv").includes(query.toLocaleLowerCase("sv")),
+              <ShareGroupList
+                groups={groupOptions}
+                selectedIds={selected}
+                onToggle={(groupId) =>
+                  setSelected((current) =>
+                    current.includes(groupId)
+                      ? current.filter((id) => id !== groupId)
+                      : [...current, groupId],
                   )
-                  .map((target) => {
-                    const active = selected.includes(target.groupId);
-                    const group = userGroups.find((item) => item.id === target.groupId);
-                    const description =
-                      group?.description?.trim() ||
-                      group?.memberPreviewNames?.slice(0, 2).join(", ");
-                    return (
-                      <button
-                        type="button"
-                        key={target.groupId}
-                        disabled={submitting || !canSelect(target)}
-                        aria-pressed={active}
-                        onClick={() =>
-                          setSelected((current) =>
-                            current.includes(target.groupId)
-                              ? current.filter((id) => id !== target.groupId)
-                              : [...current, target.groupId],
-                          )
-                        }
-                        className={`flex min-h-11 w-full min-w-0 items-start gap-3 rounded-2xl border p-3 text-left disabled:opacity-60 ${active ? "border-primary bg-primary/5" : "border-border/70 hover:bg-accent/40"}`}
-                      >
-                        <span className="shrink-0 text-xl" aria-hidden>
-                          {target.emoji}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block break-words font-medium">{target.name}</span>
-                          {description ? (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              {description}
-                            </span>
-                          ) : null}
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {target.alreadyLinked
-                              ? "Besöket finns redan"
-                              : target.placeExistsInGroup
-                                ? "Stället finns i gruppen"
-                                : "Stället läggs till"}
-                          </span>
-                          {active ? (
-                            <span className="mt-2 block space-y-1 text-xs text-muted-foreground">
-                              {target.alreadyLinked ? (
-                                <span className="block">Du kan dela ditt eget innehåll här.</span>
-                              ) : (
-                                <>
-                                  <span className="block">
-                                    {target.visibleParticipants.length <= 1
-                                      ? "Du syns som deltagare."
-                                      : `${target.visibleParticipants.map((participant) => participant.name).join(", ")} syns som deltagare.`}
-                                    {target.externalParticipantCount > 0
-                                      ? ` ${target.externalParticipantCount} ${target.externalParticipantCount === 1 ? "annan deltagare visas" : "andra deltagare visas"} anonymt.`
-                                      : ""}
-                                  </span>
-                                  <span className="block">
-                                    {target.relevantReviewCount === 0
-                                      ? "Inga betyg blir synliga."
-                                      : `${target.relevantReviewCount} betyg blir ${target.relevantReviewCount === 1 ? "synligt" : "synliga"} i gruppen.`}
-                                  </span>
-                                  <span className="block">
-                                    {target.sharedVisitsCountForProgression
-                                      ? "Besöket räknas för nivåer och utmärkelser."
-                                      : "Besöket räknas inte för nivåer eller utmärkelser."}
-                                  </span>
-                                </>
-                              )}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="shrink-0 text-primary" aria-hidden>
-                          {active ? <Check className="h-4 w-4" /> : null}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
+                }
+                disabled={submitting}
+                idPrefix="share-visit"
+              />
             )}
             {hasComment || hasPhoto ? (
               <div className="space-y-2 rounded-xl border border-border/70 bg-muted/30 p-3">
@@ -385,7 +307,7 @@ export function ShareVisitDialog({
                   />
                 ) : null}
                 <p className="text-xs text-muted-foreground">
-                  Valen gäller alla valda grupper. Andras kommentarer och bilder följer inte med.
+                  Andras kommentarer och bilder följer inte med.
                 </p>
               </div>
             ) : null}
@@ -413,19 +335,11 @@ export function ShareVisitDialog({
               Avbryt
             </Button>
             <Button
-              className="min-h-11"
+              className="min-h-11 min-w-0"
               onClick={() => void submit()}
               disabled={jobs.length === 0 || submitting}
             >
-              {submitting
-                ? "Sparar…"
-                : failures.length
-                  ? "Försök igen"
-                  : jobs.length === 0
-                    ? "Välj grupp"
-                    : jobs.length === 1
-                      ? "Lägg till besöket"
-                      : `Lägg till besöket i ${jobs.length} grupper`}
+              <span className="min-w-0 truncate">{primaryLabel}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

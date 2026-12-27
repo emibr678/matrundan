@@ -1,10 +1,7 @@
-import * as React from "react";
-import { Check, ChevronDown, UserRoundCheck } from "lucide-react";
+import { Check, UserRoundCheck } from "lucide-react";
 
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { orderShareTargets, visibleShareTargets } from "@/lib/matrundan/sharing-selection";
 import { OCCASION_LABEL } from "@/lib/matrundan/types";
 import { formatRating } from "@/lib/matrundan/version";
 import { VISIT_MEALS } from "@/lib/matrundan/visit-context";
@@ -17,6 +14,7 @@ import {
 } from "@/lib/matrundan/visit-registration-flow";
 
 import { OccasionClassificationStep } from "./OccasionClassificationStep";
+import { ShareGroupList } from "./ShareGroupList";
 import type { VisitRegistrationDraft } from "./useVisitRegistrationDraft";
 import {
   FLOW_CARD,
@@ -169,17 +167,11 @@ export function VisitRegistrationReviewStep({ flow }: { flow: VisitRegistrationD
 /**
  * Kvittots fråga om fler grupper (Issue #597). Inget skrivs förrän knappen
  * nederst, som då heter Lägg till i …, trycks. Kortet visas inte medan
- * grupperna hämtas eller om de inte kunde hämtas; Fler grupper på besökssidan
+ * grupperna hämtas eller om de inte kunde hämtas; Lägg i grupp på besökssidan
  * finns kvar.
  */
 function ReceiptShareCard({ flow }: { flow: VisitRegistrationDraft }) {
-  const [expanded, setExpanded] = React.useState(false);
-  const ordered = React.useMemo(
-    () => orderShareTargets(flow.shareableGroups),
-    [flow.shareableGroups],
-  );
   if (!flow.canShare || flow.receiptShareDone || flow.shareTargetsLoading) return null;
-  const { visible, collapsed } = visibleShareTargets(ordered, flow.shareGroupIds, expanded);
   const showContent =
     flow.shareGroupIds.length > 0 && (flow.hasComment || flow.savedPhotoCount > 0);
 
@@ -199,38 +191,13 @@ function ReceiptShareCard({ flow }: { flow: VisitRegistrationDraft }) {
           Besöket hamnar också i deras historik.
         </p>
       </div>
-      <div className="space-y-1.5">
-        {visible.map((group) => (
-          <label
-            key={group.groupId}
-            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-secondary/40 px-3 py-2 text-sm"
-          >
-            <Checkbox
-              checked={flow.shareGroupIds.includes(group.groupId)}
-              onCheckedChange={() => flow.toggleShareGroup(group.groupId)}
-              disabled={flow.receiptSharing}
-              aria-label={`Lägg till besöket i ${group.name}`}
-            />
-            <span aria-hidden>{group.emoji || "🍽️"}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block [overflow-wrap:anywhere]">{group.name}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {group.placeExistsInGroup ? "Stället finns i gruppen" : "Stället läggs till"}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {collapsed ? (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          Visa alla {ordered.length} grupper
-          <ChevronDown className="h-4 w-4" aria-hidden="true" />
-        </button>
-      ) : null}
+      <ShareGroupList
+        groups={flow.shareableGroups}
+        selectedIds={flow.shareGroupIds}
+        onToggle={flow.toggleShareGroup}
+        disabled={flow.receiptSharing}
+        idPrefix="receipt-share"
+      />
       {showContent ? (
         <div className="space-y-1">
           {flow.hasComment ? (

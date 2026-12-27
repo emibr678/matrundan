@@ -309,12 +309,8 @@ function ReviewRow({
               />
             ) : null}
             {onShare ? (
-              <PillAction
-                icon={UsersRound}
-                aria-label="Lägg till besöket i fler grupper"
-                onClick={onShare}
-              >
-                Fler grupper
+              <PillAction icon={UsersRound} aria-haspopup="dialog" onClick={onShare}>
+                Lägg i grupp
               </PillAction>
             ) : null}
           </div>

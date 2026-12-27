@@ -67,7 +67,7 @@ const MEAL_ICON: Record<VisitMeal, LucideIcon> = {
 
 export const FLOW_CARD = "space-y-3.5 rounded-3xl border border-border/70 bg-card p-4";
 /**
- * Åtgärder på en egen rad i ett kort, till exempel Ändra och Fler grupper.
+ * Åtgärder på en egen rad i ett kort, till exempel Ändra och Lägg i grupp.
  * Pillret är 32 px inuti en tryckyta på 44 px, så att raden inte tar mer
  * höjd än den behöver.
  */

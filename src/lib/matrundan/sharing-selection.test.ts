@@ -4,6 +4,7 @@ import {
   formatMealType,
   formatOwnVisitDate,
   orderShareTargets,
+  shareVisibilityLine,
   toggleAllSelection,
   visibleShareTargets,
 } from "./sharing-selection";
@@ -77,5 +78,49 @@ describe("kvittots grupper (Issue #597)", () => {
     expect(result.collapsed).toBe(true);
     expect(result.visible.map((target) => target.name)).toEqual(["A", "B", "C", "F"]);
     expect(visibleShareTargets(seven, [], true)).toEqual({ visible: seven, collapsed: false });
+  });
+});
+
+describe("vad en vald grupp ser (Issue #597)", () => {
+  const me = { id: "me", name: "Emil" };
+  const base = {
+    alreadyLinked: false,
+    visibleParticipants: [me],
+    externalParticipantCount: 0,
+    relevantReviewCount: 1,
+  };
+
+  test("säger ingenting när bara du syns", () => {
+    expect(shareVisibilityLine(base, "me")).toBeNull();
+  });
+
+  test("nämner andra deltagare med namn och betyg", () => {
+    expect(
+      shareVisibilityLine(
+        { ...base, visibleParticipants: [{ id: "k", name: "Kalle Kula" }, me] },
+        "me",
+      ),
+    ).toBe("Kalle Kula och du syns med betyg.");
+    expect(
+      shareVisibilityLine(
+        { ...base, visibleParticipants: [{ id: "k", name: "Kalle" }, me], relevantReviewCount: 0 },
+        "me",
+      ),
+    ).toBe("Kalle och du syns.");
+  });
+
+  test("räknar deltagare som inte är med i gruppen som anonyma", () => {
+    expect(shareVisibilityLine({ ...base, externalParticipantCount: 1 }, "me")).toBe(
+      "1 annan deltagare visas anonymt.",
+    );
+    expect(shareVisibilityLine({ ...base, externalParticipantCount: 2 }, "me")).toBe(
+      "2 andra deltagare visas anonymt.",
+    );
+  });
+
+  test("ett besök som redan finns i gruppen får bara ditt eget innehåll", () => {
+    expect(shareVisibilityLine({ ...base, alreadyLinked: true }, "me")).toBe(
+      "Ditt eget innehåll läggs till.",
+    );
   });
 });

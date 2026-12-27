@@ -1,4 +1,5 @@
 import { visitMealLabel } from "./visit-context";
+import { joinSwedishList } from "./visit-registration-flow";
 
 export interface OwnVisitForPlaceLike {
   visitId: string;
@@ -65,6 +66,43 @@ export function visibleShareTargets<T extends ShareTargetLike>(
       : [...ordered],
     collapsed,
   };
+}
+
+export interface ShareVisibilityLike {
+  alreadyLinked: boolean;
+  visibleParticipants: ReadonlyArray<{ id: string; name: string }>;
+  externalParticipantCount: number;
+  relevantReviewCount: number;
+}
+
+/**
+ * En kort rad om vad en vald grupp får se av besöket (Issue #597). Raden
+ * visas bara när den säger något utöver att du själv syns: vilka andra
+ * deltagare som syns med namn och hur många som visas anonymt.
+ */
+export function shareVisibilityLine(
+  target: ShareVisibilityLike,
+  currentUserId: string,
+): string | null {
+  if (target.alreadyLinked) return "Ditt eget innehåll läggs till.";
+  const others = target.visibleParticipants
+    .filter((participant) => participant.id !== currentUserId)
+    .map((participant) => participant.name);
+  const includesMe = target.visibleParticipants.some(
+    (participant) => participant.id === currentUserId,
+  );
+  const parts: string[] = [];
+  if (others.length > 0) {
+    const who = joinSwedishList(includesMe ? [...others, "du"] : others);
+    parts.push(`${who} syns${target.relevantReviewCount > 0 ? " med betyg" : ""}.`);
+  }
+  const anonymous = target.externalParticipantCount;
+  if (anonymous > 0) {
+    parts.push(
+      `${anonymous} ${anonymous === 1 ? "annan deltagare" : "andra deltagare"} visas anonymt.`,
+    );
+  }
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
 export function availableOwnVisits<T extends OwnVisitForPlaceLike>(visits: T[]): T[] {
