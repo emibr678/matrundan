@@ -633,18 +633,11 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
   await expect.poll(() => shares.length).toBe(1);
   expect(shares[0]._target_group_id).toBe(TARGET_GROUP_ID);
   expect(shares[0]._share_own_comment).toBe(true);
+  // Lägg till avslutar flödet; Klar behövs inte en gång till.
+  await expect(dialog).toBeHidden();
   await expect(
-    dialog
-      .getByRole("status")
-      .filter({ hasText: "Besöket finns nu också i Jobbgänget med ett lite längre namn." }),
+    page.getByText("Besöket finns nu också i Jobbgänget med ett lite längre namn."),
   ).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await expect(
-    dialog.getByText("Kompisgänget, Jobbgänget med ett lite längre namn", { exact: true }),
-  ).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-  await capture(page, testInfo, "issue-597-kvitto-tillagt");
-  await finishVisitReceipt(dialog);
 });
 
 {
@@ -759,6 +752,11 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
     ).toBeVisible();
     const failure = form.getByRole("alert");
     await expect(failure).toContainText("Besöket kunde inte läggas till i alla grupper");
+    // Vid fel stannar kvittot och visar det som lyckades.
+    await expect(
+      form.getByRole("status").filter({ hasText: "Besöket finns nu också i Stockholms skärgård." }),
+    ).toBeVisible();
+    await expect(form.getByRole("region", { name: "Lägg till i fler grupper?" })).toHaveCount(0);
     await expect(failure).toContainText("Jobbgänget med ett lite längre namn");
 
     retry = true;
@@ -1036,18 +1034,14 @@ for (const fromNextStop of [false, true]) {
     expect(shares[0]._target_group_id).toBe(TARGET_GROUP_ID);
     expect(shares[0]._share_own_comment).toBe(true);
     expect(creates).toBe(1);
-    // Kvittot nämner alla grupper, med gruppen besöket registrerades i först.
-    await expect(form.getByText("Sparat i", { exact: true })).toBeVisible();
+    await expect(form).toBeHidden();
     await expect(
-      form.getByText("Kompisgänget, Jobbgänget med ett lite längre namn", { exact: true }),
+      page.getByText("Besöket finns nu också i Jobbgänget med ett lite längre namn."),
     ).toBeVisible();
-    await finishVisitReceipt(form);
   });
 }
 
-test("gästkopplingen tar över efter Klar när besöket lagts till från kvittot (#597)", async ({
-  page,
-}) => {
+test("gästkopplingen tar över när besöket lagts till från kvittot (#597)", async ({ page }) => {
   await seedSession(page);
   await mockLive(page, false);
   await page.route("**/rest/v1/rpc/create_visit_with_review_v5", (route) =>
@@ -1078,8 +1072,8 @@ test("gästkopplingen tar över efter Klar när besöket lagts till från kvitto
   await form
     .getByRole("button", { name: "Lägg till i Jobbgänget med ett lite längre namn" })
     .click();
-  await expect(form.getByText(/^Besöket finns nu också i/)).toBeVisible();
-  await finishVisitReceipt(form);
+  // Flödet stängs direkt och gästkopplingen tar över.
+  await expect(form).toBeHidden();
   await expect(page.getByRole("dialog", { name: /^Koppla .+ till gruppmedlem$/ })).toBeVisible();
 });
 

@@ -289,8 +289,10 @@ stället finns visas först. Med många grupper visas de tre första och resten
 bakom **Visa alla**. När en grupp väljs kan deltagaren välja om den egna
 kommentaren och de sparade bilderna följer med. Kvittots knapp heter då
 **Lägg till i** följt av gruppen eller antalet grupper i stället för **Klar**,
-så inget skrivs förrän valet är bekräftat. Kvittot visar sedan var besöket
-finns. Frågan visas bara inloggat och för den som själv var med på besöket.
+så inget skrivs förrän valet är bekräftat. Lyckas tillägget stängs flödet med
+en kort bekräftelse. Om någon grupp inte fick besöket stannar kvittot med
+**Försök igen**. Frågan visas bara inloggat och för den som själv var med på
+besöket.
 
 En befintlig besökslänk kan kompletteras med deltagarens eget innehåll. Den
 skapar ingen ny händelse. Ändrad kommentar eller utbytt/borttagen bild påverkar

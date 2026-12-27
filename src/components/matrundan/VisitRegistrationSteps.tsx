@@ -11,6 +11,7 @@ import { VISIT_MEALS } from "@/lib/matrundan/visit-context";
 import {
   SCORELESS_VISIT_NOTE,
   commentPlaceholder,
+  joinSwedishList,
   othersCanAddLine,
   visitWhenLabel,
 } from "@/lib/matrundan/visit-registration-flow";
@@ -338,7 +339,7 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
           className="flex items-start gap-2 rounded-2xl bg-sage/25 px-4 py-3 text-sm [overflow-wrap:anywhere]"
         >
           <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Besöket finns nu också i {joinNames(flow.receiptAddedNames)}.</span>
+          <span>Besöket finns nu också i {joinSwedishList(flow.receiptAddedNames)}.</span>
         </p>
       ) : null}
       {receipt.shareFailure ? (
@@ -373,11 +374,4 @@ export function VisitRegistrationReceipt({ flow }: { flow: VisitRegistrationDraf
       <ReceiptShareCard flow={flow} />
     </div>
   );
-}
-
-/** "A", "A och B", "A, B och C". */
-function joinNames(names: string[]) {
-  return names.length < 2
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} och ${names[names.length - 1]}`;
 }

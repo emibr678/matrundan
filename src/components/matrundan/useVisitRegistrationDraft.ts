@@ -31,6 +31,7 @@ import {
 } from "@/lib/matrundan/visit-duplicates";
 import { guestNameError, normalizeGuestName } from "@/lib/matrundan/visit-guests";
 import {
+  joinSwedishList,
   localIsoDate,
   stepAfterGuide,
   stepAfterVisit,
@@ -594,8 +595,9 @@ export function useVisitRegistrationDraft({
 
   /**
    * Kvittots Lägg till (Issue #597): lägger det sparade besöket i de valda
-   * grupperna med vald kommentar och sparade bilder. Grupper som inte fick
-   * besöket ligger kvar i felet med Försök igen.
+   * grupperna med vald kommentar och sparade bilder. Lyckas allt stängs flödet
+   * med en bekräftelse; annars stannar kvittot med Försök igen för det som
+   * återstår.
    */
   async function shareFromReceipt() {
     const visitId = receipt?.visitId;
@@ -624,10 +626,26 @@ export function useVisitRegistrationDraft({
       const shared = results
         .filter((result) => result.status === "success")
         .map((result) => ({ groupId: result.job.groupId, name: result.job.label }));
-      if (shared.length > 0) {
-        if (typeof window !== "undefined") window.dispatchEvent(new Event("matrundan:reload"));
-        // Gästkopplingen tar över först när kvittot stängs med Klar.
-        if (guests.length > 0) setPendingGuestLink({ visitId, sourceGroupId: activeGroupId });
+      if (shared.length > 0 && typeof window !== "undefined") {
+        window.dispatchEvent(new Event("matrundan:reload"));
+      }
+      if (remaining.length === 0) {
+        // Allt gick: Lägg till avslutar flödet, så att Klar inte behövs en gång till.
+        if (shared.length > 0) {
+          toast.success(
+            `Besöket finns nu också i ${joinSwedishList(shared.map((group) => group.name))}.`,
+          );
+        }
+        setPendingGuestLink(null);
+        onOpenChange(false);
+        if (guests.length > 0 && shared.length > 0) {
+          setGuestLinkPayload({ visitId, sourceGroupId: activeGroupId });
+        }
+        return;
+      }
+      // Gästkopplingen tar över först när kvittot stängs med Klar.
+      if (shared.length > 0 && guests.length > 0) {
+        setPendingGuestLink({ visitId, sourceGroupId: activeGroupId });
       }
       setReceipt((current) =>
         current
