@@ -127,9 +127,26 @@ describe("vad en vald grupp ser (Issue #597)", () => {
     );
   });
 
-  test("ett besök som redan finns i gruppen får bara ditt eget innehåll", () => {
-    expect(shareVisibilityLine({ ...base, alreadyLinked: true }, "me")).toBe(
-      "Ditt eget innehåll läggs till.",
-    );
+  test("en grupp som har besöket säger vad av ditt innehåll som redan finns där", () => {
+    const linked = { ...base, alreadyLinked: true, ownHasComment: true, ownHasPhoto: true };
+    const photo = { shared: true };
+    expect(
+      shareVisibilityLine(
+        { ...linked, ownCommentShared: true, ownPhotos: [{ shared: false }] },
+        "me",
+      ),
+    ).toBe("Din kommentar finns redan där.");
+    expect(
+      shareVisibilityLine({ ...linked, ownCommentShared: false, ownPhotos: [photo] }, "me"),
+    ).toBe("Din bild finns redan där.");
+    expect(
+      shareVisibilityLine({ ...linked, ownCommentShared: false, ownPhotos: [photo, photo] }, "me"),
+    ).toBe("Dina bilder finns redan där.");
+    expect(
+      shareVisibilityLine(
+        { ...linked, ownCommentShared: false, ownPhotos: [{ shared: false }] },
+        "me",
+      ),
+    ).toBeNull();
   });
 });

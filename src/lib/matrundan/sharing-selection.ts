@@ -79,18 +79,42 @@ export interface ShareVisibilityLike {
   visibleParticipants: ReadonlyArray<{ id: string; name: string }>;
   externalParticipantCount: number;
   relevantReviewCount: number;
+  ownHasComment?: boolean;
+  ownCommentShared?: boolean;
+  ownHasPhoto?: boolean;
+  ownPhotoShared?: boolean;
+  ownPhotos?: ReadonlyArray<{ shared: boolean }>;
+}
+
+/**
+ * Vad av ditt eget innehåll som redan syns i en grupp som har besöket. Det
+ * förklarar varför reglaget för kommentaren eller bilden inte finns med.
+ */
+function alreadySharedLine(target: ShareVisibilityLike): string | null {
+  const photos = target.ownPhotos ?? [];
+  const photosShared =
+    photos.length > 0
+      ? photos.every((photo) => photo.shared)
+      : target.ownHasPhoto === true && target.ownPhotoShared === true;
+  const commentShared = target.ownHasComment === true && target.ownCommentShared === true;
+  if (commentShared && !photosShared) return "Din kommentar finns redan där.";
+  if (photosShared && !commentShared) {
+    return photos.length > 1 ? "Dina bilder finns redan där." : "Din bild finns redan där.";
+  }
+  return null;
 }
 
 /**
  * En kort rad om vad en vald grupp får se av besöket (Issue #597). Raden
  * visas bara när den säger något utöver att du själv syns: vilka andra
- * deltagare som syns med namn och hur många som visas anonymt.
+ * deltagare som syns med namn och hur många som visas anonymt. När gruppen
+ * redan har besöket säger den i stället vad av ditt innehåll som redan finns där.
  */
 export function shareVisibilityLine(
   target: ShareVisibilityLike,
   currentUserId: string,
 ): string | null {
-  if (target.alreadyLinked) return "Ditt eget innehåll läggs till.";
+  if (target.alreadyLinked) return alreadySharedLine(target);
   const others = target.visibleParticipants
     .filter((participant) => participant.id !== currentUserId)
     .map((participant) => participant.name);
