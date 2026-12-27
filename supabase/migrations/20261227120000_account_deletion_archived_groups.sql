@@ -25,6 +25,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Gruppen är arkiverad och kan bara läsas'; END IF;
  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
 END $$;
+REVOKE ALL ON FUNCTION public.enforce_group_writable() FROM PUBLIC,anon,authenticated;
 
 -- Flaggan sätts tillsammans med ägarbytesflaggan, före första skrivningen,
 -- och släpps tillsammans med den när städningen är klar.
