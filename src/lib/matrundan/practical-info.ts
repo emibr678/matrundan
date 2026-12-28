@@ -155,6 +155,9 @@ const practicalInfoSchema = z.object({
   declinedLocationKey: z.string().nullable().default(null),
   answeredQuestionIds: z.array(z.string()).default([]),
 });
+/** Det RPC:n för webbplats och öppettider får svara med innan standardvärden fylls i. */
+export type GroupPlacePracticalInfoResponse = z.input<typeof practicalInfoSchema>;
+
 const saveOutcomeSchema = z.enum(["unchanged", "cleared", "local", "shared", "already_known"]);
 const saveResultSchema = z.object({
   website: saveOutcomeSchema,

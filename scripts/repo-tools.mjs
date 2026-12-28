@@ -19,8 +19,10 @@ const MAP_FILES = new Set([
   "src/lib/matrundan/multi-area-map-data.ts",
   "src/lib/matrundan/maplibre-client.ts",
   "playwright.config.ts",
-  "tests/e2e/mobile-matstallen.spec.ts",
 ]);
+// Kartans e2e-tester märks med taggen @karta i stället för att stå i listan,
+// så att de följer med när filerna flyttas.
+const MAP_TAG = "@karta";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -143,8 +145,14 @@ function isBrowserFile(file) {
   );
 }
 
-function isMapFile(file) {
-  return MAP_FILES.has(file);
+function isMapFile(file, base) {
+  if (MAP_FILES.has(file)) return true;
+  if (!file.startsWith("tests/e2e/") || !file.endsWith(".spec.ts")) return false;
+  const tagged = (text) => text.includes(`"${MAP_TAG}"`);
+  // Även basversionen räknas, så att en borttagen spec eller tagg fortfarande
+  // kör kartproven.
+  if (existsSync(file) && tagged(readFileSync(file, "utf8"))) return true;
+  return Boolean(base) && tagged(git(["show", `${base}:${file}`], true));
 }
 
 // The OSM index is maintained by Python and SQL outside the Supabase migration
@@ -187,14 +195,14 @@ function isDatabaseFile(file) {
   );
 }
 
-function classify(files) {
+function classify(files, base = null) {
   return {
     all: files,
     format: files.filter(isFormatFile),
     code: files.filter(isCodeFile),
     ui: files.filter(isUiFile),
     browser: files.filter(isBrowserFile),
-    map: files.filter(isMapFile),
+    map: files.filter((file) => isMapFile(file, base)),
     database: files.filter(isDatabaseFile),
     osmIndex: files.filter(isOsmIndexFile),
     migrations: files.filter((file) => file.startsWith("supabase/migrations/")),
@@ -335,7 +343,7 @@ function verifyChanged(explicitBase) {
 
 function verifyAgent(explicitBase) {
   verifyChanged(explicitBase);
-  const changed = classify(collectChangedFiles(explicitBase));
+  const changed = classify(collectChangedFiles(explicitBase), resolveBase(explicitBase));
 
   if (changed.ui.length > 0) {
     run("bun", ["run", "test:mobile"]);
@@ -356,7 +364,7 @@ function verifyAgent(explicitBase) {
 
 function ciFlags(explicitBase) {
   const base = resolveBase(explicitBase);
-  const changed = classify(collectChangedFiles(base, { includeRemoved: true }));
+  const changed = classify(collectChangedFiles(base, { includeRemoved: true }), base);
   const bool = (value) => (value ? "true" : "false");
 
   console.log(`base_sha=${base ?? ""}`);

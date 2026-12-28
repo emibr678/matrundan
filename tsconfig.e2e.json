@@ -8,6 +8,6 @@
   ],
   "exclude": [],
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node", "vite/client"]
   }
 }

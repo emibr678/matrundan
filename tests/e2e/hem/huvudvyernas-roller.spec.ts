@@ -1,0 +1,225 @@
+import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
+
+function isExternalPlaceProviderRequest(requestUrl: string): boolean {
+  try {
+    const hostname = new URL(requestUrl).hostname;
+    return (
+      hostname === "geoapify.com" ||
+      hostname.endsWith(".geoapify.com") ||
+      hostname === "openstreetmap.org" ||
+      hostname.endsWith(".openstreetmap.org")
+    );
+  } catch {
+    return false;
+  }
+}
+
+test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+
+  await page.goto("/?demo=1");
+  await expect(page.getByRole("button", { name: "Profil och grupp: Fredagsgänget" })).toBeVisible();
+  await expect(page.locator("header").getByText("Fredagsgänget", { exact: true })).toHaveCount(1);
+  await expect(
+    page
+      .getByRole("region", { name: "Nästa stopp och ställen på tur" })
+      .getByText("Nästa stopp", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Senaste aktivitet" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Senaste besöken" })).toBeVisible();
+  await expect(page.getByText(/^Ni har provat /)).toHaveCount(0);
+  await expect(page.getByText(/^\d+%$/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Alla besök" })).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Hem");
+  const visits = page.getByRole("link", { name: /^Öppna besöket på / });
+  await expect(visits).toHaveCount(3);
+  // Kompakt metarad: faktiska deltagare (och befintligt betyg) syns på alla tre besök.
+  await expect(page.getByText(/^Deltagare: /)).toHaveCount(3);
+  await expect(page.getByText(/^Betyg \d,\d av 5$/).first()).toBeAttached();
+  const latestVisit = visits.first();
+  await expect(latestVisit).toBeVisible();
+  await latestVisit.click();
+  await expect(page).toHaveURL(/\/besok\?visit=/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Besöksdetalj från Hem");
+
+  await page.goto("/gruppen?demo=1");
+  await expect(page.getByRole("heading", { name: "Aktivitet" })).toBeVisible();
+  await expect(page.getByText("Nästa stopp", { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^\d+ besök totalt$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ besökta ställen$/)).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Gruppen");
+  const visitActivity = page.locator('a[href^="/besok?visit="]').first();
+  await expect(visitActivity).toBeVisible();
+  await visitActivity.click();
+  await expect(page).toHaveURL(/\/besok\?visit=/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectNoHorizontalOverflow(page, "Besöksdetalj från Aktivitet");
+
+  await page.goto("/gruppen?demo=1");
+  await page.getByRole("button", { name: "Profil och grupp: Fredagsgänget" }).click();
+  await page.getByRole("menuitem", { name: "Så funkar Matrundan" }).click();
+  await page
+    .getByRole("dialog", { name: "Så funkar Matrundan" })
+    .getByRole("button", { name: "Om Matrundan" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Om Matrundan" })).toBeVisible();
+  await expect(
+    page.getByText(/Matrundan är till för vänner, familjer och andra grupper/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Varje grupp har sitt eget innehåll, synligt bara för gruppens medlemmar/),
+  ).toBeVisible();
+  await expect(page.getByText("1. Samla ställen", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Vad är nytt", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Öppna versionshistoriken" })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page, "Om Matrundan");
+
+  await page.goto("/matstallen?demo=1");
+  await expect(
+    page.getByText("Vad gruppen vill prova och har provat", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lägg till ställe", exact: true })).toBeVisible();
+
+  const leaderboard = page.getByTestId("occasion-leaderboard");
+  const collectionHeading = page.getByRole("heading", { name: "Gruppens ställen" });
+  const search = page.getByRole("textbox", { name: "Sök bland gruppens ställen" });
+  const filterButton = page.getByRole("button", { name: "Öppna filter och sortering" });
+
+  await expect(leaderboard).toBeVisible();
+  await expect(leaderboard.getByRole("button", { name: /Ledare i topplistan:/ })).toBeVisible();
+  await expect(collectionHeading).toBeVisible();
+  await expect(
+    collectionHeading
+      .locator("..")
+      .getByText(/\d+ ställen? som gruppen vill prova eller har besökt/),
+  ).toBeVisible();
+  await expect(search).toHaveAttribute("placeholder", "Sök bland gruppens ställen");
+
+  const [topListTop, collectionTop, searchBox, filterBox] = await Promise.all([
+    leaderboard.evaluate((element) => element.getBoundingClientRect().top),
+    collectionHeading.evaluate((element) => element.getBoundingClientRect().top),
+    search.boundingBox(),
+    filterButton.boundingBox(),
+  ]);
+  expect(topListTop).toBeLessThan(collectionTop);
+  expect(collectionTop).toBeLessThan(searchBox!.y);
+  expect(Math.abs(searchBox!.y - filterBox!.y)).toBeLessThanOrEqual(1);
+
+  const longStatusBox = await page
+    .getByText("3 av 5 har provat", { exact: true })
+    .first()
+    .boundingBox();
+  expect(longStatusBox).not.toBeNull();
+  expect(longStatusBox!.x + longStatusBox!.width).toBeLessThanOrEqual(360);
+
+  await search.fill("Kvarterets");
+  await expect(leaderboard).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Kvarterets Kardemumma", exact: true }),
+  ).toBeVisible();
+
+  await search.fill("Päronträdets Trattoria");
+  const addFromSearch = page.getByRole("button", {
+    name: "Sök efter Päronträdets Trattoria och lägg till ställe",
+  });
+  await expect(addFromSearch).toBeVisible();
+  await addFromSearch.click();
+  const addDialog = page.getByRole("dialog", { name: "Lägg till matställe" });
+  await expect(addDialog.getByLabel("Sök matställen")).toHaveValue("Päronträdets Trattoria");
+  await page.keyboard.press("Escape");
+  await expect(addDialog).toBeHidden();
+
+  await search.fill("");
+  await leaderboard.getByRole("button", { name: "Visa topp 3", exact: true }).click();
+  await expect(leaderboard.getByText("Alla", { exact: true })).toHaveCount(0);
+  await expect(leaderboard.getByText("Alla tillfällen", { exact: true })).toHaveCount(0);
+  await expect(
+    leaderboard.getByRole("button", { name: "Filtrera topplistan på Snabbt & enkelt" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  await expectNoHorizontalOverflow(page, "Matställen");
+
+  await page.goto("/matstallen/p7?demo=1");
+  const registerVisit = page.getByRole("button", { name: "Registrera besök igen" }).first();
+  const proposeNextStop = page.getByRole("button", { name: "Föreslå som nästa stopp" });
+  await expect(registerVisit).toBeVisible();
+  // Ett omdöme väntar här och går före förslaget på nästa stopp (#590).
+  await expect(page.getByRole("button", { name: /^Lämna ditt omdöme/ })).toBeVisible();
+  await expect(proposeNextStop).toHaveCount(0);
+
+  const favorite = page.getByRole("button", { name: "Markera som favorit" });
+  const favoriteBox = await favorite.boundingBox();
+  expect(favoriteBox?.width).toBeGreaterThanOrEqual(44);
+  expect(favoriteBox?.height).toBeGreaterThanOrEqual(44);
+
+  const identityGrid = page.getByTestId("place-identity-grid");
+  const practicalInfo = page.getByTestId("place-practical-info");
+  const compactRow = page.getByTestId("place-practical-links");
+  const mapsLink = page.getByRole("link", { name: /Öppna .* i Google Maps/ });
+  const websiteAction = page.getByRole("button", { name: "Lägg till webbplats" });
+  const addHours = page.getByRole("button", { name: "Lägg till öppettider" });
+
+  await expect(identityGrid).toBeVisible();
+  await expect(practicalInfo).toBeVisible();
+  await expect(compactRow).toBeVisible();
+  await expect(mapsLink).toBeVisible();
+  await expect(websiteAction).toBeVisible();
+  await expect(addHours).toBeVisible();
+  // En fråga syns bara när en uppgift behöver kollas (#590).
+  await expect(page.getByTestId("place-question")).toHaveCount(0);
+  await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
+
+  const [mapsBox, websiteBox, hoursBox] = await Promise.all([
+    mapsLink.boundingBox(),
+    websiteAction.boundingBox(),
+    addHours.boundingBox(),
+  ]);
+  for (const box of [mapsBox, websiteBox, hoursBox]) {
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(box!.y - mapsBox!.y)).toBeLessThanOrEqual(1);
+  }
+
+  // Ett ställe utan väntande omdöme kan föreslås som nästa stopp.
+  await page.goto("/matstallen/p9?demo=1");
+  await expect(proposeNextStop).toBeVisible();
+  // Förslaget är en vanlig handling; planeringsläget visas som status (#565).
+  await expect(proposeNextStop).not.toHaveAttribute("aria-pressed");
+  const registerVisitTopBefore = (await registerVisit.boundingBox())!.y;
+  const practicalInfoTopBefore = practicalInfo.boundingBox().then((box) => box?.y ?? 0);
+  await proposeNextStop.click();
+  // Planeringsläget är en status vid typen, inte en avaktiverad knapp (#565).
+  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
+  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "På förslag" })).toHaveCount(0);
+  await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
+
+  const [practicalInfoBoxWithNextStop, registerVisitBoxWithNextStop] = await Promise.all([
+    practicalInfo.boundingBox(),
+    registerVisit.boundingBox(),
+  ]);
+  expect(practicalInfoBoxWithNextStop).not.toBeNull();
+  expect(registerVisitBoxWithNextStop).not.toBeNull();
+  expect(
+    Math.abs(practicalInfoBoxWithNextStop!.y - (await practicalInfoTopBefore)),
+  ).toBeLessThanOrEqual(1);
+  expect(Math.abs(registerVisitBoxWithNextStop!.y - registerVisitTopBefore)).toBeLessThanOrEqual(1);
+
+  await expectNoHorizontalOverflow(page, "Platsdetaljen i exempelgruppen");
+});
+
+test("exempelgruppen visar nya kartuppgifter utan externa anrop", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const externalRequests: string[] = [];
+  page.on("request", (request) => {
+    if (isExternalPlaceProviderRequest(request.url())) externalRequests.push(request.url());
+  });
+
+  await page.goto("/matstallen/p5?demo=1");
+  const question = page.getByRole("group", { name: "Ny adress på kartan. Stämmer den?" });
+  await expect(question.getByText(/^Utsiktsgränd 25/)).toBeVisible();
+  await question.getByRole("button", { name: "Ja" }).click();
+  await expect(page.getByText("Tack! Nu är det ändrat.", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("place-address")).toContainText("Utsiktsgränd 25");
+  await expect(page.getByTestId("place-question")).toHaveCount(0);
+  expect(externalRequests).toEqual([]);
+});

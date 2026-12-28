@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 // En påhittad Supabase-session för live-läget. Backend mockas i varje spec, så
 // token behöver bara se ut som en JWT för klienten.
 export const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
@@ -38,4 +40,32 @@ export function liveSession(
       is_anonymous: false,
     },
   };
+}
+
+export const ACTIVE_GROUP_STORAGE_KEY = "matrundan.activeGroup.v1";
+
+/**
+ * Lägger sessionen, och vid behov den aktiva gruppen, i webbläsaren innan
+ * sidan laddas, så att appen startar inloggad.
+ */
+export async function seedLiveSession(
+  page: Page,
+  userId: string,
+  {
+    activeGroupId,
+    ...identity
+  }: NonNullable<Parameters<typeof liveSession>[1]> & { activeGroupId?: string } = {},
+) {
+  await page.addInitScript(
+    ({ storageKey, session, activeGroupKey, activeGroupId }) => {
+      window.localStorage.setItem(storageKey, JSON.stringify(session));
+      if (activeGroupId) window.localStorage.setItem(activeGroupKey, activeGroupId);
+    },
+    {
+      storageKey: SUPABASE_AUTH_STORAGE_KEY,
+      session: liveSession(userId, identity),
+      activeGroupKey: ACTIVE_GROUP_STORAGE_KEY,
+      activeGroupId: activeGroupId ?? null,
+    },
+  );
 }
