@@ -9,9 +9,15 @@ import {
   saveVisitButton,
   visitComment,
 } from "../helpers/visit-registration";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+import {
+  groupMember,
+  groupPlace,
+  type GroupState,
+  groupState,
+  mockLiveBackend,
+} from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
-const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRAR_ID = "99999999-9999-4999-8999-999999999999";
 const SOURCE_GROUP_ID = "33333333-3333-4333-8333-333333333333";
@@ -27,22 +33,15 @@ const PNG_1PX = Buffer.from(
 );
 
 async function seedSession(page: Page) {
-  await page.addInitScript(
-    ({ storageKey, activeGroupKey, sourceGroupId, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-      window.localStorage.setItem(activeGroupKey, sourceGroupId);
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      activeGroupKey: ACTIVE_GROUP_KEY,
-      sourceGroupId: SOURCE_GROUP_ID,
-      session: liveSession(USER_ID, { email: "emil@example.com", fullName: "Emil" }),
-    },
-  );
+  await seedLiveSession(page, USER_ID, {
+    email: "emil@example.com",
+    fullName: "Emil",
+    activeGroupId: SOURCE_GROUP_ID,
+  });
 }
 
-function sourceState() {
-  return {
+function sourceState(): GroupState {
+  return groupState({
     currentUserId: USER_ID,
     group: {
       id: SOURCE_GROUP_ID,
@@ -50,24 +49,15 @@ function sourceState() {
       emoji: "🍜",
       city: "Stockholm",
       createdAt: "2026-01-01T12:00:00Z",
-      ownerId: USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
     },
     members: [
-      { id: USER_ID, name: "Kalle", avatar: "🙂", avatarImage: null, role: "ägare" },
-      { id: REGISTRAR_ID, name: "Emil", avatar: "🦔", avatarImage: null, role: "medlem" },
+      groupMember({ id: USER_ID, name: "Kalle", role: "ägare" }),
+      groupMember({ id: REGISTRAR_ID, name: "Emil", avatar: "🦔", role: "medlem" }),
     ],
     places: [
-      {
+      groupPlace({
         id: PLACE_ID,
         name: "Bistro Test",
-        category: "restaurang",
         canonicalCategory: "restaurang",
         categoryOverride: null,
         cuisines: ["Svenskt"],
@@ -76,28 +66,16 @@ function sourceState() {
         occasions: ["avslappnat"],
         address: "Testgatan 1",
         area: "Södermalm",
-        city: "Stockholm",
         lat: 59.31,
         lng: 18.07,
         website: null,
         canonicalWebsite: null,
         websiteOverride: null,
-        openingHoursOverride: null,
-        practicalInfoSourceUrl: null,
-        practicalInfoSourceNote: null,
-        practicalInfoUpdatedBy: null,
-        practicalInfoUpdatedByName: null,
-        practicalInfoUpdatedAt: null,
         sources: [],
-        photo: null,
-        notes: null,
         addedBy: USER_ID,
         addedAt: "2026-09-01T12:00:00Z",
         origin: "manual",
-        collectionStatus: "active",
-        archivedAt: null,
-        archivedBy: null,
-      },
+      }),
     ],
     visits: [
       {
@@ -135,11 +113,7 @@ function sourceState() {
         photo: null,
       },
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
+  });
 }
 
 /** Kryssrutan för en grupp på kvittot och i Lägg i grupp (#597). */
@@ -153,172 +127,116 @@ async function mockLive(
   fromNextStop = false,
   unclassified: string[] = [],
 ) {
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-
-    if (rpc === "list_user_groups_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: SOURCE_GROUP_ID,
-            name: "Kompisgänget",
-            emoji: "🍜",
-            role: "owner",
-            lifecycleStatus: "active",
-          },
-          {
-            id: TARGET_GROUP_ID,
-            name: "Jobbgänget med ett lite längre namn",
-            emoji: "🥘",
-            role: "member",
-            lifecycleStatus: "active",
-          },
-          {
-            id: SECOND_TARGET_GROUP_ID,
-            name: "Stockholms skärgård",
-            emoji: "🍣",
-            role: "member",
-            lifecycleStatus: "active",
-          },
-        ]),
-      });
-      return;
-    }
-
-    if (rpc.startsWith("get_group_app_state_v5")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          ...sourceState(),
-          ...(fromNextStop
-            ? {
-                nextStop: {
-                  revision: 1,
-                  selectedPlaceId: null,
-                  plannedDate: null,
-                  plannedTime: null,
-                  proposals: [
-                    {
-                      id: "88888888-8888-4888-8888-888888888888",
-                      placeId: PLACE_ID,
-                      proposedBy: USER_ID,
-                      createdAt: "2026-09-26T12:00:00Z",
-                      supports: [],
-                    },
-                  ],
+  await mockLiveBackend(page, {
+    groups: [
+      { id: SOURCE_GROUP_ID, name: "Kompisgänget", emoji: "🍜" },
+      {
+        id: TARGET_GROUP_ID,
+        name: "Jobbgänget med ett lite längre namn",
+        emoji: "🥘",
+        role: "member",
+      },
+      { id: SECOND_TARGET_GROUP_ID, name: "Stockholms skärgård", emoji: "🍣", role: "member" },
+    ],
+    groupState: () => ({
+      ...sourceState(),
+      ...(fromNextStop
+        ? {
+            nextStop: {
+              revision: 1,
+              selectedPlaceId: null,
+              plannedDate: null,
+              plannedTime: null,
+              proposals: [
+                {
+                  id: "88888888-8888-4888-8888-888888888888",
+                  placeId: PLACE_ID,
+                  proposedBy: USER_ID,
+                  createdAt: "2026-09-26T12:00:00Z",
+                  supports: [],
                 },
-              }
-            : {}),
-        }),
-      });
-      return;
-    }
-
-    if (rpc === "list_place_share_targets_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            groupId: TARGET_GROUP_ID,
-            name: "Jobbgänget med ett lite längre namn",
-            emoji: "🥘",
-            placeExistsInGroup: true,
-            hasExperienceClassification: !unclassified.includes(TARGET_GROUP_ID),
-            sharedVisitsCountForProgression: true,
-          },
-          {
-            groupId: SECOND_TARGET_GROUP_ID,
-            name: "Stockholms skärgård",
-            emoji: "🍣",
-            placeExistsInGroup: false,
-            hasExperienceClassification: !unclassified.includes(SECOND_TARGET_GROUP_ID),
-            sharedVisitsCountForProgression: false,
-          },
-        ]),
-      });
-      return;
-    }
-
-    if (rpc === "list_visit_share_targets_v6") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            groupId: SECOND_TARGET_GROUP_ID,
-            name: "Familjen",
-            emoji: "🍕",
-            alreadyLinked: false,
-            placeExistsInGroup: true,
-            hasExperienceClassification: !unclassified.includes(SECOND_TARGET_GROUP_ID),
-            externalParticipantCount: 1,
-            visibleParticipants: [
-              { id: USER_ID, name: "Kalle", avatar: "🙂", avatarImage: null, status: "active" },
-            ],
-            relevantReviewCount: 1,
-            ownHasComment: true,
-            ownCommentShared: false,
-            ownHasPhoto,
-            ownPhotos: ownHasPhoto
-              ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
-              : [],
-            ownPhotoShared: false,
-            sharedVisitsCountForProgression: true,
-          },
-          {
-            groupId: TARGET_GROUP_ID,
-            name: "Jobbgänget med ett lite längre namn",
-            emoji: "🥘",
-            alreadyLinked: false,
-            placeExistsInGroup: false,
-            hasExperienceClassification: !unclassified.includes(TARGET_GROUP_ID),
-            externalParticipantCount: 2,
-            visibleParticipants: [
-              {
-                id: USER_ID,
-                name: "Emil",
-                avatar: "🙂",
-                avatarImage: null,
-                status: "active",
-              },
-            ],
-            relevantReviewCount: 1,
-            ownHasComment: true,
-            ownCommentShared: false,
-            ownHasPhoto,
-            ownPhotos: ownHasPhoto
-              ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
-              : [],
-            ownPhotoShared: false,
-            sharedVisitsCountForProgression: false,
-          },
-        ]),
-      });
-      return;
-    }
-
-    if (rpc === "find_share_visit_duplicate_v2") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
-    if (rpc === "get_visit_content_impact_v1") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ commentSharedElsewhere: true, photoSharedElsewhere: true }),
-      });
-      return;
-    }
-    if (rpc === "get_visit_review_reactions_v1") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-      return;
-    }
-
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+              ],
+            },
+          }
+        : {}),
+    }),
+    rpc: {
+      list_place_share_targets_v4b: () => [
+        {
+          groupId: TARGET_GROUP_ID,
+          name: "Jobbgänget med ett lite längre namn",
+          emoji: "🥘",
+          placeExistsInGroup: true,
+          hasExperienceClassification: !unclassified.includes(TARGET_GROUP_ID),
+          sharedVisitsCountForProgression: true,
+        },
+        {
+          groupId: SECOND_TARGET_GROUP_ID,
+          name: "Stockholms skärgård",
+          emoji: "🍣",
+          placeExistsInGroup: false,
+          hasExperienceClassification: !unclassified.includes(SECOND_TARGET_GROUP_ID),
+          sharedVisitsCountForProgression: false,
+        },
+      ],
+      list_visit_share_targets_v6: () => [
+        {
+          groupId: SECOND_TARGET_GROUP_ID,
+          name: "Familjen",
+          emoji: "🍕",
+          alreadyLinked: false,
+          placeExistsInGroup: true,
+          hasExperienceClassification: !unclassified.includes(SECOND_TARGET_GROUP_ID),
+          externalParticipantCount: 1,
+          visibleParticipants: [
+            { id: USER_ID, name: "Kalle", avatar: "🙂", avatarImage: null, status: "active" },
+          ],
+          relevantReviewCount: 1,
+          ownHasComment: true,
+          ownCommentShared: false,
+          ownHasPhoto,
+          ownPhotos: ownHasPhoto
+            ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
+            : [],
+          ownPhotoShared: false,
+          sharedVisitsCountForProgression: true,
+        },
+        {
+          groupId: TARGET_GROUP_ID,
+          name: "Jobbgänget med ett lite längre namn",
+          emoji: "🥘",
+          alreadyLinked: false,
+          placeExistsInGroup: false,
+          hasExperienceClassification: !unclassified.includes(TARGET_GROUP_ID),
+          externalParticipantCount: 2,
+          visibleParticipants: [
+            {
+              id: USER_ID,
+              name: "Emil",
+              avatar: "🙂",
+              avatarImage: null,
+              status: "active",
+            },
+          ],
+          relevantReviewCount: 1,
+          ownHasComment: true,
+          ownCommentShared: false,
+          ownHasPhoto,
+          ownPhotos: ownHasPhoto
+            ? [{ revision: PHOTO_REVISION, deliveryToken: PHOTO_TOKEN, shared: false }]
+            : [],
+          ownPhotoShared: false,
+          sharedVisitsCountForProgression: false,
+        },
+      ],
+      find_share_visit_duplicate_v2: () => null,
+      get_visit_content_impact_v1: () => ({
+        commentSharedElsewhere: true,
+        photoSharedElsewhere: true,
+      }),
+      get_visit_review_reactions_v1: () => [],
+    },
+    unknownRpc: "empty-list",
   });
 }
 
@@ -419,13 +337,7 @@ test("Lägg i grupp ligger bredvid Ändra vid det egna omdömet (#587, #597)", a
       },
     ],
   });
-  await page.route("**/rest/v1/rpc/get_group_app_state_v5*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(appState),
-    }),
-  );
+  await mockLiveBackend(page, { groupState: appState });
   await page.goto(`/besok?visit=${VISIT_ID}`, { waitUntil: "domcontentloaded" });
   const visitDialog = page.getByRole("dialog").first();
   const participants = visitDialog.getByRole("group", { name: "Deltagare" });
@@ -1031,13 +943,7 @@ test("registreraren redigerar ett delat besök utan att få tillgång till priva
   appState.visits[0].createdBy = USER_ID;
   appState.visits[0].linkType = "shared";
   let updatePayload: Record<string, unknown> | undefined;
-  await page.route("**/rest/v1/rpc/get_group_app_state_v5*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(appState),
-    }),
-  );
+  await mockLiveBackend(page, { groupState: appState });
   await page.route("**/rest/v1/rpc/update_visit_v1", async (route) => {
     updatePayload = route.request().postDataJSON();
     appState.visits[0].date = String(updatePayload?._visited_on);
@@ -1095,13 +1001,7 @@ test("utan typ i gruppen det delas från skickas ingen typ (#577)", async ({ pag
   const appState = sourceState();
   appState.visits[0].linkType = "shared";
   appState.places[0].occasions = [];
-  await page.route("**/rest/v1/rpc/get_group_app_state_v5*", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(appState),
-    }),
-  );
+  await mockLiveBackend(page, { groupState: appState });
   await page.goto(`/besok?visit=${VISIT_ID}`);
   await page.getByRole("button", { name: "Besöksalternativ" }).click();
   await page.getByRole("menuitem", { name: "Lägg till i fler grupper" }).click();
@@ -1131,13 +1031,7 @@ for (const suggestion of ["default", "two"] as const) {
     if (suggestion === "two") {
       const appState = sourceState();
       appState.places[0].occasions = ["avslappnat", "middag"];
-      await page.route("**/rest/v1/rpc/get_group_app_state_v5*", (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(appState),
-        }),
-      );
+      await mockLiveBackend(page, { groupState: appState });
     }
     const writes: Record<string, unknown>[] = [];
     await page.route("**/rest/v1/rpc/create_visit_with_review_v5", (route) =>

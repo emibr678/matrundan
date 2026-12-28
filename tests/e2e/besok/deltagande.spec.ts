@@ -1,8 +1,15 @@
 import { type Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+import {
+  groupMember,
+  groupPlace,
+  type GroupState,
+  groupState,
+  type GroupStatePlace,
+  mockLiveBackend,
+} from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
-const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const SOURCE_USER_ID = "11111111-1111-4111-8111-111111111111";
 const TARGET_USER_ID = "22222222-2222-4222-8222-222222222222";
 const SOURCE_GROUP_ID = "33333333-3333-4333-8333-333333333333";
@@ -17,60 +24,35 @@ const VIEWPORTS = [
   { name: "desktop", width: 1280, height: 900 },
 ] as const;
 
-function place() {
-  return {
+function place(): GroupStatePlace {
+  return groupPlace({
     id: PLACE_ID,
     name: "Bistro Test",
-    category: "restaurang",
     canonicalCategory: "restaurang",
     categoryOverride: null,
     cuisines: ["Svenskt"],
     canonicalCuisines: ["Svenskt"],
     cuisinesOverride: null,
-    occasions: [],
     address: "Testgatan 1",
     area: "Södermalm",
-    city: "Stockholm",
     lat: 59.31,
     lng: 18.07,
     website: null,
     canonicalWebsite: null,
     websiteOverride: null,
-    openingHoursOverride: null,
-    practicalInfoSourceUrl: null,
-    practicalInfoSourceNote: null,
-    practicalInfoUpdatedBy: null,
-    practicalInfoUpdatedByName: null,
-    practicalInfoUpdatedAt: null,
     sources: [],
-    photo: null,
-    notes: null,
     addedBy: SOURCE_USER_ID,
     addedAt: "2026-09-01T12:00:00Z",
     origin: "manual",
-    collectionStatus: "active",
-    archivedAt: null,
-    archivedBy: null,
-  };
+  });
 }
 
 async function seedSession(page: Page, userId: string, groupId: string) {
-  await page.addInitScript(
-    ({ storageKey, activeGroupKey, activeGroupId, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-      window.localStorage.setItem(activeGroupKey, activeGroupId);
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      activeGroupKey: ACTIVE_GROUP_KEY,
-      activeGroupId: groupId,
-      session: liveSession(userId),
-    },
-  );
+  await seedLiveSession(page, userId, { activeGroupId: groupId });
 }
 
-function sourceState(accepted = false, currentUserId = SOURCE_USER_ID) {
-  return {
+function sourceState(accepted = false, currentUserId = SOURCE_USER_ID): GroupState {
+  return groupState({
     currentUserId,
     group: {
       id: SOURCE_GROUP_ID,
@@ -79,29 +61,10 @@ function sourceState(accepted = false, currentUserId = SOURCE_USER_ID) {
       city: "Stockholm",
       createdAt: "2026-01-01T12:00:00Z",
       ownerId: SOURCE_USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
     },
     members: [
-      {
-        id: SOURCE_USER_ID,
-        name: "Emil",
-        avatar: "🙂",
-        avatarImage: null,
-        role: "ägare",
-      },
-      {
-        id: TARGET_USER_ID,
-        name: "Johan Andersson",
-        avatar: "🦊",
-        avatarImage: null,
-        role: "medlem",
-      },
+      groupMember({ id: SOURCE_USER_ID, name: "Emil", role: "ägare" }),
+      groupMember({ id: TARGET_USER_ID, name: "Johan Andersson", avatar: "🦊", role: "medlem" }),
     ],
     places: [place()],
     visits: [
@@ -147,15 +110,11 @@ function sourceState(accepted = false, currentUserId = SOURCE_USER_ID) {
         photo: null,
       },
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
+  });
 }
 
-function targetState(accepted: boolean) {
-  return {
+function targetState(accepted: boolean): GroupState {
+  return groupState({
     currentUserId: TARGET_USER_ID,
     group: {
       id: TARGET_GROUP_ID,
@@ -163,23 +122,9 @@ function targetState(accepted: boolean) {
       emoji: "🥘",
       city: "Stockholm",
       createdAt: "2026-01-01T12:00:00Z",
-      ownerId: TARGET_USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
     },
     members: [
-      {
-        id: TARGET_USER_ID,
-        name: "Johan Andersson",
-        avatar: "🦊",
-        avatarImage: null,
-        role: "ägare",
-      },
+      groupMember({ id: TARGET_USER_ID, name: "Johan Andersson", avatar: "🦊", role: "ägare" }),
     ],
     places: [place()],
     visits: [
@@ -211,109 +156,46 @@ function targetState(accepted: boolean) {
         photo: null,
       },
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
+  });
+}
+
+function guestMemberTarget(groupId: string, groupName: string, groupEmoji: string) {
+  return {
+    guestId: GUEST_ID,
+    guestName: "Joppe",
+    groupId,
+    groupName,
+    groupEmoji,
+    memberId: TARGET_USER_ID,
+    memberName: "Johan Andersson",
+    memberAvatar: "🦊",
+    memberAvatarImage: null,
+    proposalStatus: null,
   };
 }
 
 async function mockSource(page: Page, sameGroupOnly = false) {
   let proposedPayload: Record<string, unknown> | null = null;
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-
-    if (rpc === "list_user_groups_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: SOURCE_GROUP_ID,
-            name: "Kompisgänget",
-            emoji: "🍜",
-            role: "owner",
-            lifecycleStatus: "active",
-          },
-          ...(!sameGroupOnly
-            ? [
-                {
-                  id: TARGET_GROUP_ID,
-                  name: "Jobbgänget",
-                  emoji: "🥘",
-                  role: "member",
-                  lifecycleStatus: "active",
-                },
-              ]
-            : []),
-        ]),
-      });
-      return;
-    }
-
-    if (rpc.startsWith("get_group_app_state_v5")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(sourceState()),
-      });
-      return;
-    }
-
-    if (rpc === "list_visit_guest_member_targets_v1") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            guestId: GUEST_ID,
-            guestName: "Joppe",
-            groupId: SOURCE_GROUP_ID,
-            groupName: "Kompisgänget",
-            groupEmoji: "🍜",
-            memberId: TARGET_USER_ID,
-            memberName: "Johan Andersson",
-            memberAvatar: "🦊",
-            memberAvatarImage: null,
-            proposalStatus: null,
-          },
-          ...(!sameGroupOnly
-            ? [
-                {
-                  guestId: GUEST_ID,
-                  guestName: "Joppe",
-                  groupId: TARGET_GROUP_ID,
-                  groupName: "Jobbgänget",
-                  groupEmoji: "🥘",
-                  memberId: TARGET_USER_ID,
-                  memberName: "Johan Andersson",
-                  memberAvatar: "🦊",
-                  memberAvatarImage: null,
-                  proposalStatus: null,
-                },
-              ]
-            : []),
-        ]),
-      });
-      return;
-    }
-
-    if (rpc === "propose_visit_guest_member_v1") {
-      proposedPayload = route.request().postDataJSON() as Record<string, unknown>;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(PROPOSAL_ID),
-      });
-      return;
-    }
-
-    if (rpc === "get_own_visit_guest_proposal_v1") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
-
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  await mockLiveBackend(page, {
+    groups: [
+      { id: SOURCE_GROUP_ID, name: "Kompisgänget", emoji: "🍜" },
+      ...(!sameGroupOnly
+        ? [{ id: TARGET_GROUP_ID, name: "Jobbgänget", emoji: "🥘", role: "member" as const }]
+        : []),
+    ],
+    groupState: () => sourceState(),
+    rpc: {
+      list_visit_guest_member_targets_v1: () => [
+        guestMemberTarget(SOURCE_GROUP_ID, "Kompisgänget", "🍜"),
+        ...(!sameGroupOnly ? [guestMemberTarget(TARGET_GROUP_ID, "Jobbgänget", "🥘")] : []),
+      ],
+      propose_visit_guest_member_v1: (payload) => {
+        proposedPayload = payload;
+        return PROPOSAL_ID;
+      },
+      get_own_visit_guest_proposal_v1: () => null,
+    },
+    unknownRpc: "empty-list",
   });
 
   return { proposedPayload: () => proposedPayload };
@@ -323,54 +205,24 @@ async function mockTarget(page: Page, sameGroupOnly = false) {
   let accepted = false;
   let responsePayload: Record<string, unknown> | null = null;
 
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-
-    if (rpc === "list_user_groups_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: sameGroupOnly ? SOURCE_GROUP_ID : TARGET_GROUP_ID,
-            name: sameGroupOnly ? "Kompisgänget" : "Jobbgänget",
-            emoji: sameGroupOnly ? "🍜" : "🥘",
-            role: "member",
-            lifecycleStatus: "active",
-          },
-        ]),
-      });
-      return;
-    }
-
-    if (rpc.startsWith("get_group_app_state_v5")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(
-          sameGroupOnly ? sourceState(accepted, TARGET_USER_ID) : targetState(accepted),
-        ),
-      });
-      return;
-    }
-
-    if (rpc === "get_own_visit_guest_proposal_v1") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: accepted ? "null" : JSON.stringify({ proposalId: PROPOSAL_ID, status: "pending" }),
-      });
-      return;
-    }
-
-    if (rpc === "respond_visit_guest_proposal_v1") {
-      responsePayload = route.request().postDataJSON() as Record<string, unknown>;
-      accepted = true;
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
-
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  await mockLiveBackend(page, {
+    groups: [
+      sameGroupOnly
+        ? { id: SOURCE_GROUP_ID, name: "Kompisgänget", emoji: "🍜", role: "member" }
+        : { id: TARGET_GROUP_ID, name: "Jobbgänget", emoji: "🥘", role: "member" },
+    ],
+    groupState: () =>
+      sameGroupOnly ? sourceState(accepted, TARGET_USER_ID) : targetState(accepted),
+    rpc: {
+      get_own_visit_guest_proposal_v1: () =>
+        accepted ? null : { proposalId: PROPOSAL_ID, status: "pending" },
+      respond_visit_guest_proposal_v1: (payload) => {
+        responsePayload = payload;
+        accepted = true;
+        return null;
+      },
+    },
+    unknownRpc: "empty-list",
   });
 
   return { responsePayload: () => responsePayload };

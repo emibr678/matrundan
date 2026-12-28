@@ -1,13 +1,18 @@
 import { type Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
-import { liveSession } from "../helpers/live-session";
+import {
+  groupMember,
+  groupPlace,
+  type GroupState,
+  groupState,
+  mockLiveBackend,
+} from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
 // Issue #577 PR 1: det gemensamma klassificeringssteget i Lägg till ditt omdöme,
 // den nya serverfunktionen och stjärnorna som radiogrupper. Live-läget mockas så
 // att även fallet där någon annan hann välja först kan prövas.
 
-const AUTH_STORAGE_KEY = "sb-127-auth-token";
-const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const GROUP_ID = "22222222-2222-4222-8222-222222222222";
 const PLACE_ID = "33333333-3333-4333-8333-333333333333";
@@ -16,22 +21,15 @@ const VISIT_ID = "44444444-4444-4444-8444-444444444444";
 test.use({ viewport: { width: 360, height: 800 } });
 
 async function seedSession(page: Page) {
-  await page.addInitScript(
-    ({ authKey, groupKey, groupId, session }) => {
-      window.localStorage.setItem(authKey, JSON.stringify(session));
-      window.localStorage.setItem(groupKey, groupId);
-    },
-    {
-      authKey: AUTH_STORAGE_KEY,
-      groupKey: ACTIVE_GROUP_KEY,
-      groupId: GROUP_ID,
-      session: liveSession(USER_ID, { email: "emil@example.com", fullName: "Emil" }),
-    },
-  );
+  await seedLiveSession(page, USER_ID, {
+    email: "emil@example.com",
+    fullName: "Emil",
+    activeGroupId: GROUP_ID,
+  });
 }
 
-function groupState(occasions: string[], isTakeaway: boolean) {
-  return {
+function bistroState(occasions: string[], isTakeaway: boolean): GroupState {
+  return groupState({
     currentUserId: USER_ID,
     group: {
       id: GROUP_ID,
@@ -39,21 +37,12 @@ function groupState(occasions: string[], isTakeaway: boolean) {
       emoji: "🍜",
       city: "Stockholm",
       createdAt: "2026-01-01T12:00:00Z",
-      ownerId: USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
     },
-    members: [{ id: USER_ID, name: "Emil", avatar: "🙂", avatarImage: null, role: "ägare" }],
+    members: [groupMember({ id: USER_ID, name: "Emil", role: "ägare" })],
     places: [
-      {
+      groupPlace({
         id: PLACE_ID,
         name: "Bistro Test",
-        category: "restaurang",
         canonicalCategory: "restaurang",
         categoryOverride: null,
         cuisines: ["Svenskt"],
@@ -62,22 +51,17 @@ function groupState(occasions: string[], isTakeaway: boolean) {
         occasions,
         address: "Testgatan 1",
         area: "Södermalm",
-        city: "Stockholm",
         lat: 59.31,
         lng: 18.07,
         website: null,
         canonicalWebsite: null,
         websiteOverride: null,
         sources: [],
-        photo: null,
         notes: "Gruppens anteckning",
         addedBy: USER_ID,
         addedAt: "2026-09-01T12:00:00Z",
         origin: "manual",
-        collectionStatus: "active",
-        archivedAt: null,
-        archivedBy: null,
-      },
+      }),
     ],
     visits: [
       {
@@ -98,15 +82,10 @@ function groupState(occasions: string[], isTakeaway: boolean) {
           { id: USER_ID, name: "Emil", avatar: "🙂", avatarImage: null, status: "active" },
         ],
         reviews: [],
-        visibleReviews: [],
         photo: null,
       },
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
+  });
 }
 
 interface Backend {
@@ -134,47 +113,20 @@ async function mockBackend(
     });
   });
 
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-    const payload = (route.request().postDataJSON() ?? {}) as Record<string, unknown>;
-    backend.calls.push({ rpc, payload });
-    if (rpc === "list_user_groups_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: GROUP_ID,
-            name: "Kompisgänget",
-            emoji: "🍜",
-            role: "owner",
-            lifecycleStatus: "active",
-          },
-        ]),
-      });
-      return;
-    }
-    if (rpc.startsWith("get_group_app_state_v5")) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(groupState(backend.occasions, isTakeaway)),
-      });
-      return;
-    }
-    if (rpc === "set_group_place_occasions_if_missing_v1") {
-      if (backend.concurrentOccasions) backend.occasions = [...backend.concurrentOccasions];
-      if (backend.occasions.length === 0) {
-        backend.occasions = [...(payload._occasions as string[])];
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(backend.occasions),
-      });
-      return;
-    }
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  await mockLiveBackend(page, {
+    groups: [{ id: GROUP_ID, name: "Kompisgänget", emoji: "🍜" }],
+    groupState: () => bistroState(backend.occasions, isTakeaway),
+    rpc: {
+      set_group_place_occasions_if_missing_v1: (payload) => {
+        if (backend.concurrentOccasions) backend.occasions = [...backend.concurrentOccasions];
+        if (backend.occasions.length === 0) {
+          backend.occasions = [...(payload._occasions as string[])];
+        }
+        return backend.occasions;
+      },
+    },
+    unknownRpc: "empty-list",
+    onCall: (rpc, payload) => backend.calls.push({ rpc, payload }),
   });
 }
 

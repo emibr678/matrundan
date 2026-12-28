@@ -5,10 +5,13 @@ import { fromJSON } from "seroval";
 import { serverFunctionName } from "../helpers/server-functions";
 import * as osmSearch from "../../../src/lib/matrundan/osm-search-v2";
 import {
-  CURRENT_GROUP_STATE_RPC,
-  PREVIOUS_GROUP_STATE_RPC,
-} from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+  groupMember,
+  groupPlace,
+  type GroupState,
+  groupState,
+  mockLiveBackend,
+} from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
 const actor = "38900000-0000-4000-8000-000000000001";
 const group = "38910000-0000-4000-8000-000000000001";
@@ -84,15 +87,7 @@ async function setup(
   } = {},
 ) {
   const now = new Date().toISOString();
-  await page.addInitScript(
-    ({ storageKey, session }) => {
-      localStorage.setItem(storageKey, JSON.stringify(session));
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: liveSession(actor, { email: "fixture@example.invalid", fullName: "Testaren" }),
-    },
-  );
+  await seedLiveSession(page, actor, { email: "fixture@example.invalid", fullName: "Testaren" });
   let saved = false;
   const confirmations: unknown[] = [];
   const manualRequests: unknown[] = [];
@@ -122,137 +117,115 @@ async function setup(
   let releaseFirstSave = () => {};
   const firstSaveGate = new Promise<void>((resolve) => (releaseFirstSave = resolve));
   const firstSaves: unknown[] = [];
-  const appState = () => ({
-    currentUserId: actor,
-    group: {
-      id: group,
-      name: "Testgruppen",
-      emoji: "🍽️",
-      city: "Teststad",
-      createdAt: now,
-      ownerId: actor,
-      lifecycleStatus: "active",
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: firstSaved ? 3 : 1,
-      searchAreas: options.emptyAreas
-        ? firstSaved
-          ? [
+  const appState = (): GroupState =>
+    groupState({
+      currentUserId: actor,
+      group: {
+        id: group,
+        name: "Testgruppen",
+        city: "Teststad",
+        createdAt: now,
+        defaultSearchRadiusKm: firstSaved ? 3 : 1,
+        searchAreas: options.emptyAreas
+          ? firstSaved
+            ? [
+                {
+                  id: "saved-first",
+                  label: "Stationsgatan 2",
+                  lat: 59.0105,
+                  lng: 18,
+                  provider: "geoapify",
+                  placeId: "verified-address-2",
+                  searchMode: "point",
+                },
+              ]
+            : []
+          : [
               {
-                id: "saved-first",
-                label: "Stationsgatan 2",
-                lat: 59.0105,
+                id: "area-1",
+                label: "Teststad",
+                lat: 59,
                 lng: 18,
                 provider: "geoapify",
-                placeId: "verified-address-2",
+                placeId: "area-provider",
                 searchMode: "point",
               },
+            ],
+      },
+      members: [
+        groupMember({ id: actor, name: "Testaren", role: options.member ? "medlem" : "ägare" }),
+      ],
+      places: [
+        ...(options.manual
+          ? [
+              groupPlace({
+                id: "38920000-0000-4000-8000-000000000010",
+                name: "Espresso House",
+                category: "café",
+                address: "Stationsgatan 1",
+                city: "Teststad",
+                lat: 59.01,
+                lng: 18,
+                addedBy: actor,
+                addedAt: now,
+                origin: "provider",
+                sources: [
+                  { provider: "geoapify", providerPlaceId: "known-chain", status: "active" },
+                ],
+              }),
             ]
-          : []
-        : [
-            {
-              id: "area-1",
-              label: "Teststad",
-              lat: 59,
-              lng: 18,
-              provider: "geoapify",
-              placeId: "area-provider",
-              searchMode: "point",
-            },
-          ],
-      homeLocation: null,
-    },
-    members: [
-      { id: actor, name: "Testaren", avatar: "🙂", role: options.member ? "medlem" : "ägare" },
-    ],
-    places: [
-      ...(options.manual
-        ? [
-            {
-              id: "38920000-0000-4000-8000-000000000010",
-              name: "Espresso House",
-              category: "café",
-              cuisines: [],
-              occasions: [],
-              address: "Stationsgatan 1",
-              city: "Teststad",
-              lat: 59.01,
-              lng: 18,
-              addedBy: actor,
-              addedAt: now,
-              collectionStatus: "active",
-              origin: "provider",
-              sources: [{ provider: "geoapify", providerPlaceId: "known-chain", status: "active" }],
-            },
-          ]
-        : []),
-      ...(saved
-        ? [
-            {
-              id: placeId,
-              name: options.manual ? "Espresso House" : canonical.name,
-              category: "café",
-              cuisines: ["Svenskt"],
-              occasions: [],
-              address: options.manual ? "Stationsgatan 2" : canonical.address,
-              city: canonical.city,
-              lat: options.manual ? 59.0105 : 59,
-              lng: 18,
-              addedBy: actor,
-              addedAt: now,
-              collectionStatus: "active",
-              origin: "manual",
-              sources: [],
-            },
-          ]
-        : []),
-    ],
-    visits: [],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  });
+          : []),
+        ...(saved
+          ? [
+              groupPlace({
+                id: placeId,
+                name: options.manual ? "Espresso House" : canonical.name,
+                category: "café",
+                cuisines: ["Svenskt"],
+                address: options.manual ? "Stationsgatan 2" : canonical.address,
+                city: canonical.city,
+                lat: options.manual ? 59.0105 : 59,
+                lng: 18,
+                addedBy: actor,
+                addedAt: now,
+                origin: "manual",
+                sources: [],
+              }),
+            ]
+          : []),
+      ],
+    });
   await page.route("**/rest/v1/user_guidance_state*", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
-  await page.route("**/rest/v1/rpc/*", async (route) => {
-    const name = new URL(route.request().url()).pathname.split("/").at(-1);
-    const body =
-      name === "list_user_groups_v4b"
-        ? [
-            {
-              id: group,
-              name: "Testgruppen",
-              emoji: "🍽️",
-              role: options.member ? "member" : "owner",
-              lifecycleStatus: "active",
-            },
-          ]
-        : [CURRENT_GROUP_STATE_RPC, PREVIOUS_GROUP_STATE_RPC].includes(name!)
-          ? appState()
-          : name === "link_canonical_place_to_group_v1"
-            ? ((saved = true), { status: "linked", placeId })
-            : name === "find_reusable_manual_place_candidates_v2" && options.internalManual
-              ? [
-                  {
-                    ...canonical,
-                    name: "Espresso House",
-                    address: "Stationsgatan 2",
-                    lat: 59.0105,
-                    matchKind: "exact",
-                    distanceKm: 0.007,
-                  },
-                ]
-              : name === "create_manual_place_fallback_v2"
-                ? (manualRequests.push(JSON.parse(route.request().postData()!)),
-                  (saved = true),
-                  { placeId, improvementCandidate: true })
-                : [];
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(body),
-    });
+  await mockLiveBackend(page, {
+    groups: [{ id: group, name: "Testgruppen", role: options.member ? "member" : "owner" }],
+    groupState: appState,
+    rpc: {
+      link_canonical_place_to_group_v1: () => {
+        saved = true;
+        return { status: "linked", placeId };
+      },
+      find_reusable_manual_place_candidates_v2: () =>
+        options.internalManual
+          ? [
+              {
+                ...canonical,
+                name: "Espresso House",
+                address: "Stationsgatan 2",
+                lat: 59.0105,
+                matchKind: "exact",
+                distanceKm: 0.007,
+              },
+            ]
+          : [],
+      create_manual_place_fallback_v2: (payload) => {
+        manualRequests.push(payload);
+        saved = true;
+        return { placeId, improvementCandidate: true };
+      },
+    },
+    unknownRpc: "empty-list",
   });
   await page.route("**/_serverFn/*", async (route) => {
     const name = serverFunctionName(route.request().url());

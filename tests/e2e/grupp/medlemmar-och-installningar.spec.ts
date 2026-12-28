@@ -1,10 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
-import {
-  CURRENT_GROUP_STATE_RPC,
-  PREVIOUS_GROUP_STATE_RPC,
-} from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+import { groupMember, groupState, mockLiveBackend, type RpcArgs } from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
 type RecordedMutation = {
   rpc: string;
@@ -22,140 +19,42 @@ async function installOwnerSession(
   let memberRole: "medlem" | "admin" = "medlem";
   const mutations: RecordedMutation[] = [];
 
-  await page.addInitScript(
-    ({ storageKey, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
+  await seedLiveSession(page, ownerId, { email: "owner@example.com", fullName: "Alex" });
+
+  const recordMutation = (payload: RpcArgs, rpc: string) => {
+    mutations.push({ rpc, payload });
+    return null;
+  };
+  await mockLiveBackend(page, {
+    groups: [
+      {
+        id: groupId,
+        name: "Testgruppen",
+        description: "Vi testar Stockholms bästa sushi tillsammans.",
+      },
+    ],
+    groupState: () =>
+      groupState({
+        currentUserId: ownerId,
+        group: { id: groupId, name: "Testgruppen", city: "Stockholm", createdAt: now },
+        members: [
+          groupMember({ id: ownerId, name: "Alex", avatar: "🦊", role: "ägare" }),
+          groupMember({ id: memberId, name: "Robin", avatar: "🐝", role: memberRole }),
+        ],
+      }),
+    rpc: {
+      list_my_group_invitations: () => options.pendingInvites ?? [],
+      list_group_invite_candidates: () => options.inviteCandidates ?? [],
+      list_own_group_invitations: () => [],
+      set_member_role: (payload) => {
+        memberRole = payload._role === "admin" ? "admin" : "medlem";
+        return null;
+      },
+      update_group_identity_v1: recordMutation,
+      update_group_settings: recordMutation,
+      replace_group_search_settings_checked: recordMutation,
     },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: liveSession(ownerId, { email: "owner@example.com", fullName: "Alex" }),
-    },
-  );
-
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-
-    if (rpc === "list_user_groups_v4b") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: groupId,
-            name: "Testgruppen",
-            emoji: "🍽️",
-            description: "Vi testar Stockholms bästa sushi tillsammans.",
-            role: "owner",
-            lifecycleStatus: "active",
-          },
-        ]),
-      });
-      return;
-    }
-
-    if (
-      rpc === CURRENT_GROUP_STATE_RPC ||
-      rpc === PREVIOUS_GROUP_STATE_RPC ||
-      rpc === "get_group_app_state_v5m" ||
-      rpc === "get_group_app_state_v5l" ||
-      rpc === "get_group_app_state_v5k" ||
-      rpc === "get_group_app_state_v5j" ||
-      rpc === "get_group_app_state_v5i" ||
-      rpc === "get_group_app_state_v5h" ||
-      rpc === "get_group_app_state_v5g" ||
-      rpc === "get_group_app_state_v5f"
-    ) {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          currentUserId: ownerId,
-          group: {
-            id: groupId,
-            name: "Testgruppen",
-            emoji: "🍽️",
-            city: "Stockholm",
-            createdAt: now,
-            ownerId,
-            lifecycleStatus: "active",
-            archivedAt: null,
-            archivedBy: null,
-            sharedVisitsCountForProgression: true,
-            defaultSearchRadiusKm: 1,
-            searchAreas: [],
-            homeLocation: null,
-          },
-          members: [
-            {
-              id: ownerId,
-              name: "Alex",
-              avatar: "🦊",
-              avatarImage: null,
-              role: "ägare",
-            },
-            {
-              id: memberId,
-              name: "Robin",
-              avatar: "🐝",
-              avatarImage: null,
-              role: memberRole,
-            },
-          ],
-          places: [],
-          visits: [],
-          favorites: [],
-          activity: [],
-          nextPlaceId: null,
-          nextStopDateProposal: null,
-        }),
-      });
-      return;
-    }
-
-    if (rpc === "list_my_group_invitations") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(options.pendingInvites ?? []),
-      });
-      return;
-    }
-
-    if (rpc === "list_group_invite_candidates") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(options.inviteCandidates ?? []),
-      });
-      return;
-    }
-
-    if (rpc === "list_own_group_invitations") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-      return;
-    }
-
-    if (rpc === "set_member_role") {
-      const payload = route.request().postDataJSON() as { _role?: string };
-      memberRole = payload._role === "admin" ? "admin" : "medlem";
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
-
-    if (
-      rpc === "update_group_identity_v1" ||
-      rpc === "update_group_settings" ||
-      rpc === "replace_group_search_settings_checked"
-    ) {
-      mutations.push({
-        rpc,
-        payload: route.request().postDataJSON() as Record<string, unknown>,
-      });
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
-
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    unknownRpc: "empty-list",
   });
 
   return { mutations };

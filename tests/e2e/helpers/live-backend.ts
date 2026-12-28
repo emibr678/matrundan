@@ -52,7 +52,7 @@ export interface LiveBackendOptions {
    * `empty-list` svarar med `[]`.
    */
   unknownRpc?: "pass-through" | "empty-list";
-  /** Anropas för varje RPC som får ett svar härifrån, för tester som räknar anrop. */
+  /** Anropas för varje RPC som når backenden, även okända, för tester som räknar anrop. */
   onCall?: (rpc: string, args: RpcArgs) => void;
 }
 
@@ -186,14 +186,14 @@ export async function mockLiveBackend(page: Page, options: LiveBackendOptions) {
 
   await page.route("**/rest/v1/rpc/**", async (route) => {
     const rpc = rpcName(route);
+    const args = rpcArgs(route);
+    options.onCall?.(rpc, args);
     const handler = handlers.get(rpc);
     if (!handler) {
       if (options.unknownRpc === "empty-list") await fulfillJson(route, []);
       else await route.fallback();
       return;
     }
-    const args = rpcArgs(route);
-    options.onCall?.(rpc, args);
     const result = await handler(args, rpc);
     if (result instanceof RpcResponse) await fulfillJson(route, result.body, result.status);
     else await fulfillJson(route, result ?? null);
