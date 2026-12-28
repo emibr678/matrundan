@@ -115,15 +115,23 @@ när koden går sönder.
 
 ## Struktur och återanvändning
 
-- **Namnge efter produktyta och flöde**, till exempel Hem, Matställen, Ställe,
-  Besök, Min matresa, Grupp, Konto och Platsunderhåll, inte efter Issue, paket
-  eller version. Lägg nya tester i den befintliga filen för ytan när en sådan
-  finns. Ett Issue-nummer får stå i testtiteln när det hjälper spårbarheten.
+- **Namnge efter produktyta och flöde**, inte efter Issue, paket eller version.
+  E2e-filerna ligger i `tests/e2e/<yta>/`: `hem`, `matstallen`, `stalle`,
+  `besok`, `min-matresa`, `grupp`, `konto`, `platsunderhall` och `verktyg`, med
+  filnamn efter flödet. Lägg nya tester i den befintliga filen för flödet när en
+  sådan finns. Ett Issue-nummer får stå i testtiteln när det hjälper
+  spårbarheten.
+- **Märk tester med taggar i stället för att lista filer.** `@karta` märker de
+  e2e-tester som kör kartan i WebKit och desktop när kartkod ändras
+  (`bun run test:map:cross-browser`).
 - **Kopiera inte hjälpfunktioner mellan specar.** Delade e2e-hjälpare ligger i
   `tests/e2e/helpers/`. Behövs en hjälpare i en andra fil flyttas den dit.
-- **Typa live-mockar** mot de genererade Supabase-typerna eller domäntyperna, så
-  att ett ändrat RPC-svar blir ett typfel i `typecheck:e2e` i stället för ett
-  test som fortsätter mot ett gammalt format.
+- **Mocka live-läget med `mockLiveBackend`** i `tests/e2e/helpers/live-backend.ts`
+  och bygg svaren med `groupState`, `groupPlace` och de andra byggarna där. De
+  använder samma typer som appen tolkar svaren med, så ett ändrat RPC-svar blir
+  ett typfel i `typecheck:e2e` i stället för ett test som fortsätter mot ett
+  gammalt format. Sessionen läggs med `seedLiveSession`. Testspecifika svar, till
+  exempel på en mutation, skickas som `rpc`-handlers.
 - **Referera till exempelgruppen via namngivna värden** från exempeldatan när
   sådana finns, i stället för att kopiera namn och texter in i testet.
   Exempelgruppen är ett produktkontrakt, och testerna ska följa det.

@@ -19,8 +19,10 @@ const MAP_FILES = new Set([
   "src/lib/matrundan/multi-area-map-data.ts",
   "src/lib/matrundan/maplibre-client.ts",
   "playwright.config.ts",
-  "tests/e2e/mobile-matstallen.spec.ts",
 ]);
+// Kartans e2e-tester märks med taggen @karta i stället för att stå i listan,
+// så att de följer med när filerna flyttas.
+const MAP_TAG = "@karta";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -144,7 +146,13 @@ function isBrowserFile(file) {
 }
 
 function isMapFile(file) {
-  return MAP_FILES.has(file);
+  if (MAP_FILES.has(file)) return true;
+  return (
+    file.startsWith("tests/e2e/") &&
+    file.endsWith(".spec.ts") &&
+    existsSync(file) &&
+    readFileSync(file, "utf8").includes(`"${MAP_TAG}"`)
+  );
 }
 
 // The OSM index is maintained by Python and SQL outside the Supabase migration
