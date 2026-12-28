@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { fromJSON } from "seroval";
+import { serverFunctionName } from "./helpers/server-functions";
 import * as osmSearch from "../../src/lib/matrundan/osm-search-v2";
 import {
   CURRENT_GROUP_STATE_RPC,
@@ -272,14 +273,7 @@ async function setup(
     });
   });
   await page.route("**/_serverFn/*", async (route) => {
-    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    let name = "";
-    try {
-      name = JSON.parse(Buffer.from(id, "base64url").toString()).export;
-    } catch {
-      await route.continue();
-      return;
-    }
+    const name = serverFunctionName(route.request().url());
     let reply: unknown = [];
     const projectedCanonical = {
       ...canonical,
@@ -1361,30 +1355,13 @@ test("Sök längre bort kräver eget val och går att återställa vid 360 px (#
   await noOverflow(page);
 });
 
-// Test-only access to the actual MapLibre instance, not a selection/action callback.
-// The test subsequently uses real pointer coordinates from rendered features.
-async function captureDiscoveryMap(page: Page) {
-  await page.evaluate(async () => {
-    const modulePath = "/src/lib/matrundan/maplibre-client.ts";
-    const { waitForMapLibre } = (await import(modulePath)) as {
-      waitForMapLibre: () => Promise<typeof import("maplibre-gl")>;
-    };
-    const { Map } = await waitForMapLibre();
-    const original = Map.prototype.addSource;
-    Map.prototype.addSource = function (id, source) {
-      if (id === "multi-area-items") {
-        const state = window as Window & { discoveryMaps?: MapLibreMap[] };
-        (state.discoveryMaps ??= []).push(this);
-      }
-      return original.call(this, id, source);
-    };
-  });
-}
-
+// Kartkomponenten lämnar ut den riktiga MapLibre-instansen i utveckling och i
+// e2e-bygget (window.matrundanE2eMaps). Testet använder sedan verkliga
+// pekarkoordinater från renderade objekt.
 async function discoveryTargets(page: Page, clusters: boolean) {
   return page.evaluate((clusters) => {
     // Both responsive layouts mount a map; only the currently visible canvas is actionable.
-    const map = (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.find(
+    const map = (window as Window & { matrundanE2eMaps?: MapLibreMap[] }).matrundanE2eMaps?.find(
       (candidate) => {
         const canvas = candidate.getCanvas();
         return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
@@ -1425,7 +1402,6 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
   await setup(page, { mapPaging: true, mapDense: true });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/matstallen");
-  await captureDiscoveryMap(page);
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
   const search = page.getByRole("dialog", { name: "Lägg till matställe" });
   await search.getByRole("button", { name: "Karta", exact: true }).click();
@@ -1448,7 +1424,7 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
   const zoom = () =>
     page.evaluate(
       () =>
-        (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps
+        (window as Window & { matrundanE2eMaps?: MapLibreMap[] }).matrundanE2eMaps
           ?.find((candidate) => {
             const canvas = candidate.getCanvas();
             return canvas.isConnected && canvas.clientWidth > 0 && canvas.clientHeight > 0;
@@ -1472,7 +1448,7 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
       .poll(() =>
         page.evaluate(
           () =>
-            (window as Window & { discoveryMaps?: MapLibreMap[] }).discoveryMaps?.some(
+            (window as Window & { matrundanE2eMaps?: MapLibreMap[] }).matrundanE2eMaps?.some(
               (candidate) => candidate.getCanvas().clientWidth > 0 && candidate.isMoving(),
             ) ?? false,
         ),

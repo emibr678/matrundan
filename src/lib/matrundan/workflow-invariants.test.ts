@@ -236,6 +236,20 @@ describe("hemligheter för produktion och staging", () => {
     }
   });
 
+  test("diagnostiksidan och kartkroken byggs bara in i e2e-bygget", () => {
+    // VITE_MATRUNDAN_E2E_HARNESS sätts av scripts/e2e-build-server.mjs. Ingen workflow
+    // och inget byggskript som staging och produktion använder får sätta den.
+    for (const file of workflowFiles) {
+      expect(JSON.stringify(workflows[file]), file).not.toContain("VITE_MATRUNDAN_E2E_HARNESS");
+    }
+    const { scripts } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    for (const name of ["build", "cloudflare:build"]) {
+      expect(scripts[name], name).not.toContain("VITE_MATRUNDAN_E2E_HARNESS");
+    }
+  });
+
   test("migrationer appliceras bara i det godkända stagingflödet", () => {
     const applying: string[] = [];
     for (const file of workflowFiles) {

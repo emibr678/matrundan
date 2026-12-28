@@ -281,6 +281,14 @@ bun run test:mobile:changed -- --only-changed=origin/main
 
 `--only-changed` använder Playwrights beroendegraf och är en snabb heuristik. Den kan missa indirekt berörda E2E-flöden där testet endast navigerar till appen. En färdig UI-kandidat måste därför fortfarande köra hela relevanta mobilsviten.
 
+CI kör browsertesterna mot produktionsbygget i Cloudflares lokala körmiljö
+(workerd) i stället för utvecklingsservern. Samma läge kan köras lokalt när ett
+test beter sig olika i de två lägena:
+
+```bash
+bun run test:mobile:build
+```
+
 Kartans WebKit- och desktopmatris körs alltid i redo-CI. Den kan även köras lokalt:
 
 ```bash
@@ -712,7 +720,6 @@ retained-generation eller bygg/publicera en kandidat med appflaggan av.
 Operativa ACL-grinden är avsiktligt ett explicit, reversibelt driftsteg
 eftersom de två redan stagingdriftsatta migrationerna är append-only.
 Revidera/återverifiera denna grind om nya OSM-RPC:er tillkommer.
-
 
 ### Produktionskandidat och publicering
 

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fromJSON } from "seroval";
+import { serverFunctionName } from "./helpers/server-functions";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
@@ -117,8 +118,7 @@ async function mockLiveGroup(
 
   // Länkkontrollen går via servern och får aldrig nå riktiga adresser i testerna.
   await page.route("**/_serverFn/*", async (route) => {
-    const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
-    if (!Buffer.from(id, "base64url").toString().includes("checkPlaceWebsite")) {
+    if (serverFunctionName(route.request().url()) !== "checkPlaceWebsite") {
       await route.continue();
       return;
     }

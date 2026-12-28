@@ -452,6 +452,9 @@ jobs:
       - name: Install Chromium
         run: bunx playwright install --with-deps chromium
       - name: Full mobile Chromium shard
+        env:
+          # Produktionsbygget i workerd, se scripts/e2e-build-server.mjs.
+          MATRUNDAN_E2E_SERVER: build
         run: |
           started="$(date +%s)"
           bun run test:mobile -- --shard=${{ matrix.shard }}/2 --max-failures=3
@@ -489,6 +492,8 @@ jobs:
       - name: Install Chromium and WebKit
         run: bunx playwright install --with-deps chromium webkit
       - name: iPhone and desktop map compatibility
+        env:
+          MATRUNDAN_E2E_SERVER: build
         run: bun run test:map:cross-browser
 
   dependency_review:
