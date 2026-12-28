@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogFooter,
@@ -115,14 +116,16 @@ export function OccasionGuide({ compact = false }: { compact?: boolean }) {
         <DialogTrigger asChild>
           <OccasionGuideTrigger compact={compact} />
         </DialogTrigger>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-sm">
-          <DialogHeader className="pr-8 text-left">
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
             <DialogTitle>Typ av upplevelse</DialogTitle>
           </DialogHeader>
-          <OccasionGuideContent showHeading={false} />
+          <DialogBody>
+            <OccasionGuideContent showHeading={false} />
+          </DialogBody>
           <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" className="min-h-11 w-full">
+              <Button type="button" className="w-full">
                 Stäng
               </Button>
             </DialogClose>

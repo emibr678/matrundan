@@ -3,6 +3,7 @@ import { AboutContent } from "@/components/matrundan/AboutContent";
 import { MatrundanBrand } from "@/components/matrundan/MatrundanBrand";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -23,19 +24,21 @@ export function AboutDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <MatrundanBrand variant="mark" size="lg" />
-            <div className="min-w-0 flex-1">
-              <DialogTitle className="font-display text-2xl">Om {APP_NAME}</DialogTitle>
+            <div className="min-w-[9rem] flex-1">
+              <DialogTitle>Om {APP_NAME}</DialogTitle>
               <DialogDescription>
                 {APP_NAME} {APP_VERSION} · {APP_VERSION_DATE}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
-        <AboutContent />
+        <DialogBody>
+          <AboutContent />
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

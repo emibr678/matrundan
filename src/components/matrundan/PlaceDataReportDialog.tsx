@@ -6,6 +6,7 @@ import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -129,17 +130,14 @@ export function PlaceDataReportDialog({
           Rapportera fel
         </Button>
       </DialogTrigger>
-      <DialogContent
-        closeButtonDisabled={saving}
-        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-md sm:rounded-3xl sm:p-0 [&>button:last-child]:top-3 [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:place-items-center"
-      >
-        <DialogHeader className="shrink-0 gap-1 space-y-0 px-5 pt-5 pr-14 pb-2 text-left sm:text-left">
-          <DialogTitle className="font-display text-2xl">Rapportera fel</DialogTitle>
+      <DialogContent closeButtonDisabled={saving} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Rapportera fel</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">{place.name}</DialogDescription>
         </DialogHeader>
 
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={submit}>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          <DialogBody>
             <fieldset className="divide-y divide-border/70">
               <legend className="sr-only">Vad är fel?</legend>
               {choices.map((option) => (
@@ -164,9 +162,9 @@ export function PlaceDataReportDialog({
                 ? "Stället märks som stängt. Era besök och betyg finns kvar."
                 : "Det kan dröja innan det rättas. Ingen ser vem som har rapporterat."}
             </p>
-          </div>
+          </DialogBody>
 
-          <DialogFooter className="shrink-0 border-t border-border/60 px-5 py-3 sm:space-x-0">
+          <DialogFooter>
             <Button
               type="submit"
               size="lg"

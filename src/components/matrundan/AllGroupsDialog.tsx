@@ -3,6 +3,7 @@ import { Archive, Check, Compass, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -98,7 +99,6 @@ export function AllGroupsDialog({
   onDeclineInvitation?: (invitation: MyGroupInvitation) => Promise<void>;
   onSelectPersonalJourney?: () => void;
 }) {
-  const titleRef = React.useRef<HTMLHeadingElement>(null);
   const activeGroups = React.useMemo(
     () => groups.filter((group) => group.lifecycleStatus === "active"),
     [groups],
@@ -146,17 +146,9 @@ export function AllGroupsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl p-0"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          titleRef.current?.focus();
-        }}
-      >
-        <DialogHeader className="shrink-0 px-5 pb-2 pt-5 text-left">
-          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
-            Dina grupper
-          </DialogTitle>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Dina grupper</DialogTitle>
           <DialogDescription>
             {invitations.length > 0
               ? "Svara på inbjudningar eller välj vad du vill öppna."
@@ -164,7 +156,7 @@ export function AllGroupsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-4">
+        <DialogBody className="space-y-5">
           {onSelectPersonalJourney ? (
             <section aria-labelledby="personal-journey-heading" className="space-y-2">
               <h3
@@ -276,7 +268,7 @@ export function AllGroupsDialog({
               </div>
             </section>
           ) : null}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

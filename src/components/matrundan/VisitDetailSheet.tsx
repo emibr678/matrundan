@@ -16,7 +16,13 @@ import {
   dismissLayerAbove,
   useFlowHistory,
 } from "@/components/ui/flow-layer-history";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -25,16 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useStore } from "@/lib/matrundan/store";
 import { useSession } from "@/lib/matrundan/session";
 import { removeSharedVisitFromGroup } from "@/lib/matrundan/live-sharing";
@@ -64,6 +60,7 @@ import { VisitRatingCard } from "./VisitRatingCard";
 import { VisitReviewsSection } from "./VisitReviewsSection";
 import { canDeleteOriginalVisit, canEditOriginalVisit } from "@/lib/matrundan/visit-permissions";
 import { EditVisitDialog } from "./EditVisitDialog";
+import { ConfirmActionDialog } from "./ConfirmActionDialog";
 
 /** Luft ovanför ett omdöme som sidan scrollar till. */
 const REVIEW_TOP_GAP = 12;
@@ -320,20 +317,14 @@ const MISSING_VISIT_DELAY_MS = 1500;
 function MissingVisit({ headingRef }: { headingRef: React.Ref<HTMLHeadingElement> }) {
   const missing = useElapsed(MISSING_VISIT_DELAY_MS);
   return (
-    <div className="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pr-13">
-      <SheetTitle
-        ref={headingRef}
-        tabIndex={-1}
-        className="flex min-h-11 items-center font-display text-xl leading-tight font-semibold outline-none"
-      >
-        Besök
-      </SheetTitle>
+    <SheetHeader>
+      <SheetTitle ref={headingRef}>Besök</SheetTitle>
       <SheetDescription role="status" className="text-[15px] leading-normal">
         {missing
           ? "Besöket finns inte här. Det kan ha raderats eller tagits bort från gruppen."
           : "Hämtar besöket…"}
       </SheetDescription>
-    </div>
+    </SheetHeader>
   );
 }
 
@@ -352,7 +343,7 @@ export function VisitDetailSheet({
   onOpenChange: (open: boolean) => void;
   onReviewFlowExit?: () => void;
 }) {
-  const { state, getPlace, memberById, deleteVisit, demoReadOnly } = useStore();
+  const { state, getPlace, memberById, deleteVisit, demoReadOnly, refreshLive } = useStore();
   const { mode, activeGroupId, activeGroupRole, userGroups } = useSession();
   const visit = React.useMemo(
     () => (visitId ? state.visits.find((item) => item.id === visitId) : undefined),
@@ -423,8 +414,10 @@ export function VisitDetailSheet({
   const [confirmUnlink, setConfirmUnlink] = React.useState(false);
   const [confirmDecline, setConfirmDecline] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  const [unlinking, setUnlinking] = React.useState(false);
-  const [deleting, setDeleting] = React.useState(false);
+  // Besöket som just tas bort. Dess ark visar inte "finns inte" medan det stängs.
+  const [removingVisitId, setRemovingVisitId] = React.useState<string | null>(null);
+  const openVisitIdRef = React.useRef<string | null>(null);
+  openVisitIdRef.current = open ? (visitId ?? null) : null;
 
   // Telefonens bakåtknapp stänger det som ligger ovanpå besöket, inte besöket.
   useFlowHistory({
@@ -450,35 +443,31 @@ export function VisitDetailSheet({
 
   const participation = useOwnVisitParticipation(visit?.id ?? null, reload);
 
-  async function doUnlink() {
-    if (!visit || !activeGroupId || groupArchived) return;
-    setUnlinking(true);
+  async function doUnlink(id: string, groupId: string) {
+    setRemovingVisitId(id);
     try {
-      await removeSharedVisitFromGroup(visit.id, activeGroupId);
-      toast.success("Besöket är borttaget från gruppen.");
-      await closeFlowLayer(() => setConfirmUnlink(false));
-      onOpenChange(false);
-      await reload();
+      await removeSharedVisitFromGroup(id, groupId);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kunde inte ta bort.");
-    } finally {
-      setUnlinking(false);
+      setRemovingVisitId(null);
+      throw error;
     }
   }
 
-  async function doDelete() {
-    if (!visit || groupArchived) return;
-    setDeleting(true);
+  async function doDelete(id: string) {
+    setRemovingVisitId(id);
     try {
-      await deleteVisit(visit.id);
-      toast.success("Besöket är raderat.");
-      await closeFlowLayer(() => setConfirmDelete(false));
-      onOpenChange(false);
+      await deleteVisit(id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kunde inte radera besöket.");
-    } finally {
-      setDeleting(false);
+      setRemovingVisitId(null);
+      throw error;
     }
+  }
+
+  /** Stänger frågan och besöket, men bara om just det besöket fortfarande är öppet. */
+  async function closeRemovedVisit(id: string, closeQuestion: () => void) {
+    if (openVisitIdRef.current !== id) return;
+    await closeFlowLayer(closeQuestion);
+    if (openVisitIdRef.current === id) onOpenChange(false);
   }
 
   return (
@@ -490,103 +479,110 @@ export function VisitDetailSheet({
             event.preventDefault();
             headingRef.current?.focus({ preventScroll: true });
           }}
-          className="flex w-full flex-col gap-0 p-0 sm:max-w-md [&>button:first-child]:top-[max(0.5rem,env(safe-area-inset-top))] [&>button:first-child]:right-2 [&>button:first-child]:grid [&>button:first-child]:h-11 [&>button:first-child]:w-11 [&>button:first-child]:place-items-center [&>button:first-child]:rounded-full [&>button:first-child]:opacity-100 [&>button:first-child]:hover:bg-secondary [&>button:first-child>svg]:h-5 [&>button:first-child>svg]:w-5"
+          // Ytan har egen scroll i VisitDetailBody, så arket scrollar inte själv.
+          className="overflow-y-hidden"
         >
           {visit && place && visitPeople ? (
             <>
-              <header className="flex min-h-14 shrink-0 items-center gap-1 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pr-13 pb-1">
+              {/* Lagrets namn är ställets namn i minneskortet (O2). Raden "Besök" får
+                  startfokus så att man börjar överst. */}
+              <SheetHeader
+                className="pb-1"
+                actions={
+                  hasMenu ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          ref={visitMenuRef}
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-11 w-11 rounded-full"
+                          aria-label="Besöksalternativ"
+                        >
+                          <MoreHorizontal className="h-5 w-5" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
+                        {canEdit ? (
+                          <DropdownMenuItem onSelect={() => setEditOpen(true)}>
+                            <Pencil className="h-4 w-4" />
+                            Redigera besök
+                          </DropdownMenuItem>
+                        ) : null}
+                        {shareInMenu ? (
+                          <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                            <UsersRound className="h-4 w-4" />
+                            Lägg till i fler grupper
+                          </DropdownMenuItem>
+                        ) : null}
+                        {linkableGuests.map((guest) => (
+                          <DropdownMenuItem
+                            key={guest.id}
+                            onSelect={() => {
+                              setGuestLinkTarget({
+                                id: guest.id.replace(/^guest:/, ""),
+                                name: guest.name,
+                              });
+                              setGuestLinkOpen(true);
+                            }}
+                          >
+                            <UserRoundCheck className="h-4 w-4" />
+                            <span className="min-w-0 truncate">
+                              Koppla {guest.name} till gruppmedlem
+                            </span>
+                          </DropdownMenuItem>
+                        ))}
+                        {canChangeParticipation ? (
+                          participationStatus === "declined" ? (
+                            <DropdownMenuItem
+                              disabled={participation.saving}
+                              onSelect={() => void participation.update(true)}
+                            >
+                              <Undo2 className="h-4 w-4" />
+                              Jag var med
+                            </DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem onSelect={() => setConfirmDecline(true)}>
+                              <UserMinus className="h-4 w-4" />
+                              Jag var inte med
+                            </DropdownMenuItem>
+                          )
+                        ) : null}
+                        {hasSafeMenuItem && (canUnlink || canDelete) ? (
+                          <DropdownMenuSeparator />
+                        ) : null}
+                        {canUnlink ? (
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() => setConfirmUnlink(true)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Ta bort från gruppen
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canDelete ? (
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() => setConfirmDelete(true)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            Radera besöket
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : null
+                }
+              >
                 <p
                   ref={headingRef}
                   tabIndex={-1}
-                  className="min-w-0 flex-1 font-display text-xl leading-tight font-semibold outline-none"
+                  className="font-display text-xl leading-tight font-semibold outline-none"
                 >
                   Besök
                 </p>
-                {hasMenu ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        ref={visitMenuRef}
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-11 w-11 rounded-full"
-                        aria-label="Besöksalternativ"
-                      >
-                        <MoreHorizontal className="h-5 w-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
-                      {canEdit ? (
-                        <DropdownMenuItem onSelect={() => setEditOpen(true)}>
-                          <Pencil className="h-4 w-4" />
-                          Redigera besök
-                        </DropdownMenuItem>
-                      ) : null}
-                      {shareInMenu ? (
-                        <DropdownMenuItem onSelect={() => setShareOpen(true)}>
-                          <UsersRound className="h-4 w-4" />
-                          Lägg till i fler grupper
-                        </DropdownMenuItem>
-                      ) : null}
-                      {linkableGuests.map((guest) => (
-                        <DropdownMenuItem
-                          key={guest.id}
-                          onSelect={() => {
-                            setGuestLinkTarget({
-                              id: guest.id.replace(/^guest:/, ""),
-                              name: guest.name,
-                            });
-                            setGuestLinkOpen(true);
-                          }}
-                        >
-                          <UserRoundCheck className="h-4 w-4" />
-                          <span className="min-w-0 truncate">
-                            Koppla {guest.name} till gruppmedlem
-                          </span>
-                        </DropdownMenuItem>
-                      ))}
-                      {canChangeParticipation ? (
-                        participationStatus === "declined" ? (
-                          <DropdownMenuItem
-                            disabled={participation.saving}
-                            onSelect={() => void participation.update(true)}
-                          >
-                            <Undo2 className="h-4 w-4" />
-                            Jag var med
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem onSelect={() => setConfirmDecline(true)}>
-                            <UserMinus className="h-4 w-4" />
-                            Jag var inte med
-                          </DropdownMenuItem>
-                        )
-                      ) : null}
-                      {hasSafeMenuItem && (canUnlink || canDelete) ? (
-                        <DropdownMenuSeparator />
-                      ) : null}
-                      {canUnlink ? (
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onSelect={() => setConfirmUnlink(true)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          Ta bort från gruppen
-                        </DropdownMenuItem>
-                      ) : null}
-                      {canDelete ? (
-                        <DropdownMenuItem
-                          className="text-destructive focus:text-destructive"
-                          onSelect={() => setConfirmDelete(true)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          Radera besöket
-                        </DropdownMenuItem>
-                      ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : null}
-              </header>
+              </SheetHeader>
               <VisitDetailBody
                 key={visit.id}
                 visit={visit}
@@ -612,7 +608,7 @@ export function VisitDetailSheet({
                 }
               />
             </>
-          ) : open && visitId && !deleting && !unlinking ? (
+          ) : open && visitId && visitId !== removingVisitId ? (
             <MissingVisit key={visitId} headingRef={headingRef} />
           ) : null}
         </SheetContent>
@@ -663,46 +659,46 @@ export function VisitDetailSheet({
         </>
       ) : null}
 
-      <AlertDialog open={confirmUnlink} onOpenChange={setConfirmUnlink}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Ta bort besöket från gruppen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Besöket försvinner från denna grupps historik. Originalbesöket och matstället ligger
-              kvar där de skapades.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={unlinking}>Avbryt</AlertDialogCancel>
-            <AlertDialogAction disabled={unlinking} onClick={doUnlink}>
-              {unlinking ? "Tar bort…" : "Ta bort"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Frågorna hänger på besökets id, så att de ligger kvar när besöket försvinner ur gruppen. */}
+      {visitId && activeGroupId ? (
+        <ConfirmActionDialog
+          open={confirmUnlink}
+          onOpenChange={setConfirmUnlink}
+          subjectKey={`unlink:${visitId}`}
+          title="Ta bort besöket från gruppen?"
+          description="Besöket försvinner från denna grupps historik. Originalbesöket och matstället ligger kvar där de skapades."
+          actionLabel="Ta bort"
+          pendingLabel="Tar bort…"
+          run={() => doUnlink(visitId, activeGroupId)}
+          done={!visit}
+          reconcile={refreshLive}
+          onDone={async () => {
+            await closeRemovedVisit(visitId, () => setConfirmUnlink(false));
+            await reload();
+          }}
+          doneMessage="Besöket är borttaget från gruppen."
+          failMessage="Kunde inte ta bort besöket från gruppen."
+        />
+      ) : null}
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Radera besöket på {placeNameRef.current}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Besöket, bilderna och alla omdömen tas bort. Nivåer och utmärkelser räknas om. Om
-              besöket har lagts till i andra grupper försvinner det även där. Det går inte att
-              ångra.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Avbryt</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleting}
-              onClick={doDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground"
-            >
-              {deleting ? "Raderar…" : "Radera besöket"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {visitId ? (
+        <ConfirmActionDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          subjectKey={`delete:${visitId}`}
+          title={`Radera besöket på ${placeNameRef.current}?`}
+          description="Besöket, bilderna och alla omdömen tas bort. Nivåer och utmärkelser räknas om. Om besöket har lagts till i andra grupper försvinner det även där. Det går inte att ångra."
+          actionLabel="Radera"
+          pendingLabel="Raderar…"
+          destructive
+          run={() => doDelete(visitId)}
+          done={!visit}
+          reconcile={refreshLive}
+          onDone={() => closeRemovedVisit(visitId, () => setConfirmDelete(false))}
+          doneMessage="Besöket är raderat."
+          failMessage="Kunde inte radera besöket."
+        />
+      ) : null}
     </>
   );
 }

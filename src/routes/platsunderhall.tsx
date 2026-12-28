@@ -18,16 +18,7 @@ import { toast } from "sonner";
 import { OpeningHoursScheduleList } from "@/components/matrundan/PlacePracticalInfo";
 import { groupedOpeningHoursDeviations } from "@/lib/matrundan/opening-hours-diff";
 import { PlaceMap } from "@/components/matrundan/PlaceMap";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmActionDialog } from "@/components/matrundan/ConfirmActionDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -513,8 +504,13 @@ function PlaceMaintenancePage() {
     action: (item: PlaceMaintenanceWorkItem) => Promise<void>,
     demoStatus: PlaceMaintenanceWorkItem["status"],
     success: string,
+    // En fråga som själv visar utfallet får felet kastat i stället för notiser.
+    options: { inDialog?: boolean } = {},
   ) {
-    if (!selected) return;
+    if (!selected) {
+      if (options.inDialog) throw new Error("Ärendet kunde inte uppdateras.");
+      return;
+    }
     setBusyIssue(issue.key);
     const before = groups;
     try {
@@ -544,9 +540,11 @@ function PlaceMaintenancePage() {
       const next = nextGroupKey(before, after, selected.key);
       setSelectedKey(next);
       if (!next) setMobileDetailOpen(false);
-      toast.success(success);
+      if (!options.inDialog) toast.success(success);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Ärendet kunde inte uppdateras.");
+      if (!options.inDialog) {
+        toast.error(error instanceof Error ? error.message : "Ärendet kunde inte uppdateras.");
+      }
       // En gruppåtgärd kan ha hunnit avsluta några delärenden innan felet.
       // Läs om kön så att vyn visar det verkliga läget och nästa olösta del.
       if (!demo) {
@@ -557,6 +555,7 @@ function PlaceMaintenancePage() {
           // Felet ovan räcker som besked; nästa försök läser om.
         }
       }
+      if (options.inDialog) throw error;
     } finally {
       setBusyIssue(null);
     }
@@ -617,9 +616,11 @@ function PlaceMaintenancePage() {
     }
   }
 
-  async function confirmLink() {
-    if (!linkTarget) return;
-    const { issue, match } = linkTarget;
+  async function confirmLink(target: {
+    issue: MaintenanceIssue;
+    match: PlaceMaintenanceProviderMatch;
+  }) {
+    const { issue, match } = target;
     await runIssueAction(
       issue,
       async (item) => {
@@ -633,9 +634,20 @@ function PlaceMaintenancePage() {
       },
       "resolved",
       "Kartträffen är kopplad till stället.",
+      { inDialog: true },
     );
-    setLinkTarget(null);
   }
+
+  // Frågan behåller sin text medan den stängs.
+  const lastLinkTarget = React.useRef(linkTarget);
+  if (linkTarget) lastLinkTarget.current = linkTarget;
+  const shownLinkTarget = linkTarget ?? lastLinkTarget.current;
+  // Kopplingen räknas som klar när ärendet inte längre står i kön.
+  const linkDone = shownLinkTarget
+    ? !shownLinkTarget.issue.items.some((item) =>
+        todo.some((open) => open.workItemId === item.workItemId),
+      )
+    : false;
 
   if (access === "loading") {
     return (
@@ -840,25 +852,22 @@ function PlaceMaintenancePage() {
         </div>
       )}
 
-      <AlertDialog open={Boolean(linkTarget)} onOpenChange={(open) => !open && setLinkTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Koppla kartträffen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {linkTarget
-                ? `Bekräfta att ${linkTarget.issue.items[0].name} och ${linkTarget.match.name} är samma ställe. Besök och gruppdata påverkas inte.`
-                : ""}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={Boolean(busyIssue)}>Avbryt</AlertDialogCancel>
-            <AlertDialogAction disabled={Boolean(busyIssue)} onClick={() => void confirmLink()}>
-              {busyIssue ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Koppla
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {shownLinkTarget ? (
+        <ConfirmActionDialog
+          open={Boolean(linkTarget)}
+          onOpenChange={(open) => !open && setLinkTarget(null)}
+          subjectKey={`link:${shownLinkTarget.issue.key}:${shownLinkTarget.match.providerPlaceId}`}
+          title="Koppla kartträffen?"
+          description={`Bekräfta att ${shownLinkTarget.issue.items[0].name} och ${shownLinkTarget.match.name} är samma ställe. Besök och gruppdata påverkas inte.`}
+          actionLabel="Koppla"
+          pendingLabel="Kopplar…"
+          run={() => confirmLink(shownLinkTarget)}
+          done={linkDone}
+          onDone={() => setLinkTarget(null)}
+          doneMessage="Kartträffen är kopplad till stället."
+          failMessage="Ärendet kunde inte uppdateras."
+        />
+      ) : null}
     </div>
   );
 }

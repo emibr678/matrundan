@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -35,8 +36,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -55,6 +58,16 @@ import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { useStore } from "@/lib/matrundan/store";
 import { CATEGORY_LABEL, type NextStopPlaceProposal, type Place } from "@/lib/matrundan/types";
 import { useNextStopV2 } from "@/lib/matrundan/use-next-stop-v2";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 type ProposalItem = {
   proposal: NextStopPlaceProposal;
@@ -1001,109 +1014,100 @@ function DayPlanningSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side="bottom"
-        className="max-h-[85dvh] overflow-y-auto rounded-t-3xl px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-6"
-      >
-        <SheetHeader className="pr-8 text-left">
-          <SheetTitle className="font-display text-2xl">
-            {formatNextStopDate(plannedDate, null)}
-          </SheetTitle>
+      <SheetContent side="bottom">
+        <SheetHeader>
+          <SheetTitle>{formatNextStopDate(plannedDate, null)}</SheetTitle>
           <SheetDescription>Svara om dagen fungerar för dig och se gruppens svar.</SheetDescription>
         </SheetHeader>
 
-        {canInteract ? (
-          <section className="mt-5">
-            <h3 className="mb-2 text-sm font-medium">Kan du den dagen?</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant={ownResponse === "can" ? "secondary" : "outline"}
-                className="min-h-16 flex-col gap-1"
-                aria-pressed={ownResponse === "can"}
-                disabled={busy !== null}
-                onClick={() => onRespond("can")}
-              >
-                {busy === "day-response:can" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Check className="h-4 w-4" />
-                )}
-                Jag kan
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className={[
-                  "min-h-16 flex-col gap-1",
-                  ownResponse === "cannot" ? "border-destructive/60 bg-destructive/10" : "",
-                ].join(" ")}
-                aria-pressed={ownResponse === "cannot"}
-                disabled={busy !== null}
-                onClick={() => onRespond("cannot")}
-              >
-                {busy === "day-response:cannot" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <X className="h-4 w-4" />
-                )}
-                Jag kan inte
-              </Button>
-            </div>
+        <SheetBody className="space-y-5">
+          {canInteract ? (
+            <section>
+              <h3 className="mb-2 text-sm font-medium">Kan du den dagen?</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant={ownResponse === "can" ? "secondary" : "outline"}
+                  className="min-h-16 flex-col gap-1"
+                  aria-pressed={ownResponse === "can"}
+                  disabled={busy !== null}
+                  onClick={() => onRespond("can")}
+                >
+                  {busy === "day-response:can" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Check className="h-4 w-4" />
+                  )}
+                  Jag kan
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={[
+                    "min-h-16 flex-col gap-1",
+                    ownResponse === "cannot" ? "border-destructive/60 bg-destructive/10" : "",
+                  ].join(" ")}
+                  aria-pressed={ownResponse === "cannot"}
+                  disabled={busy !== null}
+                  onClick={() => onRespond("cannot")}
+                >
+                  {busy === "day-response:cannot" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <X className="h-4 w-4" />
+                  )}
+                  Jag kan inte
+                </Button>
+              </div>
+            </section>
+          ) : null}
+
+          <section>
+            <h3 className="text-sm font-medium">Gruppens svar</h3>
+            {canMembers.length > 0 || cannotMembers.length > 0 ? (
+              <div className="mt-2 space-y-2 rounded-2xl bg-muted/35 p-3">
+                {canMembers.length > 0 ? (
+                  <div className="text-sm leading-relaxed">
+                    <span className="font-medium">Kan:</span>{" "}
+                    <span className="text-muted-foreground">
+                      {canMembers
+                        .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
+                        .join(", ")}
+                    </span>
+                  </div>
+                ) : null}
+                {cannotMembers.length > 0 ? (
+                  <div className="text-sm leading-relaxed">
+                    <span className="font-medium">Kan inte:</span>{" "}
+                    <span className="text-muted-foreground">
+                      {cannotMembers
+                        .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
+                        .join(", ")}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">Ingen har svarat än.</p>
+            )}
           </section>
-        ) : null}
-
-        <section className="mt-5">
-          <h3 className="text-sm font-medium">Gruppens svar</h3>
-          {canMembers.length > 0 || cannotMembers.length > 0 ? (
-            <div className="mt-2 space-y-2 rounded-2xl bg-muted/35 p-3">
-              {canMembers.length > 0 ? (
-                <div className="text-sm leading-relaxed">
-                  <span className="font-medium">Kan:</span>{" "}
-                  <span className="text-muted-foreground">
-                    {canMembers
-                      .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
-                      .join(", ")}
-                  </span>
-                </div>
-              ) : null}
-              {cannotMembers.length > 0 ? (
-                <div className="text-sm leading-relaxed">
-                  <span className="font-medium">Kan inte:</span>{" "}
-                  <span className="text-muted-foreground">
-                    {cannotMembers
-                      .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
-                      .join(", ")}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          ) : (
-            <p className="mt-1 text-sm text-muted-foreground">Ingen har svarat än.</p>
-          )}
-        </section>
+        </SheetBody>
 
         {canInteract ? (
-          <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
+          <SheetFooter>
+            <Button type="button" variant="outline" disabled={busy !== null} onClick={onEditDate}>
+              <CalendarDays className="h-4 w-4" /> Ändra dag
+            </Button>
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               disabled={busy !== null}
               onClick={onRemoveDate}
             >
               Ta bort dag
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              disabled={busy !== null}
-              onClick={onEditDate}
-            >
-              <CalendarDays className="h-4 w-4" /> Ändra dag
-            </Button>
-          </div>
+          </SheetFooter>
         ) : null}
       </SheetContent>
     </Sheet>
@@ -1217,7 +1221,18 @@ function ScheduleDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-md rounded-2xl">
+      <DialogContent
+        className="max-w-md"
+        onOpenAutoFocus={(event) => {
+          // Dagen är hela uppgiften (Issue #578).
+          const field = (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>(
+            "#next-stop-v2-date",
+          );
+          if (!field) return;
+          event.preventDefault();
+          field.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{plannedDate ? "Ändra dag" : "Välj dag"}</DialogTitle>
           <DialogDescription>
@@ -1226,7 +1241,7 @@ function ScheduleDialog({
               : "Välj den dag gruppen tänker göra nästa stopp."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 py-2">
+        <DialogBody>
           <div className="grid gap-2">
             <Label htmlFor="next-stop-v2-date">Dag</Label>
             <Input
@@ -1237,20 +1252,20 @@ function ScheduleDialog({
               onChange={(event) => onDateChange(event.target.value)}
             />
           </div>
-        </div>
-        <DialogFooter className="gap-2 sm:gap-0">
+        </DialogBody>
+        <DialogFooter>
           {plannedDate ? (
             <Button
               type="button"
               variant="ghost"
-              className="sm:mr-auto"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               disabled={busy !== null}
               onClick={onRemove}
             >
               Ta bort dag
             </Button>
           ) : null}
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Avbryt
           </Button>
           <Button type="button" disabled={busy !== null} onClick={onSave}>
@@ -1284,25 +1299,29 @@ function DateChangeConfirmDialog({
   const currentDay = formatNextStopDate(plannedDate, null);
 
   return (
-    <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl">
-        <DialogHeader>
-          <DialogTitle>{`Ändra till ${nextDay}?`}</DialogTitle>
-          <DialogDescription>
+    <AlertDialog open={open} onOpenChange={(value) => !value && busy === null && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{`Ändra till ${nextDay}?`}</AlertDialogTitle>
+          <AlertDialogDescription>
             {currentDay} ersätts. Alla i gruppen får svara på nytt.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Avbryt
-          </Button>
-          <Button type="button" disabled={busy !== null} onClick={onConfirm}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy !== null}>Avbryt</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy !== null}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+          >
             {busy === "schedule" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Ändra dag
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -1326,30 +1345,37 @@ function SwitchDialog({
   const target = proposal ? getPlace(proposal.placeId) : undefined;
   const day = plannedDate ? formatNextStopDate(plannedDate, null) : null;
   return (
-    <Dialog open={Boolean(proposal)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl">
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog
+      open={Boolean(proposal)}
+      onOpenChange={(open) => !open && busy === null && onClose()}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             {target ? `Göra ${target.name} till nästa stopp?` : "Göra det här till nästa stopp?"}
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             {target
               ? `${currentPlace.name} står kvar på tur.${day ? ` ${day} och gruppens svar följer med.` : ""}`
               : "Det nuvarande nästa stoppet står kvar på tur."}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Avbryt
-          </Button>
-          <Button type="button" disabled={busy !== null} onClick={onConfirm}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy !== null}>Avbryt</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy !== null}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+          >
             {proposal && busy === `select:${proposal.id}` ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : null}
             Gör till nästa stopp
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

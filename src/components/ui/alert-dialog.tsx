@@ -4,7 +4,8 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
-import { withLayerFocusReturn } from "./layer-focus-return";
+import { withLayerFocusReturn, withLayerStartFocus } from "./layer-focus-return";
+import { layerDimClass, layerTitleClass } from "./layer-parts";
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -17,42 +18,80 @@ const AlertDialogOverlay = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Overlay
-    className={cn(
-      "fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className,
-    )}
+    data-layer-dim=""
+    className={cn(layerDimClass, className)}
     {...props}
     ref={ref}
   />
 ));
 AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 
+/**
+ * En fråga är ett flytande kort utan kryss (Issue #578). Allt utom
+ * knappraden scrollar, så att knapparna går att nå även med stor text eller
+ * låg höjd. Startfokus ligger på Avbryt, eller på rubriken när frågan saknar
+ * Avbryt.
+ */
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg",
-        className,
-      )}
-      {...withLayerFocusReturn(props)}
-    />
-  </AlertDialogPortal>
-));
+>(({ className, children, ...props }, ref) => {
+  const parts = React.Children.toArray(children);
+  const footers = parts.filter(
+    (child) => React.isValidElement(child) && child.type === AlertDialogFooter,
+  );
+  const rest = parts.filter((child) => !footers.includes(child));
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay />
+      <AlertDialogPrimitive.Content
+        ref={ref}
+        className={cn(
+          "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md translate-x-[-50%] translate-y-[-50%] flex-col overflow-hidden rounded-3xl border border-border/70 bg-background text-foreground shadow-xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          className,
+        )}
+        {...withLayerFocusReturn(
+          withLayerStartFocus(props, {
+            keepDefaultWhen: (content) => content.querySelector("[data-layer-cancel]") != null,
+          }),
+        )}
+      >
+        <div
+          data-layer-scroll=""
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
+        >
+          {rest}
+        </div>
+        {footers}
+      </AlertDialogPrimitive.Content>
+    </AlertDialogPortal>
+  );
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-2 text-center sm:text-left", className)} {...props} />
+  <div className={cn("flex flex-col space-y-2 text-left", className)} {...props} />
 );
 AlertDialogHeader.displayName = "AlertDialogHeader";
 
-const AlertDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+/**
+ * `row`: säker handling först och verbet efter, sida vid sida när de ryms och
+ * annars under varandra i samma ordning. `stack`: flera val under varandra i
+ * läsordning, med huvudvalet först och Avbryt sist.
+ */
+const AlertDialogFooter = ({
+  className,
+  layout = "row",
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { layout?: "row" | "stack" }) => (
   <div
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
+    className={cn(
+      "flex shrink-0 gap-2 px-5 pt-3 pb-5 sm:px-6 sm:pb-6 *:min-h-11",
+      layout === "row"
+        ? "flex-wrap *:flex-[1_1_auto]"
+        : "flex-col *:h-auto *:w-full *:py-2.5 *:whitespace-normal",
+      className,
+    )}
     {...props}
   />
 );
@@ -64,7 +103,9 @@ const AlertDialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold", className)}
+    tabIndex={-1}
+    data-layer-title=""
+    className={cn(layerTitleClass, className)}
     {...props}
   />
 ));
@@ -96,7 +137,8 @@ const AlertDialogCancel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Cancel
     ref={ref}
-    className={cn(buttonVariants({ variant: "outline" }), "mt-2 sm:mt-0", className)}
+    data-layer-cancel=""
+    className={cn(buttonVariants({ variant: "outline" }), className)}
     {...props}
   />
 ));

@@ -1187,7 +1187,11 @@ test("huvudhandlingen förblir synlig i en kort mobil delningsdialog", async ({ 
   const dialog = await openShareDialog(page, false, [TARGET_GROUP_ID]);
   const primaryAction = dialog.getByRole("button", { name: /^Lägg till i / });
   await expect(primaryAction).toBeInViewport();
-  await expect(dialog).toHaveCSS("border-top-left-radius", "16px");
+  // Ett flytande kort med rundade hörn, inte en remsa kant i kant.
+  const radius = await dialog.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).borderTopLeftRadius),
+  );
+  expect(radius).toBeGreaterThan(0);
   const dialogBounds = await dialog.boundingBox();
   expect(dialogBounds).not.toBeNull();
   expect(dialogBounds!.x).toBeGreaterThanOrEqual(7);

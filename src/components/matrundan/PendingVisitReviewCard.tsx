@@ -5,6 +5,7 @@ import { ChevronRight, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -116,12 +117,12 @@ export function PendingVisitReviewCard({
 
       {visits.length > 1 ? (
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="max-h-[85dvh] w-[calc(100vw-2rem)] max-w-md overflow-hidden p-0">
-            <DialogHeader className="px-5 pb-2 pt-5 text-left">
+          <DialogContent className="max-w-md">
+            <DialogHeader>
               <DialogTitle>Besök att tycka till om</DialogTitle>
               <DialogDescription>Välj vilket besök du vill börja med.</DialogDescription>
             </DialogHeader>
-            <div className="min-h-0 space-y-2 overflow-y-auto px-5 pb-5">
+            <DialogBody className="space-y-2">
               {visits.map((visit) => (
                 <Link
                   key={visit.visitId}
@@ -145,7 +146,7 @@ export function PendingVisitReviewCard({
                   />
                 </Link>
               ))}
-            </div>
+            </DialogBody>
           </DialogContent>
         </Dialog>
       ) : null}

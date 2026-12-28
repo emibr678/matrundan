@@ -17,8 +17,10 @@ import { appPageTitle } from "@/lib/app-environment";
 
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -356,12 +358,12 @@ function PlacesIndex() {
               ) : null}
             </Button>
           </SheetTrigger>
-          <SheetContent side="bottom" className="max-h-[85vh] rounded-t-3xl">
+          <SheetContent side="bottom">
             <SheetHeader>
               <SheetTitle>Filter & sortering</SheetTitle>
               <SheetDescription>Samma urval används i både listan och kartan.</SheetDescription>
             </SheetHeader>
-            <div className="space-y-5 py-4">
+            <SheetBody className="space-y-5">
               <FilterGroup label="Typ av ställe">
                 <ChipRow
                   options={[
@@ -422,13 +424,14 @@ function PlacesIndex() {
                   onChange={(value) => setSort(value as Sort)}
                 />
               </FilterGroup>
-            </div>
-            <div className="flex justify-between gap-2 pt-2">
+            </SheetBody>
+            {/* Rensa och Visa N ligger fast under urvalet (O4). */}
+            <SheetFooter>
               <Button variant="ghost" onClick={clearAdvanced}>
                 <X className="h-4 w-4" /> Rensa
               </Button>
               <Button onClick={() => setFilterOpen(false)}>Visa {filtered.length}</Button>
-            </div>
+            </SheetFooter>
           </SheetContent>
         </Sheet>
       </div>

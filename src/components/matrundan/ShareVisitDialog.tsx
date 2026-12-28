@@ -4,11 +4,12 @@ import { toast } from "sonner";
 import { Image as ImageIcon, MessageSquare } from "lucide-react";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -241,12 +242,12 @@ export function ShareVisitDialog({
           if (!submitting) onOpenChange(next);
         }}
       >
-        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-[16px] p-0 sm:max-w-md sm:rounded-lg">
-          <DialogHeader className="shrink-0 px-6 pt-6">
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
             <DialogTitle>Lägg till besöket i fler grupper</DialogTitle>
             <DialogDescription>Besöket hamnar också i deras historik.</DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+          <DialogBody className="space-y-4">
             {loading ? (
               <p role="status" className="py-6 text-sm text-muted-foreground">
                 Hämtar grupper…
@@ -341,18 +342,13 @@ export function ShareVisitDialog({
                 </p>
               </div>
             ) : null}
-          </div>
-          <DialogFooter className="shrink-0 gap-2 border-t border-border/70 bg-background px-6 py-3">
-            <Button
-              variant="ghost"
-              className="min-h-11"
-              disabled={submitting}
-              onClick={() => onOpenChange(false)}
-            >
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="ghost" disabled={submitting} onClick={() => onOpenChange(false)}>
               Avbryt
             </Button>
             <Button
-              className="min-h-11 min-w-0"
+              className="min-w-0"
               onClick={() => void submit()}
               disabled={jobs.length === 0 || submitting}
             >

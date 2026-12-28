@@ -94,7 +94,7 @@ test("Issue #578: när ett lager ersätts går fokus till det första lagrets ö
   await page.keyboard.press("Enter");
   await dayDialog.getByLabel("Dag").fill(futureDate(9));
   await press(page, dayDialog.getByRole("button", { name: "Fortsätt" }));
-  const confirm = page.getByRole("dialog", { name: /^Ändra till/ });
+  const confirm = page.getByRole("alertdialog", { name: /^Ändra till/ });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Avbryt" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -151,7 +151,10 @@ test.describe("besöksarket via adressen", () => {
     await press(page, row);
     await press(page, page.getByRole("button", { name: "Besöksalternativ" }));
     await press(page, page.getByRole("menuitem", { name: "Radera besöket" }));
-    await page.getByRole("alertdialog").getByRole("button", { name: "Radera besöket" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Radera", exact: true })
+      .click();
 
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(rows).toHaveCount(count - 1);

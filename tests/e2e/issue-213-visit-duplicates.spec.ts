@@ -44,12 +44,21 @@ test("dubblettprompten återanvänder samma demobesök på 360 px", async ({ pag
   const { duplicatePrompt } = await openKnownDuplicate(page);
 
   await expect(duplicatePrompt).toContainText("Du har redan ett besök");
+  // Flera likvärdiga val: rubriken får fokus och valen står i läsordning (#578).
   await expect(
-    duplicatePrompt.getByRole("button", { name: "Det var ett annat besök" }),
-  ).toBeVisible();
-  await expect(
+    duplicatePrompt.getByRole("heading", { name: "Det här besöket verkar redan finnas" }),
+  ).toBeFocused();
+  const choices = [
     duplicatePrompt.getByRole("button", { name: "Öppna och komplettera besöket" }),
-  ).toBeVisible();
+    duplicatePrompt.getByRole("button", { name: "Det var ett annat besök" }),
+    duplicatePrompt.getByRole("button", { name: "Avbryt" }),
+  ];
+  const tops = [];
+  for (const choice of choices) {
+    await expect(choice).toBeInViewport();
+    tops.push((await choice.boundingBox())!.y);
+  }
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expectNoHorizontalOverflow(page, "Dubblettprompt 360 px");
 
   await duplicatePrompt.getByRole("button", { name: "Öppna och komplettera besöket" }).click();

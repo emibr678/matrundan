@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -195,21 +196,21 @@ export function PersonalJourneyPersonStatsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader className="pr-7 text-left">
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
           <div className="mb-1 grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-2xl">
             {person.avatarEmoji ?? person.displayName.slice(0, 1).toUpperCase()}
           </div>
-          <DialogTitle className="font-display text-2xl">{person.displayName}</DialogTitle>
+          <DialogTitle>{person.displayName}</DialogTitle>
           <DialogDescription>{level.name}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-4 gap-1.5">
+        <DialogBody className="grid grid-cols-4 gap-1.5">
           <StatBox label="Besök" value={person.visits} />
           <StatBox label="Ställen" value={person.uniquePlaces} />
           <StatBox label="Kök" value={person.uniqueCuisines} />
           <StatBox label="Grupper" value={person.groupCount} />
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

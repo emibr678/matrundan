@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { MemberAvatar } from "./MemberAvatar";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -224,7 +225,7 @@ export function GuestMemberLinkDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {contextual && initialGuestName
@@ -236,153 +237,158 @@ export function GuestMemberLinkDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {continuation ? (
-          <Card role="status" className="space-y-2 rounded-2xl border-primary/25 bg-primary/5 p-4">
-            <div className="flex items-start gap-3">
-              <span
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
-                aria-hidden
-              >
-                <Check className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  Frågan är skickad till {continuation.memberName}.
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Du kan koppla nästa gäst eller vara klar.
-                </p>
+        <DialogBody>
+          {continuation ? (
+            <Card
+              role="status"
+              className="space-y-2 rounded-2xl border-primary/25 bg-primary/5 p-4"
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
+                  aria-hidden
+                >
+                  <Check className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    Frågan är skickad till {continuation.memberName}.
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Du kan koppla nästa gäst eller vara klar.
+                  </p>
+                </div>
               </div>
+            </Card>
+          ) : loading ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Hämtar möjliga deltagare…
             </div>
-          </Card>
-        ) : loading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Hämtar möjliga deltagare…
-          </div>
-        ) : loadError ? (
-          <div className="py-6 text-sm text-destructive">{loadError}</div>
-        ) : targets.length === 0 || guests.length === 0 || (contextual && !selectedGuestId) ? (
-          <Card className="space-y-1 rounded-2xl border-border/70 bg-muted/30 p-4">
-            <p className="text-sm font-medium">Ingen möjlig koppling just nu</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Det finns ingen ledig koppling för den här gästen. Personen kan redan vara deltagare
-              eller ha en fråga som väntar på svar.
-            </p>
-          </Card>
-        ) : (
-          <div className="space-y-5">
-            {!contextual ? (
-              <section className="space-y-2">
-                <h3 className="text-sm font-medium">1. Vilken gäst?</h3>
-                <div className="flex flex-wrap gap-2">
-                  {guests.map((guest) => (
-                    <Button
-                      key={guest.id}
-                      type="button"
-                      size="sm"
-                      variant={selectedGuestId === guest.id ? "default" : "outline"}
-                      onClick={() => {
-                        setSelectedGuestId(guest.id);
-                        setSelectedGroupId(null);
-                        setSelectedMemberId(null);
-                      }}
-                    >
-                      {guest.name}
-                    </Button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {selectedGuestId && groups.length > 1 ? (
-              <section className="space-y-2">
-                <h3 className="text-sm font-medium">
-                  {contextual ? "1. I vilken grupp?" : "2. I vilken grupp?"}
-                </h3>
-                <div className="space-y-2">
-                  {groups.map((group) => (
-                    <button
-                      key={group.id}
-                      type="button"
-                      aria-pressed={selectedGroupId === group.id}
-                      className={[
-                        "flex min-h-11 w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
-                        selectedGroupId === group.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border/70 hover:bg-accent/40",
-                      ].join(" ")}
-                      onClick={() => {
-                        setSelectedGroupId(group.id);
-                        setSelectedMemberId(null);
-                      }}
-                    >
-                      <span className="text-lg" aria-hidden>
-                        {group.emoji ?? "🍽️"}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                        {group.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {selectedGroupId ? (
-              <section className="space-y-2">
-                <h3 className="text-sm font-medium">
-                  {contextual
-                    ? `${groups.length > 1 ? "2. " : ""}Vem är ${initialGuestName ?? "gästen"}?`
-                    : `${groups.length > 1 ? "3" : "2"}. Vem är gästen?`}
-                </h3>
-                <div className="space-y-2">
-                  {members.map((member) => {
-                    const label = statusLabel(member.proposalStatus);
-                    const disabled = member.proposalStatus !== null;
-                    return (
-                      <button
-                        key={member.memberId}
+          ) : loadError ? (
+            <div className="py-6 text-sm text-destructive">{loadError}</div>
+          ) : targets.length === 0 || guests.length === 0 || (contextual && !selectedGuestId) ? (
+            <Card className="space-y-1 rounded-2xl border-border/70 bg-muted/30 p-4">
+              <p className="text-sm font-medium">Ingen möjlig koppling just nu</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Det finns ingen ledig koppling för den här gästen. Personen kan redan vara deltagare
+                eller ha en fråga som väntar på svar.
+              </p>
+            </Card>
+          ) : (
+            <div className="space-y-5">
+              {!contextual ? (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-medium">1. Vilken gäst?</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {guests.map((guest) => (
+                      <Button
+                        key={guest.id}
                         type="button"
-                        disabled={disabled}
-                        aria-pressed={selectedMemberId === member.memberId}
-                        className={[
-                          "flex min-h-12 w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
-                          disabled
-                            ? "cursor-not-allowed border-border/50 opacity-60"
-                            : selectedMemberId === member.memberId
-                              ? "border-primary bg-primary/5"
-                              : "border-border/70 hover:bg-accent/40",
-                        ].join(" ")}
-                        onClick={() => setSelectedMemberId(member.memberId)}
+                        size="sm"
+                        variant={selectedGuestId === guest.id ? "default" : "outline"}
+                        onClick={() => {
+                          setSelectedGuestId(guest.id);
+                          setSelectedGroupId(null);
+                          setSelectedMemberId(null);
+                        }}
                       >
-                        <MemberAvatar
-                          member={{
-                            name: member.memberName,
-                            avatar: member.memberAvatar,
-                            avatarImage: member.memberAvatarImage,
-                          }}
-                          size={36}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
-                            {member.memberName}
-                          </span>
-                          {label ? (
-                            <span className="block text-xs text-muted-foreground">{label}</span>
-                          ) : null}
+                        {guest.name}
+                      </Button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {selectedGuestId && groups.length > 1 ? (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-medium">
+                    {contextual ? "1. I vilken grupp?" : "2. I vilken grupp?"}
+                  </h3>
+                  <div className="space-y-2">
+                    {groups.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        aria-pressed={selectedGroupId === group.id}
+                        className={[
+                          "flex min-h-11 w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
+                          selectedGroupId === group.id
+                            ? "border-primary bg-primary/5"
+                            : "border-border/70 hover:bg-accent/40",
+                        ].join(" ")}
+                        onClick={() => {
+                          setSelectedGroupId(group.id);
+                          setSelectedMemberId(null);
+                        }}
+                      >
+                        <span className="text-lg" aria-hidden>
+                          {group.emoji ?? "🍽️"}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                          {group.name}
                         </span>
                       </button>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : null}
-          </div>
-        )}
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {selectedGroupId ? (
+                <section className="space-y-2">
+                  <h3 className="text-sm font-medium">
+                    {contextual
+                      ? `${groups.length > 1 ? "2. " : ""}Vem är ${initialGuestName ?? "gästen"}?`
+                      : `${groups.length > 1 ? "3" : "2"}. Vem är gästen?`}
+                  </h3>
+                  <div className="space-y-2">
+                    {members.map((member) => {
+                      const label = statusLabel(member.proposalStatus);
+                      const disabled = member.proposalStatus !== null;
+                      return (
+                        <button
+                          key={member.memberId}
+                          type="button"
+                          disabled={disabled}
+                          aria-pressed={selectedMemberId === member.memberId}
+                          className={[
+                            "flex min-h-12 w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors",
+                            disabled
+                              ? "cursor-not-allowed border-border/50 opacity-60"
+                              : selectedMemberId === member.memberId
+                                ? "border-primary bg-primary/5"
+                                : "border-border/70 hover:bg-accent/40",
+                          ].join(" ")}
+                          onClick={() => setSelectedMemberId(member.memberId)}
+                        >
+                          <MemberAvatar
+                            member={{
+                              name: member.memberName,
+                              avatar: member.memberAvatar,
+                              avatarImage: member.memberAvatarImage,
+                            }}
+                            size={36}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium">
+                              {member.memberName}
+                            </span>
+                            {label ? (
+                              <span className="block text-xs text-muted-foreground">{label}</span>
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          )}
+        </DialogBody>
 
         {continuation ? (
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Klar
             </Button>
@@ -397,7 +403,7 @@ export function GuestMemberLinkDialog({
             </Button>
           </DialogFooter>
         ) : (
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Avbryt
             </Button>

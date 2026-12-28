@@ -6,6 +6,7 @@ import { EmailAuthDialog } from "@/components/matrundan/EmailAuthDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -45,7 +46,7 @@ export function CreateGroupAuthDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-sm rounded-3xl">
+        <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Skapa en egen grupp</DialogTitle>
             <DialogDescription>
@@ -54,7 +55,7 @@ export function CreateGroupAuthDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2">
+          <DialogBody className="space-y-2">
             <Button
               type="button"
               className="min-h-12 w-full"
@@ -73,7 +74,7 @@ export function CreateGroupAuthDialog({
               <Mail className="h-4 w-4" />
               Fortsätt med e-post
             </Button>
-          </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
 

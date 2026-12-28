@@ -4,19 +4,11 @@ import { toast } from "sonner";
 import { FoodTagMultiSelect } from "@/components/matrundan/FoodTagMultiSelect";
 import { OccasionPicker } from "@/components/matrundan/OccasionPicker";
 import { PlaceSymbolPicker } from "@/components/matrundan/PlaceSymbolPicker";
+import { ConfirmActionDialog } from "@/components/matrundan/ConfirmActionDialog";
 import { Button } from "@/components/ui/button";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -59,8 +51,15 @@ export function PlaceAdminDialog({
   trigger?: React.ReactElement;
 }) {
   const { canOpen, canAdmin } = usePlaceAdminAccess(place);
-  const { state, submitting, archivePlace, restorePlace, updatePlaceMetadata, visitsFor } =
-    useStore();
+  const {
+    state,
+    submitting,
+    archivePlace,
+    restorePlace,
+    updatePlaceMetadata,
+    visitsFor,
+    refreshLive,
+  } = useStore();
   const placeRemoved = place.collectionStatus === "archived";
   const [symbolPickerOpen, setSymbolPickerOpen] = React.useState(false);
   const hasVisits = visitsFor(place.id).length > 0;
@@ -107,17 +106,11 @@ export function PlaceAdminDialog({
     }
   }
 
-  async function changeCollectionState(action: "remove" | "restore") {
+  async function restore() {
     if (!canAdmin) return;
     try {
-      if (action === "remove") await archivePlace(place.id);
-      else await restorePlace(place.id);
-      toast.success(
-        action === "remove"
-          ? "Matstället är borttaget från gruppens lista."
-          : "Matstället är tillbaka i gruppens lista.",
-      );
-      setConfirmRemove(false);
+      await restorePlace(place.id);
+      toast.success("Matstället är tillbaka i gruppens lista.");
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera stället.");
@@ -139,15 +132,14 @@ export function PlaceAdminDialog({
             </Button>
           )}
         </DialogTrigger>
-        {/* Rubrik och knappar ligger fast; bara fälten scrollar. dvh följer den
-            synliga ytan i mobilwebbläsare så att toppen inte hamnar under adressfältet. */}
-        <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden p-0 rounded-3xl sm:max-w-lg sm:rounded-3xl">
-          <DialogHeader className="shrink-0 border-b border-border/60 px-5 pb-3 pr-12 pt-5 text-left">
+        {/* Rubrik och knappar ligger fast; bara fälten scrollar. */}
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
             <DialogTitle>Ändra gruppens uppgifter om stället</DialogTitle>
             <DialogDescription>Ändringarna gäller bara i {state.group.name}.</DialogDescription>
           </DialogHeader>
 
-          <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <DialogBody className="min-w-0 space-y-5 pt-3">
             <FoodTagMultiSelect
               id="place-food-tags"
               value={cuisines}
@@ -240,7 +232,7 @@ export function PlaceAdminDialog({
                     variant="outline"
                     className="min-h-11 w-full"
                     disabled={submitting}
-                    onClick={() => void changeCollectionState("restore")}
+                    onClick={() => void restore()}
                   >
                     <RotateCcw className="h-4 w-4" /> Lägg tillbaka i gruppens lista
                   </Button>
@@ -257,9 +249,9 @@ export function PlaceAdminDialog({
                 )}
               </div>
             ) : null}
-          </div>
+          </DialogBody>
 
-          <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border/60 px-5 py-3 sm:flex-row">
+          <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Avbryt
             </Button>
@@ -271,27 +263,29 @@ export function PlaceAdminDialog({
       </Dialog>
 
       {canAdmin ? (
-        <AlertDialog open={confirmRemove} onOpenChange={setConfirmRemove}>
-          <AlertDialogContent className="w-[calc(100vw-1rem)] sm:max-w-lg">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Ta bort {place.name} från gruppens lista?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {hasVisits
-                  ? "Stället tas bort från gruppens lista. Tidigare besök och omdömen finns kvar i historiken, och du kan lägga till stället igen senare."
-                  : "Stället tas bort från gruppens lista. Du kan lägga till det igen senare."}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Avbryt</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => void changeCollectionState("remove")}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                Ta bort från gruppens lista
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmActionDialog
+          open={confirmRemove}
+          onOpenChange={setConfirmRemove}
+          subjectKey={`remove:${place.id}`}
+          title="Ta bort från gruppens lista?"
+          description={
+            hasVisits
+              ? `Ni kan lägga till ${place.name} igen senare. Tidigare besök finns kvar.`
+              : `Ni kan lägga till ${place.name} igen senare.`
+          }
+          actionLabel="Ta bort"
+          pendingLabel="Tar bort…"
+          destructive
+          run={() => archivePlace(place.id)}
+          done={placeRemoved}
+          reconcile={refreshLive}
+          onDone={() => {
+            setConfirmRemove(false);
+            setOpen(false);
+          }}
+          doneMessage="Matstället är borttaget från gruppens lista."
+          failMessage="Kunde inte ta bort stället från gruppens lista."
+        />
       ) : null}
     </>
   );

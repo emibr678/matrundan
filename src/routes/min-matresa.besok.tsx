@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -360,114 +361,121 @@ function PersonalJourneyStatsRoute() {
       >
         <DialogContent>
           {detail.isPending ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Hämtar besöket…</p>
+            <DialogHeader>
+              <DialogTitle>Besök</DialogTitle>
+              <DialogDescription role="status">Hämtar besöket…</DialogDescription>
+            </DialogHeader>
           ) : detail.data ? (
             <>
-              <DialogHeader className="pr-7 text-left">
-                <DialogTitle className="font-display text-2xl">{detail.data.placeName}</DialogTitle>
+              <DialogHeader>
+                <DialogTitle>{detail.data.placeName}</DialogTitle>
                 <DialogDescription>
                   {formatOwnVisitDate(detail.data.visitedOn)} ·{" "}
                   {visitMealLabel(detail.data.mealType)}
                   {detail.data.isTakeaway ? " · Hämtmat" : ""}
                 </DialogDescription>
               </DialogHeader>
-
-              {detail.data.reviewPending ? (
-                <Card className="rounded-xl border-primary/20 bg-primary/[0.04] p-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      <MessageSquarePlus className="h-4 w-4 text-primary" aria-hidden="true" />
-                      Lämna ditt omdöme
-                    </div>
-                    {reviewableGroups(detail.data.groups).length > 0 &&
-                    reviewGroupChoice?.visitId !== detail.data.id ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => openReviewFlow(detail.data!.id, detail.data!.groups)}
-                      >
-                        Skriv omdöme
-                      </Button>
-                    ) : null}
-                  </div>
-                  {reviewGroupChoice?.visitId === detail.data.id ? (
-                    <PersonalJourneyReviewGroupChoices
-                      className="mt-3"
-                      groups={reviewableGroups(reviewGroupChoice.groups)}
-                      onCancel={() => setReviewGroupChoice(null)}
-                      onSelect={(group) => {
-                        const choice = reviewGroupChoice;
-                        setReviewGroupChoice(null);
-                        openInGroup(choice.visitId, group.groupId, true);
-                      }}
-                    />
-                  ) : null}
-                </Card>
-              ) : null}
-
-              <div>
-                <h3 className="text-sm font-medium">Omdömen du kan se</h3>
-                {detail.data.reviews.length > 0 ? (
-                  <div className="mt-2 space-y-2">
-                    {detail.data.reviews.map((review) => (
-                      <Card key={review.id} className="rounded-xl border-border/70 p-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium">{review.authorName}</span>
-                          {review.overall != null ? (
-                            <span className="flex items-center gap-1.5">
-                              <RatingStars value={review.overall} size={12} />
-                              <span className="text-xs font-medium">
-                                {formatRating(review.overall)}
-                              </span>
-                            </span>
-                          ) : null}
-                        </div>
-                        {review.comment ? (
-                          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                            {review.comment}
-                          </p>
-                        ) : null}
-                      </Card>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mt-2 text-sm text-muted-foreground">Inga synliga omdömen ännu.</p>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-sm font-medium">Finns i</h3>
-                <div className="mt-2 space-y-2">
-                  {detail.data.groups.map((group) => (
-                    <div
-                      key={group.groupId}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{group.groupName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {group.isArchived ? "Arkiverad grupp" : "Aktiv grupp"}
-                        </div>
+              <DialogBody className="space-y-4">
+                {detail.data.reviewPending ? (
+                  <Card className="rounded-xl border-primary/20 bg-primary/[0.04] p-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <MessageSquarePlus className="h-4 w-4 text-primary" aria-hidden="true" />
+                        Lämna ditt omdöme
                       </div>
-                      {canOpenGroup(group) ? (
+                      {reviewableGroups(detail.data.groups).length > 0 &&
+                      reviewGroupChoice?.visitId !== detail.data.id ? (
                         <Button
                           type="button"
-                          variant="ghost"
                           size="sm"
-                          onClick={() => openInGroup(detail.data!.id, group.groupId)}
+                          onClick={() => openReviewFlow(detail.data!.id, detail.data!.groups)}
                         >
-                          Öppna
+                          Skriv omdöme
                         </Button>
                       ) : null}
                     </div>
-                  ))}
+                    {reviewGroupChoice?.visitId === detail.data.id ? (
+                      <PersonalJourneyReviewGroupChoices
+                        className="mt-3"
+                        groups={reviewableGroups(reviewGroupChoice.groups)}
+                        onCancel={() => setReviewGroupChoice(null)}
+                        onSelect={(group) => {
+                          const choice = reviewGroupChoice;
+                          setReviewGroupChoice(null);
+                          openInGroup(choice.visitId, group.groupId, true);
+                        }}
+                      />
+                    ) : null}
+                  </Card>
+                ) : null}
+
+                <div>
+                  <h3 className="text-sm font-medium">Omdömen du kan se</h3>
+                  {detail.data.reviews.length > 0 ? (
+                    <div className="mt-2 space-y-2">
+                      {detail.data.reviews.map((review) => (
+                        <Card key={review.id} className="rounded-xl border-border/70 p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{review.authorName}</span>
+                            {review.overall != null ? (
+                              <span className="flex items-center gap-1.5">
+                                <RatingStars value={review.overall} size={12} />
+                                <span className="text-xs font-medium">
+                                  {formatRating(review.overall)}
+                                </span>
+                              </span>
+                            ) : null}
+                          </div>
+                          {review.comment ? (
+                            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                              {review.comment}
+                            </p>
+                          ) : null}
+                        </Card>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-muted-foreground">Inga synliga omdömen ännu.</p>
+                  )}
                 </div>
-              </div>
+
+                <div>
+                  <h3 className="text-sm font-medium">Finns i</h3>
+                  <div className="mt-2 space-y-2">
+                    {detail.data.groups.map((group) => (
+                      <div
+                        key={group.groupId}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{group.groupName}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {group.isArchived ? "Arkiverad grupp" : "Aktiv grupp"}
+                          </div>
+                        </div>
+                        {canOpenGroup(group) ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openInGroup(detail.data!.id, group.groupId)}
+                          >
+                            Öppna
+                          </Button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </DialogBody>
             </>
           ) : (
-            <div className="py-8 text-center">
-              <p className="text-sm text-muted-foreground">Besöket är inte längre tillgängligt.</p>
-            </div>
+            <DialogHeader>
+              <DialogTitle>Besök</DialogTitle>
+              <DialogDescription role="status">
+                Besöket är inte längre tillgängligt.
+              </DialogDescription>
+            </DialogHeader>
           )}
         </DialogContent>
       </Dialog>

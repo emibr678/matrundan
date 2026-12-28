@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -139,42 +140,44 @@ export function ProductIntroDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader className="pr-8 text-left">
-          <DialogTitle className="font-display text-2xl">Så funkar Matrundan</DialogTitle>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Så funkar Matrundan</DialogTitle>
           <DialogDescription className="leading-relaxed">
             Upptäck, prova och minns matställen tillsammans i privata grupper.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <IntroRow icon={UsersRound} title="Olika grupper för olika sammanhang">
-            Ha separata grupper för exempelvis familjen, kompisgänget eller en plats ni vill
-            utforska. Varje grupp har sin egen samling, sina egna planer och sin egen historik.
-          </IntroRow>
-          <IntroRow icon={Search} title="Samla matställen">
-            Bygg en gemensam samling av ställen ni vill prova, redan har besökt eller gärna
-            återvänder till.
-          </IntroRow>
-          <IntroRow icon={Flag} title="Välj nästa stopp">
-            När ni planerar tillsammans kan ni markera vilket ställe som står på tur.
-          </IntroRow>
-          <IntroRow icon={BookOpen} title="Registrera besök">
-            När någon eller några i gruppen har varit där sparar ni besöket och vilka som var med.
-            Omdömen och bilder hjälper er att minnas, hitta favoriter och välja nästa gång.
-          </IntroRow>
-        </div>
-
-        <Card className="rounded-2xl border-0 bg-secondary/25 px-4 py-3 shadow-none">
-          <div className="text-sm font-medium [overflow-wrap:anywhere]">
-            Du är just nu i {groupName}
+        <DialogBody className="space-y-4">
+          <div className="space-y-3">
+            <IntroRow icon={UsersRound} title="Olika grupper för olika sammanhang">
+              Ha separata grupper för exempelvis familjen, kompisgänget eller en plats ni vill
+              utforska. Varje grupp har sin egen samling, sina egna planer och sin egen historik.
+            </IntroRow>
+            <IntroRow icon={Search} title="Samla matställen">
+              Bygg en gemensam samling av ställen ni vill prova, redan har besökt eller gärna
+              återvänder till.
+            </IntroRow>
+            <IntroRow icon={Flag} title="Välj nästa stopp">
+              När ni planerar tillsammans kan ni markera vilket ställe som står på tur.
+            </IntroRow>
+            <IntroRow icon={BookOpen} title="Registrera besök">
+              När någon eller några i gruppen har varit där sparar ni besöket och vilka som var med.
+              Omdömen och bilder hjälper er att minnas, hitta favoriter och välja nästa gång.
+            </IntroRow>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Byt grupp i menyn när du vill.
-          </p>
-        </Card>
 
-        <DialogFooter className="gap-2 sm:justify-between">
+          <Card className="rounded-2xl border-0 bg-secondary/25 px-4 py-3 shadow-none">
+            <div className="text-sm font-medium [overflow-wrap:anywhere]">
+              Du är just nu i {groupName}
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Byt grupp i menyn när du vill.
+            </p>
+          </Card>
+        </DialogBody>
+
+        <DialogFooter>
           <Button type="button" variant="ghost" onClick={onOpenAbout}>
             <Info className="h-4 w-4" aria-hidden />
             Om Matrundan

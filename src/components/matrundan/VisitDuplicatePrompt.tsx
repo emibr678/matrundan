@@ -33,14 +33,14 @@ export function VisitDuplicatePrompt({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !busy && onDismiss()}>
-      <AlertDialogContent className="w-[calc(100vw-1rem)] max-w-md rounded-2xl">
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {mode === "register"
               ? "Det här besöket verkar redan finnas"
               : "Gruppen verkar redan ha det här besöket"}
           </AlertDialogTitle>
-          <AlertDialogDescription className="space-y-2 text-left">
+          <AlertDialogDescription className="space-y-2">
             {targetName ? <span className="block font-medium">{targetName}</span> : null}
             <span className="block">
               Du har redan ett besök {visitSummary} där du är deltagare.
@@ -52,15 +52,16 @@ export function VisitDuplicatePrompt({
             </span>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="ghost" onClick={onDismiss} disabled={busy}>
-            Avbryt
+        {/* Tre val: rubriken har fokus, huvudvalet står först och Avbryt sist (Issue #578). */}
+        <AlertDialogFooter layout="stack">
+          <Button type="button" onClick={onUseExisting} disabled={busy}>
+            {mode === "register" ? "Öppna och komplettera besöket" : "Behåll befintligt besök"}
           </Button>
           <Button type="button" variant="outline" onClick={onDifferentVisit} disabled={busy}>
             Det var ett annat besök
           </Button>
-          <Button type="button" onClick={onUseExisting} disabled={busy}>
-            {mode === "register" ? "Öppna och komplettera besöket" : "Behåll befintligt besök"}
+          <Button type="button" variant="ghost" onClick={onDismiss} disabled={busy}>
+            Avbryt
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

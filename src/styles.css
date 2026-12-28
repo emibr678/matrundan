@@ -163,6 +163,14 @@
 }
 
 /*
+ * Issue #578: en dämpning. Ligger flera modala lager ovanpå varandra syns bara
+ * dämpningen direkt under det översta, så att sidan inte blir dubbelt mörk.
+ */
+[data-layer-dim]:has(~ [data-layer-dim][data-state="open"]) {
+  opacity: 0;
+}
+
+/*
  * MapLibre adds .maplibregl-map to PlaceMap's absolutely positioned host.
  * Its default position: relative would otherwise collapse the host to 0 px.
  */

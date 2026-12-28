@@ -230,6 +230,8 @@ function assertDemoWritable(state: AppState, demoReadOnly: boolean) {
 
 interface StoreContextValue {
   refreshAfterPlaceMerge: (groupId: string) => Promise<void>;
+  /** Läser om den aktiva gruppen i live-läge, till exempel efter ett fel med okänt utfall. */
+  refreshLive: () => Promise<void>;
   state: AppState;
   mode: "demo" | "live";
   demoReadOnly: boolean;
@@ -375,6 +377,10 @@ export function StoreProvider({
       mode,
       demoReadOnly,
       submitting,
+
+      refreshLive: async () => {
+        if (mode === "live") await onLiveMutationRef.current?.();
+      },
 
       refreshAfterPlaceMerge: async (groupId) => {
         if (mode === "live" && groupId === activeGroupIdRef.current) {
