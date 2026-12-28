@@ -237,6 +237,8 @@ test("delbetygen följer helhetsbetyget när en middag blir Ett glas och tillbak
     await edit.getByRole("button", { name: to, exact: true }).click();
     await edit.getByRole("button", { name: "Spara ändringar" }).click();
     await expect(edit).toBeHidden();
+    // Escape ska nå besöksbladet, så vänta tills fokus har återvänt dit.
+    await expect(sheet.getByRole("button", { name: "Besöksalternativ" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
