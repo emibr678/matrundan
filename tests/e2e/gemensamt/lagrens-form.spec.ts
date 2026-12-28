@@ -1,7 +1,7 @@
 import { type Locator, type Page } from "@playwright/test";
 
-import { openExample } from "./helpers/example-group";
-import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
+import { openExample } from "../helpers/example-group";
+import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
 
 // Gemensam form för dialoger, ark och bekräftelser (Issue #578, PR 2):
 // rubrik och Stäng i samma rad, innehåll som scrollar under den, knappar i

@@ -1,7 +1,16 @@
 import { type Page } from "@playwright/test";
 
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
-import { expect, test } from "./helpers/test";
+import {
+  groupMember,
+  groupPlace,
+  type GroupStateVisit,
+  groupState,
+  mockLiveBackend,
+  RpcResponse,
+} from "../helpers/live-backend";
+import { CURRENT_GROUP_STATE_RPC } from "../../../src/lib/matrundan/read-model-version";
+import { seedLiveSession } from "../helpers/live-session";
+import { expect, test } from "../helpers/test";
 
 // Frågor för åtgärder som tar en stund (Issue #578, L8). Inloggat läge med
 // påhittad backend, så att svaret kan dröja, fela eller komma fram ändå.
@@ -12,7 +21,7 @@ const PLACE_ID = "55555555-5555-4555-8555-555555555555";
 const VISIT_ID = "66666666-6666-4666-8666-666666666666";
 const OTHER_VISIT_ID = "67777777-7777-4777-8777-777777777777";
 
-function visit(id: string, date: string) {
+function visit(id: string, date: string): GroupStateVisit {
   return {
     id,
     placeId: PLACE_ID,
@@ -36,70 +45,30 @@ function visit(id: string, date: string) {
   };
 }
 
-function appState(withVisit: boolean) {
-  return {
+function bistroState(withVisit: boolean) {
+  return groupState({
     currentUserId: USER_ID,
-    group: {
-      id: GROUP_ID,
-      name: "Kompisgänget",
-      emoji: "🍜",
-      city: "Stockholm",
-      createdAt: "2026-01-01T12:00:00Z",
-      ownerId: USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
-    },
-    members: [{ id: USER_ID, name: "Kalle", avatar: "🙂", avatarImage: null, role: "ägare" }],
+    group: { id: GROUP_ID, name: "Kompisgänget", emoji: "🍜", city: "Stockholm" },
+    members: [groupMember({ id: USER_ID, name: "Kalle", role: "ägare" })],
     places: [
-      {
+      groupPlace({
         id: PLACE_ID,
         name: "Bistro Test",
-        category: "restaurang",
-        canonicalCategory: "restaurang",
-        categoryOverride: null,
         cuisines: ["Svenskt"],
-        canonicalCuisines: ["Svenskt"],
-        cuisinesOverride: null,
         occasions: ["avslappnat"],
         address: "Testgatan 1",
         area: "Södermalm",
-        city: "Stockholm",
         lat: 59.31,
         lng: 18.07,
-        website: null,
-        canonicalWebsite: null,
-        websiteOverride: null,
-        openingHoursOverride: null,
-        practicalInfoSourceUrl: null,
-        practicalInfoSourceNote: null,
-        practicalInfoUpdatedBy: null,
-        practicalInfoUpdatedByName: null,
-        practicalInfoUpdatedAt: null,
-        sources: [],
-        photo: null,
-        notes: null,
         addedBy: USER_ID,
-        addedAt: "2026-09-01T12:00:00Z",
         origin: "manual",
-        collectionStatus: "active",
-        archivedAt: null,
-        archivedBy: null,
-      },
+      }),
     ],
     visits: [
       ...(withVisit ? [visit(VISIT_ID, "2026-09-20")] : []),
       visit(OTHER_VISIT_ID, "2026-08-14"),
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
+  });
 }
 
 /**
@@ -108,46 +77,17 @@ function appState(withVisit: boolean) {
  */
 async function mockLive(
   page: Page,
-  deleteVisit: () => Promise<{ status: number; body: unknown }>,
+  deleteVisit: () => Promise<unknown>,
   visitExists: () => boolean,
 ) {
   const calls: string[] = [];
-  await page.addInitScript(
-    ({ storageKey, groupId, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-      window.localStorage.setItem("matrundan.activeGroup.v1", groupId);
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      groupId: GROUP_ID,
-      session: liveSession(USER_ID, { fullName: "Kalle" }),
-    },
-  );
-  await page.route("**/auth/v1/**", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
-  );
-  await page.route("**/rest/v1/rpc/**", async (route) => {
-    const rpc = new URL(route.request().url()).pathname.split("/").pop() ?? "";
-    calls.push(rpc);
-    const json = (status: number, body: unknown) =>
-      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (rpc === "list_user_groups_v4b") {
-      return json(200, [
-        {
-          id: GROUP_ID,
-          name: "Kompisgänget",
-          emoji: "🍜",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-      ]);
-    }
-    if (rpc.startsWith("get_group_app_state_v5")) return json(200, appState(visitExists()));
-    if (rpc === "delete_original_visit") {
-      const answer = await deleteVisit();
-      return json(answer.status, answer.body).catch(() => undefined);
-    }
-    return json(200, []);
+  await seedLiveSession(page, USER_ID, { fullName: "Kalle", activeGroupId: GROUP_ID });
+  await mockLiveBackend(page, {
+    groups: [{ id: GROUP_ID, name: "Kompisgänget", emoji: "🍜" }],
+    groupState: () => bistroState(visitExists()),
+    rpc: { delete_original_visit: () => deleteVisit() },
+    unknownRpc: "empty-list",
+    onCall: (rpc) => calls.push(rpc),
   });
   return calls;
 }
@@ -173,10 +113,12 @@ function deferred() {
   return { promise, resolve };
 }
 
-const SERVER_ERROR = {
-  status: 400,
-  body: { code: "P0001", message: "Servern svarade inte.", details: null, hint: null },
-};
+const SERVER_ERROR = new RpcResponse(400, {
+  code: "P0001",
+  message: "Servern svarade inte.",
+  details: null,
+  hint: null,
+});
 
 test("frågan ligger kvar medan besöket raderas och stänger allt när det är klart", async ({
   page,
@@ -188,7 +130,7 @@ test("frågan ligger kvar medan besöket raderas och stänger allt när det är 
     async () => {
       await answer.promise;
       exists = false;
-      return { status: 200, body: [] };
+      return [];
     },
     () => exists,
   );
@@ -219,7 +161,7 @@ test("ett fel visas i frågan och går att försöka igen", async ({ page }) => 
         return SERVER_ERROR;
       }
       exists = false;
-      return { status: 200, body: [] };
+      return [];
     },
     () => exists,
   );
@@ -231,7 +173,7 @@ test("ett fel visas i frågan och går att försöka igen", async ({ page }) => 
   const retry = question.getByRole("button", { name: "Försök igen" });
   await expect(retry).toBeEnabled();
   await expect(retry).not.toHaveAttribute("aria-disabled");
-  const reads = calls.filter((rpc) => rpc.startsWith("get_group_app_state_v5")).length;
+  const reads = calls.filter((rpc) => rpc === CURRENT_GROUP_STATE_RPC).length;
   expect(reads).toBeGreaterThan(1);
   // Besöket ligger kvar bakom frågan, dolt för hjälpmedel medan frågan är öppen.
   await expect(page.locator("[data-visit-scroller]")).toBeVisible();
@@ -269,7 +211,7 @@ test("ett långsamt svar går att lämna och besked kommer ändå", async ({ pag
     async () => {
       await answer.promise;
       exists = false;
-      return { status: 200, body: [] };
+      return [];
     },
     () => exists,
   );
@@ -298,7 +240,7 @@ test("ett sent besked stänger inte ett annat besök som hunnit öppnas", async 
     async () => {
       await answer.promise;
       exists = false;
-      return { status: 200, body: [] };
+      return [];
     },
     () => exists,
   );
