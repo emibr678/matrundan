@@ -991,17 +991,20 @@ test("manuell kedjefilial behåller annan adress nära ett kartställe", async (
   await page.getByRole("option").filter({ hasText: "Stationsgatan 2" }).getByRole("button").click();
   await page.getByRole("button", { name: "Lägg till i gruppen", exact: true }).click();
   await expect(search).toBeHidden();
-  expect(mocked.manualRequests).toEqual([
-    expect.objectContaining({
-      _data: expect.objectContaining({
-        name: "Espresso House",
-        address: "Stationsgatan 2",
-        city: "Teststad",
-        lat: 59.0105,
-        lng: 18,
+  // Sökdialogen kan vara dold innan sparanropet når backenden, så vänta på anropet.
+  await expect
+    .poll(() => mocked.manualRequests)
+    .toEqual([
+      expect.objectContaining({
+        _data: expect.objectContaining({
+          name: "Espresso House",
+          address: "Stationsgatan 2",
+          city: "Teststad",
+          lat: 59.0105,
+          lng: 18,
+        }),
       }),
-    }),
-  ]);
+    ]);
   await expect(page.locator(`a[href="/matstallen/${placeId}"]`)).toHaveAttribute(
     "aria-label",
     "Espresso House",
@@ -1068,7 +1071,7 @@ for (const outcome of ["hit", "none", "error", "internal"] as const) {
       await expect(page.locator("#manual-location")).toHaveValue("Stationsgatan 2");
     } else {
       await expect(manual).toBeHidden();
-      expect(mocked.manualRequests).toHaveLength(1);
+      await expect.poll(() => mocked.manualRequests).toHaveLength(1);
     }
   });
 }
