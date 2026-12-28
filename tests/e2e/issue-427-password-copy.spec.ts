@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 test("Issue #427 – signup visar bara verifierat lösenordskrav på mobil", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

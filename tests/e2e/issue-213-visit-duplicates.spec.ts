@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   chooseVisitDate,
@@ -10,16 +11,6 @@ import {
 
 function demoDateDaysAgo(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    client: document.documentElement.clientWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scroll, `${context}: ingen horisontell overflow`).toBeLessThanOrEqual(
-    metrics.client,
-  );
 }
 
 async function openKnownDuplicate(page: Page) {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   continueToReview,
@@ -6,24 +6,6 @@ import {
   finishVisitReceipt,
   saveVisitButton,
 } from "./helpers/visit-registration";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    documentClientWidth: document.documentElement.clientWidth,
-    documentScrollWidth: document.documentElement.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-  }));
-
-  expect(
-    metrics.documentScrollWidth,
-    `${context}: dokumentet får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.documentClientWidth);
-  expect(
-    metrics.bodyScrollWidth,
-    `${context}: body får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.bodyClientWidth);
-}
 
 test("utloggad användare möts av landningssidan i stället för en fiktiv grupp", async ({
   page,

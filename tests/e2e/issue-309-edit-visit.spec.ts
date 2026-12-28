@@ -1,24 +1,7 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import { resetDemoStateBeforeNavigation } from "./helpers/demo-state";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    documentClientWidth: document.documentElement.clientWidth,
-    documentScrollWidth: document.documentElement.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-  }));
-
-  expect(
-    metrics.documentScrollWidth,
-    `${context}: dokumentet får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.documentClientWidth);
-  expect(
-    metrics.bodyScrollWidth,
-    `${context}: body får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.bodyClientWidth);
-}
 
 /** Gruppens helhetsbetyg på besökssidan. */
 function groupOverall(visitSheet: Locator, value: string) {

@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { fromJSON } from "seroval";
 import { serverFunctionName } from "./helpers/server-functions";
@@ -7,6 +8,7 @@ import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../src/lib/matrundan/read-model-version";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
 const actor = "38900000-0000-4000-8000-000000000001";
 const group = "38910000-0000-4000-8000-000000000001";
@@ -81,35 +83,15 @@ async function setup(
     holdInitialFilter?: string;
   } = {},
 ) {
-  const now = new Date().toISOString(),
-    expires = Math.floor(Date.now() / 1000) + 3600;
+  const now = new Date().toISOString();
   await page.addInitScript(
-    ({ actor, now, expires }) => {
-      localStorage.setItem(
-        "sb-127-auth-token",
-        JSON.stringify({
-          access_token: `test.${btoa(JSON.stringify({ sub: actor, aud: "authenticated", role: "authenticated", exp: expires }))}.signature`,
-          refresh_token: "fixture",
-          token_type: "bearer",
-          expires_in: 3600,
-          expires_at: expires,
-          user: {
-            id: actor,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "fixture@example.invalid",
-            email_confirmed_at: now,
-            created_at: now,
-            updated_at: now,
-            app_metadata: { provider: "google", providers: ["google"] },
-            user_metadata: { full_name: "Testaren" },
-            identities: [],
-            is_anonymous: false,
-          },
-        }),
-      );
+    ({ storageKey, session }) => {
+      localStorage.setItem(storageKey, JSON.stringify(session));
     },
-    { actor, now, expires },
+    {
+      storageKey: SUPABASE_AUTH_STORAGE_KEY,
+      session: liveSession(actor, { email: "fixture@example.invalid", fullName: "Testaren" }),
+    },
   );
   let saved = false;
   const confirmations: unknown[] = [];
@@ -661,7 +643,7 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
   await expect(
     dialog.getByText("Nästa gång någon i gruppen söker är Stationsgatan 2 (3 km) redan valt."),
   ).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
   const save = dialog.getByRole("button", { name: "Spara för gruppen", exact: true });
   await save.click();
   await expect.poll(() => mock.firstSaves.length).toBe(1);
@@ -682,7 +664,7 @@ test("första sökområdet sparas frivilligt med vald radie för en medlem (#507
   await expect(
     dialog.getByRole("list", { name: "Valda sökområden" }).getByRole("listitem"),
   ).toHaveCount(1);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
   // The confirmation only describes the saved choice: another radius hides it,
   // going back to the saved radius shows it again.
   const confirmation = dialog.getByRole("status").filter({ hasText: "Sparat som gruppens förval" });
@@ -728,7 +710,7 @@ test("två changed i följd ber om nytt platsval och behåller sökningen (#507)
   await expect(
     dialog.getByRole("list", { name: "Valda sökområden" }).getByRole("listitem"),
   ).toHaveCount(1);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("ändrat val under sparandet ger tillfällig bekräftelse (#507)", async ({ page }) => {
@@ -745,12 +727,6 @@ test("ändrat val under sparandet ger tillfällig bekräftelse (#507)", async ({
   await pickRadius(page, dialog, "1 km");
   await expect(confirmation).toBeVisible();
 });
-
-async function noOverflow(page: Page) {
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-  ).toBeLessThanOrEqual(1);
-}
 
 for (const width of [360, 1280]) {
   const title = `blandade sökträffar vid ${width}px (#529)`;
@@ -786,8 +762,7 @@ for (const width of [360, 1280]) {
     expect(directBounds).not.toBeNull();
     expect(geoBounds).not.toBeNull();
     expect(Math.abs(directBounds!.height - geoBounds!.height)).toBeLessThanOrEqual(2);
-    await noOverflow(page);
-    await page.screenshot({ path: `visual-review/hybrid-presentation-529-${width}.png` });
+    await expectNoHorizontalOverflow(page);
     // This local fixture selects the candidate, but cannot enable real OSM addition.
     await direct.click();
     if (width === 360) {
@@ -805,13 +780,11 @@ for (const width of [360, 1280]) {
       await search.getByRole("button", { name: "Lista", exact: true }).click();
     }
     await expect(direct).toBeVisible();
-    await noOverflow(page);
+    await expectNoHorizontalOverflow(page);
   });
 }
 
-test("entydig träff visas en gång och admin bekräftar via vanligt tillägg", async ({
-  page,
-}, info) => {
+test("entydig träff visas en gång och admin bekräftar via vanligt tillägg", async ({ page }) => {
   const mocked = await setup(page);
   await page.goto("/matstallen");
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -852,9 +825,8 @@ test("entydig träff visas en gång och admin bekräftar via vanligt tillägg", 
   await expect(add.getByText("Skolvägen 3, Stockholm", { exact: true })).toBeVisible();
   await expect(add).not.toContainText("Skolvägen 3, Stockholm · Stockholm");
   await expect(add.getByText(/bekräftas också att kartträffen hör hit/)).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
   await expect(add).toHaveCSS("opacity", "1");
-  await page.screenshot({ path: `visual-review/issue-389-canonical-${info.project.name}.png` });
   await add.getByRole("button", { name: "Tillbaka till sökresultaten" }).click();
   await expect(search.getByRole("combobox", { name: "Sök matställen", exact: true })).toHaveValue(
     "Astrom",
@@ -917,7 +889,7 @@ test("befintligt ställe visas bara som redan i gruppen", async ({ page }) => {
   await expect(
     search.getByText("Inga nya ställen i den här sökningen.", { exact: true }),
   ).toHaveCount(0);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("medlem återanvänder entydigt ställe i normalflödet utan global koppling", async ({
@@ -971,9 +943,7 @@ test("motstridiga kartidentiteter stoppar både koppling och nytt skapande", asy
 });
 
 for (const scenario of ["competing", "hidden", "stale"] as const) {
-  test(`${scenario}: admin återanvänder utan att koppla en osäker kartkälla`, async ({
-    page,
-  }, info) => {
+  test(`${scenario}: admin återanvänder utan att koppla en osäker kartkälla`, async ({ page }) => {
     const mocked = await setup(page, {
       competitor: scenario === "competing",
       unconfirmed: scenario === "hidden",
@@ -1017,8 +987,7 @@ for (const scenario of ["competing", "hidden", "stale"] as const) {
       review.getByText("Stället används utan att kartkällan kopplas.", { exact: true }).first(),
     ).toBeVisible();
     await expect(review).toHaveCSS("opacity", "1");
-    await noOverflow(page);
-    await page.screenshot({ path: `visual-review/issue-389-${scenario}-${info.project.name}.png` });
+    await expectNoHorizontalOverflow(page);
     await review
       .getByRole("button", { name: "Ja, använd stället som redan finns", exact: true })
       .first()
@@ -1070,7 +1039,7 @@ test("manuell kedjefilial behåller annan adress nära ett kartställe", async (
 });
 
 for (const kind of ["provider", "internal"] as const) {
-  test(`${kind}: neutral sökträff utan historiskt besök fungerar ensam`, async ({ page }, info) => {
+  test(`${kind}: neutral sökträff utan historiskt besök fungerar ensam`, async ({ page }) => {
     await setup(page, { providerOnly: kind === "provider", internalOnly: kind === "internal" });
     await page.goto("/matstallen");
     await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -1086,17 +1055,14 @@ for (const kind of ["provider", "internal"] as const) {
       }),
     ).toHaveCount(1);
     await expect(search).not.toContainText(/SECRET|besök i andra|antal grupper|skapad av/);
-    await noOverflow(page);
-    await page.screenshot({
-      path: `visual-review/issue-389-${kind}-search-${info.project.name}.png`,
-    });
+    await expectNoHorizontalOverflow(page);
   });
 }
 
 for (const outcome of ["hit", "none", "error", "internal"] as const) {
   test(`manuell sista kartkontroll: ${outcome} behåller ett säkert alternativ`, async ({
     page,
-  }, info) => {
+  }) => {
     const mocked = await setup(page, {
       manual: true,
       finalProvider: outcome === "internal" ? "hit" : outcome,
@@ -1121,10 +1087,7 @@ for (const outcome of ["hit", "none", "error", "internal"] as const) {
         manual.getByText("Hittat nära adressen i kartan", { exact: true }),
       ).toBeVisible();
       expect(mocked.manualRequests).toHaveLength(0);
-      await noOverflow(page);
-      await page.screenshot({
-        path: `visual-review/issue-389-manual-provider-${info.project.name}.png`,
-      });
+      await expectNoHorizontalOverflow(page);
       await manual.getByRole("button", { name: "Använd det här stället", exact: true }).click();
       const add = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
       await add.getByRole("button", { name: "Tillbaka till sökresultaten" }).click();
@@ -1137,7 +1100,7 @@ for (const outcome of ["hit", "none", "error", "internal"] as const) {
   });
 }
 
-test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", async ({ page }, info) => {
+test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", async ({ page }) => {
   await setup(page, { providerOnly: true });
   await page.goto("/matstallen");
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -1181,17 +1144,16 @@ test("kartpunkt väljer bottenkort innan explicit tillägg öppnar dialog", asyn
     await expect(map).toHaveAttribute("data-map-ready", "true");
     await expect(action).toBeVisible();
   }
-  await noOverflow(page);
-  await page.screenshot({ path: `visual-review/issue-389-map-selected-${info.project.name}.png` });
+  await expectNoHorizontalOverflow(page);
   await action.click();
   const detail = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("link", { name: "Geoapify", exact: true })).toBeVisible();
   await expect(detail.getByRole("link", { name: "OpenStreetMap-bidragsgivare" })).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
-test("demo använder samma lugna söksemantik utan externa skrivningar", async ({ page }, info) => {
+test("demo använder samma lugna söksemantik utan externa skrivningar", async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "POST" && /\/rest\/v1\/|\/_serverFn\//.test(request.url()))
@@ -1213,16 +1175,13 @@ test("demo använder samma lugna söksemantik utan externa skrivningar", async (
   const add = page.getByRole("dialog", { name: "Lägg till i gruppen", exact: true });
   await expect(add.getByText("Månbacken 106 · Göteborg", { exact: true })).toBeVisible();
   await expect(add).toHaveCSS("opacity", "1");
-  await noOverflow(page);
-  await page.screenshot({ path: `visual-review/issue-389-demo-${info.project.name}.png` });
+  await expectNoHorizontalOverflow(page);
   await add.getByRole("button", { name: "Lägg till i gruppen", exact: true }).click();
   await expect(add).toBeHidden();
   expect(writes).toEqual([]);
 });
 
-test("namnförslag grupperas utan duplicerad provider-copy vid 360 px (#465)", async ({
-  page,
-}, info) => {
+test("namnförslag grupperas utan duplicerad provider-copy vid 360 px (#465)", async ({ page }) => {
   await setup(page, { hintFixtures: true });
   await page.goto("/matstallen");
   await page.getByRole("button", { name: "Lägg till ställe", exact: true }).click();
@@ -1248,14 +1207,7 @@ test("namnförslag grupperas utan duplicerad provider-copy vid 360 px (#465)", a
       listRect.y + listRect.height + 1,
     );
   }
-  await noOverflow(page);
-
-  const { mkdir } = await import("node:fs/promises");
-  await mkdir("visual-review", { recursive: true });
-  await page.screenshot({
-    path: `visual-review/issue-465-area-groups-${info.project.name}.png`,
-    fullPage: false,
-  });
+  await expectNoHorizontalOverflow(page);
 });
 
 test("kompakta namnförslag bevarar ort och radie utan extra normalradhöjd (#510)", async ({
@@ -1287,8 +1239,7 @@ test("kompakta namnförslag bevarar ort och radie utan extra normalradhöjd (#51
   ]);
   expect(Math.abs(nearBox!.height - farBox!.height)).toBeLessThanOrEqual(2);
   expect(Math.abs(nameBox!.y - labelBox!.y)).toBeLessThan(8);
-  await noOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-510-outside-compact.png" });
+  await expectNoHorizontalOverflow(page);
 
   await page.setViewportSize({ width: 360, height: 690 });
   await expect(dialog).toHaveAttribute("data-compact-search", "false");
@@ -1315,8 +1266,7 @@ test("långt namn utanför radien får växa utan att dölja platsinformation (#
   expect(
     await far.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(1);
-  await noOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-510-outside-long-name.png" });
+  await expectNoHorizontalOverflow(page);
 });
 
 test("Sök längre bort kräver eget val och går att återställa vid 360 px (#465)", async ({
@@ -1332,16 +1282,12 @@ test("Sök längre bort kräver eget val och går att återställa vid 360 px (#
   await input.fill("Ox Lan");
   await expect(list.getByText("Ox Lan längre bort")).toBeVisible();
   await expect(list.getByText("Ox Lan i Stuttgart")).toHaveCount(0);
-  const fs = await import("node:fs/promises");
-  await fs.mkdir("visual-review", { recursive: true });
   await list.getByRole("button", { name: "Sök längre bort" }).scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "visual-review/issue-465-autocomplete-near-360.png" });
 
   await list.getByRole("button", { name: "Sök längre bort" }).click();
   await expect(list.getByText("Ox Lan i Stuttgart")).toBeVisible();
   await expect(list.getByRole("button", { name: "Visa närmare förslag" })).toBeVisible();
-  await page.screenshot({ path: "visual-review/issue-465-autocomplete-distant-360.png" });
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 
   await list.getByRole("button", { name: "Visa närmare förslag" }).click();
   await expect(list.getByText("Ox Lan i Stuttgart")).toHaveCount(0);
@@ -1352,7 +1298,7 @@ test("Sök längre bort kräver eget val och går att återställa vid 360 px (#
   await input.fill("Pelikan");
   await expect(list.getByRole("button", { name: "Sök längre bort" })).toBeVisible();
   await expect(list.getByText("Ox Lan i Stuttgart")).toHaveCount(0);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 // Kartkomponenten lämnar ut den riktiga MapLibre-instansen i utveckling och i
@@ -1482,11 +1428,7 @@ test("täta sökträffar behåller listans kandidater och kräver en uttrycklig 
   await tap(second);
   await expect(map.getByText(second.name, { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
-  await noOverflow(page);
-  await testInfo.attach("kartmarkörer-470", {
-    body: await map.screenshot(),
-    contentType: "image/png",
-  });
+  await expectNoHorizontalOverflow(page);
 
   await map.getByRole("button", { name: "Lägg till", exact: true }).click();
   const details = page.getByRole("dialog", { name: "Lägg till i gruppen" });
@@ -1504,7 +1446,7 @@ test("resultaträkningen skiljer kända fler träffar från möjliga nästa sido
   const search = page.getByRole("dialog", { name: "Lägg till matställe" });
   await expect(search.getByText("Visar 20 träffar hittills")).toBeVisible();
   await expect(search.getByRole("button", { name: "Visa fler", exact: true })).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("20+ visas först när en ytterligare handlingsbar träff finns i bufferten (#491)", async ({
@@ -1518,7 +1460,7 @@ test("20+ visas först när en ytterligare handlingsbar träff finns i bufferten
   await expect(search.getByText("Visar 20+ träffar i listan")).toBeVisible();
   await search.getByRole("button", { name: "Visa fler", exact: true }).click();
   await expect(search.getByText("Visar 40 träffar hittills")).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("valt kök fylls på genom Visa fler och borttaget filter får egen kartström (#512)", async ({
@@ -1551,7 +1493,7 @@ test("valt kök fylls på genom Visa fler och borttaget filter får egen kartstr
       .slice(beforeClear)
       .some((call) => call.filter === "all" && call.offset > 0);
   await expect.poll(allRefilled).toBe(true);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("Visa fler använder 5/20 och visar samt rensar partiellt områdesfel (#515)", async ({
@@ -1572,9 +1514,8 @@ test("Visa fler använder 5/20 och visar samt rensar partiellt områdesfel (#515
   ).toBeVisible();
   await expect(warning).toBeVisible();
   expect(mocked.getMoreBudgets().at(-1)).toEqual({ requests: 5, credits: 20 });
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
   await warning.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "visual-review/search-more-partial-515.png", fullPage: true });
   await search.getByRole("button", { name: "Försök hämta fler igen", exact: true }).click();
   await expect(warning).toHaveCount(0);
   await expect(
@@ -1601,7 +1542,7 @@ test("väntestatus byter text på samma plats och rensas för ett nytt filter (#
   const slow = results.getByRole("status").filter({ hasText: "Sökningen tar lite längre tid" });
   await expect(slow).toBeVisible();
   expect(await slow.boundingBox()).toEqual(before);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 
   await input.fill("Sushi");
   await search.getByRole("option", { name: /Sushi.*Visa matställen/ }).click();
@@ -1719,11 +1660,7 @@ test("valt namnförslag öppnar samma platsdialog direkt och återgår utan hopp
   await expect(
     details.getByRole("button", { name: "Lägg till i gruppen", exact: true }),
   ).toHaveCount(0);
-  await noOverflow(page);
-
-  const fs = await import("node:fs/promises");
-  await fs.mkdir("visual-review", { recursive: true });
-  await page.screenshot({ path: "visual-review/issue-465-name-hint-loading-360.png" });
+  await expectNoHorizontalOverflow(page);
 
   await expect(details.getByTestId("pending-place-practical-info")).toBeVisible({
     timeout: 15_000,
@@ -1749,8 +1686,7 @@ test("valt namnförslag öppnar samma platsdialog direkt och återgår utan hopp
   const bounds = await returned.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.y).toBeLessThanOrEqual(20);
-  await noOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-465-name-hint-return-360.png" });
+  await expectNoHorizontalOverflow(page);
 });
 
 test("autocomplete → detalj → tillbaka → full söklista hämtar resultat efter ommontering (#491)", async ({
@@ -1777,7 +1713,7 @@ test("autocomplete → detalj → tillbaka → full söklista hämtar resultat e
   await expect(
     search.getByRole("button", { name: `Visa information om ${provider.name}` }),
   ).toBeVisible();
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("misslyckad namnverifiering kan försöka igen och avbrutet anrop får inte öppna stället (#465)", async ({
@@ -1810,7 +1746,7 @@ test("misslyckad namnverifiering kan försöka igen och avbrutet anrop får inte
   // The now-stale successful retry must be ignored rather than opening a new dialog.
   await page.waitForTimeout(1600);
   await expect(page.getByRole("dialog", { name: "Lägg till i gruppen" })).toHaveCount(0);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("breddad namnsökning bevaras efter öppning och stängning av stället (#465)", async ({
@@ -1844,7 +1780,7 @@ test("breddad namnsökning bevaras efter öppning och stängning av stället (#4
   await expect(returned.getByRole("listbox").getByText("Ox Lan i Stuttgart")).toBeVisible();
   await expect(returned.getByRole("button", { name: "Visa närmare förslag" })).toBeVisible();
   expect(mocked.getHintSearchCount()).toBe(before);
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("byte av sökfilter under pågående Visa fler återställer paginering (#512)", async ({
@@ -1880,5 +1816,5 @@ test("byte av sökfilter under pågående Visa fler återställer paginering (#5
   } finally {
     mocked.releaseFirstMore();
   }
-  await noOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });

@@ -1,6 +1,5 @@
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
-import path from "node:path";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   chooseVisitMeal,
@@ -10,8 +9,8 @@ import {
   saveVisitButton,
   visitComment,
 } from "./helpers/visit-registration";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const REGISTRAR_ID = "99999999-9999-4999-8999-999999999999";
@@ -27,44 +26,7 @@ const PNG_1PX = Buffer.from(
   "base64",
 );
 
-async function stabilize(page: Page) {
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        animation-delay: 0s !important;
-        animation-duration: 0s !important;
-        caret-color: transparent !important;
-        scroll-behavior: auto !important;
-        transition-delay: 0s !important;
-        transition-duration: 0s !important;
-      }
-    `,
-  });
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-  });
-}
-
-async function capture(page: Page, testInfo: TestInfo, name: string) {
-  const outputDirectory = path.join("visual-review", testInfo.project.name);
-  await mkdir(outputDirectory, { recursive: true });
-  await page.screenshot({ path: path.join(outputDirectory, `${name}.png`), fullPage: true });
-}
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const widths = await page.evaluate(() => ({
-    client: document.documentElement.clientWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(widths.scroll).toBeLessThanOrEqual(widths.client);
-}
-
 async function seedSession(page: Page) {
-  const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   await page.addInitScript(
     ({ storageKey, activeGroupKey, sourceGroupId, session }) => {
       window.localStorage.setItem(storageKey, JSON.stringify(session));
@@ -74,36 +36,7 @@ async function seedSession(page: Page) {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
       activeGroupKey: ACTIVE_GROUP_KEY,
       sourceGroupId: SOURCE_GROUP_ID,
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: USER_ID,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "emil@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: USER_ID,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "emil@example.com",
-          email_confirmed_at: now,
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Emil" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(USER_ID, { email: "emil@example.com", fullName: "Emil" }),
     },
   );
 }
@@ -430,7 +363,7 @@ test("lägg till en tredje bild och frigör en plats med krysset", async ({ page
   await expect(dialog.getByAltText("Vald bild", { exact: true })).toHaveCount(2);
 });
 
-test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page }, testInfo) => {
+test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await seedSession(page);
   await mockLive(page, true);
@@ -449,8 +382,6 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   await expect(visitDialog.getByText("Ditt deltagande", { exact: true })).toHaveCount(0);
   await expect(visitDialog.getByText("Du var med", { exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-179-kontextuella-besokshandlingar");
 
   await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
   await expect(page.getByRole("menuitem", { name: "Lägg till i fler grupper" })).toBeVisible();
@@ -464,8 +395,6 @@ test("fånga kontextuell deltagarkorrigering och besöksdelning", async ({ page 
   ).toBeVisible();
 
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-179-deltagande-bekraftelse");
 });
 
 test("Lägg i grupp ligger bredvid Ändra vid det egna omdömet (#587, #597)", async ({ page }) => {
@@ -529,7 +458,7 @@ test("Lägg i grupp ligger bredvid Ändra vid det egna omdömet (#587, #597)", a
   ).toBeVisible();
 });
 
-test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, testInfo) => {
+test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const shareDialog = await openShareDialog(page, true);
 
@@ -545,8 +474,6 @@ test("fånga uttrycklig bilddelning när egen bild finns", async ({ page }, test
   await expect(shareDialog.getByText("2 andra deltagare visas anonymt.")).toBeVisible();
   await expect(shareDialog.getByText(/nivåer|syns som deltagare|Välj alla/)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-179-dela-besok-med-egen-bild");
 });
 
 test("bildvalet visas bara med flera bilder och påslaget reglage (#597)", async ({ page }) => {
@@ -592,7 +519,7 @@ test("bildvalet visas bara med flera bilder och påslaget reglage (#597)", async
   await expectNoHorizontalOverflow(page);
 });
 
-test("dölj bildvalet när användaren saknar egen bild", async ({ page }, testInfo) => {
+test("dölj bildvalet när användaren saknar egen bild", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   const shareDialog = await openShareDialog(page, false);
 
@@ -602,13 +529,11 @@ test("dölj bildvalet när användaren saknar egen bild", async ({ page }, testI
   await expect(commentSwitch).toBeVisible();
   await expect(commentSwitch).toBeChecked();
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-179-dela-besok-utan-egen-bild");
 });
 
 test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald kommentar (#597)", async ({
   page,
-}, testInfo) => {
+}) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 360, height: 800 });
   await seedSession(page);
@@ -664,8 +589,6 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
   await expect(dialog.getByRole("button", { name: "Klar", exact: true })).toHaveCount(0);
   expect(shares).toEqual([]);
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-597-kvitto-fler-grupper");
 
   await add.click();
   await expect.poll(() => shares.length).toBe(1);
@@ -681,7 +604,7 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
 {
   test("flera målgrupper behåller lyckade resultat och återförsöker bara felande mål", async ({
     page,
-  }, testInfo) => {
+  }) => {
     const dialog = await openShareDialog(page, true, [TARGET_GROUP_ID]);
     await shareGroup(dialog, "Familjen").click();
     const writes: string[] = [];
@@ -713,7 +636,6 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
     await expect(dialog.getByText("Finns redan i Familjen.")).toBeVisible();
     await expect(shareGroup(dialog, "Jobbgänget med ett lite längre namn")).toBeChecked();
     await expectNoHorizontalOverflow(page);
-    await capture(page, testInfo, "issue-398-partiell-framgang");
     fail = false;
     await dialog.getByRole("button", { name: "Försök igen" }).click();
     await expect(dialog).toHaveCount(0);
@@ -724,7 +646,7 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
 {
   test("registreringsretry behåller avstängt kommentarval och väljer bara kvarvarande grupp", async ({
     page,
-  }, testInfo) => {
+  }) => {
     await seedSession(page);
     await mockLive(page, false, false, [TARGET_GROUP_ID, SECOND_TARGET_GROUP_ID]);
 
@@ -807,8 +729,6 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
     await expect(retryDialog.getByRole("switch", { name: "Dela min kommentar" })).not.toBeChecked();
     await expect(retryDialog.getByText("Typ av upplevelse", { exact: true })).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
-    await stabilize(page);
-    await capture(page, testInfo, "issue-396-460-registreringsretry");
 
     await retryDialog
       .getByRole("button", { name: "Lägg till i Jobbgänget med ett lite längre namn" })
@@ -840,7 +760,7 @@ test("kvittot erbjuder fler grupper efter sparandet och lägger till med vald ko
 
 test("registrering sparar bara i aktuell grupp och kvittot skriver inget utan Lägg till (#509, #597)", async ({
   page,
-}, testInfo) => {
+}) => {
   await seedSession(page);
   await mockLive(page, false);
   const creates: Record<string, unknown>[] = [];
@@ -874,8 +794,6 @@ test("registrering sparar bara i aktuell grupp och kvittot skriver inget utan L�
   await visitComment(form).fill("Endast vår grupp.");
   await expect(form.getByRole("checkbox")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  await stabilize(page);
-  await capture(page, testInfo, "issue-509-registrera-aktuell-grupp");
   await saveVisitButton(form).click();
   await expect.poll(() => creates.length).toBe(1);
   await expectVisitReceipt(form);
@@ -942,7 +860,7 @@ test("kvittot behåller felet för grupper som fortfarande saknar besöket efter
 for (const targetCount of [0, 6] as const) {
   test(`kvittot anpassar frågan efter antal andra grupper (${targetCount}) (#597)`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await seedSession(page);
     await mockLive(page, false);
@@ -999,7 +917,6 @@ for (const targetCount of [0, 6] as const) {
     await shareGroup(form, "Grannarna").click();
     const showAll = card.getByRole("button", { name: "Visa alla 6 grupper" });
     await expectNoHorizontalOverflow(page);
-    await capture(page, testInfo, "issue-597-kvitto-manga-grupper");
     await showAll.click();
     await expect(showAll).toHaveCount(0);
     await expect(card.getByRole("checkbox")).toHaveCount(6);
@@ -1014,7 +931,7 @@ for (const targetCount of [0, 6] as const) {
 for (const fromNextStop of [false, true]) {
   test(`kvittot lägger till aktivt valda grupper efter sparandet (${fromNextStop ? "Hem" : "ställets sida"}) (#597)`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await seedSession(page);
     await mockLive(page, true, fromNextStop);
     let creates = 0;
@@ -1054,8 +971,6 @@ for (const fromNextStop of [false, true]) {
     await shareGroup(form, "Jobbgänget med ett lite längre namn").click();
     await expect(form.getByRole("switch", { name: "Dela min kommentar" })).toBeChecked();
     await expectNoHorizontalOverflow(page);
-    await stabilize(page);
-    await capture(page, testInfo, "issue-597-kvitto-valt");
     await form
       .getByRole("button", { name: "Lägg till i Jobbgänget med ett lite längre namn" })
       .click();
@@ -1109,7 +1024,7 @@ test("gästkopplingen tar över när besöket lagts till från kvittot (#597)", 
 
 test("registreraren redigerar ett delat besök utan att få tillgång till privata gäster", async ({
   page,
-}, testInfo) => {
+}) => {
   await seedSession(page);
   await mockLive(page, false);
   const appState = sourceState();
@@ -1136,7 +1051,6 @@ test("registreraren redigerar ett delat besök utan att få tillgång till priva
   await expect(edit.getByText("Gäller alla grupper där besöket finns.")).toBeVisible();
   await expect(edit.getByRole("button", { name: "Lägg till gäst" })).toHaveCount(0);
   await edit.getByLabel("Datum", { exact: true }).fill("2026-09-21");
-  await capture(page, testInfo, "issue-398-redigera-delat-besok");
   await edit.getByRole("button", { name: "Spara ändringar" }).click();
   await expect(edit).not.toBeVisible();
   expect(updatePayload?._group_id).toBe(SOURCE_GROUP_ID);
@@ -1146,16 +1060,13 @@ test("registreraren redigerar ett delat besök utan att få tillgång till priva
   expect(updatePayload?._removed_guest_ids).toEqual([]);
 });
 
-test("Typ av upplevelse följer med automatiskt till mål utan typ (#577)", async ({
-  page,
-}, testInfo) => {
+test("Typ av upplevelse följer med automatiskt till mål utan typ (#577)", async ({ page }) => {
   const dialog = await openShareDialog(page, false, [TARGET_GROUP_ID]);
   await shareGroup(dialog, "Familjen").click();
   // Ingen fråga om typ: gruppens typ följer med där målet saknar typ.
   await expect(dialog.getByText("Typ av upplevelse", { exact: true })).toHaveCount(0);
   await expect(dialog.getByRole("checkbox", { name: /Spara de här typerna/ })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
-  await capture(page, testInfo, "issue-577-dela-utan-typfraga");
   const writes: Array<{ rpc: string; body: Record<string, unknown> }> = [];
   await page.route("**/rest/v1/rpc/share_visit_to_group_*", async (route) => {
     const body = route.request().postDataJSON();
@@ -1214,9 +1125,7 @@ test("utan typ i gruppen det delas från skickas ingen typ (#577)", async ({ pag
 });
 
 for (const suggestion of ["default", "two"] as const) {
-  test(`registrering skickar gruppens typ till mål utan typ (${suggestion})`, async ({
-    page,
-  }, testInfo) => {
+  test(`registrering skickar gruppens typ till mål utan typ (${suggestion})`, async ({ page }) => {
     await seedSession(page);
     await mockLive(page, false, false, [TARGET_GROUP_ID]);
     if (suggestion === "two") {
@@ -1265,7 +1174,6 @@ for (const suggestion of ["default", "two"] as const) {
     await expect(saveAction).toBeInViewport();
     expect(writes).toHaveLength(0);
     await expectNoHorizontalOverflow(page);
-    await capture(page, testInfo, `issue-577-registrering-delning-${suggestion}`);
     await saveAction.click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]._confirmed_occasions).toEqual(

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const ACTIVE_GROUP_KEY = "matrundan.activeGroup.v1";
 const SOURCE_USER_ID = "11111111-1111-4111-8111-111111111111";
 const TARGET_USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -54,8 +55,6 @@ function place() {
 }
 
 async function seedSession(page: Page, userId: string, groupId: string) {
-  const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   await page.addInitScript(
     ({ storageKey, activeGroupKey, activeGroupId, session }) => {
       window.localStorage.setItem(storageKey, JSON.stringify(session));
@@ -65,48 +64,8 @@ async function seedSession(page: Page, userId: string, groupId: string) {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
       activeGroupKey: ACTIVE_GROUP_KEY,
       activeGroupId: groupId,
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: userId,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "test@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: userId,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "test@example.com",
-          email_confirmed_at: now,
-          phone: "",
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Testanvändare" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(userId),
     },
-  );
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const widths = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(widths.scrollWidth, `${context} ska sakna horisontell overflow`).toBeLessThanOrEqual(
-    widths.clientWidth + 1,
   );
 }
 

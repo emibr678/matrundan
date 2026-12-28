@@ -1,12 +1,13 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 import { fromJSON } from "seroval";
 import { serverFunctionName } from "./helpers/server-functions";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../src/lib/matrundan/read-model-version";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const GROUP_ID = "22222222-2222-4222-8222-222222222222";
 const GROUP_NAME = "Enskede med omnejd och ännu längre gruppnamn";
@@ -49,7 +50,6 @@ function weeklySchedule(hours = "11–22") {
 
 async function seedAuthenticatedSession(page: Page, externalHours = "11–22") {
   const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   await page.addInitScript(
     ({ storageKey, session, cacheKey, cacheValue }) => {
       window.localStorage.setItem(storageKey, JSON.stringify(session));
@@ -68,37 +68,9 @@ async function seedAuthenticatedSession(page: Page, externalHours = "11–22") {
           attribution: "Platsdata från Geoapify och © OpenStreetMap-bidragsgivare.",
         },
       },
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: USER_ID,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "test@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: USER_ID,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "test@example.com",
-          email_confirmed_at: now,
-          phone: "",
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Testanvändare med ett mycket långt fullständigt namn" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(USER_ID, {
+        fullName: "Testanvändare med ett mycket långt fullständigt namn",
+      }),
     },
   );
 }
@@ -324,17 +296,6 @@ async function mockLiveGroup(
   }
 
   return { practical, updates, answers, closings, website, reportCount: () => reportCount };
-}
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const widths = await page.evaluate(() => ({
-    documentClient: document.documentElement.clientWidth,
-    documentScroll: document.documentElement.scrollWidth,
-    bodyClient: document.body.clientWidth,
-    bodyScroll: document.body.scrollWidth,
-  }));
-  expect(widths.documentScroll).toBeLessThanOrEqual(widths.documentClient);
-  expect(widths.bodyScroll).toBeLessThanOrEqual(widths.bodyClient);
 }
 
 // Pennan öppnar samma ruta för båda uppgifterna, oavsett ingång (#590).
@@ -736,7 +697,6 @@ test("webbplatsen redigeras i en kompakt dialog som stannar ovanför tangentbord
   await expectAboveSimulatedKeyboard(page, website, 330);
   await expectAboveSimulatedKeyboard(page, save, 330);
   await expectNoHorizontalOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-563-website-keyboard-simulated.png" });
 
   // Enter och ett tryck utanför döljer tangentbordet utan att spara eller slänga utkastet.
   await website.press("Enter");
@@ -746,7 +706,6 @@ test("webbplatsen redigeras i en kompakt dialog som stannar ovanför tangentbord
   await expect(website).toHaveValue(longUrl);
   expect(mocked.updates).toHaveLength(0);
   await setSimulatedKeyboard(page, 0);
-  await page.screenshot({ path: "visual-review/issue-563-website-filled.png" });
 
   // Avbryt sparar aldrig.
   await dialog.getByRole("button", { name: "Avbryt" }).click();
@@ -763,7 +722,6 @@ test("webbplatsen redigeras i en kompakt dialog som stannar ovanför tangentbord
   await expect(website).toBeFocused();
   await expect(website).toHaveAttribute("aria-invalid", "true");
   expect(mocked.updates).toHaveLength(0);
-  await page.screenshot({ path: "visual-review/issue-563-website-error.png" });
 
   await website.fill("https://egen.example");
   await save.click();
@@ -800,7 +758,6 @@ test("öppettider visar veckan först och håller aktiv dag och Spara synliga (#
     dialog.getByText("Skriv till exempel 11–22, 11–14, 17–22 eller Stängt."),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-563-hours.png" });
 
   const saturday = dialog.getByLabel("Lördag");
   await saturday.click();
@@ -824,11 +781,9 @@ test("öppettider visar veckan först och håller aktiv dag och Spara synliga (#
   await expect(sunday).toHaveAttribute("aria-invalid", "true");
   await expectAboveSimulatedKeyboard(page, sunday, 330);
   expect(mocked.updates).toHaveLength(0);
-  await page.screenshot({ path: "visual-review/issue-563-hours-error-keyboard-simulated.png" });
 
   await sunday.fill("Stängt");
   await setSimulatedKeyboard(page, 0);
-  await page.screenshot({ path: "visual-review/issue-563-hours-filled.png" });
 
   await save.click();
   await expect(dialog).toBeHidden();
@@ -860,7 +815,6 @@ test("webbplatsen kan ändras medan tiderna är framme utan att tiderna skickas 
   const dialog = page.getByRole("dialog", { name: DIALOG_TITLE });
   await dialog.getByLabel("Webbplats").fill("https://gruppen.example");
   await expectNoHorizontalOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-563-hours-with-website.png" });
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(mocked.updates[0]).toMatchObject({
@@ -901,7 +855,6 @@ test("en länk som inte fungerar ger ett besked men går att spara ändå (#590)
   await expect(dialog.getByRole("button", { name: "Spara ändå" })).toBeEnabled();
   expect(mocked.updates).toHaveLength(0);
   await expectNoHorizontalOverflow(page);
-  await page.screenshot({ path: "visual-review/issue-590-broken-link.png" });
 
   // En rättad länk är en ny länk: beskedet försvinner och den provas igen.
   await field.fill("https://fortfarande-fel.example");

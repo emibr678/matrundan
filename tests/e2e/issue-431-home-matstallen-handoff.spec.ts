@@ -1,17 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 import { DEMO_STATE } from "../../src/lib/matrundan/demo-data";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-
-  expect(
-    metrics.scrollWidth,
-    `${context}: sidan får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.clientWidth);
-}
 
 test("Hem lämnar samla-flödet till Matställen på mobil", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

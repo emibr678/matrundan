@@ -1,15 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(
-    metrics.scrollWidth,
-    `${context}: sidan får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.clientWidth);
-}
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 test("Rapporterade fel är inte längre en separat grupparbetskö", async ({ page }) => {
   await page.goto("/rapporterade-fel?demo=1");

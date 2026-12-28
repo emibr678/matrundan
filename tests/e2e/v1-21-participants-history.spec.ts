@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   continueToReview,
@@ -6,16 +6,6 @@ import {
   finishVisitReceipt,
   saveVisitButton,
 } from "./helpers/visit-registration";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(overflow.scrollWidth, `${context} ska inte ha horisontell overflow`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  );
-}
 
 test.use({ viewport: { width: 360, height: 800 } });
 

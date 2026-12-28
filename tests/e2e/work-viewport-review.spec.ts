@@ -1,9 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { expect, test } from "./helpers/test";
 
 test("granskningsvyn byter riktig iframeviewport och behåller dialog och navigation", async ({
   page,
-}, testInfo) => {
+}) => {
   const response = await page.goto("/ux-granskning");
   expect(response?.status()).toBe(200);
   const iframe = page.locator("#review-app");
@@ -13,11 +12,6 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
   await expect(app.locator("main")).toBeVisible();
   await expect.poll(dimensions).toEqual([393, 852]);
   await expect(page.locator("#viewport")).toHaveText("393 × 852");
-  await mkdir("visual-review/work-viewport", { recursive: true });
-  await page.screenshot({
-    path: `visual-review/work-viewport/review-${testInfo.project.name}.png`,
-    animations: "disabled",
-  });
 
   const toolbar = page.locator("header");
   const stage = page.locator("#stage");
@@ -57,10 +51,6 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
   await search.fill("pizza");
   await expect(search).toHaveValue("pizza");
   const documentIdentity = await app.locator("html").evaluate(() => performance.timeOrigin);
-  await iframe.screenshot({
-    path: "visual-review/work-viewport/mobile-dialog.png",
-    animations: "disabled",
-  });
 
   await page.getByRole("radio", { name: "Desktop 1280 × 900", exact: true }).click();
   await expect.poll(dimensions).toEqual([1280, 900]);
@@ -69,10 +59,6 @@ test("granskningsvyn byter riktig iframeviewport och behåller dialog och naviga
   await expect(dialog).toBeVisible();
   await expect(search).toHaveValue("pizza");
   expect(await app.locator("html").evaluate(() => performance.timeOrigin)).toBe(documentIdentity);
-  await iframe.screenshot({
-    path: "visual-review/work-viewport/desktop-dialog.png",
-    animations: "disabled",
-  });
 
   await page.getByRole("radio", { name: "Smal 360 × 800", exact: true }).click();
   await expect.poll(dimensions).toEqual([360, 800]);

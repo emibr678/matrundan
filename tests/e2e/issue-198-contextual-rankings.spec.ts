@@ -1,22 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-  }));
-
-  expect(
-    metrics.scrollWidth,
-    `${context}: dokumentet får inte få horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.clientWidth);
-  expect(
-    metrics.bodyScrollWidth,
-    `${context}: body får inte få horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.bodyClientWidth);
-}
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 test("topplistan kombinerar flervalsfilter för Typ av upplevelse, tillfälle och hämtmat", async ({
   page,

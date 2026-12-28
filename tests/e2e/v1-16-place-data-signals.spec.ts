@@ -1,16 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-
-  expect(
-    metrics.scrollWidth,
-    `${context}: dokumentet får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.clientWidth);
-}
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 test("begränsad platsinformation visas först i öppnad träff och egen rapport får privat status", async ({
   page,

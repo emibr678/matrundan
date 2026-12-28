@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   chooseVisitMeal,
@@ -34,14 +35,6 @@ async function resetDemo(page: Page) {
   });
   await page.reload();
   await expect(page.locator('[data-next-stop-proposal="selected"]')).toBeVisible();
-}
-
-async function expectNoOverflow(page: Page) {
-  const widths = await page.evaluate(() => ({
-    client: document.documentElement.clientWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(widths.scroll).toBeLessThanOrEqual(widths.client);
 }
 
 function dayRow(page: Page) {
@@ -110,7 +103,7 @@ test("exempelgruppen visar ett nästa stopp och två ställen på tur", async ({
     "Visa ställe på tur: Rundans Bistro",
     "Visa ställe på tur: Tacoateljén",
   ]);
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("ett nytt förslag läggs sist på tur men visas direkt som återkoppling", async ({ page }) => {
@@ -143,7 +136,7 @@ test("ett nytt förslag läggs sist på tur men visas direkt som återkoppling",
     "Visa ställe på tur: Tacoateljén",
     "Visa ställe på tur: Kardemummaköket",
   ]);
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("karusellen glider med horisontell scroll-snap och tydliga overlay-pilar", async ({
@@ -172,7 +165,7 @@ test("karusellen glider med horisontell scroll-snap och tydliga overlay-pilar", 
   await page.getByRole("button", { name: /Föregående ställe:/ }).click();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("1 av 3");
   await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBeLessThan(10);
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("Gör till nästa stopp flyttar fram stället men behåller resten av kön och dagen", async ({
@@ -210,7 +203,7 @@ test("Gör till nästa stopp flyttar fram stället men behåller resten av kön 
     "Visa ställe på tur: Gröna Terrassen",
     "Visa ställe på tur: Rundans Bistro",
   ]);
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("Registrera besök från Nästa stopp avancerar kön och nollställer gammal dag", async ({
@@ -228,7 +221,7 @@ test("Registrera besök från Nästa stopp avancerar kön och nollställer gamma
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("1 av 2");
   await expect(dayRow(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Välj dag" })).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("ett spontant besök på ett ställe På tur påverkar inte kön", async ({ page }) => {
@@ -246,7 +239,7 @@ test("ett spontant besök på ett ställe På tur påverkar inte kön", async ({
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p1"]'),
   ).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("dagen använder bara Jag kan och Jag kan inte i en bottom sheet", async ({ page }) => {
@@ -266,7 +259,7 @@ test("dagen använder bara Jag kan och Jag kan inte i en bottom sheet", async ({
   if ((await canButton.getAttribute("aria-pressed")) !== "true") await canButton.click();
   await expect(canButton).toHaveAttribute("aria-pressed", "true");
   await expect(sheet.getByText(/Kan:/)).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("ändra dag kräver bekräftelse och låter gruppen svara på nytt", async ({ page }) => {
@@ -310,7 +303,7 @@ test("ändra dag kräver bekräftelse och låter gruppen svara på nytt", async 
     "false",
   );
   await expect(sheet.getByText("Ingen har svarat än.", { exact: true })).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("passerad dag frågar vad som hände utan att återinföra tid", async ({ page }) => {
@@ -346,5 +339,5 @@ test("passerad dag frågar vad som hände utan att återinföra tid", async ({ p
 
   await expect(page.getByRole("heading", { name: "Blev det av?" })).toHaveCount(0);
   await expect(page.locator('[data-next-stop-proposal="selected"]')).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page);
 });

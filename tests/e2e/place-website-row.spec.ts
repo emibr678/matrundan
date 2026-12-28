@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 // Raden med karta, webbplats, dagens tid och penna: varje del har sin egen
 // tryckyta, och ingen symbol hamnar i den andras (PR #560, Issue #590).

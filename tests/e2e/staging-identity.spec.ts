@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 const STAGING = process.env.MATRUNDAN_ENVIRONMENT === "staging";
 
@@ -44,13 +44,6 @@ test("miljöidentiteten följer byggmiljön på mobil", async ({ page }) => {
     () => document.documentElement.scrollWidth > window.innerWidth,
   );
   expect(hasHorizontalOverflow).toBe(false);
-
-  if (process.env.VISUAL_REVIEW_CAPTURE === "1") {
-    await page.screenshot({
-      path: "visual-review/issue-329-staging-info-mobile.png",
-      fullPage: true,
-    });
-  }
 
   await page.getByRole("button", { name: "Kopiera miljöinfo" }).click();
   await expect(page.getByText("Miljöinformationen är kopierad.")).toBeVisible();

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   continueToReview,
@@ -12,16 +12,6 @@ const PNG_1PX = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGP4z8DAwMAAAAYAAeIhvDMAAAAASUVORK5CYII=",
   "base64",
 );
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    client: document.documentElement.clientWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scroll, `${context}: ingen horisontell overflow`).toBeLessThanOrEqual(
-    metrics.client,
-  );
-}
 
 test("ett besöksfoto sparas privat i demosessionen och kan tas bort", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

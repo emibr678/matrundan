@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import { resetDemoStateBeforeNavigation } from "./helpers/demo-state";
 
@@ -7,15 +8,6 @@ import { resetDemoStateBeforeNavigation } from "./helpers/demo-state";
  * Registrera besök (Issue #577, leveransdel 3).
  */
 test.use({ viewport: { width: 360, height: 800 } });
-
-async function expectNoOverflow(page: Page, dialog: Locator) {
-  const widths = await dialog.evaluate((element) => ({
-    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    dialog: element.scrollWidth - element.clientWidth,
-  }));
-  expect(widths).toEqual({ page: 0, dialog: 0 });
-  await expect(page.getByRole("dialog").last()).toBeVisible();
-}
 
 const discardPrompt = (page: Page) => page.getByRole("alertdialog", { name: "Släng utkastet?" });
 
@@ -43,7 +35,7 @@ test("nytt omdöme börjar på rubriken, skyddar utkastet och återför fokus", 
   await expect(review.getByText("Tacoateljén", { exact: true })).toBeVisible();
   // Besöket går inte att ändra härifrån.
   await expect(review.getByRole("button", { name: /^Ändra besöket/ })).toHaveCount(0);
-  await expectNoOverflow(page, review);
+  await expectNoHorizontalOverflow(page, { within: review });
 
   // Ett halvt betyg går inte att spara, och Rensa tar bort det.
   await review.getByRole("radio", { name: "Smak: 4 av 5" }).click();
@@ -86,7 +78,7 @@ test("redigerat omdöme frågar bara när något är ändrat", async ({ page }) 
   await trigger.click();
   const review = page.getByRole("dialog", { name: "Redigera ditt omdöme" });
   await expect(review.getByRole("heading", { name: "Redigera ditt omdöme" })).toBeFocused();
-  await expectNoOverflow(page, review);
+  await expectNoHorizontalOverflow(page, { within: review });
 
   await page.goBack();
   await expect(review).toHaveCount(0);
@@ -112,7 +104,7 @@ test("redigera besök skyddar ändringar och återför fokus till Besöksalterna
 
   let edit = await openEditVisit(page);
   await expect(edit.getByRole("heading", { name: "Redigera besök" })).toBeFocused();
-  await expectNoOverflow(page, edit);
+  await expectNoHorizontalOverflow(page, { within: edit });
   await page.goBack();
   await expect(edit).toHaveCount(0);
   await expect(page).toHaveURL(/visit=v1/);
@@ -145,7 +137,7 @@ test("redigera besök lägger till en gäst och sparar datum", async ({ page }) 
   await edit.getByLabel("Gästens namn").fill("  Aya   Berg ");
   await edit.getByLabel("Gästens namn").press("Enter");
   await edit.getByRole("button", { name: "I går", exact: true }).click();
-  await expectNoOverflow(page, edit);
+  await expectNoHorizontalOverflow(page, { within: edit });
   // Ett namn som skrivits utan Lägg till följer också med.
   await edit.getByRole("button", { name: "Lägg till gäst" }).click();
   await edit.getByLabel("Gästens namn").fill("Bo");

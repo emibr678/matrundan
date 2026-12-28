@@ -1,18 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../src/lib/matrundan/read-model-version";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
 // Playwrights portabla testmiljö använder http://127.0.0.1:54321 som Supabase-URL.
 // Supabase härleder då sin lokala auth-storage key från hostens projektref "127".
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 
 test("inloggad laddningsvy renderas utan StoreProvider-krasch", async ({ page }) => {
   const userId = "11111111-1111-4111-8111-111111111111";
   const groupId = "22222222-2222-4222-8222-222222222222";
   const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
 
   await page.addInitScript(
     ({ storageKey, session }) => {
@@ -20,37 +19,7 @@ test("inloggad laddningsvy renderas utan StoreProvider-krasch", async ({ page })
     },
     {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: userId,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "test@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: userId,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "test@example.com",
-          email_confirmed_at: now,
-          phone: "",
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Testanvändare" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(userId),
     },
   );
 
