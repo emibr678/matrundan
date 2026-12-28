@@ -2,38 +2,44 @@ import { type Locator, type Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
 import { fromJSON } from "seroval";
 import { serverFunctionName } from "../helpers/server-functions";
+import type { OpeningHoursSchedule } from "../../../src/lib/matrundan/opening-hours";
+import type { GroupPlacePracticalInfoResponse } from "../../../src/lib/matrundan/practical-info";
 import {
-  CURRENT_GROUP_STATE_RPC,
-  PREVIOUS_GROUP_STATE_RPC,
-} from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+  groupState,
+  mockLiveBackend,
+  practicalInfoResponse,
+  RpcResponse,
+} from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
+import {
+  seedTestkoketExternalInfo,
+  TESTKOKET_GROUP_ID,
+  TESTKOKET_PLACE_ID,
+  TESTKOKET_USER_ID,
+  testkoketPlace,
+} from "../helpers/testkoket";
 
-const USER_ID = "11111111-1111-4111-8111-111111111111";
-const GROUP_ID = "22222222-2222-4222-8222-222222222222";
+const USER_ID = TESTKOKET_USER_ID;
+const GROUP_ID = TESTKOKET_GROUP_ID;
 const GROUP_NAME = "Enskede med omnejd och ännu längre gruppnamn";
-const PLACE_ID = "33333333-3333-4333-8333-333333333333";
-const PROVIDER_PLACE_ID = "geo-testkoket";
+const PLACE_ID = TESTKOKET_PLACE_ID;
 const REPORT_ID = "44444444-4444-4444-8444-444444444444";
 const QUESTION_ID = "55555555-5555-4555-8555-555555555555";
 const SECOND_QUESTION_ID = "66666666-6666-4666-8666-666666666666";
 
-type MockQuestion = { id: string | null; kind: string; value: unknown } | null;
-interface MockQuestions {
-  status: MockQuestion;
-  website: MockQuestion;
-  openingHours: MockQuestion;
-}
+type MockQuestions = Required<NonNullable<GroupPlacePracticalInfoResponse["questions"]>>;
 
-interface PracticalInfoState {
-  websiteOverride: string | null;
-  openingHoursOverride: unknown | null;
-  closed?: boolean;
-  updatedBy: string | null;
-  updatedByName: string | null;
-  updatedAt: string | null;
-}
+type PracticalInfoState = Pick<
+  GroupPlacePracticalInfoResponse,
+  | "websiteOverride"
+  | "openingHoursOverride"
+  | "closed"
+  | "updatedBy"
+  | "updatedByName"
+  | "updatedAt"
+>;
 
-function weeklySchedule(hours = "11–22") {
+function weeklySchedule(hours = "11–22"): OpeningHoursSchedule {
   return {
     days: [
       { code: "Mo", label: "Måndag", intervals: [hours], closed: false, known: true },
@@ -50,29 +56,16 @@ function weeklySchedule(hours = "11–22") {
 
 async function seedAuthenticatedSession(page: Page, externalHours = "11–22") {
   const now = new Date().toISOString();
-  await page.addInitScript(
-    ({ storageKey, session, cacheKey, cacheValue }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-      window.sessionStorage.setItem(cacheKey, JSON.stringify(cacheValue));
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      cacheKey: `matrundan.place-external-info.v3.${PROVIDER_PLACE_ID}`,
-      cacheValue: {
-        cachedAt: now,
-        details: {
-          openingHours: weeklySchedule(externalHours),
-          website: "https://kartdata.example/",
-          timezone: "Europe/Stockholm",
-          fetchedAt: now,
-          attribution: "Platsdata från Geoapify och © OpenStreetMap-bidragsgivare.",
-        },
-      },
-      session: liveSession(USER_ID, {
-        fullName: "Testanvändare med ett mycket långt fullständigt namn",
-      }),
-    },
-  );
+  await seedLiveSession(page, USER_ID, {
+    fullName: "Testanvändare med ett mycket långt fullständigt namn",
+  });
+  await seedTestkoketExternalInfo(page, {
+    openingHours: weeklySchedule(externalHours),
+    website: "https://kartdata.example/",
+    timezone: "Europe/Stockholm",
+    fetchedAt: now,
+    attribution: "Platsdata från Geoapify och © OpenStreetMap-bidragsgivare.",
+  });
 }
 
 async function mockLiveGroup(
@@ -80,7 +73,6 @@ async function mockLiveGroup(
   practical: PracticalInfoState,
   asked: Partial<MockQuestions> = {},
 ) {
-  const now = new Date().toISOString();
   let reportCount = 0;
   const questions: MockQuestions = { status: null, website: null, openingHours: null, ...asked };
   const answers: Record<string, unknown>[] = [];
@@ -103,197 +95,77 @@ async function mockLiveGroup(
     });
   });
 
-  await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([
-        {
-          id: GROUP_ID,
-          name: GROUP_NAME,
-          emoji: "🍽️",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-      ]),
-    });
-  });
-
-  const appState = {
-    currentUserId: USER_ID,
-    group: {
-      id: GROUP_ID,
-      name: GROUP_NAME,
-      emoji: "🍽️",
-      city: "Stockholm",
-      createdAt: now,
-      ownerId: USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
-    },
-    members: [
-      {
-        id: USER_ID,
-        name: "Testanvändare",
-        avatar: "🙂",
-        avatarImage: null,
-        role: "owner",
-      },
-    ],
-    places: [
-      {
-        id: PLACE_ID,
-        name: "Testköket",
-        category: "restaurang",
-        canonicalCategory: "restaurang",
-        categoryOverride: null,
-        cuisines: ["Svenskt"],
-        canonicalCuisines: ["Svenskt"],
-        cuisinesOverride: null,
-        occasions: [],
-        address: "Testgatan 1",
-        area: "Enskede",
-        city: "Stockholm",
-        lat: 59.283,
-        lng: 18.07,
-        website: null,
-        canonicalWebsite: null,
-        websiteOverride: null,
-        sources: [
-          {
-            provider: "geoapify",
-            providerPlaceId: PROVIDER_PLACE_ID,
-            status: "active",
-          },
-        ],
-        photo: null,
-        notes: null,
-        addedBy: USER_ID,
-        addedAt: now,
-        origin: "provider",
-        collectionStatus: "active",
-        archivedAt: null,
-        archivedBy: null,
-      },
-    ],
-    visits: [],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
+  const createReport = () => {
+    reportCount += 1;
+    return { id: REPORT_ID, created: reportCount === 1 };
   };
 
-  for (const rpc of [
-    CURRENT_GROUP_STATE_RPC,
-    PREVIOUS_GROUP_STATE_RPC,
-    "get_group_app_state_v5m",
-    "get_group_app_state_v5l",
-    "get_group_app_state_v5k",
-  ]) {
-    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(appState),
-      });
-    });
-  }
-
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v3", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        sharedFacts: { website: null, openingHours: null },
-        questions,
-        ...practical,
-      }),
-    });
+  await mockLiveBackend(page, {
+    groups: [{ id: GROUP_ID, name: GROUP_NAME }],
+    groupState: groupState({
+      currentUserId: USER_ID,
+      group: { id: GROUP_ID, name: GROUP_NAME, city: "Stockholm" },
+      places: [testkoketPlace()],
+    }),
+    practicalInfo: () => practicalInfoResponse({ questions, ...practical }),
+    rpc: {
+      update_group_place_practical_info_v5: (body) => {
+        updates.push(body);
+        const fields = (body._fields as string[] | null) ?? [];
+        const outcome = (field: string, next: unknown) =>
+          !fields.includes(field) ? "unchanged" : next == null ? "cleared" : "shared";
+        const now = new Date().toISOString();
+        const result = {
+          website: outcome("website", body._website),
+          openingHours: outcome("opening_hours", body._opening_hours),
+          updatedAt: now,
+        };
+        if (fields.includes("website")) {
+          practical.websiteOverride = (body._website as string | null) ?? null;
+        }
+        if (fields.includes("opening_hours")) {
+          practical.openingHoursOverride =
+            (body._opening_hours as OpeningHoursSchedule | null) ?? null;
+        }
+        practical.updatedBy = USER_ID;
+        practical.updatedByName = "Testanvändare";
+        practical.updatedAt = now;
+        return result;
+      },
+      answer_place_fact_question_v1: (body) => {
+        answers.push(body);
+        const status = questions.status;
+        if (status && status.id === body._question_id) {
+          if (body._answer) practical.closed = status.value === "closed";
+          questions.status = null;
+        }
+        const website = questions.website;
+        if (website && website.id === body._question_id) {
+          if (body._answer) practical.websiteOverride = website.value;
+          questions.website = null;
+        }
+        const openingHours = questions.openingHours;
+        if (openingHours && openingHours.id === body._question_id) {
+          if (body._answer) practical.openingHoursOverride = openingHours.value;
+          questions.openingHours = null;
+        }
+        return "saved";
+      },
+      answer_place_hours_still_valid_v1: (body) => {
+        answers.push(body);
+        questions.openingHours = null;
+        return new RpcResponse(204);
+      },
+      set_group_place_closed_v1: (body) => {
+        closings.push(body);
+        practical.closed = Boolean(body._closed);
+        return practical.closed;
+      },
+      list_group_closed_places_v1: () => (practical.closed ? [PLACE_ID] : []),
+      create_place_data_report_v1: createReport,
+      create_place_data_report_v2: createReport,
+    },
   });
-
-  await page.route("**/rest/v1/rpc/update_group_place_practical_info_v5", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    updates.push(body);
-    const fields = (body._fields as string[] | null) ?? [];
-    const outcome = (field: string, next: unknown) =>
-      !fields.includes(field) ? "unchanged" : next == null ? "cleared" : "shared";
-    const now = new Date().toISOString();
-    const result = {
-      website: outcome("website", body._website),
-      openingHours: outcome("opening_hours", body._opening_hours),
-      updatedAt: now,
-    };
-    if (fields.includes("website")) {
-      practical.websiteOverride = (body._website as string | null) ?? null;
-    }
-    if (fields.includes("opening_hours")) {
-      practical.openingHoursOverride = body._opening_hours ?? null;
-    }
-    practical.updatedBy = USER_ID;
-    practical.updatedByName = "Testanvändare";
-    practical.updatedAt = now;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(result),
-    });
-  });
-
-  await page.route("**/rest/v1/rpc/answer_place_fact_question_v1", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    answers.push(body);
-    for (const field of ["status", "website", "openingHours"] as const) {
-      const question = questions[field];
-      if (!question || question.id !== body._question_id) continue;
-      if (body._answer && field === "website") {
-        practical.websiteOverride = question.value as string;
-      }
-      if (body._answer && field === "openingHours") {
-        practical.openingHoursOverride = question.value;
-      }
-      if (body._answer && field === "status") practical.closed = question.value === "closed";
-      questions[field] = null;
-    }
-    await route.fulfill({ status: 200, contentType: "application/json", body: '"saved"' });
-  });
-  await page.route("**/rest/v1/rpc/answer_place_hours_still_valid_v1", async (route) => {
-    answers.push(route.request().postDataJSON() as Record<string, unknown>);
-    questions.openingHours = null;
-    await route.fulfill({ status: 204, body: "" });
-  });
-  await page.route("**/rest/v1/rpc/set_group_place_closed_v1", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, unknown>;
-    closings.push(body);
-    practical.closed = Boolean(body._closed);
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(practical.closed),
-    });
-  });
-  await page.route("**/rest/v1/rpc/list_group_closed_places_v1", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(practical.closed ? [PLACE_ID] : []),
-    });
-  });
-
-  for (const rpc of ["create_place_data_report_v1", "create_place_data_report_v2"]) {
-    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
-      reportCount += 1;
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ id: REPORT_ID, created: reportCount === 1 }),
-      });
-    });
-  }
 
   return { practical, updates, answers, closings, website, reportCount: () => reportCount };
 }

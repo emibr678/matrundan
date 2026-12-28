@@ -1,6 +1,7 @@
 import { expect, test } from "../helpers/test";
 import { CURRENT_GROUP_STATE_RPC } from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+import { groupState, mockLiveBackend } from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
 // Playwrights portabla testmiljö använder http://127.0.0.1:54321 som Supabase-URL.
 // Supabase härleder då sin lokala auth-storage key från hostens projektref "127".
@@ -14,15 +15,7 @@ test("session och gruppbyte behåller kontinuitet medan grupper och bilder ladda
   const otherGroupId = "33333333-3333-4333-8333-333333333333";
   const now = new Date().toISOString();
 
-  await page.addInitScript(
-    ({ storageKey, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: liveSession(userId),
-    },
-  );
+  await seedLiveSession(page, userId);
 
   let releaseGroups: (() => void) | undefined;
   const groupsCanRespond = new Promise<void>((resolve) => {
@@ -30,58 +23,18 @@ test("session och gruppbyte behåller kontinuitet medan grupper och bilder ladda
   });
 
   let groupListCalls = 0;
-  await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
+  const groups = async () => {
     groupListCalls += 1;
     await groupsCanRespond;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([
-        {
-          id: groupId,
-          name: "Grupp A",
-          emoji: "🍽️",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-        {
-          id: otherGroupId,
-          name: "Grupp B",
-          emoji: "🍽️",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-      ]),
-    });
-  });
+    return [
+      { id: groupId, name: "Grupp A" },
+      { id: otherGroupId, name: "Grupp B" },
+    ];
+  };
 
-  const appState = {
+  const appState = groupState({
     currentUserId: userId,
-    group: {
-      id: groupId,
-      name: "Grupp A",
-      emoji: "🍽️",
-      city: "",
-      createdAt: now,
-      ownerId: userId,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
-    },
-    members: [
-      {
-        id: userId,
-        name: "Testanvändare",
-        avatar: "🙂",
-        avatarImage: null,
-        role: "owner",
-      },
-    ],
-    places: [],
+    group: { id: groupId, name: "Grupp A" },
     visits: [
       {
         id: "visit-1",
@@ -108,11 +61,7 @@ test("session och gruppbyte behåller kontinuitet medan grupper och bilder ladda
         },
       },
     ],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
+  });
 
   let releasePhotos!: () => void;
   const photosCanRespond = new Promise<void>((resolve) => {
@@ -131,20 +80,21 @@ test("session och gruppbyte behåller kontinuitet medan grupper och bilder ladda
     releaseLateA = resolve;
   });
   const reads = new Map<string, number>();
-  await page.route(`**/rest/v1/rpc/${CURRENT_GROUP_STATE_RPC}`, async (route) => {
-    const id = route.request().postDataJSON()._group_id as string;
-    const count = (reads.get(id) ?? 0) + 1;
-    reads.set(id, count);
-    if (id === otherGroupId && count === 1) await bCanRespond;
-    if (id === groupId && count === 2) await lateACanRespond;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        ...appState,
-        group: { ...appState.group, id, name: id === groupId ? "Grupp A" : "Grupp B" },
-      }),
-    });
+  await mockLiveBackend(page, {
+    groups,
+    rpc: {
+      [CURRENT_GROUP_STATE_RPC]: async (args) => {
+        const id = args._group_id as string;
+        const count = (reads.get(id) ?? 0) + 1;
+        reads.set(id, count);
+        if (id === otherGroupId && count === 1) await bCanRespond;
+        if (id === groupId && count === 2) await lateACanRespond;
+        return {
+          ...appState,
+          group: { ...appState.group, id, name: id === groupId ? "Grupp A" : "Grupp B" },
+        };
+      },
+    },
   });
 
   await page.goto("/");

@@ -1,164 +1,44 @@
-import { type Page } from "@playwright/test";
 import { expect, test } from "../helpers/test";
+import { groupState, mockLiveBackend, practicalInfoResponse } from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 import {
-  CURRENT_GROUP_STATE_RPC,
-  PREVIOUS_GROUP_STATE_RPC,
-} from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+  TESTKOKET_GROUP_ID,
+  TESTKOKET_PLACE_ID,
+  TESTKOKET_PROVIDER_PLACE_ID,
+  TESTKOKET_USER_ID,
+  testkoketPlace,
+} from "../helpers/testkoket";
 
-const USER_ID = "11111111-1111-4111-8111-111111111111";
-const GROUP_ID = "22222222-2222-4222-8222-222222222222";
-const PLACE_ID = "33333333-3333-4333-8333-333333333333";
-
-async function seedAuthenticatedSession(page: Page) {
-  await page.addInitScript(
-    ({ storageKey, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: liveSession(USER_ID),
-    },
-  );
-}
+const USER_ID = TESTKOKET_USER_ID;
+const GROUP_ID = TESTKOKET_GROUP_ID;
+const PLACE_ID = TESTKOKET_PLACE_ID;
 
 test("matställets webbplats ligger på samma rad som karta och öppettider på mobil", async ({
   page,
 }) => {
-  const now = new Date().toISOString();
   await page.setViewportSize({ width: 360, height: 800 });
-  await seedAuthenticatedSession(page);
-
-  await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([
-        {
-          id: GROUP_ID,
-          name: "Testgruppen",
-          emoji: "🍽️",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-      ]),
-    });
-  });
-
-  const appState = {
-    currentUserId: USER_ID,
-    group: {
-      id: GROUP_ID,
-      name: "Testgruppen",
-      emoji: "🍽️",
-      city: "Stockholm",
-      createdAt: now,
-      ownerId: USER_ID,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
-    },
-    members: [
-      {
-        id: USER_ID,
-        name: "Testanvändare",
-        avatar: "🙂",
-        avatarImage: null,
-        role: "owner",
-      },
-    ],
-    places: [
-      {
-        id: PLACE_ID,
-        name: "Testköket",
-        category: "restaurang",
-        canonicalCategory: "restaurang",
-        categoryOverride: null,
-        cuisines: ["Svenskt"],
-        canonicalCuisines: ["Svenskt"],
-        cuisinesOverride: null,
-        occasions: [],
-        address: "Testgatan 1",
-        area: "Enskede",
-        city: "Stockholm",
-        lat: 59.283,
-        lng: 18.07,
-        website: "https://www.testkoket.se/meny",
-        canonicalWebsite: "https://www.testkoket.se/meny",
-        websiteOverride: null,
-        openingHoursOverride: null,
-        practicalInfoSourceUrl: null,
-        practicalInfoSourceNote: null,
-        practicalInfoUpdatedBy: null,
-        practicalInfoUpdatedByName: null,
-        practicalInfoUpdatedAt: null,
-        sources: [
-          {
-            provider: "geoapify",
-            providerPlaceId: "geo-testkoket",
-            status: "active",
-          },
-          {
-            provider: "openstreetmap",
-            providerPlaceId: "node:123456",
-            status: "active",
-          },
-        ],
-        photo: null,
-        notes: null,
-        addedBy: USER_ID,
-        addedAt: now,
-        origin: "provider",
-        collectionStatus: "active",
-        archivedAt: null,
-        archivedBy: null,
-      },
-    ],
-    visits: [],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
-
-  for (const rpc of [
-    CURRENT_GROUP_STATE_RPC,
-    PREVIOUS_GROUP_STATE_RPC,
-    "get_group_app_state_v5m",
-    "get_group_app_state_v5l",
-    "get_group_app_state_v5k",
-    "get_group_app_state_v5j",
-    "get_group_app_state_v5i",
-    "get_group_app_state_v5h",
-    "get_group_app_state_v5g",
-    "get_group_app_state_v5f",
-  ]) {
-    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(appState),
-      });
-    });
-  }
-
-  await page.route("**/rest/v1/rpc/get_group_place_practical_info_v3", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        websiteOverride: null,
-        openingHoursOverride: null,
-        updatedBy: null,
-        updatedByName: null,
-        updatedAt: null,
-        sharedFacts: { website: null, openingHours: null },
-      }),
-    });
+  await seedLiveSession(page, USER_ID);
+  await mockLiveBackend(page, {
+    groups: [{ id: GROUP_ID, name: "Testgruppen" }],
+    groupState: groupState({
+      currentUserId: USER_ID,
+      group: { id: GROUP_ID, name: "Testgruppen", city: "Stockholm" },
+      places: [
+        testkoketPlace({
+          website: "https://www.testkoket.se/meny",
+          canonicalWebsite: "https://www.testkoket.se/meny",
+          sources: [
+            {
+              provider: "geoapify",
+              providerPlaceId: TESTKOKET_PROVIDER_PLACE_ID,
+              status: "active",
+            },
+            { provider: "openstreetmap", providerPlaceId: "node:123456", status: "active" },
+          ],
+        }),
+      ],
+    }),
+    practicalInfo: practicalInfoResponse(),
   });
 
   await page.goto(`/matstallen/${PLACE_ID}`);

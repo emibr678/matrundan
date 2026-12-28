@@ -1,9 +1,6 @@
 import { expect, test } from "../helpers/test";
-import {
-  CURRENT_GROUP_STATE_RPC,
-  PREVIOUS_GROUP_STATE_RPC,
-} from "../../../src/lib/matrundan/read-model-version";
-import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session";
+import { groupState, mockLiveBackend } from "../helpers/live-backend";
+import { seedLiveSession } from "../helpers/live-session";
 
 // Playwrights portabla testmiljö använder http://127.0.0.1:54321 som Supabase-URL.
 // Supabase härleder då sin lokala auth-storage key från hostens projektref "127".
@@ -11,94 +8,21 @@ import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "../helpers/live-session"
 test("inloggad laddningsvy renderas utan StoreProvider-krasch", async ({ page }) => {
   const userId = "11111111-1111-4111-8111-111111111111";
   const groupId = "22222222-2222-4222-8222-222222222222";
-  const now = new Date().toISOString();
 
-  await page.addInitScript(
-    ({ storageKey, session }) => {
-      window.localStorage.setItem(storageKey, JSON.stringify(session));
-    },
-    {
-      storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: liveSession(userId),
-    },
-  );
+  await seedLiveSession(page, userId);
 
   let releaseGroups: (() => void) | undefined;
   const groupsCanRespond = new Promise<void>((resolve) => {
     releaseGroups = resolve;
   });
 
-  await page.route("**/rest/v1/rpc/list_user_groups_v4b", async (route) => {
-    await groupsCanRespond;
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([
-        {
-          id: groupId,
-          name: "Testgruppen",
-          emoji: "🍽️",
-          role: "owner",
-          lifecycleStatus: "active",
-        },
-      ]),
-    });
-  });
-
-  const appState = {
-    currentUserId: userId,
-    group: {
-      id: groupId,
-      name: "Testgruppen",
-      emoji: "🍽️",
-      city: "",
-      createdAt: now,
-      ownerId: userId,
-      lifecycleStatus: "active",
-      archivedAt: null,
-      archivedBy: null,
-      sharedVisitsCountForProgression: true,
-      defaultSearchRadiusKm: 1,
-      searchAreas: [],
-      homeLocation: null,
+  await mockLiveBackend(page, {
+    groups: async () => {
+      await groupsCanRespond;
+      return [{ id: groupId, name: "Testgruppen" }];
     },
-    members: [
-      {
-        id: userId,
-        name: "Testanvändare",
-        avatar: "🙂",
-        avatarImage: null,
-        role: "owner",
-      },
-    ],
-    places: [],
-    visits: [],
-    favorites: [],
-    activity: [],
-    nextPlaceId: null,
-    nextStopDateProposal: null,
-  };
-
-  for (const rpc of [
-    CURRENT_GROUP_STATE_RPC,
-    PREVIOUS_GROUP_STATE_RPC,
-    "get_group_app_state_v5m",
-    "get_group_app_state_v5l",
-    "get_group_app_state_v5k",
-    "get_group_app_state_v5j",
-    "get_group_app_state_v5i",
-    "get_group_app_state_v5h",
-    "get_group_app_state_v5g",
-    "get_group_app_state_v5f",
-  ]) {
-    await page.route(`**/rest/v1/rpc/${rpc}`, async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(appState),
-      });
-    });
-  }
+    groupState: groupState({ currentUserId: userId, group: { id: groupId, name: "Testgruppen" } }),
+  });
 
   await page.goto("/");
 

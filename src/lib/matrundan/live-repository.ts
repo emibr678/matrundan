@@ -150,7 +150,8 @@ type NextStopStateRow = {
   }[];
 };
 
-type Payload = {
+/** Formatet som läsmodellen för en grupp svarar med; e2e-testernas låtsasbackend bygger på samma typ. */
+export type GroupStatePayload = {
   currentUserId: string;
   group: {
     id: string;
@@ -331,12 +332,12 @@ async function readClosedPlaceIds(groupId: string): Promise<ReadonlySet<string>>
   }
 }
 
-async function readGroupPayload(groupId: string): Promise<Payload> {
+async function readGroupPayload(groupId: string): Promise<GroupStatePayload> {
   const current = await supabase.rpc(CURRENT_GROUP_STATE_RPC as "get_group_app_state", {
     _group_id: groupId,
   });
 
-  if (!current.error && current.data) return current.data as unknown as Payload;
+  if (!current.error && current.data) return current.data as unknown as GroupStatePayload;
 
   if (!shouldFallbackToPreviousGroupStateRpc(current.error)) {
     console.error(`[Matrundan] ${CURRENT_GROUP_STATE_RPC}:`, current.error);
@@ -354,7 +355,7 @@ async function readGroupPayload(groupId: string): Promise<Payload> {
     throw groupReadFailure(previous.error);
   }
 
-  return previous.data as unknown as Payload;
+  return previous.data as unknown as GroupStatePayload;
 }
 
 export async function loadLiveGroup(groupId: string): Promise<LiveGroupRead> {
