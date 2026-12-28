@@ -103,3 +103,24 @@ test("arbetslistan visar ett ställe per rad och detaljen är nåbar utan horiso
   await expect(page.getByText(/^Avstått /).first()).toBeVisible();
   await expectNoHorizontalOverflow(page, "Platsunderhåll – historik");
 });
+
+test("kopplingen av en kartträff ligger kvar i frågan tills den är klar (#578)", async ({
+  page,
+}) => {
+  await page.goto("/platsunderhall?demo=1");
+  const detail = detailPanel(page);
+  await openPlace(page, "Bistro Malma Kvarn");
+  await detail.getByRole("button", { name: "Sök kartträff att koppla" }).click();
+  await detail.getByRole("button", { name: "Koppla", exact: true }).click();
+
+  const linkDialog = page.getByRole("alertdialog", { name: "Koppla kartträffen?" });
+  await expect(linkDialog.getByRole("button", { name: "Avbryt" })).toBeFocused();
+  await linkDialog.getByRole("button", { name: "Koppla", exact: true }).click();
+  await expect(page.getByText("Kartträffen är kopplad till stället.")).toBeVisible();
+  await expect(linkDialog).toBeHidden();
+  await expect(
+    page
+      .getByRole("region", { name: "Att göra" })
+      .getByRole("button", { name: /Bistro Malma Kvarn/ }),
+  ).toHaveCount(0);
+});

@@ -99,18 +99,18 @@ export function ConfirmActionDialog({
   const canClose = !busy;
 
   const finish = React.useCallback(
-    async (key: string) => {
+    async (key: string, handler: () => void | Promise<void>) => {
       if (attemptRef.current?.key !== key) return;
       update(null);
       toast.success(doneMessage);
-      await onDoneRef.current();
+      await handler();
     },
     [doneMessage, update],
   );
 
   // Visar data att åtgärden ändå har genomförts räknas den som klar.
   React.useEffect(() => {
-    if (done && current && current.phase !== "working") void finish(current.key);
+    if (done && current && current.phase !== "working") void finish(current.key, onDoneRef.current);
   }, [current, done, finish]);
 
   React.useEffect(() => {
@@ -120,6 +120,9 @@ export function ConfirmActionDialog({
 
   async function start() {
     const key = subjectKey;
+    // Avslutningen hör till det subjekt som åtgärden startades för, även om
+    // frågan hunnit visa ett annat när svaret kommer.
+    const handler = onDone;
     const previous = attemptRef.current;
     if (previous?.key === key && previous.phase !== "failed") return;
     update({ key, phase: "working" });
@@ -131,7 +134,7 @@ export function ConfirmActionDialog({
     try {
       await run();
       window.clearTimeout(slowTimer);
-      await finish(key);
+      await finish(key, handler);
     } catch (error) {
       window.clearTimeout(slowTimer);
       if (attemptRef.current?.key !== key) return;
