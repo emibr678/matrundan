@@ -469,6 +469,17 @@ jobs:
           path: playwright-report
           if-no-files-found: ignore
           retention-days: 5
+      # Spårningen från ett försök som föll sparas även när omkörningen går
+      # igenom. Annars syns inte varför ett test ibland faller.
+      - name: Upload traces from failed attempts
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: playwright-traces-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: test-results/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 5
 
   map_browser:
     name: Map cross-browser
