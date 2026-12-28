@@ -123,6 +123,13 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
     name: /Hjärta: 1 reaktion/,
   });
   await expect(remainingHeartChip).toContainText("Robin");
+  // Listan över vem som reagerat står kvar öppen efter Ta bort och täcker
+  // reaktionsknappen. Användaren stänger den först, annars kan klicket landa
+  // mitt i stängningen och väljaren öppnas inte.
+  const reactorList = page.getByText("❤️ Hjärta", { exact: true });
+  await expect(reactorList).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reactorList).toHaveCount(0);
 
   await updatedSamReview.getByRole("button", { name: "Lägg till reaktion på Sams omdöme" }).click();
   picker = page.getByRole("group", { name: "Välj reaktion" });
