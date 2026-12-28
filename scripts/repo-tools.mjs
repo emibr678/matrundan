@@ -145,14 +145,14 @@ function isBrowserFile(file) {
   );
 }
 
-function isMapFile(file) {
+function isMapFile(file, base) {
   if (MAP_FILES.has(file)) return true;
-  return (
-    file.startsWith("tests/e2e/") &&
-    file.endsWith(".spec.ts") &&
-    existsSync(file) &&
-    readFileSync(file, "utf8").includes(`"${MAP_TAG}"`)
-  );
+  if (!file.startsWith("tests/e2e/") || !file.endsWith(".spec.ts")) return false;
+  const tagged = (text) => text.includes(`"${MAP_TAG}"`);
+  // Även basversionen räknas, så att en borttagen spec eller tagg fortfarande
+  // kör kartproven.
+  if (existsSync(file) && tagged(readFileSync(file, "utf8"))) return true;
+  return Boolean(base) && tagged(git(["show", `${base}:${file}`], true));
 }
 
 // The OSM index is maintained by Python and SQL outside the Supabase migration
@@ -195,14 +195,14 @@ function isDatabaseFile(file) {
   );
 }
 
-function classify(files) {
+function classify(files, base = null) {
   return {
     all: files,
     format: files.filter(isFormatFile),
     code: files.filter(isCodeFile),
     ui: files.filter(isUiFile),
     browser: files.filter(isBrowserFile),
-    map: files.filter(isMapFile),
+    map: files.filter((file) => isMapFile(file, base)),
     database: files.filter(isDatabaseFile),
     osmIndex: files.filter(isOsmIndexFile),
     migrations: files.filter((file) => file.startsWith("supabase/migrations/")),
@@ -343,7 +343,7 @@ function verifyChanged(explicitBase) {
 
 function verifyAgent(explicitBase) {
   verifyChanged(explicitBase);
-  const changed = classify(collectChangedFiles(explicitBase));
+  const changed = classify(collectChangedFiles(explicitBase), resolveBase(explicitBase));
 
   if (changed.ui.length > 0) {
     run("bun", ["run", "test:mobile"]);
@@ -364,7 +364,7 @@ function verifyAgent(explicitBase) {
 
 function ciFlags(explicitBase) {
   const base = resolveBase(explicitBase);
-  const changed = classify(collectChangedFiles(base, { includeRemoved: true }));
+  const changed = classify(collectChangedFiles(base, { includeRemoved: true }), base);
   const bool = (value) => (value ? "true" : "false");
 
   console.log(`base_sha=${base ?? ""}`);
