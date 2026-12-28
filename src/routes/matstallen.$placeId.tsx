@@ -99,7 +99,8 @@ function PlaceDetail() {
   const [visitOpen, setVisitOpen] = React.useState(false);
   const [nextBusy, setNextBusy] = React.useState(false);
   const openVisitId = search.visit || null;
-  const closeVisitSheet = () => navigate({ params: { placeId }, search: { visit: "" } });
+  const closeVisitSheet = () =>
+    navigate({ params: { placeId }, search: { visit: "" }, resetScroll: false });
 
   const visits = React.useMemo(() => (place ? visitsFor(place.id) : []), [place, visitsFor]);
   const pendingReviewVisits = React.useMemo(
@@ -163,7 +164,7 @@ function PlaceDetail() {
   const latestVisit = visits[0] ?? null;
 
   const openVisit = (visitId: string) =>
-    navigate({ params: { placeId }, search: { visit: visitId } });
+    navigate({ params: { placeId }, search: { visit: visitId }, resetScroll: false });
   const readOnlyNotice = writable
     ? null
     : {
