@@ -164,7 +164,7 @@ export function GroupSettingsSheet() {
             <Button
               type="button"
               variant="ghost"
-              className="-ml-2 mb-1 w-fit justify-start rounded-full px-2"
+              className="-ml-2 mb-1 min-h-11 w-fit justify-start rounded-full px-2"
               onClick={() => changeView("menu")}
             >
               <ArrowLeft className="h-4 w-4" /> Till inställningar

@@ -118,6 +118,7 @@ test("gruppinställningarna har samma rubrikrad och fokus följer avsnitten", as
 
   await settings.getByRole("button", { name: /^Medlemmar och inbjudningar/ }).click();
   await expect(page.getByRole("heading", { name: "Medlemmar och inbjudningar" })).toBeFocused();
+  await expectTouchTarget(page.getByRole("button", { name: "Till inställningar" }));
   await page.getByRole("button", { name: "Till inställningar" }).click();
   await expect(page.getByRole("button", { name: /^Medlemmar och inbjudningar/ })).toBeFocused();
   await expectNoHorizontalOverflow(page, "gruppinställningar");
