@@ -165,7 +165,7 @@ function VisitHistory() {
               <button
                 key={visit.id}
                 type="button"
-                onClick={() => navigate({ search: { visit: visit.id } })}
+                onClick={() => navigate({ search: { visit: visit.id }, resetScroll: false })}
                 className="block w-full rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`Öppna besöket på ${place.name} ${formatDate(visit.date)}`}
               >
@@ -248,6 +248,7 @@ function VisitHistory() {
           }
           void navigate({
             search: { visit: "", group: undefined, review: undefined, from: undefined },
+            resetScroll: false,
           });
         }}
       />
