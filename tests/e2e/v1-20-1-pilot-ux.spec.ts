@@ -1,25 +1,15 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../src/lib/matrundan/read-model-version";
-
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
 type RecordedMutation = {
   rpc: string;
   payload: Record<string, unknown>;
 };
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scrollWidth, `${context}: ingen horisontell overflow`).toBeLessThanOrEqual(
-    metrics.clientWidth,
-  );
-}
 
 async function installOwnerSession(
   page: Page,
@@ -29,7 +19,6 @@ async function installOwnerSession(
   const memberId = "22222222-2222-4222-8222-222222222222";
   const groupId = "33333333-3333-4333-8333-333333333333";
   const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   let memberRole: "medlem" | "admin" = "medlem";
   const mutations: RecordedMutation[] = [];
 
@@ -39,37 +28,7 @@ async function installOwnerSession(
     },
     {
       storageKey: SUPABASE_AUTH_STORAGE_KEY,
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: ownerId,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "owner@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: ownerId,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "owner@example.com",
-          email_confirmed_at: now,
-          phone: "",
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Alex" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(ownerId, { email: "owner@example.com", fullName: "Alex" }),
     },
   );
 

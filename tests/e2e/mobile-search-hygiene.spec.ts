@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 const PLACE_NAME = "Päronträdets Trattoria";
 
@@ -17,19 +18,6 @@ async function expectInsideViewport(page: Page, locator: Locator, context: strin
   expect(box.y, `${context}: överkant`).toBeGreaterThanOrEqual(-1);
   expect(box.x + box.width, `${context}: högerkant`).toBeLessThanOrEqual(viewport.width + 1);
   expect(box.y + box.height, `${context}: nederkant`).toBeLessThanOrEqual(viewport.height + 1);
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    documentClientWidth: document.documentElement.clientWidth,
-    documentScrollWidth: document.documentElement.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-  }));
-  expect(metrics.documentScrollWidth, `${context}: dokument`).toBeLessThanOrEqual(
-    metrics.documentClientWidth,
-  );
-  expect(metrics.bodyScrollWidth, `${context}: body`).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
 function placeSuggestionButton(scope: Locator | Page) {
@@ -461,7 +449,6 @@ test("fokuserade mobila förslag är korta med väg till hela resultatlistan", a
     dialog.getByRole("button", { name: /Visa sökresultat/ }),
     "Sökresultat vid kategorisökning",
   );
-  await page.screenshot({ path: "visual-review/issue-510-category-compact.png" });
   await dialog.getByRole("button", { name: /Visa sökresultat/ }).click();
   await expect(dialog).toHaveAttribute("data-search-shell", "browse");
   await expect(input).toHaveValue("restaurang");
@@ -655,7 +642,6 @@ test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)
     "Sökresultat med sökförslag",
   );
   await expectNoHorizontalOverflow(page, "Sökförslag och manuell genväg");
-  await page.screenshot({ path: "visual-review/issue-510-focused-mobile.png" });
   await shortcut.tap();
 
   const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
@@ -664,7 +650,6 @@ test("manuell genväg är nåbar med touch ovanför simulerat tangentbord (#510)
   await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue(PLACE_NAME);
   await manual.getByLabel("Namn", { exact: true }).fill("Ett eget utkast");
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.screenshot({ path: "visual-review/issue-510-manual-mobile.png" });
   await back.click();
   await expect(input).toHaveValue(PLACE_NAME);
   await expect(input).toBeFocused();
@@ -696,7 +681,6 @@ test("manuell genväg visar snabbförslagens tomläge och fungerar med tangentbo
   await input.fill("Qxqqxyz");
   await expect(list.getByText("Inga förslag medan du skriver")).toBeVisible();
   await expect(shortcut).toHaveCount(1);
-  await page.screenshot({ path: "visual-review/issue-510-focused-desktop.png" });
   await input.press("Tab"); // Rensa sökning.
   await page.keyboard.press("Tab");
   await expect(shortcut).toBeFocused();
@@ -704,7 +688,6 @@ test("manuell genväg visar snabbförslagens tomläge och fungerar med tangentbo
   const manual = page.getByRole("dialog", { name: "Lägg till manuellt" });
   await expect(manual.getByLabel("Namn", { exact: true })).toHaveValue("Qxqqxyz");
   await expectNoHorizontalOverflow(page, "Manuell registrering på desktop");
-  await page.screenshot({ path: "visual-review/issue-510-manual-desktop.png" });
   await manual.getByRole("button", { name: "Tillbaka till sök" }).press("Enter");
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("Qxqqxyz");
@@ -732,11 +715,6 @@ test("mobil inriktningsval leder till full resultatlista med synligt filter", as
   await expectNoHorizontalOverflow(page, "Valt kök i resultatlistan");
   // Wait for a user-visible stable state instead of a private diagnostic attribute.
   await expect(dialog.getByText("Söker…", { exact: true })).toBeHidden({ timeout: 20_000 });
-  const fs = await import("node:fs/promises");
-  await fs.mkdir("visual-review", { recursive: true });
-  await page.screenshot({
-    path: `visual-review/issue-465-selected-cuisine-${test.info().project.name}.png`,
-  });
   await expectInsideViewport(page, dialog, "Resultatdialog efter inriktningsval");
   await expectNoHorizontalOverflow(page, "Normal dialog med lång resultatlista");
 });

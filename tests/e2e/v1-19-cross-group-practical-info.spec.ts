@@ -1,10 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../src/lib/matrundan/read-model-version";
+import { liveSession, SUPABASE_AUTH_STORAGE_KEY } from "./helpers/live-session";
 
-const SUPABASE_AUTH_STORAGE_KEY = "sb-127-auth-token";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const GROUP_ID = "22222222-2222-4222-8222-222222222222";
 const PLACE_ID = "33333333-3333-4333-8333-333333333333";
@@ -27,7 +28,6 @@ function openingHours() {
 
 async function seedSession(page: Page) {
   const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60;
   await page.addInitScript(
     ({ storageKey, session, cacheKey, cacheValue }) => {
       window.localStorage.setItem(storageKey, JSON.stringify(session));
@@ -46,37 +46,7 @@ async function seedSession(page: Page) {
           attribution: "Platsdata från Geoapify och © OpenStreetMap-bidragsgivare.",
         },
       },
-      session: {
-        access_token: `test.${btoa(
-          JSON.stringify({
-            sub: USER_ID,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "test@example.com",
-            exp: expiresAt,
-          }),
-        )}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: USER_ID,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "test@example.com",
-          email_confirmed_at: now,
-          phone: "",
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Testanvändare" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(USER_ID),
     },
   );
 }
@@ -218,17 +188,6 @@ async function mockGroup(page: Page, sharedFacts: unknown) {
     });
   });
   return { legacyCalls };
-}
-
-async function expectNoHorizontalOverflow(page: Page) {
-  const widths = await page.evaluate(() => ({
-    documentClient: document.documentElement.clientWidth,
-    documentScroll: document.documentElement.scrollWidth,
-    bodyClient: document.body.clientWidth,
-    bodyScroll: document.body.scrollWidth,
-  }));
-  expect(widths.documentScroll).toBeLessThanOrEqual(widths.documentClient);
-  expect(widths.bodyScroll).toBeLessThanOrEqual(widths.bodyClient);
 }
 
 async function openPracticalInfo(page: Page) {

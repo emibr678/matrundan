@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   chooseVisitMeal,
@@ -24,18 +25,6 @@ async function openVisit(page: Page, url: string) {
   return sheet;
 }
 
-async function expectNoOverflow(page: Page) {
-  const overflow = await page.evaluate(() => {
-    const scroller = document.querySelector("[data-visit-scroller]");
-    return {
-      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      sheet: scroller ? scroller.scrollWidth - scroller.clientWidth : 0,
-    };
-  });
-  expect(overflow.page).toBeLessThanOrEqual(0);
-  expect(overflow.sheet).toBeLessThanOrEqual(0);
-}
-
 const scrollTop = (page: Page) =>
   page.locator("[data-visit-scroller]").evaluate((element) => element.scrollTop);
 
@@ -53,7 +42,7 @@ test("ett ansikte leder till personens bild och omdöme utan att sidan scrollar"
   await expect(you).toHaveAttribute("aria-pressed", "false");
   await expect(robin).toHaveAttribute("aria-pressed", "false");
   await expect(robinPhoto).not.toBeInViewport();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page, { within: page.locator("[data-visit-scroller]") });
 
   await robin.click();
   await expect(robin).toHaveAttribute("aria-pressed", "true");
@@ -109,7 +98,7 @@ test("svep i karusellen flyttar markeringen till den vars bild syns", async ({ p
 
   await sheet.getByRole("button", { name: "Visa allas betyg" }).click();
   await expect(sheet.locator('[data-rating-row][data-highlighted="true"]')).toContainText("Sam");
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page, { within: page.locator("[data-visit-scroller]") });
 });
 
 test("en gäst visas utan att gå att trycka på, och din tur leder till omdömet", async ({
@@ -133,7 +122,7 @@ test("utan bilder syns alla sex ansikten direkt i besökskortet", async ({ page 
     await expect(participants.getByText(name, { exact: true })).toBeInViewport({ ratio: 0.99 });
   }
   await expect(participants.getByText("Tidigare medlem", { exact: true })).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page, { within: page.locator("[data-visit-scroller]") });
 });
 
 test("reaktionsknappen sitter kvar när en reaktion läggs till och tas bort", async ({ page }) => {
@@ -196,7 +185,7 @@ test("på egen hand visas dina egna betyg och ingen personlista", async ({ page 
   await expect(sheet.getByText("En stund för mig själv.")).toBeVisible();
   await expect(sheet.getByRole("group", { name: "Deltagare" })).toHaveCount(0);
   await expect(sheet.getByRole("button", { name: "Visa allas betyg" })).toHaveCount(0);
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page, { within: page.locator("[data-visit-scroller]") });
 });
 
 test("Ett glas har kommentarer men inga betyg", async ({ page }) => {
@@ -224,7 +213,7 @@ test("Ett glas har kommentarer men inga betyg", async ({ page }) => {
   await comment.getByRole("button", { name: "Spara kommentar" }).click();
   await expect(sheet.getByText("Fin utsikt.")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Ändra din kommentar" })).toBeVisible();
-  await expectNoOverflow(page);
+  await expectNoHorizontalOverflow(page, { within: page.locator("[data-visit-scroller]") });
 });
 
 test("telefonens bakåtknapp stänger bilden och frågor, men lämnar besöket öppet", async ({

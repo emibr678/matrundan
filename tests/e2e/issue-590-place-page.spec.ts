@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 // Issue #590: ställets sida är ett minne av stället. Bilderna kommer först, det
 // praktiska ryms på en rad och pennan ändrar bara det som står bredvid den.
@@ -9,14 +10,6 @@ async function openPlace(page: Page, placeId: string) {
   await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
   await page.goto(`/matstallen/${placeId}`);
   await expect(page.getByTestId("place-practical-info")).toBeVisible();
-}
-
-async function expectNoHorizontalOverflow(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    ),
-  ).toBe(true);
 }
 
 test("bilderna ligger överst, går att svepa mellan och öppnas stort", async ({ page }) => {

@@ -241,6 +241,11 @@ export function MultiAreaPlaceMap({
           renderWorldCopies: false,
         });
         map.touchZoomRotate.disableRotation();
+        // Playwright läser den riktiga kartan i utveckling och i e2e-bygget.
+        // I ett produktionsbygge är villkoret falskt och raden försvinner.
+        if (import.meta.env.DEV || import.meta.env.VITE_MATRUNDAN_E2E_HARNESS === "1") {
+          ((window as Window & { matrundanE2eMaps?: unknown[] }).matrundanE2eMaps ??= []).push(map);
+        }
         map.on("load", () => {
           if (!cancelled) setStatus("ready");
         });

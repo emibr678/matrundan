@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   chooseVisitMeal,
@@ -20,14 +21,6 @@ async function resetDemo(page: Page, path: string) {
     sessionStorage.clear();
   });
   await page.goto(`${path}${path.includes("?") ? "&" : "?"}demo=1`);
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    client: document.documentElement.clientWidth,
-    scroll: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scroll, context).toBeLessThanOrEqual(metrics.client);
 }
 
 function flow(page: Page) {

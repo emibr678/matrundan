@@ -1,11 +1,4 @@
-import { expect, test } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
-  const hasOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-  );
-  expect(hasOverflow).toBe(false);
-}
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 async function expectTransparentBrandMark(
   scope: import("@playwright/test").Locator,

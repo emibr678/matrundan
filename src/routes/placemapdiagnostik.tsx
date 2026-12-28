@@ -5,10 +5,12 @@ import { PlaceMap } from "@/components/matrundan/PlaceMap";
 import { Button } from "@/components/ui/button";
 import { appPageTitle } from "@/lib/app-environment";
 
-// Explicit Playwright/dev-harness. Production builds return 404 before rendering it.
+// Explicit Playwright/dev-harness. Production builds return 404 before rendering it,
+// except the e2e build (scripts/e2e-build-server.mjs), which sets VITE_MATRUNDAN_E2E_HARNESS.
 export const Route = createFileRoute("/placemapdiagnostik")({
   beforeLoad: () => {
-    if (import.meta.env.PROD) throw notFound();
+    if (import.meta.env.PROD && import.meta.env.VITE_MATRUNDAN_E2E_HARNESS !== "1")
+      throw notFound();
   },
   head: () => ({
     meta: [{ title: appPageTitle("PlaceMap-diagnostik") }],

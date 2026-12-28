@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 test("exempelgruppens förvalda områden visar Pasta utan sökomväg (#512)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -55,7 +55,6 @@ for (const width of [360, 1280]) {
     await dialog.evaluate((el) => {
       el.scrollTop = 0;
     });
-    await page.screenshot({ path: `visual-review/relevance-pasta-512-${width}.png` });
     await dialog.getByRole("button", { name: "Ta bort filtret Pasta", exact: true }).click();
     for (const [word, target] of [
       ["Kyckling", "Kyckling"],
@@ -103,7 +102,6 @@ for (const width of [360, 1280]) {
     });
     await expect(result).toBeVisible();
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: `visual-review/search-512-${width}.png`, fullPage: true });
     await result.click();
     const details = page.getByRole("dialog", { name: "Lägg till i gruppen" });
     await expect(details).toBeVisible();

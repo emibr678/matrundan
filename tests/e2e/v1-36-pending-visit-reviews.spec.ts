@@ -1,24 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(overflow.scrollWidth, `${context} ska inte ha horisontell overflow`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  );
-}
-
-async function expectNoLocatorOverflow(locator: Locator, context: string) {
-  const overflow = await locator.evaluate((element) => ({
-    scrollWidth: element.scrollWidth,
-    clientWidth: element.clientWidth,
-  }));
-  expect(overflow.scrollWidth, `${context} ska inte ha horisontell overflow`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  );
-}
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 async function enterExampleGroup(page: Page) {
   await page.goto("/exempel");
@@ -42,7 +23,7 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await expect(pending.getByText("Du var med men har inte lämnat ditt omdöme ännu.")).toHaveCount(
     0,
   );
-  await expectNoLocatorOverflow(pending, "pending-kortet på Hem");
+  await expectNoHorizontalOverflow(page, { context: "pending-kortet på Hem", within: pending });
   await expectNoHorizontalOverflow(page, "Hem med flera pending-besök på 360 px");
 
   await chooseVisit.click();
@@ -51,7 +32,10 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await expect(chooser.getByRole("link")).toHaveCount(2);
   await expect(chooser.getByRole("link", { name: /Tacoateljén/ })).toBeVisible();
   await expect(chooser.getByRole("link", { name: /Köttbulleklubben/ })).toBeVisible();
-  await expectNoLocatorOverflow(chooser, "väljaren för pending-besök");
+  await expectNoHorizontalOverflow(page, {
+    context: "väljaren för pending-besök",
+    within: chooser,
+  });
 
   await chooser.getByRole("link", { name: /Tacoateljén/ }).click();
   await expect(page).toHaveURL(/\/besok\?.*visit=v2.*from=home|\/besok\?.*from=home.*visit=v2/);
@@ -64,7 +48,10 @@ test("Hem sammanfattar pending omdömen och öppnar rätt kanoniska besök", asy
   await visitDialog.getByRole("button", { name: "Besöksalternativ" }).click();
   await expect(page.getByRole("menuitem", { name: "Jag var inte med" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expectNoLocatorOverflow(visitDialog, "pending-besökets detalj");
+  await expectNoHorizontalOverflow(page, {
+    context: "pending-besökets detalj",
+    within: visitDialog,
+  });
 
   await visitDialog.getByRole("button", { name: "Lägg till ditt omdöme" }).click();
   let reviewDialog = page.getByRole("dialog").last();
@@ -127,7 +114,10 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
     .filter({ hasText: "Lämna ditt omdöme" });
   // Ett enda väntande omdöme: påminnelsen i kortet räcker och upprepas inte på raden.
   await expect(pendingVisitRow).toHaveCount(0);
-  await expectNoLocatorOverflow(pending, "pending-signalen på matstället");
+  await expectNoHorizontalOverflow(page, {
+    context: "pending-signalen på matstället",
+    within: pending,
+  });
   await expectNoHorizontalOverflow(page, "matställe med pending-omdöme på 360 px");
 
   await pending.click();

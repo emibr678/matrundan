@@ -1,16 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import { resetDemoStateBeforeNavigation } from "./helpers/demo-state";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scrollWidth, `${context}: får inte ha horisontell overflow`).toBeLessThanOrEqual(
-    metrics.clientWidth,
-  );
-}
 
 test("gruppen kan välja och återställa matställets symbol från detaljsidan", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

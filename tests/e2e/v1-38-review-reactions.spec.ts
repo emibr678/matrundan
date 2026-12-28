@@ -1,23 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, locator: Locator, context: string) {
-  const pageOverflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(pageOverflow.scrollWidth, `${context}: sidan ska inte overflowa`).toBeLessThanOrEqual(
-    pageOverflow.clientWidth + 1,
-  );
-
-  const localOverflow = await locator.evaluate((element) => ({
-    scrollWidth: element.scrollWidth,
-    clientWidth: element.clientWidth,
-  }));
-  expect(
-    localOverflow.scrollWidth,
-    `${context}: komponenten ska inte overflowa`,
-  ).toBeLessThanOrEqual(localOverflow.clientWidth + 1);
-}
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 test.use({ viewport: { width: 360, height: 800 } });
 
@@ -142,6 +123,13 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
     name: /Hjärta: 1 reaktion/,
   });
   await expect(remainingHeartChip).toContainText("Robin");
+  // Listan över vem som reagerat står kvar öppen efter Ta bort och täcker
+  // reaktionsknappen. Användaren stänger den först, annars kan klicket landa
+  // mitt i stängningen och väljaren öppnas inte.
+  const reactorList = page.getByText("❤️ Hjärta", { exact: true });
+  await expect(reactorList).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reactorList).toHaveCount(0);
 
   await updatedSamReview.getByRole("button", { name: "Lägg till reaktion på Sams omdöme" }).click();
   picker = page.getByRole("group", { name: "Välj reaktion" });
@@ -161,8 +149,11 @@ test("Reaktionsväljaren är förankrad, fokusstyrd och flyttar inte nästa omd�
     page.locator("[data-radix-popper-content-wrapper]").getByText("Robin", { exact: true }),
   ).toBeVisible();
 
-  await expectNoHorizontalOverflow(page, reactionBar, "reaktionsflöde på 360 px");
-  await expectNoHorizontalOverflow(page, dialog, "omdömeskort på 360 px");
+  await expectNoHorizontalOverflow(page, {
+    context: "reaktionsflöde på 360 px",
+    within: reactionBar,
+  });
+  await expectNoHorizontalOverflow(page, { context: "omdömeskort på 360 px", within: dialog });
 });
 
 test("Hem öppnar besöket vid senaste omdömet med personen markerad", async ({ page }) => {
@@ -180,7 +171,10 @@ test("Hem öppnar besöket vid senaste omdömet med personen markerad", async ({
       { exact: true },
     ),
   ).toBeVisible();
-  await expectNoHorizontalOverflow(page, latestReviewLink, "senaste omdömet på Hem");
+  await expectNoHorizontalOverflow(page, {
+    context: "senaste omdömet på Hem",
+    within: latestReviewLink,
+  });
 
   await latestReviewLink.click();
 
@@ -218,7 +212,7 @@ test("Hem öppnar besöket vid senaste omdömet med personen markerad", async ({
   expect(Math.abs(nameLeft - commentLeft)).toBeLessThanOrEqual(1);
   expect(Math.abs(editBox.left - commentLeft)).toBeLessThanOrEqual(1);
 
-  await expectNoHorizontalOverflow(page, ownReview, "eget omdöme på 360 px");
+  await expectNoHorizontalOverflow(page, { context: "eget omdöme på 360 px", within: ownReview });
 
   // Länken leder till omdömet: hela raden syns, och personen är markerad.
   await expect(focusedReview).toBeInViewport({ ratio: 0.95 });
@@ -260,7 +254,10 @@ test("deep-linkat omdöme öppnas synligt i samma besöksdetalj", async ({ page 
   await expect(reactButton).toBeVisible();
   await expect(reactButton).not.toHaveAttribute("data-emphasized", "true");
   await expect(focusedReview.getByRole("button", { name: /Visa detaljer/ })).toHaveCount(0);
-  await expectNoHorizontalOverflow(page, dialog, "deep-linkat omdöme på 360 px");
+  await expectNoHorizontalOverflow(page, {
+    context: "deep-linkat omdöme på 360 px",
+    within: dialog,
+  });
 
   // Markeringen är samma som när man trycker på ansiktet, och släcks på samma sätt.
   await dialog.getByRole("button", { name: /^Sam, betyg/ }).click();
@@ -287,5 +284,5 @@ test("reaktionsraden och betygshierarkin förblir kompakta på desktop", async (
   ).toBeVisible();
   await expect(samReview.getByRole("button", { name: /Fler reaktioner/ })).toHaveCount(0);
   await expect(samReview.getByRole("button", { name: /Visa detaljer/ })).toHaveCount(0);
-  await expectNoHorizontalOverflow(page, dialog, "reaktionsflöde på desktop");
+  await expectNoHorizontalOverflow(page, { context: "reaktionsflöde på desktop", within: dialog });
 });

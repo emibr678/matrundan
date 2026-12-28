@@ -1,29 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 const PNG_1PX = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGP4z8DAwMAAAAYAAeIhvDMAAAAASUVORK5CYII=",
   "base64",
 );
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
-  expect(overflow.scrollWidth, `${context} ska inte ha horisontell overflow`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  );
-}
-
-async function expectNoLocatorOverflow(locator: Locator, context: string) {
-  const overflow = await locator.evaluate((element) => ({
-    scrollWidth: element.scrollWidth,
-    clientWidth: element.clientWidth,
-  }));
-  expect(overflow.scrollWidth, `${context} ska inte ha horisontell overflow`).toBeLessThanOrEqual(
-    overflow.clientWidth + 1,
-  );
-}
 
 test.use({ viewport: { width: 360, height: 800 } });
 
@@ -58,7 +38,10 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   await expect(addOwnReview).toHaveCount(1);
   await expect(addOwnReview).toBeInViewport();
   await expect(visitDialog.getByRole("button", { name: "Din tur att lämna omdöme" })).toBeVisible();
-  await expectNoLocatorOverflow(visitDialog, "Tacoateljéns besöksdetalj");
+  await expectNoHorizontalOverflow(page, {
+    context: "Tacoateljéns besöksdetalj",
+    within: visitDialog,
+  });
   await expectNoHorizontalOverflow(page, "Tacoateljéns besöksdetalj på 360 px");
 
   await addOwnReview.click();
@@ -83,7 +66,10 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
     buffer: PNG_1PX,
   });
   await expect(reviewDialog.getByAltText("Vald bild", { exact: true })).toBeVisible();
-  await expectNoLocatorOverflow(reviewDialog, "Ditt omdöme med bildfält");
+  await expectNoHorizontalOverflow(page, {
+    context: "Ditt omdöme med bildfält",
+    within: reviewDialog,
+  });
   await reviewDialog.getByRole("button", { name: "Spara omdöme" }).click();
 
   await expect(page.getByText("Ditt omdöme är tillagt.")).toBeVisible();
@@ -120,7 +106,10 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   });
   await expect(editReviewDialog.getByAltText("Din bild 1", { exact: true })).toBeVisible();
   await expect(editReviewDialog.getByRole("button", { name: "Byt bild 1" })).toBeVisible();
-  await expectNoLocatorOverflow(editReviewDialog, "Redigera omdöme med befintlig bild");
+  await expectNoHorizontalOverflow(page, {
+    context: "Redigera omdöme med befintlig bild",
+    within: editReviewDialog,
+  });
 
   await editReviewDialog.getByRole("button", { name: "Ta bort bild 1", exact: true }).click();
   const removalMessage = "När du sparar tas den markerade bilden bort överallt där den visas.";
@@ -145,7 +134,10 @@ test("exempelgruppen samlar 3+ deltagaromdömen och låter Alex komplettera samm
   const editBox = await editReviewButton.boundingBox();
   expect(editBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 
-  await expectNoLocatorOverflow(visitDialog, "kompletterat fleromdömesscenario");
+  await expectNoHorizontalOverflow(page, {
+    context: "kompletterat fleromdömesscenario",
+    within: visitDialog,
+  });
 });
 
 test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sparning", async ({
@@ -176,7 +168,7 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
   const scoreFields = editDialog.getByRole("group", { name: "Detaljbetyg" });
   await expect(scoreFields.getByText("Ingick inte i betyget när omdömet skapades.")).toBeVisible();
   await expect(scoreFields.getByRole("button", { name: "Lägg till Atmosfär" })).toBeVisible();
-  await expectNoLocatorOverflow(editDialog, "historiskt 3D-omdöme");
+  await expectNoHorizontalOverflow(page, { context: "historiskt 3D-omdöme", within: editDialog });
 
   await scoreFields.getByRole("button", { name: "Lägg till Atmosfär" }).click();
   await expect(editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" })).toBeVisible();
@@ -194,7 +186,10 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
 
   await scoreFields.getByRole("button", { name: "Lägg till Atmosfär" }).click();
   await editDialog.getByRole("radio", { name: "Atmosfär: 3 av 5" }).click();
-  await expectNoLocatorOverflow(editDialog, "frivillig Atmosfär-komplettering");
+  await expectNoHorizontalOverflow(page, {
+    context: "frivillig Atmosfär-komplettering",
+    within: editDialog,
+  });
   await expectNoHorizontalOverflow(page, "frivillig Atmosfär-komplettering på 360 px");
   await editDialog.getByRole("button", { name: "Spara omdöme" }).click();
 
@@ -205,7 +200,10 @@ test("historiskt 3D-omdöme är komplett och Atmosfär läggs till först vid sp
       "När du sparar blir Atmosfär en permanent del av omdömet och helhetsbetyget räknas om. Du kan ändra betyget senare, men inte ta bort Atmosfär igen.",
     ),
   ).toBeVisible();
-  await expectNoLocatorOverflow(upgradeConfirmation, "bekräfta modelluppgradering");
+  await expectNoHorizontalOverflow(page, {
+    context: "bekräfta modelluppgradering",
+    within: upgradeConfirmation,
+  });
   await upgradeConfirmation.getByRole("button", { name: "Avbryt" }).click();
   await expect(editDialog).toBeVisible();
   await expect(editDialog.getByRole("img", { name: "Helhet 4,3 av 5" })).toBeVisible();
@@ -260,7 +258,10 @@ test("historiskt helhetsbetyg utan detaljbetyg visas stabilt och kan kommenteras
   await editDialog
     .getByLabel("Din kommentar")
     .fill("Kommentaren går att uppdatera utan att historiska betyg hittas på.");
-  await expectNoLocatorOverflow(editDialog, "historiskt helhetsbetyg utan detaljbetyg");
+  await expectNoHorizontalOverflow(page, {
+    context: "historiskt helhetsbetyg utan detaljbetyg",
+    within: editDialog,
+  });
   await expectNoHorizontalOverflow(page, "historiskt helhetsbetyg utan detaljbetyg på 360 px");
   await editDialog.getByRole("button", { name: "Spara omdöme" }).click();
 

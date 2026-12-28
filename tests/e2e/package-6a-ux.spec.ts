@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 function isExternalPlaceProviderRequest(requestUrl: string): boolean {
   try {
@@ -12,43 +12,6 @@ function isExternalPlaceProviderRequest(requestUrl: string): boolean {
   } catch {
     return false;
   }
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => {
-    const viewportWidth = document.documentElement.clientWidth;
-    const offenders = [...document.querySelectorAll<HTMLElement>("body *")]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          tag: element.tagName.toLowerCase(),
-          className: element.className,
-          text: element.textContent?.trim().slice(0, 40) ?? "",
-          left: Math.round(rect.left),
-          right: Math.round(rect.right),
-          width: Math.round(rect.width),
-        };
-      })
-      .filter(({ left, right }) => left < -1 || right > viewportWidth + 1)
-      .slice(0, 5);
-
-    return {
-      documentClientWidth: viewportWidth,
-      documentScrollWidth: document.documentElement.scrollWidth,
-      bodyClientWidth: document.body.clientWidth,
-      bodyScrollWidth: document.body.scrollWidth,
-      offenders,
-    };
-  });
-
-  expect(
-    metrics.documentScrollWidth,
-    `${context}: dokumentet får inte ha horisontell overflow. ${JSON.stringify(metrics.offenders)}`,
-  ).toBeLessThanOrEqual(metrics.documentClientWidth);
-  expect(
-    metrics.bodyScrollWidth,
-    `${context}: body får inte ha horisontell overflow. ${JSON.stringify(metrics.offenders)}`,
-  ).toBeLessThanOrEqual(metrics.bodyClientWidth);
 }
 
 test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page }) => {

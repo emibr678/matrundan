@@ -1,22 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    documentClientWidth: document.documentElement.clientWidth,
-    documentScrollWidth: document.documentElement.scrollWidth,
-    bodyClientWidth: document.body.clientWidth,
-    bodyScrollWidth: document.body.scrollWidth,
-  }));
-
-  expect(
-    metrics.documentScrollWidth,
-    `${context}: dokumentet får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.documentClientWidth);
-  expect(
-    metrics.bodyScrollWidth,
-    `${context}: body får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(metrics.bodyClientWidth);
-}
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 async function removeCurrentPlace(page: Page) {
   await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();

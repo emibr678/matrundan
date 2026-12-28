@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 function isExternalPlaceProviderRequest(requestUrl: string): boolean {
   try {
@@ -12,24 +12,6 @@ function isExternalPlaceProviderRequest(requestUrl: string): boolean {
   } catch {
     return false;
   }
-}
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const widths = await page.evaluate(() => ({
-    documentClient: document.documentElement.clientWidth,
-    documentScroll: document.documentElement.scrollWidth,
-    bodyClient: document.body.clientWidth,
-    bodyScroll: document.body.scrollWidth,
-  }));
-
-  expect(
-    widths.documentScroll,
-    `${context}: dokumentet får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(widths.documentClient);
-  expect(
-    widths.bodyScroll,
-    `${context}: body får inte ha horisontell overflow`,
-  ).toBeLessThanOrEqual(widths.bodyClient);
 }
 
 test("en ny adress på kartan är en ja- och nej-fråga under länkarna", async ({ page }) => {

@@ -6,10 +6,15 @@ import { Route } from "./placemapdiagnostik";
 
 // Diagnostiksidan är ett verktyg för Playwright och utveckling och ska inte
 // finnas i ett produktionsbygge.
-const originalProd = process.env.PROD;
+const original = {
+  PROD: process.env.PROD,
+  VITE_MATRUNDAN_E2E_HARNESS: process.env.VITE_MATRUNDAN_E2E_HARNESS,
+};
 afterEach(() => {
-  if (originalProd === undefined) delete process.env.PROD;
-  else process.env.PROD = originalProd;
+  for (const [key, value] of Object.entries(original)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 function beforeLoad() {
@@ -26,6 +31,12 @@ describe("PlaceMap-diagnostiken", () => {
       thrown = error;
     }
     expect(isNotFound(thrown)).toBe(true);
+  });
+
+  test("öppnas i e2e-bygget", () => {
+    process.env.PROD = "true";
+    process.env.VITE_MATRUNDAN_E2E_HARNESS = "1";
+    expect(() => beforeLoad()).not.toThrow();
   });
 
   test("öppnas i utveckling och i Playwright", () => {

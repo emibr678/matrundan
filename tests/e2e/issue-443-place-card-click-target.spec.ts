@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 test("hela ställeskortet öppnar stället medan favorit är en separat handling", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./helpers/test";
 
 async function openAddPlaces(page: import("@playwright/test").Page) {
   await page.goto("/exempel");

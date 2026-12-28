@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
 
 import {
   continueToReview,
@@ -9,16 +9,6 @@ import {
 // Issue #565: platsdetaljen svarar på vad stället är och hur det varit för
 // gruppen, vad gruppen kan göra härnäst och vilka besök som finns – i den
 // ordningen, med Ändra i sidans topprad.
-
-async function expectNoHorizontalOverflow(page: Page, context: string) {
-  const metrics = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(metrics.scrollWidth, `${context}: ingen horisontell overflow`).toBeLessThanOrEqual(
-    metrics.clientWidth,
-  );
-}
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

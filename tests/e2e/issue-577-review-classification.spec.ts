@@ -1,4 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+import { expect, expectNoHorizontalOverflow, test } from "./helpers/test";
+import { liveSession } from "./helpers/live-session";
 
 // Issue #577 PR 1: det gemensamma klassificeringssteget i Lägg till ditt omdöme,
 // den nya serverfunktionen och stjärnorna som radiogrupper. Live-läget mockas så
@@ -14,8 +16,6 @@ const VISIT_ID = "44444444-4444-4444-8444-444444444444";
 test.use({ viewport: { width: 360, height: 800 } });
 
 async function seedSession(page: Page) {
-  const now = new Date().toISOString();
-  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
   await page.addInitScript(
     ({ authKey, groupKey, groupId, session }) => {
       window.localStorage.setItem(authKey, JSON.stringify(session));
@@ -25,36 +25,7 @@ async function seedSession(page: Page) {
       authKey: AUTH_STORAGE_KEY,
       groupKey: ACTIVE_GROUP_KEY,
       groupId: GROUP_ID,
-      session: {
-        access_token: `test.${Buffer.from(
-          JSON.stringify({
-            sub: USER_ID,
-            aud: "authenticated",
-            role: "authenticated",
-            email: "emil@example.com",
-            exp: expiresAt,
-          }),
-        ).toString("base64")}.signature`,
-        token_type: "bearer",
-        expires_in: 3600,
-        expires_at: expiresAt,
-        refresh_token: "test-refresh-token",
-        user: {
-          id: USER_ID,
-          aud: "authenticated",
-          role: "authenticated",
-          email: "emil@example.com",
-          email_confirmed_at: now,
-          confirmed_at: now,
-          last_sign_in_at: now,
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: { full_name: "Emil" },
-          identities: [],
-          created_at: now,
-          updated_at: now,
-          is_anonymous: false,
-        },
-      },
+      session: liveSession(USER_ID, { email: "emil@example.com", fullName: "Emil" }),
     },
   );
 }
@@ -217,19 +188,6 @@ async function openAddReview(page: Page, backend: Backend, options?: { isTakeawa
   return page.getByRole("dialog").last();
 }
 
-async function expectNoHorizontalOverflow(page: Page, dialog: Locator) {
-  const documentWidths = await page.evaluate(() => ({
-    viewport: window.innerWidth,
-    document: document.documentElement.scrollWidth,
-  }));
-  expect(documentWidths.document).toBeLessThanOrEqual(documentWidths.viewport);
-  const dialogWidths = await dialog.evaluate((element) => ({
-    client: element.clientWidth,
-    scroll: element.scrollWidth,
-  }));
-  expect(dialogWidths.scroll).toBeLessThanOrEqual(dialogWidths.client);
-}
-
 test("ställe utan typ: välj typ, spara direkt och betygsätt med tangentbordet", async ({
   page,
 }) => {
@@ -271,7 +229,7 @@ test("ställe utan typ: välj typ, spara direkt och betygsätt med tangentbordet
 
   await dialog.getByRole("button", { name: "Så fungerar det" }).click();
   await expect(dialog.getByText(/Ett enkelt gatukök och en finkrog/)).toBeVisible();
-  await expectNoHorizontalOverflow(page, dialog);
+  await expectNoHorizontalOverflow(page, { within: dialog });
 
   await save.click();
 
@@ -335,7 +293,7 @@ test("någon annan hann välja: svaret gäller och styr betygsdelarna", async ({
   await expect(dialog.getByRole("radiogroup", { name: "Smak" })).toBeVisible();
   // Snabbt & enkelt räknar inte Atmosfär, trots att Något extra valdes här.
   await expect(dialog.getByRole("radiogroup", { name: "Atmosfär" })).toHaveCount(0);
-  await expectNoHorizontalOverflow(page, dialog);
+  await expectNoHorizontalOverflow(page, { within: dialog });
 });
 
 test("Hämtmat utan typ går direkt till betyget", async ({ page }) => {
