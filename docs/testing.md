@@ -117,8 +117,8 @@ när koden går sönder.
 
 - **Namnge efter produktyta och flöde**, inte efter Issue, paket eller version.
   E2e-filerna ligger i `tests/e2e/<yta>/`: `hem`, `matstallen`, `stalle`,
-  `besok`, `min-matresa`, `grupp`, `konto`, `platsunderhall` och `verktyg`, med
-  filnamn efter flödet. Lägg nya tester i den befintliga filen för flödet när en
+  `besok`, `min-matresa`, `grupp`, `konto`, `platsunderhall`, `gemensamt` för
+  beteenden som gäller hela appen och `verktyg`, med filnamn efter flödet. Lägg nya tester i den befintliga filen för flödet när en
   sådan finns. Ett Issue-nummer får stå i testtiteln när det hjälper
   spårbarheten.
 - **Märk tester med taggar i stället för att lista filer.** `@karta` märker de

@@ -42,6 +42,7 @@ export function PlaceVisitHistory({
                   to="/matstallen/$placeId"
                   params={{ placeId: place.id }}
                   search={{ visit: visit.id }}
+                  resetScroll={false}
                   aria-label={`Öppna besöket ${date} · ${context}`}
                 >
                   {context}

@@ -2,6 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, expectNoHorizontalOverflow, test } from "../helpers/test";
 
 import { resetDemoStateBeforeNavigation } from "../helpers/demo-state";
+import { openExample } from "../helpers/example-group";
 
 /**
  * Lägg till ditt omdöme, Redigera omdöme och Redigera besök i samma skal som
@@ -10,12 +11,6 @@ import { resetDemoStateBeforeNavigation } from "../helpers/demo-state";
 test.use({ viewport: { width: 360, height: 800 } });
 
 const discardPrompt = (page: Page) => page.getByRole("alertdialog", { name: "Släng utkastet?" });
-
-async function openExample(page: Page, path: string) {
-  await page.goto("/exempel");
-  await expect(page.getByText(/Exempelgrupp/).first()).toBeVisible();
-  await page.goto(path);
-}
 
 async function openEditVisit(page: Page) {
   await page.getByRole("button", { name: "Besöksalternativ" }).click();
