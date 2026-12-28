@@ -46,6 +46,7 @@ export function CreateGroupDialog({
   const [verified, setVerified] = React.useState<VerifiedSearchArea | null>(null);
   const [radius, setRadius] = React.useState<SearchRadiusKm>(1);
   const [busy, setBusy] = React.useState(false);
+  const nameRef = React.useRef<HTMLInputElement>(null);
 
   const locHasText = locationText.trim().length > 0;
   const locMatchesVerified = !!verified && locationText.trim() === verified.label.trim();
@@ -85,7 +86,13 @@ export function CreateGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onOpenAutoFocus={(event) => {
+          // Namnet är det man kom för att skriva.
+          event.preventDefault();
+          nameRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Skapa ny grupp</DialogTitle>
           <DialogDescription>
@@ -101,8 +108,8 @@ export function CreateGroupDialog({
                 id="cg-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
+                ref={nameRef}
                 placeholder="t.ex. Fredagsgänget"
-                autoFocus
                 required
               />
             </div>
