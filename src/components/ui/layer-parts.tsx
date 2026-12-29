@@ -129,19 +129,25 @@ export function useLayerScrollEdges<T extends HTMLElement>(forwardedRef?: React.
       node.toggleAttribute("data-more-above", node.scrollTop > 1);
       node.toggleAttribute("data-more-below", rest > 1);
     };
+    // Innehåll som byts eller fälls ut ändrar höjden utan att ytan ändrar
+    // storlek. Det syns som att ett direkt barn ändrar storlek, även när
+    // ändringen sker längre ner. Bara barn som läggs till eller tas bort
+    // behöver därför följas särskilt.
     const resize = new ResizeObserver(update);
-    const observeChildren = () => {
-      resize.disconnect();
-      resize.observe(node);
-      for (const child of Array.from(node.children)) resize.observe(child);
-    };
-    // Innehåll som byts eller fälls ut ändrar höjden utan att ytan ändrar storlek.
-    const mutations = new MutationObserver(() => {
-      observeChildren();
+    resize.observe(node);
+    for (const child of Array.from(node.children)) resize.observe(child);
+    const mutations = new MutationObserver((records) => {
+      for (const record of records) {
+        record.addedNodes.forEach((added) => {
+          if (added instanceof Element) resize.observe(added);
+        });
+        record.removedNodes.forEach((removed) => {
+          if (removed instanceof Element) resize.unobserve(removed);
+        });
+      }
       update();
     });
-    observeChildren();
-    mutations.observe(node, { childList: true, subtree: true, characterData: true });
+    mutations.observe(node, { childList: true });
     node.addEventListener("scroll", update, { passive: true });
     update();
     return () => {

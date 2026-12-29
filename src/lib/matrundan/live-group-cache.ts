@@ -194,4 +194,23 @@ export class LiveGroupCache {
     current.pending = pending;
     return pending;
   }
+
+  /**
+   * Läser om gruppen och kastar om läsningen inte gav ett aktuellt läge, för
+   * den som måste veta hur det faktiskt ligger till efter ett fel (Issue #578).
+   * `load` sväljer felet och behåller den senast visade vyn. Ersätts
+   * läsningen av en senare väntar den in den.
+   */
+  async reload(groupId: string): Promise<void> {
+    let pending: Promise<void> | undefined = this.load(groupId, true);
+    while (pending) {
+      await pending;
+      const next: Promise<void> | undefined = this.entries.get(groupId)?.pending;
+      pending = next && next !== pending ? next : undefined;
+    }
+    const snapshot = this.entries.get(groupId)?.snapshot;
+    if (!snapshot?.state || snapshot.error) {
+      throw new Error(snapshot?.error ?? "Kunde inte läsa gruppens data.");
+    }
+  }
 }

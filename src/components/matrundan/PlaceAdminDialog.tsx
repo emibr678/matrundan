@@ -266,7 +266,7 @@ export function PlaceAdminDialog({
         <ConfirmActionDialog
           open={confirmRemove}
           onOpenChange={setConfirmRemove}
-          subjectKey={`remove:${place.id}`}
+          subjectKey={`remove:${state.group.id}:${place.id}`}
           title="Ta bort från gruppens lista?"
           description={
             hasVisits

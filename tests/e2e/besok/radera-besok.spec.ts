@@ -79,18 +79,35 @@ async function mockLive(
   page: Page,
   deleteVisit: () => Promise<unknown>,
   visitExists: () => boolean,
+  /** Ersätter läsningen av gruppen, till exempel för att låta den dröja eller fela. */
+  readGroup?: () => unknown,
 ) {
   const calls: string[] = [];
   await seedLiveSession(page, USER_ID, { fullName: "Kalle", activeGroupId: GROUP_ID });
   await mockLiveBackend(page, {
     groups: [{ id: GROUP_ID, name: "Kompisgänget", emoji: "🍜" }],
     groupState: () => bistroState(visitExists()),
-    rpc: { delete_original_visit: () => deleteVisit() },
+    rpc: {
+      delete_original_visit: () => deleteVisit(),
+      ...(readGroup
+        ? {
+            [CURRENT_GROUP_STATE_RPC]: async () =>
+              (await readGroup()) ?? bistroState(visitExists()),
+          }
+        : {}),
+    },
     unknownRpc: "empty-list",
     onCall: (rpc) => calls.push(rpc),
   });
   return calls;
 }
+
+const READ_ERROR = new RpcResponse(500, {
+  code: "XX000",
+  message: "Gruppen kunde inte läsas.",
+  details: null,
+  hint: null,
+});
 
 async function askToDelete(page: Page) {
   await page.goto(`/besok?visit=${VISIT_ID}`);
@@ -262,4 +279,218 @@ test("ett sent besked stänger inte ett annat besök som hunnit öppnas", async 
   await expect(page.getByText("Besöket är raderat.")).toBeVisible();
   await expect(other).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`visit=${OTHER_VISIT_ID}`));
+});
+
+test("avstämningen efter ett fel går att lämna och ett sent besked kommer ändå", async ({
+  page,
+}) => {
+  let exists = true;
+  let deletes = 0;
+  // Läsningen efter felet dröjer tills testet släpper den.
+  let readGate: ReturnType<typeof deferred> | null = null;
+  await mockLive(
+    page,
+    async () => {
+      deletes += 1;
+      readGate = deferred();
+      // Raderingen gick igenom, men svaret kom aldrig fram.
+      exists = false;
+      return SERVER_ERROR;
+    },
+    () => exists,
+    async () => {
+      await readGate?.promise;
+    },
+  );
+  const { sheet, question } = await askToDelete(page);
+
+  await question.getByRole("button", { name: "Radera" }).click();
+  await expect(question.getByText(/^Kontrollerar om det ändå gick igenom/)).toBeVisible();
+  await expect(question.getByRole("button", { name: "Kontrollerar…" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  const close = question.getByRole("button", { name: "Stäng" });
+  await expect(close).toBeEnabled();
+  await close.click();
+  await expect(question).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+
+  readGate!.resolve();
+  await expect(page.getByText("Besöket är raderat.")).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  expect(deletes).toBe(1);
+});
+
+test("ett okänt utfall ger ingen ny radering förrän läget är kontrollerat", async ({ page }) => {
+  let deletes = 0;
+  let failReads = false;
+  await mockLive(
+    page,
+    async () => {
+      deletes += 1;
+      if (deletes === 1) {
+        failReads = true;
+        return SERVER_ERROR;
+      }
+      return [];
+    },
+    () => deletes < 2,
+    () => (failReads ? READ_ERROR : undefined),
+  );
+  const { sheet, question } = await askToDelete(page);
+
+  await question.getByRole("button", { name: "Radera" }).click();
+  await expect(question.getByRole("alert")).toContainText("Servern svarade inte.");
+  await expect(question.getByText(/^Vi kunde inte se om det gick igenom\./)).toBeVisible();
+  await expect(question.getByRole("button", { name: "Försök igen" })).toHaveCount(0);
+  const recheck = question.getByRole("button", { name: "Kontrollera igen" });
+  await expect(recheck).toBeVisible();
+  expect(deletes).toBe(1);
+
+  // Läsningen går igenom och visar att besöket finns kvar. Först då får det raderas igen.
+  failReads = false;
+  await recheck.click();
+  const retry = question.getByRole("button", { name: "Försök igen" });
+  await expect(retry).toBeVisible();
+  expect(deletes).toBe(1);
+
+  await retry.click();
+  await expect(page.getByText("Besöket är raderat.")).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  expect(deletes).toBe(2);
+});
+
+test("samma radering skickas inte igen när besöket öppnas på nytt medan den pågår", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let exists = true;
+  let deletes = 0;
+  const answer = deferred();
+  await mockLive(
+    page,
+    async () => {
+      deletes += 1;
+      await answer.promise;
+      exists = false;
+      return [];
+    },
+    () => exists,
+  );
+  const { sheet, question } = await askToDelete(page);
+
+  await question.getByRole("button", { name: "Radera" }).click();
+  await page.clock.fastForward(10_000);
+  await question.getByRole("button", { name: "Stäng" }).click();
+  await expect(question).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/visit=/);
+
+  // Samma besök öppnas igen inom appen, så att raderingen fortfarande pågår.
+  await page.getByRole("button", { name: /^Öppna besöket på Bistro Test .*sep/ }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "Besöksalternativ" }).click();
+  await page.getByRole("menuitem", { name: "Radera besöket" }).click();
+  await expect(question).toBeVisible();
+  const pending = question.getByRole("button", { name: "Raderar…" });
+  await expect(pending).toHaveAttribute("aria-disabled", "true");
+  await pending.click({ force: true });
+  expect(deletes).toBe(1);
+
+  answer.resolve();
+  await expect(page.getByText("Besöket är raderat.")).toHaveCount(1);
+  await expect(sheet).toHaveCount(0);
+  expect(deletes).toBe(1);
+});
+
+test("att ta bort ett besök ur en grupp gäller bara den gruppen, även när svaret kommer sent", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const OTHER_GROUP_ID = "44444444-4444-4444-8444-444444444444";
+  const groups: Record<string, string> = { [GROUP_ID]: "Kompisgänget", [OTHER_GROUP_ID]: "Jobbet" };
+  const linkedIn = new Set([GROUP_ID, OTHER_GROUP_ID]);
+  const unlinks: string[] = [];
+  const answer = deferred();
+  await seedLiveSession(page, USER_ID, { fullName: "Kalle", activeGroupId: GROUP_ID });
+  await mockLiveBackend(page, {
+    groups: Object.entries(groups).map(([id, name]) => ({ id, name, emoji: "🍜" })),
+    groupState: (groupId) => {
+      const state = bistroState(linkedIn.has(groupId));
+      state.group = { ...state.group, id: groupId, name: groups[groupId] };
+      state.visits = state.visits.map((item) =>
+        item.id === VISIT_ID ? { ...item, linkType: "shared" } : item,
+      );
+      return state;
+    },
+    rpc: {
+      remove_shared_visit_from_group: async (args) => {
+        unlinks.push(String(args._group_id));
+        await answer.promise;
+        linkedIn.delete(String(args._group_id));
+        return null;
+      },
+    },
+    unknownRpc: "empty-list",
+  });
+
+  await page.goto(`/besok?visit=${VISIT_ID}`);
+  const sheet = page.getByRole("dialog", { name: "Bistro Test" });
+  const question = page.getByRole("alertdialog", { name: "Ta bort besöket från gruppen?" });
+  async function askToUnlink() {
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Besöksalternativ" }).click();
+    await page.getByRole("menuitem", { name: "Ta bort från gruppen" }).click();
+    await expect(question).toBeVisible();
+  }
+
+  await askToUnlink();
+  await question.getByRole("button", { name: "Ta bort" }).click();
+  await page.clock.fastForward(10_000);
+  await question.getByRole("button", { name: "Stäng" }).click();
+  await expect(question).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/visit=/);
+
+  // Samma besök i en annan grupp är en annan åtgärd.
+  await page.getByRole("button", { name: "Profil och grupp: Kompisgänget" }).click();
+  await page.getByRole("menuitem", { name: /Jobbet/ }).click();
+  await expect(page.getByRole("button", { name: "Profil och grupp: Jobbet" })).toBeVisible();
+  await page.getByRole("button", { name: /^Öppna besöket på Bistro Test .*sep/ }).click();
+  await askToUnlink();
+  await expect(question.getByRole("button", { name: "Ta bort" })).not.toHaveAttribute(
+    "aria-disabled",
+  );
+
+  // Det sena svaret för den första gruppen stänger inget i den andra.
+  answer.resolve();
+  await expect(page.getByText("Besöket är borttaget från gruppen.")).toBeVisible();
+  await expect(question.getByRole("button", { name: "Ta bort" })).toBeVisible();
+  await question.getByRole("button", { name: "Avbryt" }).click();
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`visit=${VISIT_ID}`));
+  expect(unlinks).toEqual([GROUP_ID]);
+});
+
+test("ett fel som gör frågan för hög visar att den fortsätter under knapparna", async ({
+  page,
+}) => {
+  // Låg höjd, som en liggande telefon. Frågan ryms tills felet visas.
+  await page.setViewportSize({ width: 360, height: 300 });
+  await mockLive(
+    page,
+    async () => SERVER_ERROR,
+    () => true,
+  );
+  const { question } = await askToDelete(page);
+  const footerShadow = () =>
+    question
+      .getByRole("button", { name: "Avbryt" })
+      .evaluate((button) => getComputedStyle(button.parentElement!).boxShadow);
+  await expect.poll(footerShadow).toBe("none");
+
+  await question.getByRole("button", { name: "Radera" }).click();
+  await expect(question.getByRole("alert")).toContainText("Servern svarade inte.");
+  await expect.poll(footerShadow).not.toBe("none");
 });

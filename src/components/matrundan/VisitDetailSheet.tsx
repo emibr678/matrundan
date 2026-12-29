@@ -659,12 +659,13 @@ export function VisitDetailSheet({
         </>
       ) : null}
 
-      {/* Frågorna hänger på besökets id, så att de ligger kvar när besöket försvinner ur gruppen. */}
+      {/* Frågorna hänger på besökets id, så att de ligger kvar när besöket försvinner ur gruppen.
+          Att ta bort ett besök gäller en grupp, att radera det gäller alla grupper. */}
       {visitId && activeGroupId ? (
         <ConfirmActionDialog
           open={confirmUnlink}
           onOpenChange={setConfirmUnlink}
-          subjectKey={`unlink:${visitId}`}
+          subjectKey={`unlink:${activeGroupId}:${visitId}`}
           title="Ta bort besöket från gruppen?"
           description="Besöket försvinner från denna grupps historik. Originalbesöket och matstället ligger kvar där de skapades."
           actionLabel="Ta bort"

@@ -64,6 +64,8 @@ interface SessionState {
   exitExampleMode: () => void;
   selectGroup: (groupId: string) => void;
   refreshGroups: () => Promise<void>;
+  /** Läser om medlemskapen och kastar om det inte gick, när utfallet av en åtgärd är okänt. */
+  reloadGroups: () => Promise<void>;
   refreshPendingGroupInvitations: () => Promise<void>;
 }
 
@@ -378,6 +380,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const refreshGroups = React.useCallback(async () => {
     await groupsLoader.load(true);
   }, [groupsLoader]);
+  const reloadGroups = React.useCallback(() => groupsLoader.reload(), [groupsLoader]);
 
   React.useEffect(() => {
     if (typeof window === "undefined" || demoRoute.forceDemo || !session?.user.id) return;
@@ -429,6 +432,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       exitExampleMode,
       selectGroup,
       refreshGroups,
+      reloadGroups,
       refreshPendingGroupInvitations: refreshPendingInvites,
     };
   }, [
@@ -442,6 +446,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     pendingInvitesResolvedUserId,
     refreshGroups,
     refreshPendingInvites,
+    reloadGroups,
     selectGroup,
     session,
     signInWithGoogle,

@@ -598,7 +598,7 @@ function LeaveGroupSection({
   onLeft: () => Promise<void>;
 }) {
   const [open, setOpen] = React.useState(false);
-  const { userGroups } = useSession();
+  const { userGroups, reloadGroups } = useSession();
   const stillMember = userGroups.some((group) => group.id === groupId);
 
   return (
@@ -632,7 +632,7 @@ function LeaveGroupSection({
           await onLeft();
         }}
         done={!stillMember}
-        reconcile={onLeft}
+        reconcile={reloadGroups}
         onDone={() => setOpen(false)}
         doneMessage="Du har lämnat gruppen."
         failMessage="Kunde inte lämna gruppen."

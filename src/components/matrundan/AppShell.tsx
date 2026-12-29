@@ -84,6 +84,12 @@ function ShellBody() {
     cache.invalidateOthers(activeGroupId);
     await cache.load(activeGroupId, true);
   }, [cache, mode, activeGroupId]);
+  // Som ovan, men kastar om gruppen inte gick att läsa (Issue #578, L8).
+  const verifyLive = React.useCallback(async () => {
+    if (mode !== "live" || !activeGroupId) return;
+    cache.invalidateOthers(activeGroupId);
+    await cache.reload(activeGroupId);
+  }, [cache, mode, activeGroupId]);
 
   React.useEffect(() => () => cache.clear(), [cache]);
 
@@ -205,6 +211,7 @@ function ShellBody() {
       demoStorageKey={exampleMode ? EXAMPLE_STATE_STORAGE_KEY : undefined}
       initialState={mode === "live" ? (liveState ?? undefined) : demoInitialState}
       onLiveMutation={mode === "live" ? reloadLive : undefined}
+      onLiveReload={mode === "live" ? verifyLive : undefined}
       activeGroupId={mode === "live" ? activeGroupId : null}
     >
       <ProductIntroController>
