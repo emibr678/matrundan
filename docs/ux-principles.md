@@ -194,7 +194,9 @@ enskild feature:
   likvärdiga val står under varandra med huvudvalet först och Avbryt sist, och
   då får rubriken fokus. En åtgärd som tar tid låter frågan ligga kvar och visa
   status. Ett fel visas i frågan. Efter tio sekunder går frågan att stänga
-  medan åtgärden fortsätter, och beskedet kommer som en notis.
+  medan åtgärden fortsätter, och beskedet kommer som en notis. Efter ett fel
+  läses läget om innan åtgärden får göras om. Går det inte att läsa erbjuds
+  bara Kontrollera igen, och samma åtgärd skickas aldrig två gånger.
 
 ## När en lokal lärdom blir en princip
 
