@@ -895,7 +895,9 @@ function PlaceMaintenancePage() {
         <ConfirmActionDialog
           open={Boolean(linkTarget)}
           onOpenChange={(open) => !open && setLinkTarget(null)}
-          subjectKey={`link:${shownLinkTarget.issue.key}:${shownLinkTarget.match.providerPlaceId}`}
+          // Försöket hör till ärendet, inte till kartträffen: ett ärende kopplas
+          // bara en gång, och en annan träff väntar tills utfallet är känt.
+          subjectKey={`link:${shownLinkTarget.issue.key}`}
           title="Koppla kartträffen?"
           description={`Bekräfta att ${shownLinkTarget.issue.items[0].name} och ${shownLinkTarget.match.name} är samma ställe. Besök och gruppdata påverkas inte.`}
           actionLabel="Koppla"
@@ -1077,6 +1079,7 @@ function PlaceDetail({
                         type="button"
                         size="sm"
                         className="min-h-11 shrink-0"
+                        disabled={anyBusy}
                         onClick={() => onLink(issue, match)}
                       >
                         Koppla

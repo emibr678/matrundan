@@ -55,7 +55,15 @@ async function mockMaintenance(
   },
 ) {
   const todo = options.todo;
-  const state = { readFails: false, resolves: [] as string[], links: [] as string[] };
+  const state = {
+    readFails: false,
+    /** Håller kvar nästa läsning av kön tills testet släpper den. */
+    readGate: null as Promise<void> | null,
+    resolves: [] as string[],
+    links: [] as string[],
+    /** Vilken kartträff varje koppling gällde. */
+    linkedTo: [] as string[],
+  };
   await seedLiveSession(page, USER_ID, { fullName: "Kalle", activeGroupId: GROUP_ID });
   await mockLiveBackend(page, {
     groups: [{ id: GROUP_ID, name: "Kompisgänget", emoji: "🍜" }],
@@ -65,10 +73,12 @@ async function mockMaintenance(
     }),
     rpc: {
       get_place_maintenance_access_v1: () => true,
-      list_place_maintenance_work_items_v2: () =>
-        state.readFails
+      list_place_maintenance_work_items_v2: async () => {
+        await state.readGate;
+        return state.readFails
           ? serverError("Kön kunde inte läsas.")
-          : { items: [...todo], total: todo.length, limit: 200, offset: 0 },
+          : { items: [...todo], total: todo.length, limit: 200, offset: 0 };
+      },
       resolve_place_maintenance_work_item_v2: async (args) => {
         const id = String(args._work_item_id);
         state.resolves.push(id);
@@ -84,14 +94,21 @@ async function mockMaintenance(
   });
   await page.route("**/_serverFn/*", async (route) => {
     const name = serverFunctionName(route.request().url());
-    const body = fromJSON(route.request().postDataJSON()) as { data: { workItemId: string } };
+    const body = fromJSON(route.request().postDataJSON()) as {
+      data: { workItemId: string; providerPlaceId?: string };
+    };
     const id = body.data.workItemId;
     let result: unknown = null;
     if (name === "searchPlaceMaintenanceProviderMatches") {
       const place = todo.find((item) => item.workItemId === id);
-      result = [{ ...MATCH, name: `${place?.name ?? "Okänt"} & Krog` }];
+      // Servern kan ge flera kartträffar för samma ärende.
+      result = [
+        { ...MATCH, name: `${place?.name ?? "Okänt"} & Krog` },
+        { ...MATCH, providerPlaceId: "demo-geoapify-annan", name: `${place?.name ?? "Okänt"} Bar` },
+      ];
     } else if (name === "linkPlaceMaintenanceProviderMatch") {
       state.links.push(id);
+      state.linkedTo.push(body.data.providerPlaceId ?? "");
       await options.link?.(id);
       const index = todo.findIndex((item) => item.workItemId === id);
       if (index >= 0) todo.splice(index, 1);
@@ -125,12 +142,22 @@ async function openPlace(page: Page, name: string) {
   await expect(detail(page).getByRole("heading", { name })).toBeVisible();
 }
 
-async function askToLink(page: Page, name: string) {
-  await detail(page).getByRole("button", { name: "Sök kartträff att koppla" }).click();
+function linkButtons(page: Page) {
+  return detail(page).getByRole("button", { name: "Koppla", exact: true });
+}
+
+/** Frågar om att koppla till den första (`& Krog`) eller andra (`Bar`) kartträffen. */
+async function askToLink(page: Page, name: string, match: "first" | "second" = "first") {
+  if (!(await detail(page).getByText(`${name} & Krog`).isVisible())) {
+    await detail(page).getByRole("button", { name: "Sök kartträff att koppla" }).click();
+  }
   await expect(detail(page).getByText(`${name} & Krog`)).toBeVisible();
-  await detail(page).getByRole("button", { name: "Koppla", exact: true }).click();
+  await linkButtons(page)
+    .nth(match === "first" ? 0 : 1)
+    .click();
   const question = page.getByRole("alertdialog", { name: "Koppla kartträffen?" });
-  await expect(question).toContainText(`Bekräfta att ${name} och ${name} & Krog`);
+  const target = match === "first" ? `${name} & Krog` : `${name} Bar`;
+  await expect(question).toContainText(`Bekräfta att ${name} och ${target}`);
   return question;
 }
 
@@ -228,4 +255,119 @@ test("en koppling med okänt utfall görs inte om förrän kön har lästs om", 
   await expect(page.getByText("Kartträffen är kopplad till stället.")).toBeVisible();
   await expect(question).toHaveCount(0);
   expect(backend.links).toEqual(["avbruten", MALMA.workItemId]);
+});
+
+test("en koppling som pågår spärrar de andra kartträffarna för samma ärende", async ({ page }) => {
+  await page.clock.install();
+  const answer = deferred();
+  const backend = await mockMaintenance(page, {
+    todo: [MALMA, KVARNEN],
+    link: () => answer.promise,
+  });
+  await page.goto("/platsunderhall");
+  await openPlace(page, MALMA.name);
+
+  const question = await askToLink(page, MALMA.name, "first");
+  await question.getByRole("button", { name: "Koppla", exact: true }).click();
+  await page.clock.fastForward(10_000);
+  await question.getByRole("button", { name: "Stäng" }).click();
+  await expect(question).toHaveCount(0);
+
+  // Den andra kartträffen går inte att koppla medan den första pågår.
+  await expect(linkButtons(page)).toHaveCount(2);
+  await expect(linkButtons(page).nth(1)).toBeDisabled();
+  await linkButtons(page).nth(1).click({ force: true });
+  await expect(question).toHaveCount(0);
+
+  answer.resolve();
+  await expect(page.getByText("Kartträffen är kopplad till stället.")).toBeVisible();
+  await expect(question).toHaveCount(0);
+  expect(backend.links).toEqual([MALMA.workItemId]);
+  expect(backend.linkedTo).toEqual([MATCH.providerPlaceId]);
+});
+
+test("efter en koppling med okänt utfall kopplas ärendet inte till en annan träff utan kontroll", async ({
+  page,
+}) => {
+  let failLink = true;
+  const backend = await mockMaintenance(page, { todo: [MALMA, KVARNEN] });
+  await page.route("**/_serverFn/*", async (route) => {
+    const link = serverFunctionName(route.request().url()) === "linkPlaceMaintenanceProviderMatch";
+    if (!link || !failLink) {
+      await route.fallback();
+      return;
+    }
+    backend.links.push("avbruten");
+    backend.readFails = true;
+    await route.abort("connectionreset");
+  });
+  await page.goto("/platsunderhall");
+  await openPlace(page, MALMA.name);
+
+  const first = await askToLink(page, MALMA.name, "first");
+  await first.getByRole("button", { name: "Koppla", exact: true }).click();
+  await expect(first.getByRole("button", { name: "Kontrollera igen" })).toBeVisible();
+  await first.getByRole("button", { name: "Stäng" }).click();
+  await expect(first).toHaveCount(0);
+
+  // Samma ärende, en annan kartträff: frågan visar det okända utfallet och kopplar inte.
+  const second = await askToLink(page, MALMA.name, "second");
+  await expect(second.getByRole("button", { name: "Koppla", exact: true })).toHaveCount(0);
+  const recheck = second.getByRole("button", { name: "Kontrollera igen" });
+  await expect(recheck).toBeVisible();
+  expect(backend.links).toEqual(["avbruten"]);
+
+  // När kön visar att ärendet fortfarande är öppet får det kopplas, till den valda träffen.
+  backend.readFails = false;
+  failLink = false;
+  await recheck.click();
+  await second.getByRole("button", { name: "Försök igen" }).click();
+  await expect(page.getByText("Kartträffen är kopplad till stället.")).toBeVisible();
+  await expect(second).toHaveCount(0);
+  expect(backend.links).toEqual(["avbruten", MALMA.workItemId]);
+  expect(backend.linkedTo).toEqual(["demo-geoapify-annan"]);
+});
+
+test("ett sent besked om en koppling stänger inte frågan för ett annat ärende", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const read = deferred();
+  const todo = [MALMA, KVARNEN];
+  const backend = await mockMaintenance(page, { todo });
+  // Servern kopplar, men svaret blir ett fel och omläsningen dröjer.
+  await page.route("**/_serverFn/*", async (route) => {
+    const link = serverFunctionName(route.request().url()) === "linkPlaceMaintenanceProviderMatch";
+    if (!link || backend.links.length > 0) {
+      await route.fallback();
+      return;
+    }
+    backend.links.push(MALMA.workItemId);
+    todo.splice(todo.indexOf(MALMA), 1);
+    backend.readGate = read.promise;
+    await route.abort("connectionreset");
+  });
+  await page.goto("/platsunderhall");
+  await openPlace(page, MALMA.name);
+
+  const question = await askToLink(page, MALMA.name);
+  await question.getByRole("button", { name: "Koppla", exact: true }).click();
+  await expect(question.getByText(/^Kontrollerar om det ändå gick igenom/)).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(question.getByRole("button", { name: "Kontrollera igen" })).toBeVisible();
+  await question.getByRole("button", { name: "Stäng" }).click();
+  await expect(question).toHaveCount(0);
+
+  // Användaren hinner öppna en fråga för ett annat ärende.
+  await openPlace(page, KVARNEN.name);
+  const other = await askToLink(page, KVARNEN.name);
+
+  read.resolve();
+  // Omläsningen visar att det första ärendet är kopplat och borta ur kön.
+  await expect(
+    page.getByRole("region", { name: "Att göra" }).getByRole("button", { name: /Bistro Malma/ }),
+  ).toHaveCount(0);
+  await expect(other).toContainText(`Bekräfta att ${KVARNEN.name}`);
+  await expect(other.getByRole("button", { name: "Koppla", exact: true })).toBeEnabled();
+  expect(backend.links).toEqual([MALMA.workItemId]);
 });
