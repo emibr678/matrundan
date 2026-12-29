@@ -182,7 +182,9 @@ enskild feature:
   bara när användaren behöver dem för ett verkligt beslut eller en handling.
 - **Dialoger och ark har samma form.** Rubriken och Stäng (44 × 44 px) står i
   samma rad och ligger kvar medan innehållet scrollar. Knappraden ligger fast
-  under. Bara det översta lagret dämpar sidan. Startfokus ligger på rubriken,
+  under. Fortsätter innehållet under den kastar knappraden en skugga och kanten
+  tonas ut, så att ingen tror att rutan slutar där. Bara det översta lagret
+  dämpar sidan. Startfokus ligger på rubriken,
   eller på fältet när ett enda fält är hela uppgiften. Baskomponenterna i
   `components/ui` bär formen. Bildvisaren, köksväljaren på mobil och sökytan
   behåller sina egna layouter.

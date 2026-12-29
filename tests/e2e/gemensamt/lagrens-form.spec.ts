@@ -98,6 +98,26 @@ test("knapparna läses i samma ordning som de syns och bara översta lagret dimm
   await visibleDims(page).toBe(1);
 });
 
+test("den fasta knappraden visar när innehållet fortsätter under den", async ({ page }) => {
+  // Låg telefonhöjd där Ta bort hamnar under knappraden (#578).
+  await page.setViewportSize({ width: 412, height: 640 });
+  await openExample(page, "/matstallen/p1");
+  await page.getByRole("button", { name: "Ändra gruppens uppgifter om stället" }).click();
+  const edit = page.getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" });
+  const remove = edit.getByRole("button", { name: "Ta bort från gruppens lista" });
+  const footerShadow = () =>
+    edit
+      .getByRole("button", { name: "Spara ändringar" })
+      .evaluate((button) => getComputedStyle(button.parentElement!).boxShadow);
+
+  await expect(remove).not.toBeInViewport();
+  await expect.poll(footerShadow).not.toBe("none");
+
+  await remove.scrollIntoViewIfNeeded();
+  await expect(remove).toBeInViewport();
+  await expect.poll(footerShadow).toBe("none");
+});
+
 test("ett nytt steg i samma ruta får fokus på sin rubrik", async ({ page }) => {
   await openExample(page, "/matstallen/p1");
   await page.getByRole("button", { name: /Ett liknande ställe finns i kartan/ }).click();

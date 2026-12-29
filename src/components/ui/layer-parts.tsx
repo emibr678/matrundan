@@ -106,17 +106,69 @@ export const LayerHeader = React.forwardRef<HTMLDivElement, LayerHeaderProps>(
 );
 LayerHeader.displayName = "LayerHeader";
 
+/**
+ * Markerar en scrollyta med `data-more-above` och `data-more-below` när det
+ * finns innehåll utanför synfältet. Kanterna tonas då ut (styles.css), så att
+ * det syns att innehållet fortsätter under den fasta knappraden.
+ */
+export function useLayerScrollEdges<T extends HTMLElement>(forwardedRef?: React.ForwardedRef<T>) {
+  const [node, setNode] = React.useState<T | null>(null);
+  const ref = React.useCallback(
+    (element: T | null) => {
+      setNode(element);
+      if (typeof forwardedRef === "function") forwardedRef(element);
+      else if (forwardedRef) forwardedRef.current = element;
+    },
+    [forwardedRef],
+  );
+
+  React.useLayoutEffect(() => {
+    if (!node) return;
+    const update = () => {
+      const rest = node.scrollHeight - node.clientHeight - node.scrollTop;
+      node.toggleAttribute("data-more-above", node.scrollTop > 1);
+      node.toggleAttribute("data-more-below", rest > 1);
+    };
+    const resize = new ResizeObserver(update);
+    const observeChildren = () => {
+      resize.disconnect();
+      resize.observe(node);
+      for (const child of Array.from(node.children)) resize.observe(child);
+    };
+    // Innehåll som byts eller fälls ut ändrar höjden utan att ytan ändrar storlek.
+    const mutations = new MutationObserver(() => {
+      observeChildren();
+      update();
+    });
+    observeChildren();
+    mutations.observe(node, { childList: true, subtree: true, characterData: true });
+    node.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      node.removeEventListener("scroll", update);
+      resize.disconnect();
+      mutations.disconnect();
+    };
+  }, [node]);
+
+  return ref;
+}
+
 export const LayerBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn(
-        "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pb-6",
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, ...props }, forwardedRef) => {
+    const ref = useLayerScrollEdges(forwardedRef);
+    return (
+      <div
+        ref={ref}
+        data-layer-body=""
+        className={cn(
+          "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4 sm:px-6 sm:pb-6",
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 LayerBody.displayName = "LayerBody";
 
@@ -128,8 +180,9 @@ export const LayerFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
+      data-layer-footer=""
       className={cn(
-        "flex shrink-0 flex-wrap gap-2 border-t border-border/70 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 *:min-h-11 *:flex-[1_1_auto]",
+        "relative z-[1] flex shrink-0 flex-wrap gap-2 border-t border-border/70 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 *:min-h-11 *:flex-[1_1_auto]",
         className,
       )}
       {...props}

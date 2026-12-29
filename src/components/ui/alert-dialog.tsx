@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 
 import { withLayerFocusReturn, withLayerStartFocus } from "./layer-focus-return";
-import { layerDimClass, layerTitleClass } from "./layer-parts";
+import { layerDimClass, layerTitleClass, useLayerScrollEdges } from "./layer-parts";
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -32,6 +32,19 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
  * låg höjd. Startfokus ligger på Avbryt, eller på rubriken när frågan saknar
  * Avbryt.
  */
+function AlertDialogScroll({ children }: { children: React.ReactNode }) {
+  const ref = useLayerScrollEdges<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      data-layer-scroll=""
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
+    >
+      {children}
+    </div>
+  );
+}
+
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
@@ -56,12 +69,7 @@ const AlertDialogContent = React.forwardRef<
           }),
         )}
       >
-        <div
-          data-layer-scroll=""
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
-        >
-          {rest}
-        </div>
+        <AlertDialogScroll>{rest}</AlertDialogScroll>
         {footers}
       </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
@@ -85,8 +93,9 @@ const AlertDialogFooter = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement> & { layout?: "row" | "stack" }) => (
   <div
+    data-layer-footer=""
     className={cn(
-      "flex shrink-0 gap-2 px-5 pt-3 pb-5 sm:px-6 sm:pb-6 *:min-h-11",
+      "relative z-[1] flex shrink-0 gap-2 bg-background px-5 pt-3 pb-5 sm:px-6 sm:pb-6 *:min-h-11",
       layout === "row"
         ? "flex-wrap *:flex-[1_1_auto]"
         : "flex-col *:h-auto *:w-full *:py-2.5 *:whitespace-normal",

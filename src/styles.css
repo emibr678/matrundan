@@ -171,6 +171,46 @@
 }
 
 /*
+ * Issue #578: en scrollyta i ett lager tonar ut kanten där innehållet
+ * fortsätter, så att det syns att det finns mer under den fasta knappraden.
+ */
+:is([data-layer-body], [data-layer-scroll]):is([data-more-above], [data-more-below]) {
+  --layer-fade-top: 0px;
+  --layer-fade-bottom: 0px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--layer-fade-top),
+    #000 calc(100% - var(--layer-fade-bottom)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--layer-fade-top),
+    #000 calc(100% - var(--layer-fade-bottom)),
+    transparent
+  );
+}
+
+:is([data-layer-body], [data-layer-scroll])[data-more-above] {
+  --layer-fade-top: 0.75rem;
+}
+
+:is([data-layer-body], [data-layer-scroll])[data-more-below] {
+  --layer-fade-bottom: 1.25rem;
+}
+
+/* Den fasta knappraden kastar en skugga uppåt så länge innehållet fortsätter under den. */
+[data-layer-footer] {
+  transition: box-shadow 150ms ease;
+}
+
+:is([data-layer-body], [data-layer-scroll])[data-more-below] ~ [data-layer-footer] {
+  box-shadow: 0 -14px 20px -12px rgb(0 0 0 / 0.3);
+}
+
+/*
  * MapLibre adds .maplibregl-map to PlaceMap's absolutely positioned host.
  * Its default position: relative would otherwise collapse the host to 0 px.
  */
