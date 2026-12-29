@@ -141,7 +141,7 @@ const questionsSchema = z
   .default(null)
   .transform((value): PlaceFactQuestions => value ?? emptyPlaceFactQuestions());
 
-const practicalInfoSchema = z.object({
+export const practicalInfoSchema = z.object({
   websiteOverride: z.string().nullable().default(null),
   openingHoursOverride: openingHoursSchema.nullable().default(null),
   updatedBy: z.string().nullable().default(null),

@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+  "include": ["src/**/*.test.ts", "src/**/*.test.tsx", "tests/contract/**/*.ts"],
   "exclude": [],
   "compilerOptions": {
     "types": ["vite/client", "bun", "node"],

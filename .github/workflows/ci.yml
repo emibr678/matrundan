@@ -212,6 +212,8 @@ jobs:
         # Every check must hold on the schema the migrations build, so a preflight
         # that has drifted from the migrations fails here and not during a release.
         run: bun scripts/production-preflight-check.mjs
+      - name: Contract-test read models against the database
+        run: bun run test:contract
       - name: Race-test canonical place creation in separate sessions
         run: bash scripts/place-identity-race.sh
       - name: Race-test concurrent sharing of place facts

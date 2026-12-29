@@ -31,6 +31,7 @@
     "format:all": "prettier --write .",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,tsx}\" \"scripts/**/*.{js,mjs}\" \"*.{ts,js,mjs,json}\"",
     "test:unit": "bun test src",
+    "test:contract": "bun test tests/contract",
     "typecheck": "tsc --noEmit",
     "typecheck:unit": "tsc -p tsconfig.unit.json --noEmit",
     "typecheck:e2e": "tsc -p tsconfig.e2e.json --noEmit",

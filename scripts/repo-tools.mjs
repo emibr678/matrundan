@@ -182,6 +182,10 @@ function isDatabaseFile(file) {
     file.startsWith("supabase/migrations/") ||
     file.startsWith("supabase/tests/") ||
     file.startsWith("supabase/production-preflight") ||
+    file.startsWith("tests/contract/") ||
+    file === "src/lib/matrundan/read-model-schema.ts" ||
+    file === "src/lib/matrundan/read-model-version.ts" ||
+    file === "src/lib/matrundan/practical-info.ts" ||
     file === "supabase/config.toml" ||
     file === "src/integrations/supabase/types.ts" ||
     file === "scripts/supabase-types.sh" ||

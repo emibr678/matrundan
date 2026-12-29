@@ -1,14 +1,17 @@
 // En typad låtsasbackend för live-läget. Svaren byggs med samma typer som
 // appen tolkar dem med, så ett ändrat svarsformat blir ett typfel här i
-// stället för ett test som går igenom på svar appen aldrig får.
+// stället för ett test som går igenom på svar appen aldrig får. Typerna
+// härleds från schemana som tests/contract validerar mot den riktiga databasen.
 import type { Page, Route } from "@playwright/test";
-import type { GroupStatePayload } from "../../../src/lib/matrundan/live-repository";
 import type { GroupPlacePracticalInfoResponse } from "../../../src/lib/matrundan/practical-info";
 import {
   CURRENT_GROUP_STATE_RPC,
   PREVIOUS_GROUP_STATE_RPC,
 } from "../../../src/lib/matrundan/read-model-version";
-import type { UserGroupSummary } from "../../../src/lib/matrundan/session";
+import type {
+  GroupStatePayload,
+  UserGroupRow as UserGroupResponseRow,
+} from "../../../src/lib/matrundan/read-model-schema";
 
 export type GroupState = GroupStatePayload;
 export type GroupStateGroup = GroupState["group"];
@@ -17,7 +20,8 @@ export type GroupStatePlace = GroupState["places"][number];
 export type GroupStateVisit = GroupState["visits"][number];
 
 /** En rad ur `list_user_groups_v4b`. Appen fyller själv i det som saknas. */
-export type UserGroupRow = Pick<UserGroupSummary, "id" | "name"> & Partial<UserGroupSummary>;
+export type UserGroupRow = Pick<UserGroupResponseRow, "id" | "name"> &
+  Partial<UserGroupResponseRow>;
 
 export type RpcArgs = Record<string, unknown>;
 
