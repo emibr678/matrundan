@@ -230,6 +230,11 @@ function assertDemoWritable(state: AppState, demoReadOnly: boolean) {
 
 interface StoreContextValue {
   refreshAfterPlaceMerge: (groupId: string) => Promise<void>;
+  /**
+   * Läser om den aktiva gruppen i live-läge efter ett fel med okänt utfall.
+   * Kastar om läsningen inte gick, så att ingen ny skrivning görs på gammal data.
+   */
+  refreshLive: () => Promise<void>;
   state: AppState;
   mode: "demo" | "live";
   demoReadOnly: boolean;
@@ -293,6 +298,7 @@ export function StoreProvider({
   demoStorageKey = STORAGE_KEY,
   initialState,
   onLiveMutation,
+  onLiveReload,
   activeGroupId,
 }: {
   children: React.ReactNode;
@@ -302,6 +308,8 @@ export function StoreProvider({
   demoStorageKey?: string;
   initialState?: AppState;
   onLiveMutation?: () => Promise<void> | void;
+  /** Läser om gruppen och kastar om det inte gick. */
+  onLiveReload?: () => Promise<void>;
   activeGroupId?: string | null;
 }) {
   const baseDemoState = React.useMemo(
@@ -343,6 +351,8 @@ export function StoreProvider({
   }, [state, hydrated, mode, demoReadOnly, demoPersistence, demoStorageKey]);
 
   const onLiveMutationRef = React.useRef(onLiveMutation);
+  const onLiveReloadRef = React.useRef(onLiveReload);
+  onLiveReloadRef.current = onLiveReload;
   const activeGroupIdRef = React.useRef(activeGroupId);
   React.useEffect(() => {
     onLiveMutationRef.current = onLiveMutation;
@@ -375,6 +385,12 @@ export function StoreProvider({
       mode,
       demoReadOnly,
       submitting,
+
+      refreshLive: async () => {
+        if (mode !== "live") return;
+        const reload = onLiveReloadRef.current ?? onLiveMutationRef.current;
+        await reload?.();
+      },
 
       refreshAfterPlaceMerge: async (groupId) => {
         if (mode === "live" && groupId === activeGroupIdRef.current) {

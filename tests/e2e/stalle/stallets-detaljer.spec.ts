@@ -116,7 +116,7 @@ test("ägare når fortfarande Ändra för att lägga tillbaka ett borttaget stä
     .getByRole("dialog", { name: "Ändra gruppens uppgifter om stället" })
     .getByRole("button", { name: "Ta bort från gruppen" })
     .click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Ta bort från gruppen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Ta bort", exact: true }).click();
 
   await expect(
     page.getByText("Inte längre i gruppens lista", { exact: true }).first(),

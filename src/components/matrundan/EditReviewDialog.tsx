@@ -380,7 +380,7 @@ export function EditReviewDialog({
           if (!submitting) setConfirmUpgradeOpen(nextOpen);
         }}
       >
-        <AlertDialogContent className="w-[calc(100vw-1rem)] max-w-md rounded-2xl">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Lägga till Atmosfär?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -388,7 +388,7 @@ export function EditReviewDialog({
               Du kan ändra betyget senare, men inte ta bort Atmosfär igen.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2 sm:gap-0">
+          <AlertDialogFooter>
             <AlertDialogCancel disabled={submitting}>Avbryt</AlertDialogCancel>
             <AlertDialogAction disabled={submitting} onClick={() => void save(true)}>
               {submitting ? "Sparar…" : "Lägg till och spara"}

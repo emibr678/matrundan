@@ -75,16 +75,16 @@ den. Språket är vardagligt, varmt och lugnt utan att bli tillgjort eller
 - **Kort är inte samma sak som kryptiskt.** En naturlig mening är bättre än en
   kompakt etikett som kräver kunskap om den interna modellen.
 
-| Undvik som generell produktcopy | Hellre i rätt kontext |
-| --- | --- |
-| `Det här besöket är scorelöst` | `Det här besöket har inget betyg` |
-| `Ditt omdöme saknas` | `Lämna ditt omdöme` eller `Du har ett besök att tycka till om` |
-| `Besök och progression` | Konkret copy om besök, nivåer och utmärkelser |
-| `gruppens admin` | `gruppens administratör` eller `ägare och administratörer` |
-| `Skicka underlag` | `Skicka rapport` |
-| `Gruppens egen uppgift` | `Ändrat i gruppen` |
-| `Vill ni uppdatera uppgiften?` | `Stämmer det?` med **Ja** och **Nej** |
-| `En annan grupp har ändrat webbplatsen` | `Ny webbplats. Stämmer den?` |
+| Undvik som generell produktcopy         | Hellre i rätt kontext                                          |
+| --------------------------------------- | -------------------------------------------------------------- |
+| `Det här besöket är scorelöst`          | `Det här besöket har inget betyg`                              |
+| `Ditt omdöme saknas`                    | `Lämna ditt omdöme` eller `Du har ett besök att tycka till om` |
+| `Besök och progression`                 | Konkret copy om besök, nivåer och utmärkelser                  |
+| `gruppens admin`                        | `gruppens administratör` eller `ägare och administratörer`     |
+| `Skicka underlag`                       | `Skicka rapport`                                               |
+| `Gruppens egen uppgift`                 | `Ändrat i gruppen`                                             |
+| `Vill ni uppdatera uppgiften?`          | `Stämmer det?` med **Ja** och **Nej**                          |
+| `En annan grupp har ändrat webbplatsen` | `Ny webbplats. Stämmer den?`                                   |
 
 Tabellen visar en riktning, inte globala sök- och ersättningsregler. Den exakta
 formuleringen avgörs av ytan, uppgiften och vad användaren behöver förstå.
@@ -180,6 +180,23 @@ enskild feature:
   uttrycka det senare.
 - **Tekniska implementationdetaljer stannar normalt under huven.** Exponera dem
   bara när användaren behöver dem för ett verkligt beslut eller en handling.
+- **Dialoger och ark har samma form.** Rubriken och Stäng (44 × 44 px) står i
+  samma rad och ligger kvar medan innehållet scrollar. Knappraden ligger fast
+  under. Fortsätter innehållet under den kastar knappraden en skugga och kanten
+  tonas ut, så att ingen tror att rutan slutar där. Bara det översta lagret
+  dämpar sidan. Startfokus ligger på rubriken,
+  eller på fältet när ett enda fält är hela uppgiften. Baskomponenterna i
+  `components/ui` bär formen. Bildvisaren, köksväljaren på mobil och sökytan
+  behåller sina egna layouter.
+- **En fråga är ett flytande kort utan kryss.** Säker handling först och ett
+  tydligt verb efter, sida vid sida när de ryms och annars under varandra i
+  samma ordning för syn och tangentbord. Startfokus ligger på Avbryt. Flera
+  likvärdiga val står under varandra med huvudvalet först och Avbryt sist, och
+  då får rubriken fokus. En åtgärd som tar tid låter frågan ligga kvar och visa
+  status. Ett fel visas i frågan. Efter tio sekunder går frågan att stänga
+  medan åtgärden fortsätter, och beskedet kommer som en notis. Efter ett fel
+  läses läget om innan åtgärden får göras om. Går det inte att läsa erbjuds
+  bara Kontrollera igen, och samma åtgärd skickas aldrig två gånger.
 
 ## När en lokal lärdom blir en princip
 

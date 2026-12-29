@@ -4,6 +4,7 @@ import { PlaceSymbolPicker } from "./PlaceSymbolPicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -52,7 +53,7 @@ export function PlaceSymbolDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Välj symbol</DialogTitle>
           <DialogDescription>
@@ -60,9 +61,11 @@ export function PlaceSymbolDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <PlaceSymbolPicker source={place} value={symbolOverride} onChange={setSymbolOverride} />
+        <DialogBody>
+          <PlaceSymbolPicker source={place} value={symbolOverride} onChange={setSymbolOverride} />
+        </DialogBody>
 
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+        <DialogFooter>
           <Button variant="ghost" onClick={() => setOpen(false)}>
             Avbryt
           </Button>

@@ -6,6 +6,7 @@ import { usePlacePracticalInfo } from "./PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -80,10 +81,6 @@ function dayInputError(code: OpeningHoursDayCode, value: string): string | null 
     return "Skriv till exempel 11–22, 11:30–14 eller Stängt.";
   }
 }
-
-// Stängknappen får samma tryckyta som i övriga mobila dialoger.
-const closeButtonClass =
-  "[&>button:last-child]:right-2 [&>button:last-child]:top-3 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-3 sm:[&>button:last-child]:top-4";
 
 const warningClass =
   "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100";
@@ -454,10 +451,8 @@ export function PlacePracticalInfoDialog({
         ref={contentRef}
         data-testid="practical-info-dialog"
         closeButtonDisabled={saving}
-        className={cn(
-          "flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 transition-none focus:outline-none max-lg:top-2 max-lg:translate-y-0 sm:max-w-md sm:rounded-2xl sm:p-0",
-          closeButtonClass,
-        )}
+        // Överkant på mobil, så att tangentbordet inte täcker fälten (O3).
+        className="transition-none max-lg:top-2 max-lg:translate-y-0 sm:max-w-md"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           // Den som lägger till en webbplats vill skriva direkt. Annars visas hela
@@ -475,10 +470,8 @@ export function PlacePracticalInfoDialog({
           if (saving) event.preventDefault();
         }}
       >
-        <DialogHeader className="shrink-0 gap-1 space-y-0 px-4 pb-3 pr-14 pt-5 text-left sm:px-6 sm:pr-16 sm:pt-6 sm:text-left">
-          <DialogTitle className="font-display text-xl min-[390px]:text-2xl">
-            Webbplats och öppettider
-          </DialogTitle>
+        <DialogHeader>
+          <DialogTitle>Webbplats och öppettider</DialogTitle>
           <DialogDescription className="break-words">{place.name}</DialogDescription>
           {versionChanged ? (
             <p role="alert" className={cn("mt-2", warningClass)}>
@@ -488,10 +481,7 @@ export function PlacePracticalInfoDialog({
           ) : null}
         </DialogHeader>
 
-        <div
-          data-testid="practical-info-scroll"
-          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-5 pt-1 sm:px-6"
-        >
+        <DialogBody data-testid="practical-info-scroll" className="flex flex-col gap-5">
           {websiteSection}
           {hoursExpanded ? hoursSection : collapsedHours}
 
@@ -502,13 +492,12 @@ export function PlacePracticalInfoDialog({
                 : "Ändringen hjälper alla som har stället, utan att visa vem den kom från."}
             </p>
           )}
-        </div>
+        </DialogBody>
 
-        <DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t border-border/60 bg-background px-4 py-3 sm:space-x-0 sm:px-6">
+        <DialogFooter>
           <Button
             type="button"
             variant="ghost"
-            className="min-h-11"
             disabled={saving}
             onClick={() => handleOpenChange(false)}
           >
@@ -516,7 +505,7 @@ export function PlacePracticalInfoDialog({
           </Button>
           <Button
             type="button"
-            className="min-h-11 min-w-28"
+            className="min-w-28"
             disabled={saving || versionChanged}
             onClick={() => void save()}
           >

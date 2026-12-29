@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -61,7 +62,6 @@ export function GroupInviteDialog({
   const [busyInviteId, setBusyInviteId] = React.useState<string | null>(null);
   const [candidateQuery, setCandidateQuery] = React.useState("");
   const [showAllCandidates, setShowAllCandidates] = React.useState(false);
-  const dialogContentRef = React.useRef<HTMLDivElement>(null);
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -216,15 +216,7 @@ export function GroupInviteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        ref={dialogContentRef}
-        tabIndex={-1}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          dialogContentRef.current?.focus();
-        }}
-        className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto"
-      >
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Bjud in till {groupName}</DialogTitle>
           <DialogDescription>
@@ -232,7 +224,7 @@ export function GroupInviteDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5">
+        <DialogBody className="space-y-5">
           <section className="space-y-2">
             <div>
               <h3 className="text-sm font-medium">Från dina andra grupper</h3>
@@ -425,7 +417,7 @@ export function GroupInviteDialog({
               </div>
             </section>
           ) : null}
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

@@ -13,7 +13,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -182,12 +188,56 @@ export function VisitPhotoViewer({
       <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
         <DialogContent
           className={cn(
-            "dark inset-0 top-0 left-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 bg-background p-0 text-foreground sm:max-h-none sm:rounded-none sm:p-0",
-            "[&>button:last-child]:top-[max(0.5rem,env(safe-area-inset-top))] [&>button:last-child]:right-2 [&>button:last-child]:grid [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:place-items-center [&>button:last-child]:rounded-full [&>button:last-child]:opacity-100 [&>button:last-child>svg]:h-5 [&>button:last-child>svg]:w-5",
+            // Bildvisaren fyller skärmen (Issue #578, O6) men har samma rubrikrad som andra lager.
+            "dark inset-0 top-0 left-0 h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 sm:max-h-none",
           )}
         >
-          <div className="flex min-h-15 shrink-0 items-center pt-[env(safe-area-inset-top)] pr-26 pl-4">
-            <DialogTitle className="font-display text-lg font-semibold">
+          <DialogHeader
+            className="pt-[max(0.5rem,env(safe-area-inset-top))]"
+            actions={
+              canShare || canRemove ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-11 w-11 shrink-0 rounded-full"
+                      disabled={busy || submitting}
+                      aria-label={
+                        own
+                          ? "Fler alternativ för din bild"
+                          : `Fler bildalternativ för ${owner?.name ?? "deltagaren"}`
+                      }
+                    >
+                      <MoreHorizontal className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {canShare ? (
+                      <DropdownMenuItem onSelect={() => setShareEntry(current)}>
+                        <Share2 className="h-4 w-4" />
+                        Dela din bild
+                      </DropdownMenuItem>
+                    ) : null}
+                    {canRemove ? (
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onSelect={() => {
+                          setPendingDelete(current);
+                          setDeleteOpen(true);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        {own ? "Ta bort din bild" : "Ta bort bild"}
+                      </DropdownMenuItem>
+                    ) : null}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null
+            }
+          >
+            <DialogTitle>
               {entries.length === 1 ? `Bild från ${source}` : `Bilder från ${source}`}
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -195,47 +245,7 @@ export function VisitPhotoViewer({
                 ? "En bild."
                 : `${entries.length} bilder. Svep för att bläddra.`}
             </DialogDescription>
-          </div>
-          {canShare || canRemove ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-[max(0.5rem,env(safe-area-inset-top))] right-13 h-11 w-11 rounded-full"
-                  disabled={busy || submitting}
-                  aria-label={
-                    own
-                      ? "Fler alternativ för din bild"
-                      : `Fler bildalternativ för ${owner?.name ?? "deltagaren"}`
-                  }
-                >
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {canShare ? (
-                  <DropdownMenuItem onSelect={() => setShareEntry(current)}>
-                    <Share2 className="h-4 w-4" />
-                    Dela din bild
-                  </DropdownMenuItem>
-                ) : null}
-                {canRemove ? (
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onSelect={() => {
-                      setPendingDelete(current);
-                      setDeleteOpen(true);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {own ? "Ta bort din bild" : "Ta bort bild"}
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+          </DialogHeader>
 
           <div
             ref={scrollerRef}

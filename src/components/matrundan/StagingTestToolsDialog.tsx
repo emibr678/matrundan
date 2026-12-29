@@ -2,6 +2,7 @@ import { FlaskConical, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -33,8 +34,8 @@ export function StagingTestToolsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg">
-        <DialogHeader className="pr-8 text-left">
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
           <div className="flex items-center gap-2">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100 text-amber-900">
               <FlaskConical className="h-4 w-4" aria-hidden />
@@ -43,7 +44,7 @@ export function StagingTestToolsDialog({
               <div className="text-[10px] font-bold tracking-[0.08em] text-amber-800">
                 ENDAST STAGING
               </div>
-              <DialogTitle className="font-display text-2xl">Testverktyg</DialogTitle>
+              <DialogTitle>Testverktyg</DialogTitle>
             </div>
           </div>
           <DialogDescription className="pt-2 leading-relaxed">
@@ -52,7 +53,7 @@ export function StagingTestToolsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <DialogBody className="space-y-3">
           <a
             href="/ux-granskning"
             target="_blank"
@@ -150,7 +151,7 @@ export function StagingTestToolsDialog({
               )}
             </Button>
           </div>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

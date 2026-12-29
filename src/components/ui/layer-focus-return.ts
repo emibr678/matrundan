@@ -193,3 +193,27 @@ export function withLayerFocusReturn<
     },
   };
 }
+
+/**
+ * Lägger rubriken som startfokus när lagret inte väljer något själv. Rubriken
+ * är märkt med `data-layer-title` och har `tabIndex={-1}`.
+ */
+export function withLayerStartFocus<P extends { onOpenAutoFocus?: (event: Event) => void }>(
+  props: P,
+  options: { keepDefaultWhen?: (content: HTMLElement) => boolean } = {},
+): P {
+  const { onOpenAutoFocus } = props;
+  return {
+    ...props,
+    onOpenAutoFocus: (event: Event) => {
+      onOpenAutoFocus?.(event);
+      if (event.defaultPrevented) return;
+      const content = event.currentTarget;
+      if (!(content instanceof HTMLElement)) return;
+      if (options.keepDefaultWhen?.(content)) return;
+      event.preventDefault();
+      const title = content.querySelector<HTMLElement>("[data-layer-title]");
+      (title ?? content).focus({ preventScroll: true });
+    },
+  };
+}

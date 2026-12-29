@@ -182,7 +182,7 @@ test("Gör till nästa stopp flyttar fram stället men behåller resten av kön 
     .filter({ has: page.getByRole("heading", { name: "Tacoateljén", exact: true }) });
   await alternative.getByRole("button", { name: "Gör till nästa stopp" }).click();
 
-  const switchDialog = page.getByRole("dialog", {
+  const switchDialog = page.getByRole("alertdialog", {
     name: "Göra Tacoateljén till nästa stopp?",
   });
   await expect(switchDialog).toContainText("Gröna Terrassen står kvar på tur.");
@@ -278,7 +278,7 @@ test("ändra dag kräver bekräftelse och låter gruppen svara på nytt", async 
   await dateDialog.getByLabel("Dag").fill(futureDate(14));
   await dateDialog.getByRole("button", { name: "Fortsätt" }).click();
 
-  let confirmDialog = page.getByRole("dialog", { name: /Ändra till .*\?/ });
+  let confirmDialog = page.getByRole("alertdialog", { name: /Ändra till .*\?/ });
   await expect(confirmDialog).toContainText("ersätts. Alla i gruppen får svara på nytt.");
   await confirmDialog.getByRole("button", { name: "Avbryt" }).click();
 
@@ -293,7 +293,7 @@ test("ändra dag kräver bekräftelse och låter gruppen svara på nytt", async 
   dateDialog = page.getByRole("dialog", { name: "Ändra dag" });
   await dateDialog.getByLabel("Dag").fill(futureDate(14));
   await dateDialog.getByRole("button", { name: "Fortsätt" }).click();
-  confirmDialog = page.getByRole("dialog", { name: /Ändra till .*\?/ });
+  confirmDialog = page.getByRole("alertdialog", { name: /Ändra till .*\?/ });
   await confirmDialog.getByRole("button", { name: "Ändra dag" }).click();
 
   await dayRow(page).click();

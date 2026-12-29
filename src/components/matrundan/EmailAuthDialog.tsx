@@ -9,6 +9,7 @@ import { Eye, EyeOff, Mail } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -167,7 +168,18 @@ export function EmailAuthDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm rounded-3xl">
+      <DialogContent
+        className="max-w-sm"
+        onOpenAutoFocus={(event) => {
+          // Fältet är hela uppgiften: börja skriva direkt (Issue #578).
+          const field = (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>(
+            "form input",
+          );
+          if (!field) return;
+          event.preventDefault();
+          field.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Mail className="h-4 w-4 text-primary" />
@@ -176,104 +188,106 @@ export function EmailAuthDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={submit} className="space-y-3">
-          {mode === "signup" ? (
+        <DialogBody className="space-y-3">
+          <form onSubmit={submit} className="space-y-3">
+            {mode === "signup" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="auth-name">Namn</Label>
+                <Input
+                  id="auth-name"
+                  autoComplete="name"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  placeholder="Ditt namn i gruppen"
+                  maxLength={80}
+                  className="min-w-0"
+                />
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
-              <Label htmlFor="auth-name">Namn</Label>
+              <Label htmlFor="auth-email">E-postadress</Label>
               <Input
-                id="auth-name"
-                autoComplete="name"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="Ditt namn i gruppen"
-                maxLength={80}
+                id="auth-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="du@example.com"
+                maxLength={255}
                 className="min-w-0"
               />
             </div>
-          ) : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="auth-email">E-postadress</Label>
-            <Input
-              id="auth-email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="du@example.com"
-              maxLength={255}
-              className="min-w-0"
-            />
-          </div>
+            {mode !== "reset" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="auth-password">Lösenord</Label>
+                <div className="relative">
+                  <Input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder={mode === "signup" ? "Minst 8 tecken" : "Ditt lösenord"}
+                    className="min-w-0 pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+                    aria-label={showPassword ? "Dölj lösenord" : "Visa lösenord"}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {mode === "signup" ? (
+                  <p className="text-xs text-muted-foreground">Minst 8 tecken.</p>
+                ) : null}
+              </div>
+            ) : null}
 
-          {mode !== "reset" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="auth-password">Lösenord</Label>
-              <div className="relative">
-                <Input
-                  id="auth-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder={mode === "signup" ? "Minst 8 tecken" : "Ditt lösenord"}
-                  className="min-w-0 pr-11"
-                />
+            <Button type="submit" className="min-h-11 w-full" disabled={busy}>
+              {busy
+                ? "Ett ögonblick…"
+                : mode === "signup"
+                  ? "Skapa konto"
+                  : mode === "reset"
+                    ? "Skicka återställningslänk"
+                    : "Logga in"}
+            </Button>
+          </form>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            {mode === "signin" ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setShowPassword((value) => !value)}
-                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
-                  aria-label={showPassword ? "Dölj lösenord" : "Visa lösenord"}
+                  className="min-h-9 hover:text-foreground"
+                  onClick={() => setMode("signup")}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  Skapa nytt konto
                 </button>
-              </div>
-              {mode === "signup" ? (
-                <p className="text-xs text-muted-foreground">Minst 8 tecken.</p>
-              ) : null}
-            </div>
-          ) : null}
-
-          <Button type="submit" className="min-h-11 w-full" disabled={busy}>
-            {busy
-              ? "Ett ögonblick…"
-              : mode === "signup"
-                ? "Skapa konto"
-                : mode === "reset"
-                  ? "Skicka återställningslänk"
-                  : "Logga in"}
-          </Button>
-        </form>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          {mode === "signin" ? (
-            <>
+                <button
+                  type="button"
+                  className="min-h-9 hover:text-foreground"
+                  onClick={() => setMode("reset")}
+                >
+                  Glömt lösenord?
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 className="min-h-9 hover:text-foreground"
-                onClick={() => setMode("signup")}
+                onClick={() => setMode("signin")}
               >
-                Skapa nytt konto
+                Tillbaka till inloggning
               </button>
-              <button
-                type="button"
-                className="min-h-9 hover:text-foreground"
-                onClick={() => setMode("reset")}
-              >
-                Glömt lösenord?
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="min-h-9 hover:text-foreground"
-              onClick={() => setMode("signin")}
-            >
-              Tillbaka till inloggning
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

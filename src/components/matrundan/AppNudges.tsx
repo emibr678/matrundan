@@ -240,7 +240,7 @@ export function AppNudges() {
             <AlertDialogTitle>Vill du få påminnelsen igen?</AlertDialogTitle>
             <AlertDialogDescription>{dismissDescription}</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter layout="stack">
             <AlertDialogCancel onClick={remindLater}>Påminn om 30 dagar</AlertDialogCancel>
             <AlertDialogAction onClick={stopReminding}>Visa inte igen</AlertDialogAction>
           </AlertDialogFooter>

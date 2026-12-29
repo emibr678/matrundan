@@ -74,6 +74,19 @@ export class AccountGroups<T> {
     return pending;
   }
 
+  /**
+   * Läser om medlemskapen och kastar om det inte gick, för den som måste veta
+   * om användaren fortfarande är medlem efter ett fel (Issue #578).
+   */
+  async reload(): Promise<void> {
+    let pending: Promise<void> | null = this.load(true);
+    while (pending) {
+      await pending;
+      pending = this.pending && this.pending !== pending ? this.pending : null;
+    }
+    if (this.snapshot.status !== "ready") throw new Error("Kunde inte läsa dina grupper.");
+  }
+
   reset() {
     this.generation += 1;
     this.pending = null;

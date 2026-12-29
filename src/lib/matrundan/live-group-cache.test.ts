@@ -253,3 +253,35 @@ describe("bildlänkar när gruppen läses om", () => {
     expect(url()).toBe("https://bild/1");
   });
 });
+
+describe("omläsning som måste ge besked", () => {
+  test("reload kastar när läsningen misslyckas men behåller vyn", async () => {
+    let fail = false;
+    const cache = new LiveGroupCache("user", async (id) => {
+      if (fail) throw new Error("nätet");
+      return read(id);
+    });
+    await cache.load("a");
+    fail = true;
+    await expect(cache.reload("a")).rejects.toThrow();
+    expect(cache.getSnapshot("a").state?.group.id).toBe("a");
+    fail = false;
+    await cache.reload("a");
+    expect(cache.getSnapshot("a").error).toBeNull();
+  });
+
+  test("reload väntar in en senare läsning som ersätter den", async () => {
+    const first = deferred<LiveGroupRead>();
+    const second = deferred<LiveGroupRead>();
+    let calls = 0;
+    const cache = new LiveGroupCache("user", () =>
+      ++calls === 1 ? first.promise : second.promise,
+    );
+    const reloading = cache.reload("a");
+    void cache.load("a", true);
+    first.resolve(read("a", "gammal"));
+    second.resolve(read("a", "ny"));
+    await reloading;
+    expect(cache.getSnapshot("a").state?.group.name).toBe("ny");
+  });
+});

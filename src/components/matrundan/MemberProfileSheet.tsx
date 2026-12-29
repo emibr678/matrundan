@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { useStore, formatDate } from "@/lib/matrundan/store";
@@ -110,16 +111,16 @@ export function MemberProfileSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-md">
+      <SheetContent side="right">
         {member && profile ? (
-          <div className="flex flex-col">
-            <SheetHeader className="space-y-0 border-b border-border/60 bg-gradient-to-br from-sage/40 to-secondary p-5 text-left">
-              <div className="flex items-center gap-4">
+          <>
+            <SheetHeader className="border-b border-border/60 bg-gradient-to-br from-sage/40 to-secondary pb-4">
+              <div className="flex flex-wrap items-center gap-4">
                 <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-background text-4xl shadow-sm">
                   {member.avatar}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <SheetTitle className="font-display text-2xl leading-tight">
+                <div className="min-w-[9rem] flex-1">
+                  <SheetTitle>
                     {member.name}
                     {member.id === state.currentUserId ? (
                       <Badge
@@ -139,7 +140,7 @@ export function MemberProfileSheet({
               </div>
             </SheetHeader>
 
-            <div className="space-y-5 p-5">
+            <SheetBody className="space-y-5 pt-4">
               {/* Nyckeltal */}
               <div className="grid grid-cols-3 gap-2">
                 <Stat label="Besök" value={profile.progression.visits} />
@@ -304,8 +305,8 @@ export function MemberProfileSheet({
                   <EmptyLine text="Ingen aktivitet än." />
                 )}
               </section>
-            </div>
-          </div>
+            </SheetBody>
+          </>
         ) : null}
       </SheetContent>
     </Sheet>

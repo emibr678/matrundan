@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -177,7 +178,7 @@ export function HiddenPlaceSuggestionsSection() {
 
       <Dialog open={selected != null} onOpenChange={(open) => !open && setSelected(null)}>
         {selected ? (
-          <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] overflow-y-auto sm:max-w-lg">
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{selected.name}</DialogTitle>
               <DialogDescription>
@@ -186,7 +187,7 @@ export function HiddenPlaceSuggestionsSection() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4">
+            <DialogBody className="space-y-4">
               <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
                 {selected.category ? (
                   <div className="text-xs font-medium text-muted-foreground">
@@ -235,12 +236,10 @@ export function HiddenPlaceSuggestionsSection() {
                 En rapport går till Matrundans platsunderhåll, utan gruppens namn. Du kan alltid
                 visa träffen i sökningen igen.
               </p>
-            </div>
+            </DialogBody>
 
-            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-              <Button variant="ghost" onClick={() => setSelected(null)}>
-                Stäng
-              </Button>
+            {/* Stäng sitter i rubrikraden. */}
+            <DialogFooter>
               <Button
                 variant="outline"
                 disabled={groupArchived || busyKey === selectedKey}

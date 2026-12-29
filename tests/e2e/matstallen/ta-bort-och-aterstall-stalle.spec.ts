@@ -31,10 +31,9 @@ test("ställe utan besök tas bort från aktiva flöden och kan läggas tillbaka
 
   await removeCurrentPlace(page);
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText(
-    "Stället tas bort från gruppens lista. Du kan lägga till det igen senare.",
-  );
-  await confirm.getByRole("button", { name: "Ta bort från gruppen" }).click();
+  await expect(confirm).toContainText(/Ni kan lägga till .+ igen senare\./);
+  await expect(confirm).not.toContainText("Tidigare besök");
+  await confirm.getByRole("button", { name: "Ta bort", exact: true }).click();
 
   await expect(
     page.getByText("Inte längre i gruppens lista", { exact: true }).first(),
@@ -84,9 +83,9 @@ test("ställe med besök behåller historiken när det tas bort", async ({ page 
   await removeCurrentPlace(page);
   const confirm = page.getByRole("alertdialog");
   await expect(confirm).toContainText(
-    "Stället tas bort från gruppens lista. Tidigare besök och omdömen finns kvar i historiken, och du kan lägga till stället igen senare.",
+    /Ni kan lägga till .+ igen senare\. Tidigare besök finns kvar\./,
   );
-  await confirm.getByRole("button", { name: "Ta bort från gruppen" }).click();
+  await confirm.getByRole("button", { name: "Ta bort", exact: true }).click();
 
   await expect(
     page.getByText("Inte längre i gruppens lista", { exact: true }).first(),

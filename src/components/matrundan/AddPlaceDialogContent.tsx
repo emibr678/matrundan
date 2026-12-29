@@ -1,4 +1,5 @@
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 import { unambiguousPlaceCandidate, type PlaceResolution } from "@/lib/matrundan/place-discovery";
 import { ArrowLeft, Link2, Loader2 } from "lucide-react";
@@ -21,13 +22,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { emojiForCategory, matchingPlace, providerMessage } from "@/lib/matrundan/add-place-utils";
 import { resolvePlaceNameHint, type PlaceNameHint } from "@/lib/matrundan/geoapify.functions";
 import { hasActiveProviderSource } from "@/lib/matrundan/manual-place-source-linking";
@@ -602,18 +597,19 @@ export function AddPlaceDialogContent({
           data-search-mode={mobileMode === "search" && view === "search" ? "expanded" : "normal"}
           data-search-shell={mobileMode === "search" && view === "search" ? "focused" : "browse"}
           className={[
-            "max-h-[94dvh] w-[calc(100vw-1rem)] overflow-y-auto max-w-5xl rounded-2xl focus:outline-none sm:rounded-lg",
+            // Sökytan behåller sin egen layout (Issue #578, O6).
+            "grid max-w-5xl gap-4 p-4 focus:outline-none sm:p-6",
             view === "search"
               ? "group/search-dialog max-lg:top-[calc(var(--search-viewport-top,0px)_+_0.5rem)] max-lg:max-h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] max-lg:translate-y-0 max-lg:gap-1.5 max-lg:p-3 max-lg:duration-0 data-[compact-search=true]:flex data-[compact-search=true]:h-[calc(var(--search-viewport-height,100dvh)_-_1rem)] data-[compact-search=true]:flex-col"
               : "",
           ].join(" ")}
         >
-          <DialogHeader
-            className={
-              view === "search"
-                ? `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center max-lg:shrink-0 ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`
-                : undefined
-            }
+          <div
+            className={cn(
+              "flex flex-col space-y-1.5 pr-10 text-center sm:text-left",
+              view === "search" &&
+                `max-lg:relative max-lg:min-h-11 max-lg:flex-row max-lg:items-center max-lg:justify-center max-lg:space-y-0 max-lg:text-center max-lg:shrink-0 ${mobileMode === "search" ? "max-lg:px-11" : "max-lg:px-0"}`,
+            )}
           >
             {mobileMode === "search" && view === "search" ? (
               <Button
@@ -655,7 +651,7 @@ export function AddPlaceDialogContent({
                 ? "Sök efter ett matställe. Om du inte hittar rätt ställe kan du lägga till det som saknas."
                 : "Fyll i namn och plats så att gruppen hittar rätt."}
             </DialogDescription>
-          </DialogHeader>
+          </div>
 
           {view === "search" ? (
             <PlaceDiscovery
@@ -732,10 +728,10 @@ export function AddPlaceDialogContent({
           if (!nextOpen && !sourceLinkBusy) setPendingSourceMatch(null);
         }}
       >
-        <AlertDialogContent className="w-[calc(100vw-1rem)] rounded-2xl sm:rounded-lg">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Är det samma ställe?</AlertDialogTitle>
-            <AlertDialogDescription className="space-y-3 text-left">
+            <AlertDialogDescription className="space-y-3">
               <span className="block">
                 Kartträffen <strong>{pendingSourceMatch?.result.name}</strong> verkar motsvara
                 <strong> {pendingSourceMatch?.place.name}</strong> som redan finns i gruppen.

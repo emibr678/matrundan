@@ -14,6 +14,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -148,22 +149,21 @@ export function FoodTagMultiSelect({
           <DialogTrigger asChild>{trigger}</DialogTrigger>
           <DialogContent
             data-testid="food-tag-mobile-dialog"
-            className="inset-0 h-auto min-h-0 max-h-none w-auto max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 p-0 shadow-none"
+            // Helskärm på mobil (Issue #578, O6), med samma rubrikrad och knapprad som andra lager.
+            className="inset-0 h-auto max-h-none w-auto max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 shadow-none sm:max-h-none"
           >
-            <div className="flex h-full min-h-0 flex-col">
-              <DialogHeader className="shrink-0 border-b px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] pr-12 text-left">
-                <DialogTitle>{label}</DialogTitle>
-                <DialogDescription>
-                  Sök eller bläddra. Du kan välja flera alternativ och stänga när du är klar.
-                </DialogDescription>
-              </DialogHeader>
-              <FoodTagOptions knownLabels={knownLabels} onToggle={toggle} mobile />
-              <div className="shrink-0 border-t bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-                <Button type="button" className="min-h-11 w-full" onClick={() => setOpen(false)}>
-                  Klar
-                </Button>
-              </div>
-            </div>
+            <DialogHeader className="border-b border-border/70 pt-[max(0.5rem,env(safe-area-inset-top))]">
+              <DialogTitle>{label}</DialogTitle>
+              <DialogDescription>
+                Sök eller bläddra. Du kan välja flera alternativ och stänga när du är klar.
+              </DialogDescription>
+            </DialogHeader>
+            <FoodTagOptions knownLabels={knownLabels} onToggle={toggle} mobile />
+            <DialogFooter>
+              <Button type="button" onClick={() => setOpen(false)}>
+                Klar
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       ) : (

@@ -6,7 +6,16 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import { withLayerFocusReturn } from "./layer-focus-return";
+import { withLayerFocusReturn, withLayerStartFocus } from "./layer-focus-return";
+import {
+  LayerBody,
+  LayerCloseProvider,
+  LayerFooter,
+  LayerHeader,
+  layerCloseButtonClass,
+  layerDimClass,
+  layerTitleClass,
+} from "./layer-parts";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -22,10 +31,8 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      "fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className,
-    )}
+    data-layer-dim=""
+    className={cn(layerDimClass, className)}
     {...props}
   />
 ));
@@ -43,37 +50,40 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-[calc(100vw-1rem)] max-w-lg max-h-[calc(100dvh-1rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-x-hidden overflow-y-auto border bg-background p-4 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-h-[90vh] sm:p-6 sm:rounded-lg",
+        "fixed top-[50%] left-[50%] z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] flex-col overflow-x-hidden overflow-y-auto rounded-3xl border border-border/70 bg-background text-foreground shadow-xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-h-[calc(100dvh-3rem)]",
         className,
       )}
-      {...withLayerFocusReturn(props)}
+      {...withLayerFocusReturn(withLayerStartFocus(props))}
     >
-      {children}
-      <DialogPrimitive.Close
-        onClick={onCloseButtonClick}
-        disabled={closeButtonDisabled}
-        className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background cursor-pointer transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground"
+      <LayerCloseProvider
+        close={
+          <DialogPrimitive.Close
+            onClick={onCloseButtonClick}
+            disabled={closeButtonDisabled}
+            className={layerCloseButtonClass}
+          >
+            <X className="h-5 w-5" aria-hidden />
+            <span className="sr-only">Stäng</span>
+          </DialogPrimitive.Close>
+        }
       >
-        <X className="h-4 w-4" />
-        <span className="sr-only">Stäng</span>
-      </DialogPrimitive.Close>
+        {(fallbackClose) => (
+          <>
+            {children}
+            {fallbackClose ? (
+              <div className="absolute top-2 right-2 z-10">{fallbackClose}</div>
+            ) : null}
+          </>
+        )}
+      </LayerCloseProvider>
     </DialogPrimitive.Content>
   </DialogPortal>
 ));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
-const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
-);
-DialogHeader.displayName = "DialogHeader";
-
-const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
-    {...props}
-  />
-);
-DialogFooter.displayName = "DialogFooter";
+const DialogHeader = LayerHeader;
+const DialogBody = LayerBody;
+const DialogFooter = LayerFooter;
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
@@ -81,7 +91,9 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+    tabIndex={-1}
+    data-layer-title=""
+    className={cn(layerTitleClass, className)}
     {...props}
   />
 ));
@@ -107,6 +119,7 @@ export {
   DialogClose,
   DialogContent,
   DialogHeader,
+  DialogBody,
   DialogFooter,
   DialogTitle,
   DialogDescription,

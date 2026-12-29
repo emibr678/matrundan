@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -91,60 +92,64 @@ export function ShareOwnVisitPhotoDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Dela din bild</DialogTitle>
           <DialogDescription>
             Välj en grupp där samma besök redan finns. Bara din bild blir synlig där.
           </DialogDescription>
         </DialogHeader>
-        {photo?.url ? (
-          <img
-            className="mx-auto max-h-36 rounded-xl object-contain"
-            src={photo.url}
-            alt="Bilden du delar"
-          />
-        ) : null}
+        <DialogBody className="space-y-4">
+          {photo?.url ? (
+            <img
+              className="mx-auto max-h-36 rounded-xl object-contain"
+              src={photo.url}
+              alt="Bilden du delar"
+            />
+          ) : null}
 
-        {loading ? (
-          <div className="flex min-h-20 items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Hämtar grupper…
-          </div>
-        ) : error ? (
-          <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{error}</p>
-        ) : eligibleTargets.length > 0 ? (
-          <div className="space-y-2">
-            {eligibleTargets.map((target) => (
-              <div
-                key={target.groupId}
-                className="flex min-h-12 items-center gap-3 rounded-xl border border-border/70 px-3 py-2"
-              >
-                <span aria-hidden className="text-lg">
-                  {target.emoji}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{target.name}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busyGroupId != null}
-                  onClick={() => void share(target)}
+          {loading ? (
+            <div className="flex min-h-20 items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Hämtar grupper…
+            </div>
+          ) : error ? (
+            <p className="rounded-xl bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+              {error}
+            </p>
+          ) : eligibleTargets.length > 0 ? (
+            <div className="space-y-2">
+              {eligibleTargets.map((target) => (
+                <div
+                  key={target.groupId}
+                  className="flex min-h-12 items-center gap-3 rounded-xl border border-border/70 px-3 py-2"
                 >
-                  {busyGroupId === target.groupId ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : null}
-                  Dela
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="py-4 text-sm text-muted-foreground">
-            {linkedTargets.length > 0
-              ? "Din bild är redan delad till de andra grupper där besöket finns."
-              : "Besöket finns inte i någon annan av dina grupper ännu."}
-          </p>
-        )}
+                  <span aria-hidden className="text-lg">
+                    {target.emoji}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{target.name}</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busyGroupId != null}
+                    onClick={() => void share(target)}
+                  >
+                    {busyGroupId === target.groupId ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : null}
+                    Dela
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="py-4 text-sm text-muted-foreground">
+              {linkedTargets.length > 0
+                ? "Din bild är redan delad till de andra grupper där besöket finns."
+                : "Besöket finns inte i någon annan av dina grupper ännu."}
+            </p>
+          )}
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

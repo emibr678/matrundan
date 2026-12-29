@@ -1,6 +1,7 @@
 import { PhotoChoices } from "./PhotoChoices";
 import { needsPlaceComparison, unambiguousPlaceCandidate } from "@/lib/matrundan/place-discovery";
 import * as React from "react";
+import { cn } from "@/lib/utils";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import {
   PlaceResolutionError,
@@ -23,6 +24,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -58,8 +60,9 @@ import { useStore } from "@/lib/matrundan/store";
 import { CATEGORY_LABEL, type Occasion } from "@/lib/matrundan/types";
 import { usePlaceDataSignalForReportableSuggestion } from "@/lib/matrundan/use-place-data-signals";
 
-const detailCloseButtonClass =
-  "[&>button:last-child]:right-2 [&>button:last-child]:top-3 [&>button:last-child]:flex [&>button:last-child]:h-11 [&>button:last-child]:w-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-3 sm:[&>button:last-child]:top-4";
+// Ovanpå sökytan ligger rutorna i överkant på mobil, så att tangentbordet inte
+// skjuter dem ur bild.
+const detailLayerClass = "max-lg:top-2 max-lg:translate-y-0 max-lg:duration-0 sm:max-w-lg";
 
 function suggestionWebsite(suggestion: PlaceSuggestion): string | undefined {
   return normalizeWebsiteUrl((suggestion as PlaceSuggestion & { website?: string | null }).website);
@@ -474,55 +477,60 @@ export function AddPlaceResultDialogs({
             ref={nameHintDialogRef}
             data-testid="pending-name-hint-dialog"
             onCloseButtonClick={onCloseAll}
-            className={`max-h-[90dvh] w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl focus:outline-none max-lg:top-2 max-lg:translate-y-0 max-lg:duration-0 sm:max-w-lg sm:rounded-lg ${detailCloseButtonClass}`}
+            className={detailLayerClass}
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Tillbaka till sökresultaten"
-              className="absolute left-2 top-3 z-10 h-11 w-11 sm:left-3 sm:top-4"
-              onClick={onCancelNameHint}
+            <DialogHeader
+              leading={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Tillbaka till sökresultaten"
+                  className="h-11 w-11 shrink-0 rounded-full"
+                  onClick={onCancelNameHint}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+              }
             >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <DialogHeader className="px-12 text-center">
-              <DialogTitle className="font-display text-2xl">Lägg till i gruppen</DialogTitle>
+              <DialogTitle>Lägg till i gruppen</DialogTitle>
               <DialogDescription className="sr-only">
                 Hämtar uppgifter om det valda matstället innan det kan läggas till.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-1 rounded-xl border border-border/70 bg-card p-4">
-              <h2 className="break-words font-display text-xl font-semibold">
-                {pendingNameHint.hint.name}
-              </h2>
-              <p className="break-words text-sm text-muted-foreground">
-                {formatPlaceAddressWithCity(
-                  pendingNameHint.hint.address,
-                  pendingNameHint.hint.city,
-                )}
-              </p>
-            </div>
-            {pendingNameHint.error ? (
-              <div role="alert" className="space-y-2 rounded-xl border border-destructive/40 p-3">
-                <p className="font-medium">Kunde inte öppna stället</p>
-                <p className="text-sm text-muted-foreground">{pendingNameHint.error}</p>
-                <p className="text-xs text-muted-foreground">Inget har lagts till i gruppen.</p>
+            <DialogBody className="space-y-4">
+              <div className="space-y-1 rounded-xl border border-border/70 bg-card p-4">
+                <h2 className="break-words font-display text-xl font-semibold">
+                  {pendingNameHint.hint.name}
+                </h2>
+                <p className="break-words text-sm text-muted-foreground">
+                  {formatPlaceAddressWithCity(
+                    pendingNameHint.hint.address,
+                    pendingNameHint.hint.city,
+                  )}
+                </p>
               </div>
-            ) : (
-              <div
-                role="status"
-                aria-live="polite"
-                data-testid="pending-name-hint-loading"
-                className="flex min-h-16 items-center gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
-              >
-                <Loader2
-                  className="h-5 w-5 shrink-0 animate-spin text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <span className="text-sm">Hämtar uppgifter om stället…</span>
-              </div>
-            )}
+              {pendingNameHint.error ? (
+                <div role="alert" className="space-y-2 rounded-xl border border-destructive/40 p-3">
+                  <p className="font-medium">Kunde inte öppna stället</p>
+                  <p className="text-sm text-muted-foreground">{pendingNameHint.error}</p>
+                  <p className="text-xs text-muted-foreground">Inget har lagts till i gruppen.</p>
+                </div>
+              ) : (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="pending-name-hint-loading"
+                  className="flex min-h-16 items-center gap-3 rounded-xl border border-border/70 bg-muted/20 p-3"
+                >
+                  <Loader2
+                    className="h-5 w-5 shrink-0 animate-spin text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm">Hämtar uppgifter om stället…</span>
+                </div>
+              )}
+            </DialogBody>
             {pendingNameHint.error ? (
               <DialogFooter>
                 <Button type="button" onClick={onRetryNameHint}>
@@ -537,21 +545,24 @@ export function AddPlaceResultDialogs({
             data-testid="pending-place-dialog"
             onCloseButtonClick={onCloseAll}
             closeButtonDisabled={isBusy}
-            className={`flex max-h-[90dvh] max-lg:h-[90dvh] w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 focus:outline-none max-lg:top-2 max-lg:translate-y-0 max-lg:duration-0 sm:max-w-lg sm:rounded-lg ${detailCloseButtonClass}`}
+            className={cn(detailLayerClass, "max-lg:h-[90dvh]")}
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Tillbaka till sökresultaten"
-              className="absolute left-2 top-3 z-10 h-11 w-11 sm:left-3 sm:top-4"
-              disabled={isBusy}
-              onClick={closePending}
+            <DialogHeader
+              leading={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Tillbaka till sökresultaten"
+                  className="h-11 w-11 shrink-0 rounded-full"
+                  disabled={isBusy}
+                  onClick={closePending}
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Button>
+              }
             >
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <DialogHeader className="shrink-0 px-14 pb-3 pt-5 text-center sm:pt-6">
-              <DialogTitle className="font-display text-2xl">
+              <DialogTitle>
                 {review
                   ? "Är det samma ställe?"
                   : pending.canonical?.groupStatus === "archived"
@@ -563,10 +574,7 @@ export function AddPlaceResultDialogs({
               </DialogDescription>
             </DialogHeader>
 
-            <div
-              data-testid="pending-place-scroll"
-              className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-5 sm:px-6"
-            >
+            <DialogBody data-testid="pending-place-scroll" className="space-y-4">
               {pending.kind === "canonical" || simpleCandidate ? (
                 <div className="space-y-1 rounded-xl border p-4">
                   <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -762,14 +770,11 @@ export function AddPlaceResultDialogs({
                   </div>
                 </>
               ) : null}
-            </div>
+            </DialogBody>
             {!review && !conflictMessage ? (
-              <DialogFooter
-                data-testid="pending-place-actions"
-                className="shrink-0 flex-row items-center justify-end border-t border-border/60 bg-background px-4 py-3 sm:px-6"
-              >
+              <DialogFooter data-testid="pending-place-actions">
                 <Button
-                  className="min-h-11 min-w-0 w-full whitespace-normal lg:w-auto"
+                  className="h-auto min-w-0 whitespace-normal"
                   disabled={isBusy}
                   onClick={() =>
                     void confirmAdd(
@@ -796,9 +801,9 @@ export function AddPlaceResultDialogs({
           if (!nextOpen && !syncBusy) resetSync();
         }}
       >
-        <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] overflow-y-auto rounded-2xl sm:max-w-lg sm:rounded-lg">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl">Lägg till tidigare besök</DialogTitle>
+            <DialogTitle>Lägg till tidigare besök</DialogTitle>
             <DialogDescription>
               {syncVisits.length === 1
                 ? `Du har ett tidigare besök på ${syncPlaceName} i en annan grupp.`
@@ -806,7 +811,7 @@ export function AddPlaceResultDialogs({
               Välj vilka besök du vill lägga till i den här gruppen.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <DialogBody className="space-y-3">
             <div className="flex items-start justify-between gap-3">
               <p className="text-xs text-muted-foreground">
                 Andras kommentarer och bilder följer inte med.
@@ -919,16 +924,12 @@ export function AddPlaceResultDialogs({
                 {syncError} Lyckade besök är sparade. Försök igen med de besök som återstår.
               </p>
             ) : null}
-          </div>
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" className="min-h-11" disabled={syncBusy} onClick={resetSync}>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="ghost" disabled={syncBusy} onClick={resetSync}>
               Hoppa över
             </Button>
-            <Button
-              className="min-h-11"
-              disabled={syncBusy || syncVisitIds.length === 0}
-              onClick={confirmSyncVisits}
-            >
+            <Button disabled={syncBusy || syncVisitIds.length === 0} onClick={confirmSyncVisits}>
               {syncBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Lägg till valda besök
             </Button>

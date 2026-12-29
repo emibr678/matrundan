@@ -81,3 +81,18 @@ describe("sessionens grupphämtning", () => {
     expect(groups.getSnapshot()).toMatchObject({ status: "error", groups: ["ny"] });
   });
 });
+
+describe("omläsning av medlemskap som måste ge besked", () => {
+  test("reload kastar när läsningen misslyckas och lyckas när den går igenom", async () => {
+    let fail = true;
+    const groups = new AccountGroups(async () => {
+      if (fail) throw new Error("nätet");
+      return ["grupp-a"];
+    });
+    groups.setAccount("a");
+    await expect(groups.reload()).rejects.toThrow("Kunde inte läsa dina grupper.");
+    fail = false;
+    await groups.reload();
+    expect(groups.getSnapshot().groups).toEqual(["grupp-a"]);
+  });
+});

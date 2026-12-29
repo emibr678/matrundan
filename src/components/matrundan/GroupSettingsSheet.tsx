@@ -20,6 +20,7 @@ import {
   GroupSearchAreasSettingsSection,
 } from "@/components/matrundan/GroupSearchSettingsSection";
 import { HiddenPlaceSuggestionsSection } from "@/components/matrundan/HiddenPlaceSuggestionsSection";
+import { ConfirmActionDialog } from "@/components/matrundan/ConfirmActionDialog";
 import { MemberManagementSection } from "@/components/matrundan/MemberManagementSection";
 import {
   AlertDialog,
@@ -36,6 +37,7 @@ import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -97,6 +99,21 @@ export function GroupSettingsSheet() {
   const [open, setOpen] = React.useState(false);
   const [view, setView] = React.useState<SettingsView>("menu");
   const [settingsDirty, setSettingsDirty] = React.useState(false);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const shownView = React.useRef(view);
+  // Ett nytt avsnitt i samma panel får fokus på rubriken. Tillbaka till
+  // menyn går fokus till raden man kom ifrån (Issue #578).
+  React.useEffect(() => {
+    const previous = shownView.current;
+    shownView.current = view;
+    if (previous === view || !open) return;
+    const content = contentRef.current;
+    const target =
+      view === "menu"
+        ? content?.querySelector<HTMLElement>(`[data-settings-view="${previous}"]`)
+        : content?.querySelector<HTMLElement>("[data-layer-title]");
+    target?.focus({ preventScroll: view !== "menu" });
+  }, [open, view]);
 
   const isLive = mode === "live" && !!activeGroupId;
   const ownStoredRole = state.members.find((member) => member.id === state.currentUserId)?.role;
@@ -141,13 +158,13 @@ export function GroupSettingsSheet() {
           <Settings className="h-5 w-5" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+      <SheetContent ref={contentRef} side="right">
         <SheetHeader>
           {view !== "menu" ? (
             <Button
               type="button"
               variant="ghost"
-              className="-ml-2 mb-1 w-fit justify-start rounded-full px-2"
+              className="-ml-2 mb-1 min-h-11 w-fit justify-start rounded-full px-2"
               onClick={() => changeView("menu")}
             >
               <ArrowLeft className="h-4 w-4" /> Till inställningar
@@ -157,7 +174,7 @@ export function GroupSettingsSheet() {
           <SheetDescription>{copy.description}</SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 py-4">
+        <SheetBody key={view} className="space-y-5 pt-3">
           {view === "menu" ? (
             <SettingsMenu
               showGroupSettings={showGroupSettings}
@@ -240,7 +257,7 @@ export function GroupSettingsSheet() {
               ) : null}
             </>
           ) : null}
-        </div>
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );
@@ -267,13 +284,15 @@ function SettingsMenu({
             icon={Settings}
             title="Gruppen"
             description="Namn och symbol för gruppen"
-            onClick={() => onSelect("basics")}
+            view="basics"
+            onSelect={onSelect}
           />
           <MenuRow
             icon={Search}
             title="Sökområden"
             description="Områden ni ofta söker i"
-            onClick={() => onSelect("search")}
+            view="search"
+            onSelect={onSelect}
           />
         </>
       ) : null}
@@ -281,14 +300,16 @@ function SettingsMenu({
         icon={Users}
         title="Medlemmar och inbjudningar"
         description="Medlemmar, roller och inbjudningar"
-        onClick={() => onSelect("members")}
+        view="members"
+        onSelect={onSelect}
       />
       {showMaintenance ? (
         <MenuRow
           icon={Wrench}
           title="Matställen"
           description="Dolda sökträffar för gruppen"
-          onClick={() => onSelect("maintenance")}
+          view="maintenance"
+          onSelect={onSelect}
         />
       ) : null}
       {showProgression ? (
@@ -296,7 +317,8 @@ function SettingsMenu({
           icon={SlidersHorizontal}
           title="Besök, nivåer och utmärkelser"
           description="Vilka besök som påverkar nivåer och utmärkelser"
-          onClick={() => onSelect("progression")}
+          view="progression"
+          onSelect={onSelect}
         />
       ) : null}
       {showStatus ? (
@@ -304,7 +326,8 @@ function SettingsMenu({
           icon={LogOut}
           title="Lämna eller hantera gruppen"
           description="Lämna, arkivera eller återaktivera"
-          onClick={() => onSelect("status")}
+          view="status"
+          onSelect={onSelect}
         />
       ) : null}
     </Card>
@@ -315,17 +338,20 @@ function MenuRow({
   icon: Icon,
   title,
   description,
-  onClick,
+  view,
+  onSelect,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   description: string;
-  onClick: () => void;
+  view: SettingsView;
+  onSelect: (view: SettingsView) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      data-settings-view={view}
+      onClick={() => onSelect(view)}
       className="flex min-h-16 w-full items-center gap-3 p-4 text-left outline-none transition-colors first:rounded-t-2xl last:rounded-b-2xl hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -572,21 +598,8 @@ function LeaveGroupSection({
   onLeft: () => Promise<void>;
 }) {
   const [open, setOpen] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-
-  async function confirmLeave() {
-    setBusy(true);
-    try {
-      await leaveGroup(groupId);
-      await onLeft();
-      toast.success("Du har lämnat gruppen.");
-      setOpen(false);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kunde inte lämna gruppen.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { userGroups, reloadGroups } = useSession();
+  const stillMember = userGroups.some((group) => group.id === groupId);
 
   return (
     <section>
@@ -606,22 +619,24 @@ function LeaveGroupSection({
           </p>
         ) : null}
       </Card>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Lämna gruppen?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Du förlorar åtkomsten direkt. Dina tidigare besök och betyg finns kvar i gruppen.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Avbryt</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void confirmLeave()} disabled={busy}>
-              {busy ? "Lämnar…" : "Lämna"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmActionDialog
+        open={open}
+        onOpenChange={setOpen}
+        subjectKey={`leave:${groupId}`}
+        title="Lämna gruppen?"
+        description="Du förlorar åtkomsten direkt. Dina tidigare besök och betyg finns kvar i gruppen."
+        actionLabel="Lämna"
+        pendingLabel="Lämnar…"
+        run={async () => {
+          await leaveGroup(groupId);
+          await onLeft();
+        }}
+        done={!stillMember}
+        reconcile={reloadGroups}
+        onDone={() => setOpen(false)}
+        doneMessage="Du har lämnat gruppen."
+        failMessage="Kunde inte lämna gruppen."
+      />
     </section>
   );
 }

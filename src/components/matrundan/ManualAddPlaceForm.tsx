@@ -9,7 +9,6 @@ import { GeoapifyLocationInput, type VerifiedLocationSelection } from "./Geoapif
 import { OccasionPicker } from "./OccasionPicker";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -657,11 +656,10 @@ export function ManualAddPlaceForm({
               grupper söker efter stället förrän platsen verifierats.
             </p>
           </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-wrap gap-2 *:min-h-11 *:flex-[1_1_auto]">
             <Button
               type="button"
               variant="ghost"
-              className="min-h-11"
               disabled={isBusy}
               onClick={() => setShowUnverifiedConfirmation(false)}
             >
@@ -669,7 +667,6 @@ export function ManualAddPlaceForm({
             </Button>
             <Button
               type="button"
-              className="min-h-11"
               disabled={isBusy || candidateLoading}
               onClick={() => void submit(true)}
             >
@@ -679,19 +676,16 @@ export function ManualAddPlaceForm({
           </div>
         </div>
       ) : (
-        <DialogFooter className="gap-2">
-          <Button variant="ghost" className="min-h-11" disabled={isBusy} onClick={onClose}>
+        // Sökytan har egen layout (Issue #578, O6), så knapparna står i formuläret.
+        <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3 *:min-h-11 *:flex-[1_1_auto]">
+          <Button variant="ghost" disabled={isBusy} onClick={onClose}>
             Avbryt
           </Button>
-          <Button
-            className="min-h-11"
-            disabled={isBusy || candidateLoading}
-            onClick={() => void submit(false)}
-          >
+          <Button disabled={isBusy || candidateLoading} onClick={() => void submit(false)}>
             {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Lägg till i gruppen
           </Button>
-        </DialogFooter>
+        </div>
       )}
     </>
   );

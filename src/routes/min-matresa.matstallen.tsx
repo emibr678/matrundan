@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -242,89 +243,95 @@ function PersonalJourneyToplist() {
       >
         <DialogContent>
           {detail.isPending ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Hämtar matstället…</p>
+            <DialogHeader>
+              <DialogTitle>Matställe</DialogTitle>
+              <DialogDescription role="status">Hämtar matstället…</DialogDescription>
+            </DialogHeader>
           ) : detail.data ? (
             <>
-              <DialogHeader className="pr-7 text-left">
-                <DialogTitle className="font-display text-2xl">{detail.data.name}</DialogTitle>
+              <DialogHeader>
+                <DialogTitle>{detail.data.name}</DialogTitle>
                 <DialogDescription>
                   {[detail.data.address, detail.data.area, detail.data.city]
                     .filter(Boolean)
                     .join(", ")}
                 </DialogDescription>
               </DialogHeader>
-              {detail.data.rating != null ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <RatingStars value={detail.data.rating} />
-                  <span className="text-sm font-medium">{formatRating(detail.data.rating)}</span>
-                  <span className="text-sm text-muted-foreground">
-                    · {detail.data.reviewCount} synliga omdömen
-                  </span>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Inget synligt betyg ännu.</p>
-              )}
-              {detail.data.cuisines.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {detail.data.cuisines.map((cuisine) => (
-                    <span
-                      key={cuisine}
-                      className="rounded-full border border-foreground/15 bg-muted px-2 py-1 text-xs"
-                    >
-                      {cuisine}
+              <DialogBody className="space-y-4">
+                {detail.data.rating != null ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <RatingStars value={detail.data.rating} />
+                    <span className="text-sm font-medium">{formatRating(detail.data.rating)}</span>
+                    <span className="text-sm text-muted-foreground">
+                      · {detail.data.reviewCount} synliga omdömen
                     </span>
-                  ))}
-                </div>
-              ) : null}
-              <div>
-                <h3 className="text-sm font-medium">Finns i</h3>
-                <div className="mt-2 space-y-2">
-                  {detail.data.groups.map((group) => (
-                    <div
-                      key={group.groupId}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{group.groupName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {group.isArchived
-                            ? "Arkiverad grupp"
-                            : group.isFavorite
-                              ? "Favorit här"
-                              : "Aktiv grupp"}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Inget synligt betyg ännu.</p>
+                )}
+                {detail.data.cuisines.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {detail.data.cuisines.map((cuisine) => (
+                      <span
+                        key={cuisine}
+                        className="rounded-full border border-foreground/15 bg-muted px-2 py-1 text-xs"
+                      >
+                        {cuisine}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                <div>
+                  <h3 className="text-sm font-medium">Finns i</h3>
+                  <div className="mt-2 space-y-2">
+                    {detail.data.groups.map((group) => (
+                      <div
+                        key={group.groupId}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 p-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">{group.groupName}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {group.isArchived
+                              ? "Arkiverad grupp"
+                              : group.isFavorite
+                                ? "Favorit här"
+                                : "Aktiv grupp"}
+                          </div>
                         </div>
+                        {mode !== "demo" || isNavigableDemoPersonalJourneyGroup(group.groupId) ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              selectGroup(group.groupId);
+                              void navigate({
+                                to: "/matstallen/$placeId",
+                                params: { placeId: detail.data!.id },
+                                state: (previous) => ({ ...previous, personalJourney: undefined }),
+                              });
+                            }}
+                          >
+                            Öppna
+                          </Button>
+                        ) : null}
                       </div>
-                      {mode !== "demo" || isNavigableDemoPersonalJourneyGroup(group.groupId) ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            selectGroup(group.groupId);
-                            void navigate({
-                              to: "/matstallen/$placeId",
-                              params: { placeId: detail.data!.id },
-                              state: (previous) => ({ ...previous, personalJourney: undefined }),
-                            });
-                          }}
-                        >
-                          Öppna
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {formatPersonalJourneyGroups(detail.data.groups)}
-              </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatPersonalJourneyGroups(detail.data.groups)}
+                </p>
+              </DialogBody>
             </>
           ) : (
-            <div className="py-8 text-center">
-              <p className="text-sm text-muted-foreground">
+            <DialogHeader>
+              <DialogTitle>Matställe</DialogTitle>
+              <DialogDescription role="status">
                 Matstället är inte längre tillgängligt.
-              </p>
-            </div>
+              </DialogDescription>
+            </DialogHeader>
           )}
         </DialogContent>
       </Dialog>

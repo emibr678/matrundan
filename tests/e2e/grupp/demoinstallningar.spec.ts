@@ -29,7 +29,7 @@ test("adminflödet tar bort och lägger tillbaka bara gruppens platskoppling", a
   await dialog.getByRole("button", { name: "Ta bort från gruppen" }).click();
 
   const confirm = page.getByRole("alertdialog");
-  await confirm.getByRole("button", { name: "Ta bort från gruppen" }).click();
+  await confirm.getByRole("button", { name: "Ta bort", exact: true }).click();
   await expect(
     page.getByText("Inte längre i gruppens lista", { exact: true }).first(),
   ).toBeVisible();
@@ -79,7 +79,7 @@ test("registreraren kan radera ett originalbesök med tydlig konsekvens", async 
   await expect(confirm.getByText(/bilderna och alla omdömen tas bort/)).toBeVisible();
   await expect(confirm.getByText(/försvinner det även där/)).toBeVisible();
   await expectNoHorizontalOverflow(page, "Bekräfta radering av besök");
-  await confirm.getByRole("button", { name: "Radera besöket" }).click();
+  await confirm.getByRole("button", { name: "Radera", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Besök (2)" })).toBeVisible();
   await page.goto("/gruppen?demo=1");

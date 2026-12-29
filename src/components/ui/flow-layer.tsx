@@ -139,7 +139,10 @@ export function FlowLayer({
   return (
     <DialogPrimitive.Root open={open}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 hidden bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:block" />
+        <DialogPrimitive.Overlay
+          data-layer-dim=""
+          className="fixed inset-0 z-50 hidden bg-black/60 transition-opacity duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:block"
+        />
         <DialogPrimitive.Content
           ref={contentRef}
           aria-label={label}

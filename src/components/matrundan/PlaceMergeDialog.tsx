@@ -1,7 +1,15 @@
 import * as React from "react";
 import { ArrowDown, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { MergeDecisions, MergeReview, MergeResult } from "@/lib/matrundan/place-merge.schemas";
 
 const labels = {
@@ -77,6 +85,21 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
   const [pending, setPending] = React.useState(false);
   const [outcome, setOutcome] = React.useState<MergeResult["status"] | null>(null);
   const [error, setError] = React.useState(false);
+  const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const errorRef = React.useRef<HTMLParagraphElement>(null);
+  const shownStep = outcome ?? step;
+  const firstStep = React.useRef(true);
+  // Ett nytt steg i samma ruta får fokus på sin rubrik (Issue #578).
+  React.useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    titleRef.current?.focus({ preventScroll: true });
+  }, [shownStep]);
+  React.useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
   const submitting = React.useRef(false);
   const suggest = review.action === "suggest";
   const conflicts = review.conflicts;
@@ -118,13 +141,10 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
         if (!open && !pending) onClose();
       }}
     >
-      <DialogContent
-        closeButtonDisabled={pending}
-        className="min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl [overflow-wrap:anywhere]"
-      >
-        <div className="min-w-0 pr-8">
-          {example && <p className="mb-1 text-xs font-semibold text-primary">Exempel</p>}
-          <DialogTitle>
+      <DialogContent closeButtonDisabled={pending} className="[overflow-wrap:anywhere]">
+        <DialogHeader>
+          {example && <p className="text-xs font-semibold text-primary">Exempel</p>}
+          <DialogTitle ref={titleRef}>
             {outcome
               ? "Förslag om samma ställe"
               : step === "choices"
@@ -133,7 +153,7 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
                   ? "Slå ihop ställena?"
                   : "Är det här samma ställe?"}
           </DialogTitle>
-          <DialogDescription className="mt-2">
+          <DialogDescription>
             {outcome
               ? statusText
               : step === "choices"
@@ -142,90 +162,94 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
                   ? "Besök och omdömen bevaras. Sammanföringen kan inte ångras i appen."
                   : "Det här är ett förslag. Kontrollera namn, adress och kartposition."}
           </DialogDescription>
-        </div>
-        {!outcome && step !== "choices" && (
-          <div className="grid min-w-0 gap-2 rounded-xl border bg-card p-3">
-            <Identity place={review.manual} title="I er grupp" example={example} />
-            <ArrowDown className="size-4 text-muted-foreground" aria-hidden />
-            <Identity place={review.external} title="Stället som behålls" example={example} />
+        </DialogHeader>
+        <DialogBody key={shownStep} className="grid min-w-0 gap-4">
+          {!outcome && step !== "choices" && (
+            <div className="grid min-w-0 gap-2 rounded-xl border bg-card p-3">
+              <Identity place={review.manual} title="I er grupp" example={example} />
+              <ArrowDown className="size-4 text-muted-foreground" aria-hidden />
+              <Identity place={review.external} title="Stället som behålls" example={example} />
+            </div>
+          )}
+          {!outcome && step === "compare" && (
+            <p className="text-sm">
+              {suggest
+                ? "Gruppens ägare eller administratör behöver bekräfta förslaget."
+                : "Besök och omdömen bevaras. Bekräfta bara om det är samma verksamhet."}
+            </p>
+          )}
+          {!outcome &&
+            step === "choices" &&
+            conflicts.map((key) => {
+              const pair = review.choices[key]!;
+              return (
+                <fieldset key={key} className="grid min-w-0 gap-2">
+                  <legend className="mb-2 text-sm font-semibold">{labels[key]}</legend>
+                  {key === "notes" ? (
+                    <>
+                      <div className="grid min-w-0 gap-2 rounded-xl bg-muted p-3 text-sm whitespace-pre-wrap">
+                        <p>{label(pair.manual)}</p>
+                        <hr />
+                        <p>{label(pair.external)}</p>
+                      </div>
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="notes"
+                          checked={picked.notes === "both"}
+                          onChange={() => setPicked({ ...picked, notes: "both" })}
+                        />
+                        Behåll båda
+                      </label>
+                      <label className="flex min-h-11 items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="notes"
+                          checked={typeof picked.notes === "object"}
+                          onChange={() => setPicked({ ...picked, notes: { combined: "" } })}
+                        />
+                        Skriv en gemensam anteckning
+                      </label>
+                      {typeof picked.notes === "object" && (
+                        <textarea
+                          value={picked.notes.combined}
+                          aria-label="Gemensam anteckning"
+                          className="min-h-24 w-full rounded-lg border p-2 text-base"
+                          maxLength={2000}
+                          onChange={(event) =>
+                            setPicked({ ...picked, notes: { combined: event.target.value } })
+                          }
+                        />
+                      )}
+                    </>
+                  ) : (
+                    (["manual", "external"] as const).map((side) => (
+                      <label
+                        key={side}
+                        className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl border p-3 text-sm has-checked:border-primary"
+                      >
+                        <input
+                          type="radio"
+                          name={key}
+                          checked={picked[key] === side}
+                          onChange={() => setPicked({ ...picked, [key]: side })}
+                        />
+                        <span className="min-w-0 whitespace-pre-wrap">{label(pair[side])}</span>
+                      </label>
+                    ))
+                  )}
+                </fieldset>
+              );
+            })}
+          <div role="alert" className="empty:hidden">
+            {error && (
+              <p ref={errorRef} className="text-sm text-destructive">
+                Det gick inte att spara. Kontrollera förslaget igen.
+              </p>
+            )}
           </div>
-        )}
-        {!outcome && step === "compare" && (
-          <p className="text-sm">
-            {suggest
-              ? "Gruppens ägare eller administratör behöver bekräfta förslaget."
-              : "Besök och omdömen bevaras. Bekräfta bara om det är samma verksamhet."}
-          </p>
-        )}
-        {!outcome &&
-          step === "choices" &&
-          conflicts.map((key) => {
-            const pair = review.choices[key]!;
-            return (
-              <fieldset key={key} className="grid min-w-0 gap-2">
-                <legend className="mb-2 text-sm font-semibold">{labels[key]}</legend>
-                {key === "notes" ? (
-                  <>
-                    <div className="grid min-w-0 gap-2 rounded-xl bg-muted p-3 text-sm whitespace-pre-wrap">
-                      <p>{label(pair.manual)}</p>
-                      <hr />
-                      <p>{label(pair.external)}</p>
-                    </div>
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="radio"
-                        name="notes"
-                        checked={picked.notes === "both"}
-                        onChange={() => setPicked({ ...picked, notes: "both" })}
-                      />
-                      Behåll båda
-                    </label>
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="radio"
-                        name="notes"
-                        checked={typeof picked.notes === "object"}
-                        onChange={() => setPicked({ ...picked, notes: { combined: "" } })}
-                      />
-                      Skriv en gemensam anteckning
-                    </label>
-                    {typeof picked.notes === "object" && (
-                      <textarea
-                        value={picked.notes.combined}
-                        aria-label="Gemensam anteckning"
-                        className="min-h-24 w-full rounded-lg border p-2 text-base"
-                        maxLength={2000}
-                        onChange={(event) =>
-                          setPicked({ ...picked, notes: { combined: event.target.value } })
-                        }
-                      />
-                    )}
-                  </>
-                ) : (
-                  (["manual", "external"] as const).map((side) => (
-                    <label
-                      key={side}
-                      className="flex min-h-11 min-w-0 items-center gap-3 rounded-xl border p-3 text-sm has-checked:border-primary"
-                    >
-                      <input
-                        type="radio"
-                        name={key}
-                        checked={picked[key] === side}
-                        onChange={() => setPicked({ ...picked, [key]: side })}
-                      />
-                      <span className="min-w-0 whitespace-pre-wrap">{label(pair[side])}</span>
-                    </label>
-                  ))
-                )}
-              </fieldset>
-            );
-          })}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            Det gick inte att spara. Kontrollera förslaget igen.
-          </p>
-        )}
-        <div className="flex min-w-0 flex-col gap-2">
+        </DialogBody>
+        <DialogFooter>
           {outcome ? (
             <Button onClick={outcome === "stale" ? onReload : onClose}>
               {outcome === "stale" ? "Granska på nytt" : "Stäng"}
@@ -233,7 +257,17 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
           ) : (
             <>
               <Button
-                className="min-h-11"
+                variant="ghost"
+                disabled={pending}
+                onClick={() =>
+                  step === "compare"
+                    ? onClose()
+                    : setStep(step === "confirm" && conflicts.length ? "choices" : "compare")
+                }
+              >
+                {step === "compare" ? "Avbryt" : "Tillbaka"}
+              </Button>
+              <Button
                 disabled={pending || (step === "choices" && !canContinue)}
                 onClick={() => {
                   if (step === "compare" && !suggest) {
@@ -258,20 +292,9 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
                         : "Slå ihop ställena"
                       : "Fortsätt"}
               </Button>
-              <Button
-                variant="ghost"
-                disabled={pending}
-                onClick={() =>
-                  step === "compare"
-                    ? onClose()
-                    : setStep(step === "confirm" && conflicts.length ? "choices" : "compare")
-                }
-              >
-                {step === "compare" ? "Avbryt" : "Tillbaka"}
-              </Button>
             </>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
