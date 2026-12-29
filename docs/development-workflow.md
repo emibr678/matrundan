@@ -189,6 +189,64 @@ Användarvänd historik påverkas inte. Agent- och godkännandeinformation hör 
 commits och PR:er, aldrig i `CHANGELOG.md`, appens versionshistorik eller
 releaseunderlaget.
 
+### Rollval och granskning
+
+Huvudagenten gör en egen första bedömning, väger fynd och ansvarar för syntesen.
+Välj en skrivande utförare efter uppgift, verifierad åtkomst och kapacitet.
+Använd relevanta metoder själv och ge separata läsuppdrag efter behov.
+
+- **Trivialt arbete** kräver bara egenkontroll och riktade prov.
+- **Icke-triviala vägval** motiverar normalt en samlad oberoende remiss före
+  låst lösning och en separat slutgranskning av kandidaten.
+- **Gruppsekretess, delning, RLS/RPC, historik, radering, migration, samtidighet
+  eller skillnader mellan visat och sparat** kräver negativa fall före kod och
+  uttrycklig oberoende granskning. Vid större huvudflöden eller otillräcklig
+  UX-evidens behövs en separat UX-bedömning. Motivera ytterligare uppdrag med
+  en konkret kvarstående fråga, exempelvis om säkerhet.
+
+**Gemensamma metoder.** Läs valda filer direkt i rätt repoversion även när
+miljön saknar automatisk upptäckt. Kombinera
+[produkt](../.agents/skills/matrundan-product-challenge/SKILL.md),
+[UX](../.agents/skills/matrundan-ux-design-review/SKILL.md) och
+[arkitektur](../.agents/skills/matrundan-architecture-review/SKILL.md)
+efter risk i remissen. Använd
+[leveransgranskning](../.agents/skills/matrundan-delivery-review/SKILL.md)
+och vid behov UX för kandidaten. I Claude Code finns rollerna
+[förhandsremiss](../.claude/agents/matrundan-preflight.md) och
+[slutgranskning](../.claude/agents/matrundan-delivery.md). Ge inbyggda
+underagenter i Work motsvarande läsuppdrag.
+
+**Neutral uppgift.** Ge en separat kontext behov, beslutade krav, avgränsning,
+källor och vid granskning exakt bas, head och diff. Utelämna egen slutsats och
+utförarens kvitto tills granskaren gjort sin bedömning. Granskaren väljer
+eget motexempel vid väsentlig risk. Läsrollen lämnar råd och belägg, skriver
+ingen kod eller data och övertar varken PR, behörigheter, merge eller drift.
+Rollinstruktioner ger ingen teknisk isolering.
+
+**Från mobilen.** Använd gärna en annan modellfamilj när perspektivet tillför
+värde. Lägg ett komplett uppdrag i GitHub, låt vid behov användaren starta
+sessionen med ”Läs uppdraget i [länk]” och läs själv svaret där. Om miljön
+kräver en uttrycklig begäran kan användaren lägga till ”delegera enligt
+AGENTS.md”. Respektera plattformens begränsningar. Använd annars en separat
+läskontext i samma familj och ange det. Redovisa särskilt utebliven andra
+familj vid delning eller gruppisolering. Om bara egenkontroll går att göra,
+ange varför och vilken oberoende kontroll som saknas. Ingen viss leverantör
+är ett godkännandekrav.
+
+**Beslut och uppföljning.** Visa vad remissen ändrade och vad som avvisades
+med skäl. Sammanfatta behov, alternativ, rekommendation, risk och testbara
+kriterier i Issue före första commit för icke-trivialt arbete. Lämna nästa
+lägesrapport efter första testbara del eller före ett riskmoment. Fortsätt
+inom mandatet utan extra godkännandestopp.
+
+Utföraren eller huvudagenten kör riktade prov och följer ordinarie CI.
+Komplettera själv saknad browserkontroll och ange vem som såg vad. Jämför
+faktiskt beteende med kraven även när CI är grön. Samla normalt återkopplingen
+i en runda, pröva fynden, rätta och kontrollera berörda fall igen. Ompröva
+hypotesen om felet kvarstår. Belagd kvarstående risk stoppar GO. Ange roll,
+modellfamilj, läst underlag, metod, SHA, miljö och begränsningar i kvittot.
+Återanvänd giltiga resultat enligt reglerna för överlämning.
+
 ### Överlämning mellan agenter
 
 Ange ansvarig överst i PR-beskrivningen. Bara en agent i taget skriver på
