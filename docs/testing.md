@@ -19,6 +19,7 @@ ser ut som den gör är kostnad utan skydd.
 | Ren domän-, presentations- och sökningslogik                                      | Enhetstest via modulens publika funktioner                     | `bun test`                                      |
 | Provider- och serveradaptrar (Geoapify, OSM, push)                                | Enhetstest med fake vid systemgränsen, aldrig riktiga nätanrop | `bun test`                                      |
 | RLS, RPC-behörighet, grants, gruppisolering, minimering, constraints och triggers | Beteendetest mot den migrationsbyggda lokala databasen         | pgTAP i `supabase/tests`                        |
+| Att låtsasbackendens svar har samma format som databasens läsmodeller             | Kontraktstest mot den migrationsbyggda lokala databasen        | `bun test` i `tests/contract`                   |
 | Samtidighet i databasen                                                           | Racetest i separata sessioner                                  | `scripts/*-race.sh`                             |
 | OSM-indexets underhåll och sökfunktioner                                          | Kontrakt mot engångs-PostGIS                                   | `scripts/osm-index-*-test.py` och röktest i SQL |
 | Användarflöden över routing och flera komponenter                                 | Browsertest i exempelgrupp, demo och mockat live-läge          | Playwright i `tests/e2e`                        |
@@ -132,6 +133,13 @@ när koden går sönder.
   ett typfel i `typecheck:e2e` i stället för ett test som fortsätter mot ett
   gammalt format. Sessionen läggs med `seedLiveSession`. Testspecifika svar, till
   exempel på en mutation, skickas som `rpc`-handlers.
+- **Typerna för läsmodellernas svar härleds från zod-schemana** i
+  `src/lib/matrundan/read-model-schema.ts` och `practical-info.ts`.
+  Kontraktstestet `tests/contract/read-model.test.ts` kör de riktiga
+  funktionerna och kräver att svaren följer schemat, att inga okända fält
+  skickas och att varje fält förekommer med ett värde. Ändras ett svar läggs
+  fältet in i schemat och testdatan i `read-model.sql`. Ett fält som appen inte
+  läser, eller som testdatan inte kan ge, listas i testet med motivering.
 - **Referera till exempelgruppen via namngivna värden** från exempeldatan när
   sådana finns, i stället för att kopiera namn och texter in i testet.
   Exempelgruppen är ett produktkontrakt, och testerna ska följa det.

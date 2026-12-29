@@ -10,6 +10,7 @@ import * as React from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { listMyGroupInvitations, type MyGroupInvitation } from "./live-admin";
+import type { UserGroupRow } from "./read-model-schema";
 
 export type AppMode = "landing" | "demo" | "live";
 export type GroupRole = "owner" | "admin" | "member";
@@ -130,7 +131,7 @@ async function readUserGroups(): Promise<UserGroupSummary[]> {
   const rpc = supabase.rpc.bind(supabase) as unknown as RpcCall;
   const { data, error } = await rpc("list_user_groups_v4b");
   if (error) throw error;
-  return ((data ?? []) as UserGroupSummary[])
+  return ((data ?? []) as UserGroupRow[])
     .map((group): UserGroupSummary => ({
       id: group.id,
       name: group.name,
