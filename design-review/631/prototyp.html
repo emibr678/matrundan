@@ -93,7 +93,7 @@ button{font:inherit;color:inherit}
 .app button[disabled]{opacity:.5;cursor:default}
 .disp{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
 .ic{width:16px;height:16px;flex:none}
-.s14{width:14px;height:14px}.s16{width:16px;height:16px}.s20{width:20px;height:20px}
+.s12{width:12px;height:12px}.s14{width:14px;height:14px}.s16{width:16px;height:16px}.s20{width:20px;height:20px}
 .mut{color:var(--mfg)}.acc{color:var(--pink2)}.fw{font-weight:500}
 .scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding-bottom:84px}
 .pad{padding:16px}
@@ -253,6 +253,35 @@ button{font:inherit;color:inherit}
 .stg .cloche{position:absolute;left:21%;top:25%;width:56%;height:auto;transform-origin:50% 90%;filter:drop-shadow(0 2px 3px rgba(90,40,15,.25));transition:transform .45s cubic-bezier(.3,.7,.2,1)}
 .stg.shown .cloche{transform:translate(-36%,-48%) rotate(-30deg)}
 
+/* D: som ett ställe i resten av appen */
+.nc.dc .more{position:absolute;right:10px;top:10px}
+.dk .closed{flex:none}
+.dk{padding-right:34px}
+.nw{white-space:nowrap}
+.nc.dc{display:flex;flex-direction:column;padding:14px 14px 14px;border-radius:24px}
+.dh{display:flex;align-items:flex-start;gap:12px}
+.dh .pl{margin-top:2px}
+.dt{flex:1;min-width:0;text-align:left;display:block;padding-right:2px}
+.dk{display:flex;align-items:center;gap:6px;min-height:20px;font-size:12px;font-weight:500;color:var(--mfg);min-width:0}
+.dk > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk .pchip{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:500;flex:none;background:color-mix(in oklab,var(--mustard) 34%,var(--card));color:var(--mustfg)}
+.dt h3{margin:0;font-size:22px;line-height:1.2;text-wrap:pretty;overflow-wrap:anywhere}
+.dt h3 .ic{vertical-align:-2px;margin-left:2px;color:var(--mfg)}
+.dt h3.mid{font-size:20px}.dt h3.lng{font-size:19px}
+.dby{display:block;margin-top:2px;font-size:13px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbody{display:flex;flex-direction:column;flex:1;margin-top:12px}
+.drow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 12px 8px 8px;border-radius:16px;text-align:left;background:color-mix(in oklab,var(--secondary) 45%,var(--card))}
+.drow .di{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:color-mix(in oklab,var(--primary) 14%,var(--card));color:var(--pink2)}
+.drow .di.m{background:color-mix(in oklab,var(--mustard) 32%,var(--card));color:var(--mustfg)}
+.drow .t{flex:1;min-width:0}
+.drow .t b{display:block;font-size:15px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .t small{display:block;margin-top:1px;font-size:13px;line-height:1.3;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .t small .acc{color:var(--pink2);font-weight:600}
+.dc .acts{margin-top:auto;padding-top:10px}
+.app.dark .drow .di,.app.dark .drow .t small .acc{color:var(--primary)}
+.app.desk .dc .dbody{flex-direction:row;align-items:stretch;gap:10px}
+.app.desk .dc .drow{flex:1}.app.desk .dc .acts{margin:0;padding:0;min-width:300px;align-content:center}
+
 /* C: dagen först */
 .ch{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 14px}
 .ch .hrow{flex:1}
@@ -402,7 +431,8 @@ const BVARS = [
   {id:'b3', short:'B3 · Färgfält', name:'B3 · Färgfält bakom tallriken'},
   {id:'b4', short:'B4 · Vänster', name:'B4 · Vänsterställd'}
 ];
-const ALLV = [...VARS, ...BVARS.slice(1)];
+const DV = {id:'d', short:'D · Som ett ställe', name:'D · Som ett ställe i appen'};
+const ALLV = [...VARS, ...BVARS.slice(1), DV];
 const STATES = [
   {id:'none', n:'Ingen dag vald', d:'Välja dag, eller registrera'},
   {id:'open', n:'Dag vald, du har inte svarat', d:'Ditt svar'},
@@ -422,9 +452,11 @@ NOTES.b2 = '<h2>B2 · Starkare ton</h2><p>Samma form som B, men terrakottan är 
 NOTES.b3 = '<h2>B3 · Färgfält bakom tallriken</h2><p>Ett fält i terrakotta överst som tallriken står i, och text och knappar på ljus botten under. Det påminner om dagens mörka del, fast ljust. Prövar om kortet behöver en tydlig övre del.</p>';
 NOTES.b4 = '<h2>B4 · Vänsterställd</h2><p>Tallriken till vänster och texten bredvid, vänsterställd, med B2:s starkare ton. Knapparna följer läget som i B. Kortet blir ungefär 100 px lägre. Tallriken flyttar sig när ett framslumpat ställe väljs, men namnet behöver inte byta färg.</p>';
 const REC0 = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Vald riktning 30 december: B, med Registrera besök i kortet där det passar.</div>';
-const REC = '<div class="rec"><b>Varv 2.</b> B kändes platt. B2 prövar en starkare ton, B3 ett färgfält överst och B4 vänsterställt innehåll. Knapparna och lägena är desamma i alla fyra.</div>';
+NOTES.d = '<h2>D · Som ett ställe i appen</h2><p>Kortet ser ut som ett ställe gör i resten av appen. Det är en ljus yta med tallriken till vänster och namnet i serif med kategori och adress, som på stället och i Matställen. Läget står i en egen rad, och under den finns knapparna.</p><p>Färgen kommer från tallriken, ikonen för dagen och den enda fyllda knappen, som på stället, inte från en tonad yta. Förslag är samma kort med märket Förslag i senap, samma märke som stället visar. Huvudknappen är Registrera besök i alla lägen utom två. Innan du har svarat visas Jag kan och Jag kan inte. När dagen har passerat visas Nej och Ja.</p><p>Vid ett framslumpat ställe flyttar tallriken från mitten till sin plats till vänster, som om den landar i listan.</p>';
+const REC = '<div class="rec"><b>Varv 3: en röd tråd.</b> Ett ställe ser ut på samma sätt överallt i appen. Därför följer D platssidan och Matställen i stället för slumpkortet. Slumpkortet är ett ögonblick, men nästa ställe är ett ställe.</div>';
+const REC1 = '<div class="rec"><b>Varv 2.</b> B kändes platt. B2 prövar en starkare ton, B3 ett färgfält överst och B4 vänsterställt innehåll. Knapparna och lägena är desamma i alla fyra.</div>';
 
-const S = {set:'b', mode:'compare', v:'b', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
+const S = {set:'d', mode:'compare', v:'d', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
 const ANS_FOR = {none:null, open:null, answered:'can', today:'can', passed:'can', proposal:null, draw:null};
 const mobile = () => matchMedia('(max-width:900px)').matches;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -513,6 +545,39 @@ function bCard(it, idx, v = 'b'){
     ${acts}</div></div>`;
 }
 
+/* ---------- D ---------- */
+function dCard(it, idx){
+  const p = it.p, prop = idx > 0, s = st();
+  const btn = (cls, act, label, icon) => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${idx}">${icon ? ic(icon, 's16') : ''}<span>${label}</span></button>`;
+  const row = (icon, b, sm, act = 'sheet', m = '') => `<button type="button" class="drow" data-act="${act}" data-i="${idx}"><span class="di ${m}">${ic(icon, 's20')}</span><span class="t"><b>${b}</b><small>${sm}</small></span>${ic('right', 's16 mut')}</button>`;
+  let r = '', acts = '';
+  const reg = btn('pri', 'reg', 'Registrera besök', 'check');
+  if (prop){
+    r = `<div class="drow" style="cursor:default"><span class="di m">${ic('corner', 's20')}</span><span class="t"><b>Efter ${esc(it.prev)}</b><small>Blir nästa ställe om ni väljer det</small></span></div>`;
+    acts = `<div class="acts one">${btn('pri', 'switch', 'Gör till nästa ställe')}</div>`;
+  } else if (s === 'none'){
+    r = canW() ? row('cal', 'Ingen dag vald än', 'Välj en dag så kan alla svara', 'pickday') : `<div class="drow"><span class="di">${ic('cal', 's20')}</span><span class="t"><b>Ingen dag vald än</b></span></div>`;
+    acts = `<div class="acts one">${reg}</div>`;
+  } else if (s === 'open' || s === 'answered'){
+    const mine = !canW() ? sumText() : !S.ans ? `<span class="acc">Kan du?</span> · ${sumText()}` : `${S.ans === 'can' ? 'Du kan' : 'Du kan inte'} · ${sumText()}`;
+    r = row('cal', dateLong(), mine);
+    acts = !S.ans ? answerPair() : `<div class="acts one">${reg}</div>`;
+  } else if (s === 'today'){
+    r = row('cal', 'I dag', sumText());
+    acts = `<div class="acts one">${reg}</div>`;
+  } else if (s === 'passed'){
+    r = row('cal', 'Blev det av?', 'Tisdag 29 december var dagen');
+    acts = `<div class="acts auto yn">${btn('soft', 'notdone', 'Nej')}${btn('pri', 'reg', 'Ja, registrera besöket', 'check')}</div>`;
+  }
+  if (!canW()) acts = '';
+  const by = prop ? `${esc(byLabel(p))}` : esc(byLabel(p));
+  return `<div class="nc dc ${prop ? 'tm' : 'tp'}"><div class="dh">${plate(p.sym, 64, !prop)}<button type="button" class="dt" data-act="open" aria-label="Öppna ${esc(p.name)}">
+      <span class="dk" ${prop ? '' : 'data-arrive="fade"'}>${prop ? '<span class="pchip">' + ic('flag', 's12') + 'Förslag</span>' : ''}${closedB(p, idx)}<span>${esc(p.cat)} · ${esc(p.addr)}</span></span>
+      <h3 class="disp ${nameSize(p)}"><span ${prop ? '' : 'data-arrive="name"'}>${p.name.includes(' ') ? esc(p.name.replace(/\s+\S+$/, '')) + ' ' : ''}<span class="nw">${esc(p.name.split(/\s+/).pop())}${ic('right', 's16')}</span></span></h3>
+      <span class="dby" ${prop ? '' : 'data-arrive="fade"'}>${by}</span></button>${canW() && menuFor(idx, 'd').length ? moreBtn(p.name, 'onlight', idx, 'd') : ''}</div>
+    <div class="dbody" ${prop ? '' : 'data-arrive="fade"'}>${r}${acts}</div></div>`;
+}
+
 /* ---------- C ---------- */
 function cCard(it, idx){
   const p = it.p, prop = idx > 0, s = st();
@@ -548,7 +613,7 @@ function drawCard(shown){
 }
 
 /* ---------- Sektionen ---------- */
-function cardFor(v, it, idx){ return v[0] === 'b' ? bCard(it, idx, v) : v === 'c' ? cCard(it, idx) : abCard(v, it, idx); }
+function cardFor(v, it, idx){ return v === 'd' ? dCard(it, idx) : v[0] === 'b' ? bCard(it, idx, v) : v === 'c' ? cCard(it, idx) : abCard(v, it, idx); }
 function heading(draw, shown){
   if (draw) return `<div class="nsh"><div class="l"><span class="eyebrow">${ic('flag', 's14')} Nästa ställe</span>${shown ? '<span class="chip">Bara du ser det här</span>' : ''}</div></div>`;
   const n = items().length - 1;
@@ -579,7 +644,7 @@ function menuFor(idx, v = S.v){
   const s = st();
   if (s === 'passed') return [];
   const dateItems = ['open', 'answered', 'today'].includes(s) ? [['editday', 'Ändra dag', 'cal'], ['rmday', 'Ta bort dag']] : [];
-  const reg = (v[0] === 'b' && s === 'open' && !S.ans) ? [['reg', 'Registrera besök', 'check']] : [];
+  const reg = ((v[0] === 'b' || v === 'd') && s === 'open' && !S.ans) ? [['reg', 'Registrera besök', 'check']] : [];
   return [...reg, ...dateItems, ['withdraw', 'Ta bort förslag']];
 }
 
@@ -599,7 +664,7 @@ function render(){
   const cls = `${S.dark ? 'dark' : ''}`;
   const vars = `--ps:${PS()}px;--cr:${S.smallr ? '22.4px' : '26.4px'}`;
   if (S.mode === 'compare'){
-    const cols = [{id:'draw', name:'Slumpkortet'}, ...(S.set === 'b' ? BVARS : VARS)];
+    const cols = [{id:'draw', name:'Slumpkortet'}, ...(S.set === 'd' ? [VARS[0], VARS[2], DV] : S.set === 'b' ? BVARS : VARS)];
     stage.innerHTML = `<p class="cap">Samma läge i alla kort. Siffran är kortets höjd vid ${S.w} px. Slumpkortet visar samma ställe innan någon har valt det.</p><div class="cmp">${cols.map(c => `<section class="col" data-col="${c.id}"><header class="colh"><b>${c.name}</b><span class="hpx" data-h></span></header><div class="app inline ${cls}" style="width:${S.w}px;${vars}"><div class="pad"><section class="ns">${section(c.id)}</section>${recent(false)}</div></div></section>`).join('')}</div>`;
   } else {
     const desk = S.w === 'desk' && !mobile();
@@ -786,13 +851,13 @@ const TOG = [['long', 'Långt namn'], ['closed', 'Stängt för gott'], ['ro', 'M
 function controlsHtml(){
   const pr = (k, v) => `aria-pressed="${S[k] === v}"`;
   return `<div class="grp"><span class="lbl">Visa</span><div class="seg"><button type="button" data-p="mode" data-v="compare" ${pr('mode', 'compare')}>Jämför alla</button><button type="button" data-p="mode" data-v="prova" ${pr('mode', 'prova')}>Prova en</button></div></div>
-    <div class="grp"><span class="lbl">Jämför</span><div class="seg"><button type="button" data-p="set" data-v="b" ${pr('set', 'b')}>Varianter av B</button><button type="button" data-p="set" data-v="main" ${pr('set', 'main')}>Dagens, A, B och C</button></div></div>
+    <div class="grp"><span class="lbl">Jämför</span><div class="seg"><button type="button" data-p="set" data-v="d" ${pr('set', 'd')}>D mot dagens och B</button><button type="button" data-p="set" data-v="b" ${pr('set', 'b')}>Varianter av B</button><button type="button" data-p="set" data-v="main" ${pr('set', 'main')}>Dagens, A, B och C</button></div></div>
     <div class="grp"><span class="lbl">Variant${S.mode === 'compare' ? ' (i Prova)' : ''}</span><div class="seg">${ALLV.map(v => `<button type="button" data-p="v" data-v="${v.id}" ${pr('v', v.id)} ${S.mode === 'compare' ? 'disabled' : ''}>${v.short}</button>`).join('')}</div></div>
     <div class="grp"><span class="lbl">Läge</span><div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" ${pr('state', s.id)}>${s.n}<small>${s.d}</small></button>`).join('')}</div></div>
     <div class="grp"><span class="lbl">Bredd</span><div class="seg"><button type="button" data-p="w" data-v="360" ${pr('w', 360)}>360 px</button><button type="button" data-p="w" data-v="393" ${pr('w', 393)}>393 px</button><button type="button" data-p="w" data-v="desk" ${pr('w', 'desk')}>Desktop</button></div></div>
     <div class="grp"><span class="lbl">Pröva också</span><div class="toggles">${TOG.map(t => `<label class="tg"><input type="checkbox" id="tg-${t[0]}" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div></div>`;
 }
-function notesHtml(){ return `<div class="notes">${S.mode === 'compare' ? (S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${REC}</div>`; }
+function notesHtml(){ return `<div class="notes">${S.mode === 'compare' ? (S.set === 'd' ? NOTES.d : S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${S.set === 'b' ? REC1 : REC}</div>`; }
 function renderPanel(){
   panel.innerHTML = `<h1>Nästa ställe på Hem</h1><p class="sub">Prototyp för Issue #631. Tre varianter bredvid dagens kort och slumpkortet, med exempelgruppens innehåll. Ingen implementation är godkänd.</p>${controlsHtml()}${notesHtml()}`;
   renderMbar();
@@ -815,7 +880,7 @@ panel.addEventListener('change', onPanel);
 /* ---------- Mobilens rad ---------- */
 const dlg = document.getElementById('dlg');
 function renderMbar(){
-  document.getElementById('mchips').innerHTML = `<button type="button" data-p="set" data-v="b" aria-pressed="${S.mode === 'compare' && S.set === 'b'}">Jämför B</button><button type="button" data-p="set" data-v="main" aria-pressed="${S.mode === 'compare' && S.set === 'main'}">Jämför alla</button>` + ALLV.map(v => `<button type="button" data-p="v" data-v="${v.id}" aria-pressed="${S.mode === 'prova' && S.v === v.id}">${v.short}</button>`).join('');
+  document.getElementById('mchips').innerHTML = `<button type="button" data-p="set" data-v="d" aria-pressed="${S.mode === 'compare' && S.set === 'd'}">Jämför D</button><button type="button" data-p="set" data-v="b" aria-pressed="${S.mode === 'compare' && S.set === 'b'}">Jämför B</button><button type="button" data-p="set" data-v="main" aria-pressed="${S.mode === 'compare' && S.set === 'main'}">Jämför alla</button>` + ALLV.map(v => `<button type="button" data-p="v" data-v="${v.id}" aria-pressed="${S.mode === 'prova' && S.v === v.id}">${v.short}</button>`).join('');
   document.querySelector('#mstate span').textContent = STATES.find(s => s.id === S.state).n;
   const mb = document.getElementById('mbar'); document.documentElement.style.setProperty('--mbar-h', mb.offsetHeight + 'px');
 }
@@ -824,7 +889,7 @@ function openDlg(which){
   document.getElementById('dlgt').textContent = which === 'state' ? 'Läge' : 'Mer';
   document.getElementById('dlgb').innerHTML = which === 'state'
     ? `<div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" aria-pressed="${S.state === s.id}">${s.n}<small>${s.d}</small></button>`).join('')}</div>`
-    : `<div class="toggles">${TOG.slice(0, 4).map(t => `<label class="tg"><input type="checkbox" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div><div class="notes" style="margin-top:10px">${S.mode === 'compare' ? (S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${REC}</div>`;
+    : `<div class="toggles">${TOG.slice(0, 4).map(t => `<label class="tg"><input type="checkbox" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div><div class="notes" style="margin-top:10px">${S.mode === 'compare' ? (S.set === 'd' ? NOTES.d : S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${S.set === 'b' ? REC1 : REC}</div>`;
   dlg.classList.add('open'); document.getElementById('dlgx').focus();
 }
 document.getElementById('mstate').addEventListener('click', () => openDlg('state'));
