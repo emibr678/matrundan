@@ -15,6 +15,7 @@ import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { useStore, formatDate } from "@/lib/matrundan/store";
 import type { Member, Place, Visit } from "@/lib/matrundan/types";
 import { formatVisitContext } from "@/lib/matrundan/visit-context";
+import { MemberAvatar } from "./MemberAvatar";
 import { RatingStars } from "./Rating";
 import { ActivityRow } from "./ActivityRow";
 import {
@@ -139,9 +140,7 @@ export function MemberProfileContent({
       <SheetHeader className="border-b border-border/60 bg-gradient-to-br from-sage/40 to-secondary pb-4">
         {back}
         <div className="flex flex-wrap items-center gap-4">
-          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-background text-4xl shadow-sm">
-            {member.avatar}
-          </div>
+          <MemberAvatar member={member} size={64} className="shrink-0 shadow-sm" />
           <div className="min-w-[9rem] flex-1">
             <SheetTitle>
               {member.name}

@@ -114,3 +114,12 @@ test("Issue #578: profilen från inställningarna visas i samma panel och tillba
   await expect(direct.getByRole("button", { name: "Medlemmar", exact: true })).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
+
+test("profilen visar samma bild som medlemslistan", async ({ page }) => {
+  await openExampleGroup(page);
+  const row = page.getByRole("button", { name: "Öppna profil för Sam" });
+  await expect(row.locator("img")).toBeVisible();
+  await row.click();
+  const profile = page.getByRole("dialog", { name: "Sam", exact: true });
+  await expect(profile.locator("img").first()).toBeVisible();
+});
