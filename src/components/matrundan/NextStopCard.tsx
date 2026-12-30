@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -24,14 +25,15 @@ import { PlacePlate } from "@/components/matrundan/PlacePlate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ContextPanel,
+  ContextPanelAnchor,
+  ContextPanelBody,
+  ContextPanelContent,
+  ContextPanelDescription,
+  ContextPanelFooter,
+  ContextPanelHeader,
+  ContextPanelTitle,
+} from "@/components/ui/context-panel";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,15 +42,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { drawCandidates, drawKey, keptDrawSession } from "@/lib/matrundan/next-stop-draw";
 import {
   defaultNextStopDateValue,
@@ -114,9 +107,8 @@ export function NextStopCard({
     setSchedule,
     setDayResponse,
   } = useNextStopV2();
-  const [scheduleOpen, setScheduleOpen] = React.useState(false);
-  const [dateChangeConfirmOpen, setDateChangeConfirmOpen] = React.useState(false);
-  const [planningOpen, setPlanningOpen] = React.useState(false);
+  /** Dagsvaren och dagvalet är två steg i samma yta (Issue #578, B2). */
+  const [dayStep, setDayStep] = React.useState<DayStep | null>(null);
   const [date, setDate] = React.useState(defaultNextStopDateValue);
   const [switching, setSwitching] = React.useState<NextStopPlaceProposal | null>(null);
   const [activeCarouselIndex, setActiveCarouselIndex] = React.useState(0);
@@ -294,54 +286,28 @@ export function NextStopCard({
     }
   }
 
+  /** Från menyn eller Välj dag: dagvalet direkt, utan väg tillbaka till svaren. */
   function openSchedule() {
     setDate(plannedDate ?? defaultNextStopDateValue());
-    setScheduleOpen(true);
+    setDayStep("change");
   }
 
-  function editScheduleFromSheet() {
-    setPlanningOpen(false);
-    openSchedule();
-  }
-
-  async function persistSchedule(nextDate: string, success: string) {
-    await run(
-      "schedule",
-      async () => {
-        await setSchedule(nextDate);
-        setScheduleOpen(false);
-        setDateChangeConfirmOpen(false);
-      },
-      success,
-    );
+  /** Från dagsvaren: dagvalet i samma yta, med väg tillbaka till svaren. */
+  function editScheduleFromAnswers() {
+    setDate(plannedDate ?? defaultNextStopDateValue());
+    setDayStep("change-from-answers");
   }
 
   async function saveSchedule() {
-    if (!date) {
-      toast.error("Välj en dag.");
-      return;
-    }
-    if (isPastDateValue(date)) {
-      toast.error("Dagen kan inte ligga i det förflutna.");
-      return;
-    }
-
-    if (!plannedDate) {
-      await persistSchedule(date, "Dagen är vald.");
-      return;
-    }
-
-    if (date === plannedDate) {
-      setScheduleOpen(false);
-      return;
-    }
-
-    setScheduleOpen(false);
-    setDateChangeConfirmOpen(true);
-  }
-
-  async function confirmDateChange() {
-    await persistSchedule(date, "Dagen är ändrad.");
+    if (!canSaveDate(date, plannedDate)) return;
+    await run(
+      "schedule",
+      async () => {
+        await setSchedule(date);
+        setDayStep(null);
+      },
+      plannedDate ? "Dagen är ändrad." : "Dagen är vald.",
+    );
   }
 
   async function removeDate() {
@@ -349,8 +315,7 @@ export function NextStopCard({
       "remove-date",
       async () => {
         await setSchedule(null);
-        setScheduleOpen(false);
-        setPlanningOpen(false);
+        setDayStep(null);
       },
       "Dagen är borttagen.",
     );
@@ -604,16 +569,34 @@ export function NextStopCard({
                       ) : null}
                     </div>
 
-                    <div data-arrive="fade">
-                      <DayRow
-                        plannedDate={plannedDate}
-                        dayResponses={dayResponses}
-                        currentUserId={state.currentUserId}
-                        canInteract={canInteract}
-                        onOpenPlanning={() => setPlanningOpen(true)}
-                        onAddDate={openSchedule}
-                      />
-                    </div>
+                    <DayPanel
+                      step={dayStep}
+                      onStepChange={setDayStep}
+                      placeName={focusedItem.place.name}
+                      plannedDate={plannedDate}
+                      date={date}
+                      onDateChange={setDate}
+                      responses={dayResponses}
+                      currentUserId={state.currentUserId}
+                      members={state.members}
+                      canInteract={canInteract}
+                      busy={busy}
+                      onRespond={(response) => void respondToDay(response)}
+                      onEditDate={editScheduleFromAnswers}
+                      onRemoveDate={() => void removeDate()}
+                      onSave={() => void saveSchedule()}
+                    >
+                      <div data-arrive="fade">
+                        <DayRow
+                          plannedDate={plannedDate}
+                          dayResponses={dayResponses}
+                          currentUserId={state.currentUserId}
+                          canInteract={canInteract}
+                          onOpenPlanning={() => setDayStep("answers")}
+                          onAddDate={openSchedule}
+                        />
+                      </div>
+                    </DayPanel>
 
                     {canWrite ? (
                       <div data-arrive="fade" className="border-t border-border/60 p-3">
@@ -654,37 +637,6 @@ export function NextStopCard({
         ) : null}
       </div>
 
-      <DayPlanningSheet
-        open={planningOpen && Boolean(plannedDate)}
-        onOpenChange={setPlanningOpen}
-        plannedDate={plannedDate}
-        responses={dayResponses}
-        currentUserId={state.currentUserId}
-        members={state.members}
-        canInteract={canInteract}
-        busy={busy}
-        onRespond={(response) => void respondToDay(response)}
-        onEditDate={editScheduleFromSheet}
-        onRemoveDate={() => void removeDate()}
-      />
-      <ScheduleDialog
-        open={scheduleOpen}
-        onOpenChange={setScheduleOpen}
-        plannedDate={plannedDate}
-        date={date}
-        onDateChange={setDate}
-        busy={busy}
-        onSave={() => void saveSchedule()}
-        onRemove={() => void removeDate()}
-      />
-      <DateChangeConfirmDialog
-        open={dateChangeConfirmOpen && Boolean(plannedDate)}
-        plannedDate={plannedDate}
-        nextDate={date}
-        busy={busy}
-        onClose={() => setDateChangeConfirmOpen(false)}
-        onConfirm={() => void confirmDateChange()}
-      />
       <SwitchDialog
         proposal={switching}
         currentPlace={focusedItem.place}
@@ -1052,9 +1004,124 @@ function NextStopCarouselControls({
   );
 }
 
-function DayPlanningSheet({
-  open,
-  onOpenChange,
+/**
+ * Dagsvaren och dagvalet i samma yta (Issue #578, B2/L10).
+ *
+ * `answers` visar gruppens svar. `change-from-answers` är dagvalet med väg
+ * tillbaka till svaren. `change` är dagvalet direkt, från menyn eller Välj dag.
+ * Esc och Stäng stänger hela ytan.
+ */
+type DayStep = "answers" | "change" | "change-from-answers";
+
+/** Bara en annan giltig dag kan sparas. */
+function canSaveDate(date: string, plannedDate: string | null) {
+  return Boolean(date) && !isPastDateValue(date) && date !== plannedDate;
+}
+
+const DAY_FIELD_ID = "next-stop-v2-date";
+
+function DayPanel({
+  step,
+  onStepChange,
+  placeName,
+  plannedDate,
+  date,
+  onDateChange,
+  responses,
+  currentUserId,
+  members,
+  canInteract,
+  busy,
+  onRespond,
+  onEditDate,
+  onRemoveDate,
+  onSave,
+  children,
+}: {
+  step: DayStep | null;
+  onStepChange: (step: DayStep | null) => void;
+  placeName: string;
+  plannedDate: string | null;
+  date: string;
+  onDateChange: (date: string) => void;
+  responses: DayResponse[];
+  currentUserId: string;
+  members: ReturnType<typeof useStore>["state"]["members"];
+  canInteract: boolean;
+  busy: string | null;
+  onRespond: (response: NextStopDayResponseValue) => void;
+  onEditDate: () => void;
+  onRemoveDate: () => void;
+  onSave: () => void;
+  /** Dagraden, som ytan står vid på bred skärm. */
+  children: React.ReactElement;
+}) {
+  const showAnswers = step === "answers" && Boolean(plannedDate);
+  const open = step !== null && (step !== "answers" || Boolean(plannedDate));
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const previousStep = React.useRef(step);
+
+  // Ett steg inom ytan flyttar fokus till det nya stegets uppgift: dagfältet
+  // fram, knappen Ändra dag tillbaka.
+  React.useEffect(() => {
+    const from = previousStep.current;
+    previousStep.current = step;
+    const content = contentRef.current;
+    if (!content || from === null || step === null || from === step) return;
+    const target =
+      step === "answers"
+        ? content.querySelector<HTMLElement>("[data-day-edit]")
+        : content.querySelector<HTMLElement>(`#${DAY_FIELD_ID}`);
+    target?.focus({ preventScroll: true });
+  }, [step]);
+
+  return (
+    <ContextPanel open={open} onOpenChange={(value) => !value && onStepChange(null)}>
+      <ContextPanelAnchor>{children}</ContextPanelAnchor>
+      <ContextPanelContent
+        ref={contentRef}
+        align="start"
+        onOpenAutoFocus={(event) => {
+          // I dagvalet är dagen hela uppgiften.
+          const field = (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>(
+            `#${DAY_FIELD_ID}`,
+          );
+          if (!field) return;
+          event.preventDefault();
+          field.focus({ preventScroll: true });
+        }}
+      >
+        {showAnswers && plannedDate ? (
+          <DayAnswers
+            plannedDate={plannedDate}
+            responses={responses}
+            currentUserId={currentUserId}
+            members={members}
+            canInteract={canInteract}
+            busy={busy}
+            onRespond={onRespond}
+            onEditDate={onEditDate}
+            onRemoveDate={onRemoveDate}
+          />
+        ) : (
+          <DayChange
+            placeName={placeName}
+            plannedDate={plannedDate}
+            date={date}
+            onDateChange={onDateChange}
+            answered={responses.length}
+            busy={busy}
+            onBack={step === "change-from-answers" ? () => onStepChange("answers") : undefined}
+            onCancel={() => onStepChange(step === "change-from-answers" ? "answers" : null)}
+            onSave={onSave}
+          />
+        )}
+      </ContextPanelContent>
+    </ContextPanel>
+  );
+}
+
+function DayAnswers({
   plannedDate,
   responses,
   currentUserId,
@@ -1065,9 +1132,7 @@ function DayPlanningSheet({
   onEditDate,
   onRemoveDate,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  plannedDate: string | null;
+  plannedDate: string;
   responses: DayResponse[];
   currentUserId: string;
   members: ReturnType<typeof useStore>["state"]["members"];
@@ -1077,119 +1142,225 @@ function DayPlanningSheet({
   onEditDate: () => void;
   onRemoveDate: () => void;
 }) {
-  if (!plannedDate) return null;
   const ownResponse = responses.find((item) => item.memberId === currentUserId)?.response;
-  const canMembers = responses
-    .filter((item) => item.response === "can")
-    .map((item) => members.find((member) => member.id === item.memberId))
-    .filter((member): member is NonNullable<typeof member> => Boolean(member));
-  const cannotMembers = responses
-    .filter((item) => item.response === "cannot")
-    .map((item) => members.find((member) => member.id === item.memberId))
-    .filter((member): member is NonNullable<typeof member> => Boolean(member));
+  const membersWith = (value: NextStopDayResponseValue) =>
+    responses
+      .filter((item) => item.response === value)
+      .map((item) => members.find((member) => member.id === item.memberId))
+      .filter((member): member is NonNullable<typeof member> => Boolean(member));
+  const canMembers = membersWith("can");
+  const cannotMembers = membersWith("cannot");
+  const names = (list: typeof canMembers) =>
+    list.map((member) => `${member.avatar ?? ""} ${member.name}`.trim()).join(", ");
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom">
-        <SheetHeader>
-          <SheetTitle>{formatNextStopDate(plannedDate, null)}</SheetTitle>
-          <SheetDescription>Svara om dagen fungerar för dig och se gruppens svar.</SheetDescription>
-        </SheetHeader>
+    <>
+      <ContextPanelHeader>
+        <ContextPanelTitle>{formatNextStopDate(plannedDate, null)}</ContextPanelTitle>
+        <ContextPanelDescription>
+          Svara om dagen fungerar för dig och se gruppens svar.
+        </ContextPanelDescription>
+      </ContextPanelHeader>
 
-        <SheetBody className="space-y-5">
-          {canInteract ? (
-            <section>
-              <h3 className="mb-2 text-sm font-medium">Kan du den dagen?</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant={ownResponse === "can" ? "secondary" : "outline"}
-                  className="min-h-16 flex-col gap-1"
-                  aria-pressed={ownResponse === "can"}
-                  disabled={busy !== null}
-                  onClick={() => onRespond("can")}
-                >
-                  {busy === "day-response:can" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Check className="h-4 w-4" />
-                  )}
-                  Jag kan
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={[
-                    "min-h-16 flex-col gap-1",
-                    ownResponse === "cannot" ? "border-destructive/60 bg-destructive/10" : "",
-                  ].join(" ")}
-                  aria-pressed={ownResponse === "cannot"}
-                  disabled={busy !== null}
-                  onClick={() => onRespond("cannot")}
-                >
-                  {busy === "day-response:cannot" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <X className="h-4 w-4" />
-                  )}
-                  Jag kan inte
-                </Button>
-              </div>
-            </section>
-          ) : null}
-
-          <section>
-            <h3 className="text-sm font-medium">Gruppens svar</h3>
-            {canMembers.length > 0 || cannotMembers.length > 0 ? (
-              <div className="mt-2 space-y-2 rounded-2xl bg-muted/35 p-3">
-                {canMembers.length > 0 ? (
-                  <div className="text-sm leading-relaxed">
-                    <span className="font-medium">Kan:</span>{" "}
-                    <span className="text-muted-foreground">
-                      {canMembers
-                        .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
-                        .join(", ")}
-                    </span>
-                  </div>
-                ) : null}
-                {cannotMembers.length > 0 ? (
-                  <div className="text-sm leading-relaxed">
-                    <span className="font-medium">Kan inte:</span>{" "}
-                    <span className="text-muted-foreground">
-                      {cannotMembers
-                        .map((member) => `${member.avatar ?? ""} ${member.name}`.trim())
-                        .join(", ")}
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-1 text-sm text-muted-foreground">Ingen har svarat än.</p>
-            )}
-          </section>
-        </SheetBody>
-
+      <ContextPanelBody className="space-y-5">
         {canInteract ? (
-          <SheetFooter>
-            <Button type="button" variant="outline" disabled={busy !== null} onClick={onEditDate}>
-              <CalendarDays className="h-4 w-4" /> Ändra dag
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              disabled={busy !== null}
-              onClick={onRemoveDate}
-            >
-              Ta bort dag
-            </Button>
-          </SheetFooter>
+          <section>
+            <h3 className="mb-2 text-sm font-medium">Kan du den dagen?</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={ownResponse === "can" ? "secondary" : "outline"}
+                className="min-h-16 flex-col gap-1"
+                aria-pressed={ownResponse === "can"}
+                disabled={busy !== null}
+                onClick={() => onRespond("can")}
+              >
+                {busy === "day-response:can" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Check className="h-4 w-4" />
+                )}
+                Jag kan
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={[
+                  "min-h-16 flex-col gap-1",
+                  ownResponse === "cannot" ? "border-destructive/60 bg-destructive/10" : "",
+                ].join(" ")}
+                aria-pressed={ownResponse === "cannot"}
+                disabled={busy !== null}
+                onClick={() => onRespond("cannot")}
+              >
+                {busy === "day-response:cannot" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <X className="h-4 w-4" />
+                )}
+                Jag kan inte
+              </Button>
+            </div>
+          </section>
         ) : null}
-      </SheetContent>
-    </Sheet>
+
+        <section>
+          <h3 className="text-sm font-medium">Gruppens svar</h3>
+          {canMembers.length > 0 || cannotMembers.length > 0 ? (
+            <div className="mt-2 space-y-2 rounded-2xl bg-muted/35 p-3">
+              {canMembers.length > 0 ? (
+                <div className="text-sm leading-relaxed">
+                  <span className="font-medium">Kan:</span>{" "}
+                  <span className="text-muted-foreground">{names(canMembers)}</span>
+                </div>
+              ) : null}
+              {cannotMembers.length > 0 ? (
+                <div className="text-sm leading-relaxed">
+                  <span className="font-medium">Kan inte:</span>{" "}
+                  <span className="text-muted-foreground">{names(cannotMembers)}</span>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Ingen har svarat än.</p>
+          )}
+        </section>
+      </ContextPanelBody>
+
+      {canInteract ? (
+        <ContextPanelFooter>
+          <Button
+            type="button"
+            variant="outline"
+            data-day-edit=""
+            disabled={busy !== null}
+            onClick={onEditDate}
+          >
+            <CalendarDays className="h-4 w-4" /> Ändra dag
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            disabled={busy !== null}
+            onClick={onRemoveDate}
+          >
+            {busy === "remove-date" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Ta bort dag
+          </Button>
+        </ContextPanelFooter>
+      ) : null}
+    </>
   );
 }
 
+/** Vad ett datumbyte gör med svaren. Ersätter den tidigare frågan D30. */
+function dateChangeConsequence(answered: number, plannedDate: string) {
+  const day = formatNextStopDate(plannedDate, null).toLocaleLowerCase("sv-SE");
+  if (answered === 0) {
+    return `Ingen har svarat på ${day} än. Alla i gruppen får svara på den nya dagen.`;
+  }
+  const who = answered === 1 ? "1 person har" : `${answered} personer har`;
+  return `${who} svarat på ${day}. Byter du dag tas svaren bort, och alla i gruppen får svara på nytt.`;
+}
+
+function DayChange({
+  placeName,
+  plannedDate,
+  date,
+  onDateChange,
+  answered,
+  busy,
+  onBack,
+  onCancel,
+  onSave,
+}: {
+  placeName: string;
+  plannedDate: string | null;
+  date: string;
+  onDateChange: (date: string) => void;
+  answered: number;
+  busy: string | null;
+  onBack?: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const past = Boolean(date) && isPastDateValue(date);
+  const canSave = canSaveDate(date, plannedDate) && busy === null;
+  const hintId = "next-stop-v2-date-hint";
+
+  return (
+    <>
+      <ContextPanelHeader
+        leading={
+          onBack ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0 rounded-full"
+              aria-label="Tillbaka till svaren"
+              disabled={busy !== null}
+              onClick={onBack}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+          ) : undefined
+        }
+      >
+        <ContextPanelTitle>{plannedDate ? "Ändra dag" : "Välj dag"}</ContextPanelTitle>
+        <ContextPanelDescription>
+          {plannedDate ? `Välj en ny dag för ${placeName}.` : "Välj den dag gruppen tänker gå dit."}
+        </ContextPanelDescription>
+      </ContextPanelHeader>
+      <ContextPanelBody className="space-y-4">
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSave) onSave();
+          }}
+        >
+          <Label htmlFor={DAY_FIELD_ID}>Dag</Label>
+          <Input
+            id={DAY_FIELD_ID}
+            type="date"
+            min={localDateValue(new Date())}
+            value={date}
+            aria-invalid={past || undefined}
+            aria-describedby={hintId}
+            disabled={busy !== null}
+            onChange={(event) => onDateChange(event.target.value)}
+          />
+        </form>
+        <p
+          id={hintId}
+          aria-live="polite"
+          className={
+            past
+              ? "text-sm font-medium text-destructive"
+              : "rounded-2xl bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground"
+          }
+        >
+          {past
+            ? "Dagen kan inte ligga i det förflutna."
+            : plannedDate
+              ? dateChangeConsequence(answered, plannedDate)
+              : "Alla i gruppen får sedan svara om dagen fungerar."}
+        </p>
+      </ContextPanelBody>
+      <ContextPanelFooter>
+        <Button type="button" variant="ghost" disabled={busy !== null} onClick={onCancel}>
+          Avbryt
+        </Button>
+        <Button type="button" disabled={!canSave} onClick={onSave}>
+          {busy === "schedule" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {plannedDate ? "Ändra dag" : "Välj dag"}
+        </Button>
+      </ContextPanelFooter>
+    </>
+  );
+}
 function FocusedActionsMenu({
   plannedDate,
   canRemove,
@@ -1273,131 +1444,6 @@ function ProposalMenu({
         <DropdownMenuItem onSelect={onWithdraw}>Ta bort förslag</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function ScheduleDialog({
-  open,
-  onOpenChange,
-  plannedDate,
-  date,
-  onDateChange,
-  busy,
-  onSave,
-  onRemove,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  plannedDate: string | null;
-  date: string;
-  onDateChange: (date: string) => void;
-  busy: string | null;
-  onSave: () => void;
-  onRemove: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-w-md"
-        onOpenAutoFocus={(event) => {
-          // Dagen är hela uppgiften (Issue #578).
-          const field = (event.currentTarget as HTMLElement).querySelector<HTMLInputElement>(
-            "#next-stop-v2-date",
-          );
-          if (!field) return;
-          event.preventDefault();
-          field.focus({ preventScroll: true });
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{plannedDate ? "Ändra dag" : "Välj dag"}</DialogTitle>
-          <DialogDescription>
-            {plannedDate
-              ? "Välj en ny dag. Alla i gruppen får svara på nytt om du ändrar den."
-              : "Välj den dag gruppen tänker gå dit."}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <div className="grid gap-2">
-            <Label htmlFor="next-stop-v2-date">Dag</Label>
-            <Input
-              id="next-stop-v2-date"
-              type="date"
-              min={localDateValue(new Date())}
-              value={date}
-              onChange={(event) => onDateChange(event.target.value)}
-            />
-          </div>
-        </DialogBody>
-        <DialogFooter>
-          {plannedDate ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              disabled={busy !== null}
-              onClick={onRemove}
-            >
-              Ta bort dag
-            </Button>
-          ) : null}
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Avbryt
-          </Button>
-          <Button type="button" disabled={busy !== null} onClick={onSave}>
-            {busy === "schedule" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {plannedDate ? "Fortsätt" : "Välj dag"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function DateChangeConfirmDialog({
-  open,
-  plannedDate,
-  nextDate,
-  busy,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  plannedDate: string | null;
-  nextDate: string;
-  busy: string | null;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  if (!plannedDate || !nextDate) return null;
-
-  const nextDay = formatNextStopDate(nextDate, null).toLocaleLowerCase("sv-SE");
-  const currentDay = formatNextStopDate(plannedDate, null);
-
-  return (
-    <AlertDialog open={open} onOpenChange={(value) => !value && busy === null && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{`Ändra till ${nextDay}?`}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {currentDay} ersätts. Alla i gruppen får svara på nytt.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy !== null}>Avbryt</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={busy !== null}
-            onClick={(event) => {
-              event.preventDefault();
-              onConfirm();
-            }}
-          >
-            {busy === "schedule" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            Ändra dag
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }
 

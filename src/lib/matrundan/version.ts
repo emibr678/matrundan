@@ -3,6 +3,31 @@ import { CHANGELOG as CHANGELOG_THROUGH_1_31, type ChangelogEntry } from "./vers
 export { APP_NAME, formatRating } from "./version-through-1-31";
 export type { ChangelogEntry };
 
+const VERSION_1_51_0_CHANGELOG: ChangelogEntry = {
+  version: "1.51.0",
+  date: "2026-12-30",
+  summary: "Slumpa fram nästa ställe och lägg till besök i fler grupper direkt från kvittot.",
+  sections: [
+    {
+      kind: "Nytt",
+      items: [
+        "På Hem kan du slumpa fram ett ställe under kupan. Välj typ av upplevelse och om ni vill prova något nytt eller gå tillbaka till en favorit.",
+        "Bara du ser resultatet tills du delar det med gruppen. Har ni redan valt nästa ställe kan du föreslå ett till.",
+        "När du sparat ett besök kan du lägga till det i fler grupper direkt från kvittot. Du väljer om din kommentar och dina bilder ska följa med.",
+      ],
+    },
+    {
+      kind: "Förbättrat",
+      items: [
+        "Nästa stopp heter nu Nästa ställe och På tur heter Förslag. Du kan välja ställe själv eller låta slumpen avgöra.",
+        "När du stänger en dialog kommer du tillbaka till det du höll på med. Besökslistan ligger kvar där du lämnade den.",
+        "På bred skärm öppnas filter och dagsvar vid knappen. När du ändrar dag ser du vad som händer med gruppens svar.",
+        "Du kan radera ditt konto även om du har kvar innehåll i en arkiverad grupp eller är ensam i en grupp med ställen.",
+      ],
+    },
+  ],
+};
+
 const VERSION_1_50_0_CHANGELOG: ChangelogEntry = {
   version: "1.50.0",
   date: "2026-12-26",
@@ -710,6 +735,7 @@ const VERSION_1_32_0_CHANGELOG: ChangelogEntry = {
 };
 
 export const CHANGELOG: ChangelogEntry[] = [
+  VERSION_1_51_0_CHANGELOG,
   VERSION_1_50_0_CHANGELOG,
   VERSION_1_49_0_CHANGELOG,
   VERSION_1_48_0_CHANGELOG,

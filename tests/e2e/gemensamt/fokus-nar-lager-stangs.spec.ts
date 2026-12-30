@@ -76,27 +76,52 @@ test("Issue #578: ett lager som öppnas från en meny lämnar fokus till menykna
 test("Issue #578: när ett lager ersätts går fokus till det första lagrets öppnare", async ({
   page,
 }) => {
+  await page.goto("/gruppen?demo=1");
+
+  // Menyval → Så funkar → Om Matrundan: guiden stängs och Om tar dess plats.
+  const menu = page.getByRole("button", { name: "Profil och grupp: Fredagsgänget" });
+  await press(page, menu);
+  await page.getByRole("menuitem", { name: "Så funkar Matrundan" }).focus();
+  await page.keyboard.press("Enter");
+  const intro = page.getByRole("dialog", { name: "Så funkar Matrundan" });
+  await press(page, intro.getByRole("button", { name: "Om Matrundan" }));
+  await expect(page.getByRole("heading", { name: "Om Matrundan" })).toBeVisible();
+  // Esc går till det översta lagret först när guiden är helt borta. Annars kan
+  // Radix ännu inte ha flyttat Esc till det nya lagret (Issue #578, PR 3).
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
+test("Issue #578: dagvalet är ett steg i dagsvaren och Esc stänger hela ytan", async ({ page }) => {
   await page.goto("/exempel");
 
-  // Dagsvaren → Ändra dag: arket stängs och dagvalet tar dess plats.
+  // Dagsvaren → Ändra dag → tillbaka: fokus följer stegen i samma yta.
   const dayRow = page.getByRole("button", { name: /Öppna dagsvaren för/ });
   await press(page, dayRow);
-  await press(page, page.getByRole("dialog").getByRole("button", { name: "Ändra dag" }));
-  const dayDialog = page.getByRole("dialog");
-  await expect(dayDialog.getByLabel("Dag")).toBeVisible();
+  const panel = page.getByRole("dialog");
+  const edit = panel.getByRole("button", { name: "Ändra dag" });
+  await press(page, edit);
+  await expect(panel.getByLabel("Dag")).toBeFocused();
+  await expect(page.locator('[role="dialog"]')).toHaveCount(1);
+  await press(page, panel.getByRole("button", { name: "Tillbaka till svaren" }));
+  await expect(edit).toBeFocused();
+
+  await press(page, edit);
+  await expect(panel.getByLabel("Dag")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(dayRow).toBeFocused();
 
-  // Menyval → Ändra dag → bekräftelse: två lager bakåt till menyknappen.
+  // Menyval → Ändra dag: dagvalet direkt, utan steget bakåt.
   const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
   await press(page, menu);
   await page.keyboard.press("Enter");
-  await dayDialog.getByLabel("Dag").fill(futureDate(9));
-  await press(page, dayDialog.getByRole("button", { name: "Fortsätt" }));
-  const confirm = page.getByRole("alertdialog", { name: /^Ändra till/ });
-  await expect(confirm).toBeVisible();
-  await confirm.getByRole("button", { name: "Avbryt" }).click();
+  await expect(panel.getByLabel("Dag")).toBeFocused();
+  await expect(panel.getByRole("button", { name: "Tillbaka till svaren" })).toHaveCount(0);
+  await panel.getByLabel("Dag").fill(futureDate(9));
+  await press(page, panel.getByRole("button", { name: "Avbryt" }));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(menu).toBeFocused();
 });

@@ -22,6 +22,7 @@ import {
 import { HiddenPlaceSuggestionsSection } from "@/components/matrundan/HiddenPlaceSuggestionsSection";
 import { ConfirmActionDialog } from "@/components/matrundan/ConfirmActionDialog";
 import { MemberManagementSection } from "@/components/matrundan/MemberManagementSection";
+import { MemberProfileContent } from "@/components/matrundan/MemberProfileSheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -100,7 +101,31 @@ export function GroupSettingsSheet() {
   const [view, setView] = React.useState<SettingsView>("menu");
   const [settingsDirty, setSettingsDirty] = React.useState(false);
   const contentRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
   const shownView = React.useRef(view);
+  /** Medlemsprofilen visas i samma panel som listan (Issue #578, B3/L14). */
+  const [profileId, setProfileId] = React.useState<string | null>(null);
+  const shownProfile = React.useRef(profileId);
+  const listScroll = React.useRef(0);
+  // Till profilen går fokus till rubriken. Tillbaka till listan står den på
+  // samma ställe som förut, och fokus går till raden man kom ifrån.
+  React.useLayoutEffect(() => {
+    const previous = shownProfile.current;
+    shownProfile.current = profileId;
+    if (previous === profileId || !open) return;
+    const content = contentRef.current;
+    if (profileId) {
+      content?.querySelector<HTMLElement>("[data-layer-title]")?.focus({ preventScroll: true });
+      return;
+    }
+    const body = bodyRef.current;
+    if (!body || !previous) return;
+    // Chromium behåller positionen i en dold lista, men alla webbläsare gör inte det.
+    body.scrollTop = listScroll.current;
+    body
+      .querySelector<HTMLElement>(`[data-member-row="${CSS.escape(previous)}"]`)
+      ?.focus({ preventScroll: true });
+  }, [open, profileId]);
   // Ett nytt avsnitt i samma panel får fokus på rubriken. Tillbaka till
   // menyn går fokus till raden man kom ifrån (Issue #578).
   React.useEffect(() => {
@@ -141,8 +166,19 @@ export function GroupSettingsSheet() {
     if (!nextOpen) {
       setView("menu");
       setSettingsDirty(false);
+      setProfileId(null);
     }
   }
+
+  function openProfile(memberId: string) {
+    listScroll.current = bodyRef.current?.scrollTop ?? 0;
+    setProfileId(memberId);
+  }
+
+  const profileMember =
+    view === "members" && profileId
+      ? (state.members.find((member) => member.id === profileId) ?? null)
+      : null;
 
   const copy = VIEW_COPY[view];
 
@@ -159,22 +195,46 @@ export function GroupSettingsSheet() {
         </Button>
       </SheetTrigger>
       <SheetContent ref={contentRef} side="right">
-        <SheetHeader>
-          {view !== "menu" ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="-ml-2 mb-1 min-h-11 w-fit justify-start rounded-full px-2"
-              onClick={() => changeView("menu")}
-            >
-              <ArrowLeft className="h-4 w-4" /> Till inställningar
-            </Button>
-          ) : null}
-          <SheetTitle>{copy.title}</SheetTitle>
-          <SheetDescription>{copy.description}</SheetDescription>
-        </SheetHeader>
+        {profileMember ? (
+          <MemberProfileContent
+            member={profileMember}
+            onNavigate={() => handleOpenChange(false)}
+            back={
+              <Button
+                type="button"
+                variant="ghost"
+                className="-ml-2 mb-1 min-h-11 w-fit justify-start rounded-full px-2"
+                onClick={() => setProfileId(null)}
+              >
+                <ArrowLeft className="h-4 w-4" /> Medlemmar
+              </Button>
+            }
+          />
+        ) : null}
+        {profileMember ? null : (
+          <SheetHeader>
+            {view !== "menu" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="-ml-2 mb-1 min-h-11 w-fit justify-start rounded-full px-2"
+                onClick={() => changeView("menu")}
+              >
+                <ArrowLeft className="h-4 w-4" /> Till inställningar
+              </Button>
+            ) : null}
+            <SheetTitle>{copy.title}</SheetTitle>
+            <SheetDescription>{copy.description}</SheetDescription>
+          </SheetHeader>
+        )}
 
-        <SheetBody key={view} className="space-y-5 pt-3">
+        {/* Listan ligger kvar dold medan en profil visas, så att den är oförändrad tillbaka. */}
+        <SheetBody
+          key={view}
+          ref={bodyRef}
+          hidden={Boolean(profileMember)}
+          className="space-y-5 pt-3"
+        >
           {view === "menu" ? (
             <SettingsMenu
               showGroupSettings={showGroupSettings}
@@ -213,6 +273,7 @@ export function GroupSettingsSheet() {
                 isAdmin={isAdmin}
                 groupId={activeGroupId}
                 onChanged={refreshGroups}
+                onOpenProfile={openProfile}
               />
               {isAdmin && activeGroupId ? (
                 <InvitationAdministrationSection groupId={activeGroupId} />
