@@ -205,7 +205,7 @@ function PlaceDetail() {
       if (revealPlaceId && typeof window !== "undefined") {
         window.sessionStorage.removeItem(storageKey);
       }
-      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
+      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa ställe.");
     } finally {
       setNextBusy(false);
     }
@@ -277,8 +277,8 @@ function PlaceDetail() {
                 void runNextStop(
                   () => propose(place.id),
                   hasNextStop
-                    ? `${place.name} lades till bland förslagen på nästa stopp.`
-                    : `${place.name} är gruppens nästa stopp.`,
+                    ? `${place.name} lades till bland förslagen på nästa ställe.`
+                    : `${place.name} är gruppens nästa ställe.`,
                   place.id,
                 )
               }

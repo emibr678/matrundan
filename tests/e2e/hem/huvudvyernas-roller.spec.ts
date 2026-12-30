@@ -22,8 +22,8 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   await expect(page.locator("header").getByText("Fredagsgänget", { exact: true })).toHaveCount(1);
   await expect(
     page
-      .getByRole("region", { name: "Nästa stopp och ställen på tur" })
-      .getByText("Nästa stopp", { exact: true }),
+      .getByRole("region", { name: "Nästa ställe och förslag" })
+      .getByText("Nästa ställe", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Senaste aktivitet" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Senaste besöken" })).toBeVisible();
@@ -45,7 +45,7 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
 
   await page.goto("/gruppen?demo=1");
   await expect(page.getByRole("heading", { name: "Aktivitet" })).toBeVisible();
-  await expect(page.getByText("Nästa stopp", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Nästa ställe", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/^\d+ besök totalt$/)).toBeVisible();
   await expect(page.getByText(/^\d+ besökta ställen$/)).toBeVisible();
   await expectNoHorizontalOverflow(page, "Gruppen");
@@ -141,9 +141,9 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
 
   await page.goto("/matstallen/p7?demo=1");
   const registerVisit = page.getByRole("button", { name: "Registrera besök igen" }).first();
-  const proposeNextStop = page.getByRole("button", { name: "Föreslå som nästa stopp" });
+  const proposeNextStop = page.getByRole("button", { name: "Föreslå som nästa ställe" });
   await expect(registerVisit).toBeVisible();
-  // Ett omdöme väntar här och går före förslaget på nästa stopp (#590).
+  // Ett omdöme väntar här och går före förslaget på nästa ställe (#590).
   await expect(page.getByRole("button", { name: /^Lämna ditt omdöme/ })).toBeVisible();
   await expect(proposeNextStop).toHaveCount(0);
 
@@ -179,7 +179,7 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
     expect(Math.abs(box!.y - mapsBox!.y)).toBeLessThanOrEqual(1);
   }
 
-  // Ett ställe utan väntande omdöme kan föreslås som nästa stopp.
+  // Ett ställe utan väntande omdöme kan föreslås som nästa ställe.
   await page.goto("/matstallen/p9?demo=1");
   await expect(proposeNextStop).toBeVisible();
   // Förslaget är en vanlig handling; planeringsläget visas som status (#565).
@@ -188,8 +188,8 @@ test("huvudvyerna har tydliga roller och handlingar på mobil", async ({ page })
   const practicalInfoTopBefore = practicalInfo.boundingBox().then((box) => box?.y ?? 0);
   await proposeNextStop.click();
   // Planeringsläget är en status vid typen, inte en avaktiverad knapp (#565).
-  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByTestId("place-planning-status")).toHaveText("Förslag");
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "På förslag" })).toHaveCount(0);
   await expect(page.getByTestId("next-stop-accent")).toHaveCount(0);
 

@@ -7,7 +7,7 @@ import type { Visit } from "@/lib/matrundan/types";
 /**
  * Vad gör vi härnäst? En tydlig primär handling och en underordnad sekundär.
  * Väntar ditt omdöme går det först: då är det huvudknappen, att registrera ett
- * nytt besök är sekundärt och förslaget på nästa stopp får vänta. På ett stängt
+ * nytt besök är sekundärt och förslaget på nästa ställe får vänta. På ett stängt
  * ställe går det fortfarande att registrera ett besök man glömt.
  */
 export function PlaceDetailActions({
@@ -28,7 +28,7 @@ export function PlaceDetailActions({
   onOpenPendingReview: (visitId: string) => void;
   writable: boolean;
   readOnlyNotice: { title: string; body: string } | null;
-  /** Stället är redan Nästa stopp eller På tur. */
+  /** Stället är redan gruppens nästa ställe eller ett av förslagen. */
   planned: boolean;
   canPropose: boolean;
   proposing: boolean;
@@ -95,7 +95,7 @@ export function PlaceDetailActions({
               ) : (
                 <Flag className="h-4 w-4 shrink-0" />
               )}
-              Föreslå som nästa stopp
+              Föreslå som nästa ställe
             </Button>
           ) : null}
         </>

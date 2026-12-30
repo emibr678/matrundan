@@ -101,7 +101,7 @@ INSERT INTO public.activity (group_id, kind, actor_id, place_id, visit_id, paylo
 VALUES (pg_temp.uid('Vännerna'), 'visit_registered', pg_temp.uid('anna'), pg_temp.uid('Pizzerian'),
         pg_temp.uid('Middag'), '{"text":"Anna registrerade ett besök"}'::jsonb);
 
--- Nästa stopp med datum, svar och stöd.
+-- Nästa ställe med datum, svar och stöd.
 INSERT INTO public.group_next_place (group_id, place_id, selected_by)
 VALUES (pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian'), pg_temp.uid('anna'));
 INSERT INTO public.next_stop_plans (group_id, planned_date, updated_by)

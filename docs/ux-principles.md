@@ -69,7 +69,7 @@ den. Språket är vardagligt, varmt och lugnt utan att bli tillgjort eller
 - **Anpassa precisionen efter uppgiften.** Vanliga medlemsflöden använder
   vardagligt språk. Dedikerade administrations- och underhållsytor får vara mer
   precisa när det faktiskt hjälper uppgiften.
-- **Håll etablerade produktord stabila.** `Matställen`, `Nästa stopp`, `På tur`,
+- **Håll etablerade produktord stabila.** `Matställen`, `Nästa ställe`, `Förslag`,
   `Besök`, `Omdöme`, `Typ av upplevelse`, `Typ av ställe` och
   `Kök och inriktning` ska inte få nya synonymer utan produktmässig anledning.
 - **Kort är inte samma sak som kryptiskt.** En naturlig mening är bättre än en

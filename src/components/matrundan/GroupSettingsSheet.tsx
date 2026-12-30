@@ -486,7 +486,7 @@ function GroupStatusSection() {
             <AlertDialogTitle>Arkivera {state.group.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               Historik, besök, ställen, betyg och kommentarer bevaras. Gruppen blir skrivskyddad,
-              nästa stopp rensas och aktiva inbjudningar återkallas. Historiken räknas inte i Min
+              nästa ställe rensas och aktiva inbjudningar återkallas. Historiken räknas inte i Min
               matresa tills gruppen återaktiveras. Du kan återaktivera gruppen senare.
             </AlertDialogDescription>
           </AlertDialogHeader>

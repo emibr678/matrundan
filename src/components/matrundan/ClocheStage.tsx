@@ -17,7 +17,7 @@ export type ClocheStageHandle = {
   cover: () => Promise<void>;
   /** Tar bort kupan när förslaget har valts. */
   serve: () => Promise<void>;
-  /** Tallriken, så att den kan flyttas till Nästa stopp. */
+  /** Tallriken, så att den kan flyttas till Nästa ställe. */
   element: () => HTMLElement | null;
   /** En liten skallra som visar att något finns under kupan. */
   nudge: () => void;

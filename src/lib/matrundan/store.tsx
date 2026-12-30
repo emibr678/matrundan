@@ -972,7 +972,7 @@ export function StoreProvider({
           placeId &&
           state.places.find((place) => place.id === placeId)?.collectionStatus === "archived"
         ) {
-          throw new Error("Lägg tillbaka matstället innan det väljs som nästa stopp.");
+          throw new Error("Lägg tillbaka matstället innan det väljs som nästa ställe.");
         }
         setState((current) => {
           if (!placeId) return { ...current, nextPlaceId: null };
@@ -987,7 +987,7 @@ export function StoreProvider({
               at: new Date().toISOString(),
               text: `${nameOf(current, current.currentUserId)} valde ${
                 place?.name ?? "ett ställe"
-              } som nästa stopp`,
+              } som nästa ställe`,
               target: { kind: "place", placeId },
             },
           );

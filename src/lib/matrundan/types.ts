@@ -280,8 +280,8 @@ export interface NextStopPlaceProposal {
 }
 
 /**
- * Nästa stopp v2: flera bevarade ställesförslag + en gemensam dag utan klockslag.
- * selectedPlaceId är gruppens aktuella fokuserade nästa stopp och speglar
+ * Nästa ställe v2: flera bevarade ställesförslag + en gemensam dag utan klockslag.
+ * selectedPlaceId är gruppens aktuella fokuserade nästa ställe och speglar
  * group_next_place för bakåtkompatibilitet. plannedTime finns endast som
  * övergångsfält och ska vara null i v2.
  */
@@ -321,7 +321,7 @@ export interface AppState {
   visits: Visit[];
   favorites: Favorite[];
   activity: Activity[];
-  /** Legacy/bakåtkompatibel projektion av gruppens aktuella fokuserade nästa stopp. */
+  /** Legacy/bakåtkompatibel projektion av gruppens aktuella fokuserade nästa ställe. */
   nextPlaceId: string | null;
   /** Ett öppet eller bekräftat legacy-datumförslag för äldre klienter. */
   nextStopDateProposal?: NextStopDateProposal | null;

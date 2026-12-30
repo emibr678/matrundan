@@ -68,7 +68,7 @@ async function openHome(page: Page, places = PLACES, nextPlaceId: string | null 
   );
   await page.goto("/?demo=1");
   await expect(
-    nextPlaceId ? selected(page) : page.getByRole("heading", { name: "Vad blir nästa stopp?" }),
+    nextPlaceId ? selected(page) : page.getByRole("heading", { name: "Vad blir nästa ställe?" }),
   ).toBeVisible();
 }
 
@@ -76,7 +76,7 @@ const card = (page: Page) => page.getByTestId("next-stop-draw");
 const suggestion = (page: Page) => card(page).getByRole("link", { name: /^Öppna / });
 const again = (page: Page) => card(page).getByRole("button", { name: "Slumpa igen" });
 /** Knappen tar inte emot tryck precis när förslaget har dykt upp. */
-async function choose(page: Page, label = "Gör till nästa stopp") {
+async function choose(page: Page, label = "Gör till nästa ställe") {
   await page.waitForTimeout(550);
   await card(page).getByRole("button", { name: label }).click();
 }
@@ -93,16 +93,16 @@ test.describe("utan rörelse", () => {
   test("förslaget är privat tills det väljs och kan ångras", async ({ page }) => {
     await openHome(page);
     await expect(card(page).getByText("4 ställen ni inte har provat")).toBeVisible();
-    await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+    await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
     const name = await suggestedName(page);
-    await expect(page.getByText("Bara du ser förslaget")).toBeVisible();
+    await expect(page.getByText("Bara du ser det här")).toBeVisible();
     await expectNoHorizontalOverflow(page, "Hem med förslag");
 
     await expect(selected(page)).toHaveCount(0);
 
     await choose(page);
     await expect(selected(page).getByRole("heading", { name })).toBeVisible();
-    await expect(page.getByText(`${name} är gruppens nästa stopp.`)).toBeVisible();
+    await expect(page.getByText(`${name} är gruppens nästa ställe.`)).toBeVisible();
 
     await page.getByRole("button", { name: "Ångra" }).click();
     await expect(selected(page)).toHaveCount(0);
@@ -111,7 +111,7 @@ test.describe("utan rörelse", () => {
 
   test("alla nya ställen visas en gång innan något kommer igen", async ({ page }) => {
     await openHome(page);
-    await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+    await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
     const seen = [await suggestedName(page)];
     for (let i = 0; i < 3; i += 1) {
       await again(page).click();
@@ -127,7 +127,7 @@ test.describe("utan rörelse", () => {
     await again(page).click();
     await expect(page.getByText("Du har sett alla 4. Nu börjar det om.")).toBeVisible();
 
-    await card(page).getByRole("button", { name: "Visa förra förslaget" }).click();
+    await card(page).getByRole("button", { name: "Visa förra stället" }).click();
     expect(await suggestedName(page)).toBe(seen.at(-1));
   });
 
@@ -146,12 +146,27 @@ test.describe("utan rörelse", () => {
       sheet.getByRole("region", { name: "Så fungerar Typ av upplevelse" }),
     ).toBeVisible();
     await help.click();
-    await sheet.getByRole("button", { name: "Visa stället" }).click();
+    await sheet.getByRole("button", { name: "Klar · 1 ställe" }).click();
+    // Filter ställer bara in urvalet. Det man vill se tar man fram på kortet.
+    await expect(sheet).toBeHidden();
+    await expect(suggestion(page)).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Fina Salongen");
     await expect(card(page).getByRole("button", { name: "Rensa filter" })).toBeVisible();
 
-    // Byter man val och stänger slumpas inget, men ett ställe som inte passar göms.
+    // Passar stället fortfarande ligger det kvar.
     const trigger = card(page).getByRole("button", { name: "Filter, 1 valda" });
+    await trigger.click();
+    await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
+    await sheet.getByRole("button", { name: /^Klar · / }).click();
+    await expect(sheet).toBeHidden();
+    expect(await suggestedName(page)).toBe("Fina Salongen");
+    await card(page).getByRole("button", { name: "Filter, 2 valda" }).click();
+    await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
+    await sheet.getByRole("button", { name: /^Klar · / }).click();
+    await expect(sheet).toBeHidden();
+
+    // Ett ställe som inte passar göms, men inget nytt slumpas.
     await trigger.click();
     await sheet.getByRole("button", { name: /^Något extra/ }).click();
     await sheet.getByRole("button", { name: /^Återbesök/ }).click();
@@ -163,13 +178,13 @@ test.describe("utan rörelse", () => {
     ).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
 
-    await card(page).getByRole("button", { name: "Visa förra förslaget" }).click();
+    await card(page).getByRole("button", { name: "Visa förra stället" }).click();
     expect(await suggestedName(page)).toBe("Fina Salongen");
   });
 
   test("förslaget finns kvar när man har läst om stället", async ({ page }) => {
     await openHome(page);
-    await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+    await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
     const name = await suggestedName(page);
     await suggestion(page).click();
     await expect(page).toHaveURL(/\/matstallen\/n\d/);
@@ -179,8 +194,8 @@ test.describe("utan rörelse", () => {
 
   test("omladdning och byte av flik börjar om, men upprepar inte det senaste", async ({ page }) => {
     await openHome(page, [PLACES[0], PLACES[1]]);
-    const question = page.getByRole("heading", { name: "Vad blir nästa stopp?" });
-    const draw = card(page).getByRole("button", { name: "Slumpa förslag" });
+    const question = page.getByRole("heading", { name: "Vad blir nästa ställe?" });
+    const draw = card(page).getByRole("button", { name: "Slumpa ställe" });
     await draw.click();
     const first = await suggestedName(page);
 
@@ -199,16 +214,16 @@ test.describe("utan rörelse", () => {
 
   test("ett otåligt extra tryck väljer inte åt gruppen", async ({ page }) => {
     await openHome(page);
-    await expect(card(page).getByRole("button", { name: "Slumpa förslag" })).toBeVisible();
+    await expect(card(page).getByRole("button", { name: "Slumpa ställe" })).toBeVisible();
     // Trycken sker inne på sidan, så att de säkert kommer tätt.
     await card(page).evaluate(async (element) => {
       const press = (label: string) =>
         [...element.querySelectorAll("button")]
           .find((button) => button.textContent?.trim() === label)!
           .click();
-      press("Slumpa förslag");
+      press("Slumpa ställe");
       await new Promise((resolve) => setTimeout(resolve, 100));
-      press("Gör till nästa stopp");
+      press("Gör till nästa ställe");
     });
     await expect(suggestion(page)).toBeVisible();
     await expect(selected(page)).toHaveCount(0);
@@ -236,40 +251,42 @@ test.describe("utan rörelse", () => {
   });
 });
 
-test.describe("när gruppen redan har ett nästa stopp", () => {
+test.describe("när gruppen redan har ett nästa ställe", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
   // Demoläget behåller bara planerade ställen vars id finns i den vanliga demogruppen.
   const DECIDED = place("p5", "Redan Bestämt");
-  const sheet = (page: Page) => page.getByRole("dialog", { name: "Ett till på tur" });
+  const sheet = (page: Page) => page.getByRole("dialog", { name: "Förslag på nästa ställe" });
   const openQueue = async (page: Page) => {
-    await page.getByRole("button", { name: "Föreslå ett till" }).click();
-    await expect(
-      sheet(page).getByRole("heading", { name: "Vad blir nästa på tur?" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Föreslå ställe" }).click();
+    await expect(sheet(page).getByRole("heading", { name: "Vad vill du föreslå?" })).toBeVisible();
     await expect(suggestion(page)).toHaveCount(0);
-    await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+    await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
   };
   const queued = (page: Page) => page.locator('[data-next-stop-proposal="alternative"]');
 
-  test("förslaget är privat tills det läggs på tur och kan ångras", async ({ page }) => {
+  test("stället är privat tills det föreslås och kan ångras", async ({ page }) => {
     await openHome(page, [DECIDED, ...PLACES], DECIDED.id);
     await openQueue(page);
     const name = await suggestedName(page);
     expect(name).not.toBe(DECIDED.name);
-    await expect(sheet(page).getByText("Bara du ser förslaget tills")).toBeVisible();
-    await expectNoHorizontalOverflow(page, "Ett till på tur");
+    await expect(
+      sheet(page).getByText("Gruppen ser inget förrän du föreslår stället."),
+    ).toBeVisible();
+    await expectNoHorizontalOverflow(page, "Förslag på nästa ställe");
 
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toBeHidden();
     await expect(queued(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Föreslå ett till" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Föreslå ställe" })).toBeFocused();
 
     await openQueue(page);
     const chosen = await suggestedName(page);
     expect(chosen).not.toBe(name);
-    await choose(page, "Lägg på tur");
-    await expect(page.getByText(`${chosen} lades sist på tur.`)).toBeVisible();
+    await choose(page, "Föreslå för gruppen");
+    await expect(
+      page.getByText(`${chosen} lades till bland förslagen på nästa ställe.`),
+    ).toBeVisible();
     await expect(sheet(page)).toBeHidden();
     await expect(queued(page).getByRole("link", { name: `Öppna ${chosen}` })).toBeInViewport();
     await expect(selected(page)).toContainText(DECIDED.name);
@@ -287,9 +304,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
     await filter.getByRole("button", { name: /^Återbesök/ }).click();
     await page.keyboard.press("Escape");
     await expect(filter).toBeHidden();
-    await expect(
-      sheet(page).getByRole("heading", { name: "Vad blir nästa på tur?" }),
-    ).toBeVisible();
+    await expect(sheet(page).getByRole("heading", { name: "Vad vill du föreslå?" })).toBeVisible();
     await sheet(page).getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Gamla Favoriten");
   });
@@ -307,7 +322,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
 
   test("finns inget kvar att föreslå sägs det direkt", async ({ page }) => {
     await openHome(page, [DECIDED], DECIDED.id);
-    await page.getByRole("button", { name: "Föreslå ett till" }).click();
+    await page.getByRole("button", { name: "Föreslå ställe" }).click();
     await expect(page.getByText(/finns redan i planeringen/)).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -315,17 +330,17 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
 
 test("kupan avslöjar ett ställe och går att hoppa över", async ({ page }) => {
   await openHome(page);
-  const draw = card(page).getByRole("button", { name: "Slumpa förslag" });
+  const draw = card(page).getByRole("button", { name: "Slumpa ställe" });
   await draw.click();
   await expect(suggestion(page)).toHaveCount(0);
   // Ett tryck till medan kupan rör sig hoppar fram i stället för att slumpa på nytt.
   await draw.click();
   await expect(suggestion(page)).toBeVisible({ timeout: 1500 });
   await expect(page.getByTestId("next-stop-cloche")).toHaveAttribute("data-open", "true");
-  await expect(card(page).getByRole("button", { name: "Visa förra förslaget" })).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Visa förra stället" })).toHaveCount(0);
 
   await again(page).click();
-  await expect(card(page).getByRole("button", { name: "Visa förra förslaget" })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Visa förra stället" })).toBeVisible();
   await expect(suggestion(page)).toBeVisible();
 });
 
@@ -390,7 +405,8 @@ async function openLiveHome(page: Page, afterPropose: Proposal[]) {
   await card(page).getByRole("button", { name: "Filter" }).click();
   const sheet = page.getByRole("dialog", { name: "Filter" });
   await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
-  await sheet.getByRole("button", { name: "Visa stället" }).click();
+  await sheet.getByRole("button", { name: "Klar · 1 ställe" }).click();
+  await card(page).getByRole("button", { name: "Visa stället" }).click();
   expect(await suggestedName(page)).toBe("Mitt Val");
   expect(calls).toEqual([]);
   return calls;
@@ -399,45 +415,45 @@ async function openLiveHome(page: Page, afterPropose: Proposal[]) {
 test.describe("inloggad", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-  test("valet når gruppen först med Gör till nästa stopp och kan ångras", async ({ page }) => {
+  test("valet når gruppen först med Gör till nästa ställe och kan ångras", async ({ page }) => {
     const calls = await openLiveHome(page, [proposal("a1", MINE, ME)]);
     await choose(page);
-    await expect(page.getByText("Mitt Val är gruppens nästa stopp.")).toBeVisible();
+    await expect(page.getByText("Mitt Val är gruppens nästa ställe.")).toBeVisible();
     await page.getByRole("button", { name: "Ångra" }).click();
     await expect(selected(page)).toHaveCount(0);
     expect(calls).toEqual(["propose_next_stop_place_v2", "withdraw_next_stop_place_v2"]);
   });
 
-  test("hinner någon annan före hamnar valet på tur, och det sägs", async ({ page }) => {
+  test("hinner någon annan före hamnar valet bland förslagen, och det sägs", async ({ page }) => {
     await openLiveHome(page, [proposal("b1", KIMS, KIM), proposal("b2", MINE, ME)]);
     await choose(page);
     await expect(selected(page).getByRole("heading", { name: "Kims Val" })).toBeVisible();
     await expect(
-      page.getByText("Gruppen har redan ett nästa stopp. Mitt Val ligger på tur."),
+      page.getByText("Gruppen har redan ett nästa ställe. Mitt Val ligger bland förslagen."),
     ).toBeVisible();
   });
 
   test("någon annans förslag på samma ställe går inte att ångra", async ({ page }) => {
     await openLiveHome(page, [proposal("c1", MINE, KIM)]);
     await choose(page);
-    await expect(page.getByText("Mitt Val är gruppens nästa stopp.")).toBeVisible();
+    await expect(page.getByText("Mitt Val är gruppens nästa ställe.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ångra" })).toHaveCount(0);
   });
 });
 
 test("tallriken flyttar in i planeringen och lämnar inget efter sig", async ({ page }) => {
   await openHome(page);
-  await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+  await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
   await card(page).getByTestId("next-stop-cloche").click();
   const first = await suggestedName(page);
   await choose(page);
   await expect(selected(page).getByRole("link", { name: `Öppna ${first}` })).toBeFocused();
 
-  await page.getByRole("button", { name: "Föreslå ett till" }).click();
-  await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+  await page.getByRole("button", { name: "Föreslå ställe" }).click();
+  await card(page).getByRole("button", { name: "Slumpa ställe" }).click();
   await card(page).getByTestId("next-stop-cloche").click();
   const second = await suggestedName(page);
-  await choose(page, "Lägg på tur");
+  await choose(page, "Föreslå för gruppen");
   const queued = page.locator('[data-next-stop-proposal="alternative"]');
   await expect(queued.getByRole("link", { name: `Öppna ${second}` })).toBeInViewport();
   await expect(page.locator("[data-arrival-ghost]")).toHaveCount(0);

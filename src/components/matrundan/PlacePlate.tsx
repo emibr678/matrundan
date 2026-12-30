@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Tallriken som bär ställets symbol, både när ett förslag slumpas och i Nästa stopp. */
+/** Tallriken som bär ställets symbol, både när ett förslag slumpas och i Nästa ställe. */
 export function PlateArtwork({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 104 104" className={className} aria-hidden="true">

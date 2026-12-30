@@ -61,7 +61,7 @@ export function VisitRegistrationVisitStep({
         name={place.name}
         line={
           fromNextStop
-            ? `Nästa stopp i ${groupName}`
+            ? `Nästa ställe i ${groupName}`
             : [place.area || place.city, groupName].filter(Boolean).join(" · ")
         }
       />

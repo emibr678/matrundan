@@ -1,7 +1,7 @@
 /**
  * Förslaget flyttar in i planeringen när det väljs (Issue #602). På Hem växer
- * tallriken och namnet ihop med Nästa stopp-kortet, som ligger på samma plats.
- * Från arket flyger tallriken upp till stället på tur medan arket stängs.
+ * tallriken och namnet ihop med Nästa ställe-kortet, som ligger på samma plats.
+ * Från arket flyger tallriken upp till förslagen medan arket stängs.
  *
  * Kortet är redan på plats när rörelsen spelas. Elementen märks med
  * data-arrive: plate, name, veil och fade.
@@ -38,7 +38,7 @@ function moveFrom(from: DOMRect, to: DOMRect, scale: number): string {
   return `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${scale})`;
 }
 
-/** Hem: förslagets kort blir gruppens Nästa stopp. */
+/** Hem: förslagets kort blir gruppens Nästa ställe. */
 export function playHomeArrival(card: HTMLElement, from: DrawDeparture): void {
   const part = (name: string) => card.querySelector<HTMLElement>(`[data-arrive="${name}"]`);
   const plate = part("plate");
@@ -75,7 +75,7 @@ export function playHomeArrival(card: HTMLElement, from: DrawDeparture): void {
   );
 }
 
-/** Arket: en kopia av tallriken flyger ovanför arket och landar i kortet på tur. */
+/** Arket: en kopia av tallriken flyger ovanför arket och landar bland förslagen. */
 export function playQueueArrival(card: HTMLElement, from: DrawDeparture): void {
   const plate = card.querySelector<HTMLElement>('[data-arrive="plate"]');
   if (!plate) return;

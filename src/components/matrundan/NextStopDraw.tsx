@@ -102,7 +102,7 @@ export function NextStopDraw({
   activePlaces: Place[];
   /** Ställen som redan står i planeringen. */
   proposedPlaceIds?: ReadonlySet<string>;
-  /** Gruppen har redan ett nästa stopp, så valet läggs på tur. */
+  /** Gruppen har redan ett nästa ställe, så valet blir ett förslag. */
   queue?: boolean;
   /** Valet sparas just nu. */
   choosing: boolean;
@@ -125,7 +125,6 @@ export function NextStopDraw({
   const [animating, setAnimating] = React.useState(false);
   /** Det som ligger under kupan medan den rör sig, innan det är avslöjat. */
   const [hiddenDish, setHiddenDish] = React.useState<Place | null>(null);
-  const [drawingFilter, setDrawingFilter] = React.useState<DrawFilter | null>(null);
   /** Det valda stället ligger kvar i arket medan det stängs. */
   const [pickedPlaceId, setPickedPlaceId] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
@@ -157,10 +156,7 @@ export function NextStopDraw({
   const history = session.history.filter((entry) =>
     drawPool(candidates, entry.filter).some((item) => item.place.id === entry.placeId),
   );
-  // Slumpar man från arket syns de nya valen redan medan kupan rör sig.
-  const visibleFilter = drawingFilter ?? filter;
-  const visiblePool = drawingFilter ? drawPool(candidates, drawingFilter) : pool;
-  const activeCount = activeDrawFilterCount(candidates, visibleFilter);
+  const activeCount = activeDrawFilterCount(candidates, filter);
   const hasTypes = candidates.some((item) => item.place.occasions.length > 0);
   const hasBothKinds =
     candidates.some((item) => item.visited) && candidates.some((item) => !item.visited);
@@ -186,27 +182,25 @@ export function NextStopDraw({
     flushSync(() => {
       done();
       setHiddenDish(null);
-      setDrawingFilter(null);
       setAnimating(false);
     });
     stage?.settle();
   }
 
-  function draw(nextFilter = filter) {
+  function draw() {
     if (servingRef.current) return;
     if (animating) {
       stageRef.current?.skip();
       return;
     }
-    const nextPool = drawPool(candidates, nextFilter);
     const seen = readSeenPlaces(userId, groupId);
     const result = drawNext(
-      nextPool.map((item) => item.place.id),
+      pool.map((item) => item.place.id),
       seen,
       // Efter en omladdning är det senast visade också det som inte ska komma igen direkt.
       current?.place.id ?? seen.at(-1) ?? null,
     );
-    const picked = nextPool.find((item) => item.place.id === result?.placeId)?.place;
+    const picked = pool.find((item) => item.place.id === result?.placeId)?.place;
     if (!result || !picked) return;
     // Sparas före rörelsen, så att en avbruten slumpning inte tappar bort något.
     writeSeenPlaces(userId, groupId, result.seen);
@@ -214,28 +208,27 @@ export function NextStopDraw({
     const pace = drawsRef.current === 1 ? 1 : drawsRef.current === 2 ? 0.6 : 0.3;
     const wasOpen = current !== null;
     let swap: number | undefined;
-    setDrawingFilter(nextFilter);
     void animate(
       async (stage) => {
         // Den gamla rätten syns tills den dras undan. Bytet sker under kupan.
         if (!wasOpen) flushSync(() => setHiddenDish(picked));
         else swap = window.setTimeout(() => setHiddenDish(picked), 180);
-        await stage.reveal({ wasOpen, quick: nextPool.length === 1, pace });
+        await stage.reveal({ wasOpen, quick: pool.length === 1, pace });
       },
       () => {
         window.clearTimeout(swap);
         revealedAtRef.current = performance.now();
         setSession({
-          filter: nextFilter,
-          current: { placeId: picked.id, filter: nextFilter },
+          filter,
+          current: { placeId: picked.id, filter },
           history: rememberInHistory(history, current ? session.current : null),
         });
-        setAnnouncement(`Förslag: ${picked.name}. ${placeMeta(picked)}`);
+        setAnnouncement(`${picked.name}. ${placeMeta(picked)}`);
         if (result.restarted && wasOpen) {
           toast.info(
-            nextPool.length === 2
+            pool.length === 2
               ? "Du har sett båda. Nu börjar det om."
-              : `Du har sett alla ${nextPool.length}. Nu börjar det om.`,
+              : `Du har sett alla ${pool.length}. Nu börjar det om.`,
           );
         }
       },
@@ -275,7 +268,7 @@ export function NextStopDraw({
     if (!previous || animating || servingRef.current) return;
     setSession({ filter: previous.filter, current: previous, history: history.slice(0, -1) });
     const place = candidates.find((item) => item.place.id === previous.placeId)?.place;
-    if (place) setAnnouncement(`Förslag: ${place.name}. ${placeMeta(place)}`);
+    if (place) setAnnouncement(`${place.name}. ${placeMeta(place)}`);
   }
 
   /** Förslaget och valen hör ihop. Passar stället inte längre läggs kupan på. */
@@ -313,7 +306,7 @@ export function NextStopDraw({
         : null
       : pool.length === 1
         ? { label: "Visa stället", icon: ConciergeBell, run: () => draw() }
-        : { label: "Slumpa förslag", icon: Shuffle, run: () => draw() }
+        : { label: "Slumpa ställe", icon: Shuffle, run: () => draw() }
     : onlyShown
       ? activeCount > 0
         ? {
@@ -333,7 +326,7 @@ export function NextStopDraw({
               type="button"
               onClick={goBack}
               className="absolute -left-2 -top-2 z-10 inline-flex min-h-11 items-center gap-0.5 rounded-xl px-2 text-[13px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Visa förra förslaget"
+              aria-label="Visa förra stället"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Förra
             </button>
@@ -347,15 +340,13 @@ export function NextStopDraw({
               activeCount={activeCount}
               hasTypes={hasTypes}
               hasBothKinds={hasBothKinds}
-              shownPlaceId={current?.place.id ?? null}
               disabled={animating}
               onDone={settleFilter}
-              onDraw={(nextFilter) => draw(nextFilter)}
             />
           ) : null}
           <ClocheStage
             ref={stageRef}
-            symbols={visiblePool.map((item) => resolvePlaceSymbol(item.place))}
+            symbols={pool.map((item) => resolvePlaceSymbol(item.place))}
             dish={
               hiddenDish
                 ? resolvePlaceSymbol(hiddenDish)
@@ -388,10 +379,10 @@ export function NextStopDraw({
             ) : (
               <div className="flex flex-1 flex-col justify-center">
                 <h2 className="font-display text-2xl font-semibold leading-tight">
-                  {queue ? "Vad blir nästa på tur?" : "Vad blir nästa stopp?"}
+                  {queue ? "Vad vill du föreslå?" : "Vad blir nästa ställe?"}
                 </h2>
                 <p className="mt-0.5 text-balance text-sm leading-snug text-muted-foreground">
-                  {drawPoolSummary(candidates, visibleFilter)}
+                  {drawPoolSummary(candidates, filter)}
                 </p>
               </div>
             )}
@@ -428,7 +419,7 @@ export function NextStopDraw({
               className={cn(actionSize, primaryAction)}
             >
               {choosing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              {queue ? "Lägg på tur" : "Gör till nästa stopp"}
+              {queue ? "Föreslå för gruppen" : "Gör till nästa ställe"}
             </Button>
           ) : (
             <Button asChild variant="ghost" className={cn(actionSize, accentText)}>
@@ -448,7 +439,7 @@ export function NextStopDraw({
   if (queue) return <div data-testid="next-stop-draw">{content}</div>;
   return (
     <section>
-      <NextStopHeading note={current ? "Bara du ser förslaget" : null} />
+      <NextStopHeading note={current ? "Bara du ser det här" : null} />
       <div
         data-testid="next-stop-draw"
         className="rounded-3xl border border-border/70 bg-[linear-gradient(165deg,color-mix(in_oklab,var(--mustard)_20%,var(--card)),var(--card)_72%)] px-3.5 pb-3 pt-3 shadow-sm min-[380px]:px-4"
@@ -459,7 +450,7 @@ export function NextStopDraw({
   );
 }
 
-/** Samma kupa när gruppen redan har ett nästa stopp. Valet läggs då sist på tur. */
+/** Samma kupa när gruppen redan har ett nästa ställe. Valet läggs då sist bland förslagen. */
 export function QueueDrawSheet({
   open,
   onOpenChange,
@@ -472,8 +463,8 @@ export function QueueDrawSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="sm:mx-auto sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>Ett till på tur</SheetTitle>
-          <SheetDescription>Bara du ser förslaget tills du lägger det på tur.</SheetDescription>
+          <SheetTitle>Förslag på nästa ställe</SheetTitle>
+          <SheetDescription>Gruppen ser inget förrän du föreslår stället.</SheetDescription>
         </SheetHeader>
         <SheetBody>
           <NextStopDraw queue {...draw} />
@@ -571,10 +562,8 @@ function DrawFilterSheet({
   activeCount,
   hasTypes,
   hasBothKinds,
-  shownPlaceId,
   disabled,
   onDone,
-  onDraw,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -583,18 +572,15 @@ function DrawFilterSheet({
   activeCount: number;
   hasTypes: boolean;
   hasBothKinds: boolean;
-  shownPlaceId: string | null;
   disabled: boolean;
-  /** Arket stängs utan att något slumpas. */
+  /** Valen gäller när arket stängs. Inget slumpas härifrån. */
   onDone: (filter: DrawFilter) => void;
-  onDraw: (filter: DrawFilter) => void;
 }) {
   const [draft, setDraft] = React.useState(filter);
   const [guideOpen, setGuideOpen] = React.useState(false);
   const pool = drawPool(candidates, draft);
   const mode = effectiveDrawMode(candidates, draft);
   const missing = missingOccasionCount(candidates, draft);
-  const alreadyShown = pool.length === 1 && pool[0].place.id === shownPlaceId;
 
   function handleOpenChange(next: boolean) {
     // Knappen behåller fokus medan kupan rör sig, men öppnar inget då.
@@ -738,30 +724,11 @@ function DrawFilterSheet({
           >
             <X className="h-4 w-4" aria-hidden="true" /> Rensa
           </Button>
-          {alreadyShown ? (
-            <Button onClick={() => handleOpenChange(false)}>Klar</Button>
-          ) : (
-            <Button
-              disabled={pool.length === 0}
-              onClick={() => {
-                onOpenChange(false);
-                onDraw(draft);
-              }}
-            >
-              {pool.length === 0 ? (
-                "Inget passar"
-              ) : pool.length === 1 ? (
-                <>
-                  <ConciergeBell className="h-4 w-4" aria-hidden="true" /> Visa stället
-                </>
-              ) : (
-                <>
-                  <Shuffle className="h-4 w-4" aria-hidden="true" /> Slumpa bland {pool.length}{" "}
-                  ställen
-                </>
-              )}
-            </Button>
-          )}
+          <Button disabled={pool.length === 0} onClick={() => handleOpenChange(false)}>
+            {pool.length === 0
+              ? "Inget passar"
+              : `Klar · ${pool.length} ${pool.length === 1 ? "ställe" : "ställen"}`}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

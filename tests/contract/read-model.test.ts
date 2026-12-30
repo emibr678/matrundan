@@ -123,7 +123,7 @@ const groupStateUnread = {
   "places[].practicalInfoUpdatedByName": "Ändringen läses via get_group_place_practical_info_v3.",
 };
 const groupStateAlwaysEmpty = {
-  "nextStop.plannedTime": "next_stop_plans_no_time tillåter ingen tid för nästa stopp.",
+  "nextStop.plannedTime": "next_stop_plans_no_time tillåter ingen tid för nästa ställe.",
 };
 
 const contracts: Contract[] = [

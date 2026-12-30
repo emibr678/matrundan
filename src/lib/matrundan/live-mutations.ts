@@ -1,6 +1,6 @@
 /**
  * Live-mutationer: tunna wrappers över Supabase RPC:er som utför alla
- * skrivningar atomärt (matställe, besök+review, favorit och nästa stopp).
+ * skrivningar atomärt (matställe, besök+review, favorit och nästa ställe).
  *
  * Klienten skickar aldrig aktivitetsposter direkt – databasfunktionerna
  * ansvarar för att skapa dem tillsammans med den egentliga skrivningen,
@@ -33,7 +33,7 @@ export type ManualPlaceMutationHints = {
 export type VisitMutationInput = Omit<Visit, "id"> & {
   /** Endast när Passar för saknas och behöver frysas tillsammans med en ny review. */
   reviewOccasions?: Occasion[];
-  /** Write-hint: true endast när besöket registreras från gruppens aktuella Nästa stopp. */
+  /** Write-hint: true endast när besöket registreras från gruppens aktuella Nästa ställe. */
   completeNextStop?: boolean;
 };
 
@@ -189,7 +189,7 @@ export async function liveCreateVisitWithReview(
     } catch (error) {
       if (isMissingNextStopV2(error)) {
         throw new Error(
-          "Nästa stopp-kön behöver databasuppdateras innan besöket kan registreras från den här vyn.",
+          "Nästa ställe behöver databasuppdateras innan besöket kan registreras från den här vyn.",
         );
       }
       throw error;

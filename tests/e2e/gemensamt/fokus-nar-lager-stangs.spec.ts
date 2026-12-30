@@ -60,7 +60,7 @@ test("Issue #578: ett lager som öppnas från en meny lämnar fokus till menykna
   page,
 }) => {
   await page.goto("/exempel");
-  const menu = page.getByRole("button", { name: "Fler val för nästa stopp" });
+  const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
   await press(page, menu);
   await page.keyboard.press("Enter");
   const dayDialog = page.getByRole("dialog");
@@ -89,7 +89,7 @@ test("Issue #578: när ett lager ersätts går fokus till det första lagrets ö
   await expect(dayRow).toBeFocused();
 
   // Menyval → Ändra dag → bekräftelse: två lager bakåt till menyknappen.
-  const menu = page.getByRole("button", { name: "Fler val för nästa stopp" });
+  const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
   await press(page, menu);
   await page.keyboard.press("Enter");
   await dayDialog.getByLabel("Dag").fill(futureDate(9));

@@ -19,7 +19,7 @@ test("bilderna ligger överst, går att svepa mellan och öppnas stort", async (
   await expect(photos.getByText("1 av 3")).toBeVisible();
   const heading = page.getByRole("heading", { name: "Tacoateljén", level: 1 });
   expect((await photos.boundingBox())!.y).toBeLessThan((await heading.boundingBox())!.y);
-  // Stället är på tur: märket ligger på samma rad och orten kortas till området.
+  // Stället är ett förslag: märket ligger på samma rad och orten kortas till området.
   const typeLine = page.getByTestId("place-type-and-locality");
   await expect(typeLine).toHaveText("Restaurang · Norrmalm, Stockholm");
   await expect(typeLine.getByText(", Stockholm")).toBeHidden();
@@ -127,7 +127,7 @@ test("ett stängt ställe märks i listan, behåller minnena och kan öppnas ige
   await expect(page.getByTestId("place-closed-badge")).toHaveText("Stängt för gott");
   await expect(page.getByText("Era minnen finns kvar.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Öppettider:/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Registrera besök igen" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 

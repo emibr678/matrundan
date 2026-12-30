@@ -499,44 +499,44 @@ Sekundär, potentiellt växande besöksdata som omdömesreaktioner ska inte läg
 i hela gruppens v5m-payload bara för att den visas i besöksdetaljen. Den läses i
 stället lazy genom en grupp- och medlemsvaliderad, minifierad per-besök-RPC.
 
-## Nästa stopp
+## Nästa ställe
 
-Nästa stopp är privat gruppstate och ska inte härledas från en offentlig katalog
-eller annan grupps planering. Produktmodellen är en **mjuk kö** för sådant gruppen
+Nästa ställe är privat gruppstate (internt `next_stop`) och ska inte härledas
+från en offentlig katalog eller annan grupps planering. Produktmodellen är en **mjuk kö** för sådant gruppen
 faktiskt vill försöka göra tillsammans, inte en omröstning eller en full
 eventplanerare.
 
 `next_stop_place_proposals` lagrar de aktiva köplatserna och refererar samma
 kanoniska `place_id` som gruppens `group_places`. Förslagens `created_at`
-äger standardordningen: första aktiva stället är **Nästa stopp** och övriga
-ligger **På tur** äldst först. Nya förslag läggs sist och skriver aldrig över
+äger standardordningen: första aktiva stället är **Nästa ställe** och övriga
+är **förslag**, äldst först. Nya förslag läggs sist och skriver aldrig över
 köhuvudet. Gruppen får uttryckligen flytta fram ett senare ställe; då blir det
-Nästa stopp medan den tidigare köplatsen och övriga ställen behåller sin
+Nästa ställe medan den tidigare köplatsen och övriga ställen behåller sin
 inbördes skapade ordning.
 
 `group_next_place` är den bakåtkompatibla och auktoritativa projektionen av
 köhuvudet. Den är inte en ranking. Eventuell `next_stop_place_supports`-data
 (**Jag vill hit**) är privat kompatibilitets-/preferensdata och får varken
-omsortera kön, utse vinnare eller vara nödvändig för att förstå Nästa stopp.
+omsortera kön, utse vinnare eller vara nödvändig för att förstå Nästa ställe.
 Den signalens eventuella framtida användning utanför planeringskön är ett separat
 produktbeslut.
 
 `next_stop_plans` lagrar gruppens enda gemensamma planeringsdag. V2 använder
 inte klockslag, och en dag får bara finnas när gruppen har ett faktiskt Nästa
-stopp. Binära dagsvar **Jag kan** / **Jag kan inte** återanvänder den privata
+ställe. Binära dagsvar **Jag kan** / **Jag kan inte** återanvänder den privata
 `next_stop_date_responses`-lagringen; uteblivet svar är ingen signal och
 `Osäker` ingår inte. Om gruppen manuellt flyttar fram ett annat ställe inom
 samma planerade tillfälle följer dag och dagsvar med. När det aktuella Nästa
-stoppet faktiskt genomförs nollställs däremot dag och svar innan nästa köplats
+stället faktiskt besöks nollställs däremot dag och svar innan nästa köplats
 flyttas fram. Dagen är gruppägd: en aktiv gruppmedlem får ändra den, men klienten
 ska tydligt bekräfta ett faktiskt byte och förklara att tidigare dagsvar ersätts
 så att alla i gruppen får svara på nytt. Förslagsställaren är inte moderator
 eller godkännare för datumändringar.
 
 Ett vanligt kanoniskt besök ska inte i sig konsumera planeringskön. Spontan fika,
-lunch, middag eller ett besök på ett ställe som råkar ligga På tur får bygga
-gruppens historik utan att ändra Nästa stopp. Endast en besöksregistrering som
-uttryckligen startas från det aktuella **Nästa stopp** får avancera kön.
+lunch, middag eller ett besök på ett ställe som råkar vara ett förslag får bygga
+gruppens historik utan att ändra Nästa ställe. Endast en besöksregistrering som
+uttryckligen startas från det aktuella **Nästa ställe** får avancera kön.
 Live-skrivningen använder därför den etablerade besöksmutationen som bas men
 sätter en transaktionslokal completion-signal genom
 `create_visit_with_review_v6`. Servern verifierar att originalbesöket gäller
@@ -559,7 +559,7 @@ Nästa-stopp-mutationerna ska minst säkerställa:
 - gruppnivålås och revision vid handlingar som kan flytta gemensamt köhuvud
   eller dag, så stale klientstate ger ett begripligt konfliktfel i stället för
   last-write-wins;
-- att endast explicit completion från aktuellt Nästa stopp får konsumera
+- att endast explicit completion från aktuellt Nästa ställe får konsumera
   köhuvudet;
 - deterministisk framflyttning via `created_at, id`;
 - Europe/Stockholm-semantik för passerad planeringsdag.
@@ -582,7 +582,7 @@ registreringspoäng eller administrativ kredit.
 
 `create_visit_with_review_v5` är den serverstyrda basmutationen för vanliga nya besök i
 den här modellen. `create_visit_with_review_v6` återanvänder samma mutation men
-kan, endast när klienten uttryckligen registrerar aktuellt Nästa stopp, fullfölja
+kan, endast när klienten uttryckligen registrerar aktuellt Nästa ställe, fullfölja
 köhuvudet atomärt i samma transaktion. Den som registrerar ett nytt besök måste själv finnas bland de
 validerade deltagarna. Nya besök använder `frukost`, `lunch`, `fika`, `middag`
 eller `dryck`; `kväll` bevaras endast som läsbart legacyvärde och avvisas för nya
@@ -912,7 +912,7 @@ fel, så kontrollen ersätter inte frågan till andra.
 `set_group_place_closed_v1` ändrar den egna gruppen direkt
 (`group_places.closed_override`) och ställer frågan till andra. Den skriver också
 den anonyma signal om stängda ställen som sökningen redan använder.
-`list_group_closed_places_v1` ger listor, karta och Nästa stopp samma märke; går
+`list_group_closed_places_v1` ger listor, karta och Nästa ställe samma märke; går
 den inte att läsa visas gruppen utan märken.
 
 Klienten får aldrig veta vem, vilken grupp eller hur många som ligger bakom en

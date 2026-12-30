@@ -22,7 +22,7 @@ På hög nivå finns i dag bland annat:
 - gruppens egna matställen med sökning, karta och verifierade sökområden;
 - kanoniska matställen med separerade externa källor och gruppspecifika uppgifter;
 - privat platsunderhåll och datakvalitetsflöden utan automatisk OSM-publicering;
-- planering av nästa stopp;
+- planering av nästa ställe;
 - kanoniska besök med faktiska deltagare, omdömen, historik och privat foto;
 - kontrollerad delning av platser och besök mellan användarens grupper;
 - privata favoriter, topplistor och diskret progression som bygger på verkligt

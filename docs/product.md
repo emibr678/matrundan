@@ -26,7 +26,7 @@ upptäcka, välja, besöka och minnas matställen tillsammans.
 Kärnresan är:
 
 1. **samla** ställen gruppen är nyfiken på;
-2. **välja** vad som står näst på tur;
+2. **välja** vart gruppen ska härnäst;
 3. **besöka** ett verkligt ställe och registrera vilka som faktiskt var med;
 4. **minnas** genom historik, omdömen, bilder och favoriter;
 5. använda minnet för att **välja igen**.
@@ -68,14 +68,14 @@ sig från en annan grupps.
 Gruppens samling innehåller både ställen gruppen vill prova och ställen den redan
 har besökt. Samlingen är alltså inte en att-göra-lista som töms efter ett besök.
 
-### Nästa stopp är ett planeringsstöd
+### Nästa ställe är ett planeringsstöd
 
-**Nästa stopp** är gruppens tydligaste planerade kandidat. Därutöver kan ställen
-ligga **På tur** i en mjuk kö.
+**Nästa ställe** är gruppens tydligaste planerade kandidat. Övriga är **förslag
+på nästa ställe** och ligger i en mjuk kö, där det äldsta tar över.
 
 Planeringen ska hjälpa gruppen att komma vidare utan att bli ett formellt
 boknings- eller röstningssystem. Ett spontant besök ska inte flytta planeringen.
-Kön går vidare när det aktuella planerade stoppet registreras från
+Kön går vidare när det aktuella planerade stället registreras från
 planeringsflödet.
 
 ### Besöket är det som faktiskt hände
@@ -147,20 +147,20 @@ huvudsyfte.
 
 Ytan sammanfattar det som är mest relevant i den aktiva gruppen, framför allt:
 
-- Nästa stopp och sådant som står på tur;
+- Nästa ställe och gruppens förslag;
 - gruppens senaste besök med det senaste i fokus och en väg till hela historiken;
 - aktuella inbjudningar och påminnelser när de behövs.
 
 Även besök utan bild, kommentar eller betyg får ta plats. Bara innehåll
 som är synligt i den aktiva gruppen visas.
 
-När nästa stopp saknas bjuder Hem in till att slumpa ett förslag bland gruppens
-egna ställen. Förslaget är privat tills någon gör det till gruppens nästa stopp.
+När nästa ställe saknas bjuder Hem in till att slumpa fram ett av gruppens egna
+ställen. Det är privat tills någon gör det till gruppens nästa ställe.
 Alla ställen i urvalet har lika stor chans och visas en gång innan något kommer
-igen. Förslaget finns kvar när man läser om stället och går tillbaka, men byte av
+igen. Det framslumpade finns kvar när man läser om stället och går tillbaka, men byte av
 flik eller omladdning börjar om. Kortet är så lågt att besöken fortfarande syns
-direkt. Har gruppen redan ett nästa stopp slumpas förslaget på samma sätt i ett
-ark och läggs sist på tur först när någon väljer det.
+direkt. Har gruppen redan ett nästa ställe slumpar man på samma sätt i ett ark,
+och stället blir ett förslag först när någon föreslår det för gruppen.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.
@@ -247,7 +247,7 @@ igen?_
 - Pennan på raden ändrar bara webbplats och öppettider. **Ändra** högst upp
   gäller gruppens egna uppgifter om stället.
 - Väntar det egna omdömet är det huvudhandlingen. Att registrera ett nytt besök
-  går fortfarande, men förslaget på nästa stopp visas först när omdömet är
+  går fortfarande, men förslaget på nästa ställe visas först när omdömet är
   lämnat. Utan omdömen tappar gruppens minne sitt värde.
 - **Rapportera fel** längst ner är för sådant gruppen inte kan ändra själv. Texten
   lovar inte att någon rättar snart.
@@ -255,8 +255,8 @@ igen?_
   aldrig som popup eller notis. För öppettider är det en prick, och frågan ligger
   i den utfällda veckan.
 - **Stängt för gott** är ett märke på ställets sida, i listor, på kartan och i
-  Nästa stopp. Minnena finns kvar, öppettiderna försvinner och alla medlemmar kan
-  välja **Öppet igen**. Ett stängt ställe slumpas aldrig fram som nästa stopp men
+  Nästa ställe. Minnena finns kvar, öppettiderna försvinner och alla medlemmar kan
+  välja **Öppet igen**. Ett stängt ställe slumpas aldrig fram som nästa ställe men
   tas inte bort ur en plan automatiskt.
 
 ### Besökssidan — ett gemensamt minne
@@ -276,7 +276,7 @@ och en?_
   besöket. Där delas och tas enskilda bilder också bort.
 - Ett besök på egen hand visar **Ditt betyg** och ingen personlista. **Ett glas**
   har kommentarer men inga betyg.
-- Att föreslå nästa stopp hör till ställets sida, inte till besöket.
+- Att föreslå nästa ställe hör till ställets sida, inte till besöket.
 
 ### Lägg till ett besök i fler grupper
 
@@ -383,7 +383,7 @@ En användares egen kommentar eller bild kan följa med till valda grupper när
 personen uttryckligen delar den. Ägarskap flyttas inte och andra deltagares
 innehåll följer inte med automatiskt.
 
-Gruppspecifika saker som favoriter, nästa stopp, reaktioner, anteckningar och
+Gruppspecifika saker som favoriter, nästa ställe, reaktioner, anteckningar och
 platsmetadata förblir gruppspecifika. Samma ställe får ha olika Typ av upplevelse
 i olika grupper. När ett besök läggs till i fler grupper följer typen i gruppen
 det delas från med till mål som saknar typ, utan någon fråga. Befintliga typer i
@@ -486,7 +486,7 @@ copy utvecklas:
   dupliceras i onödan;
 - bara faktiska deltagare får progression och återbesök räknas;
 - registreraren får ingen särskild kredit;
-- spontana besök flyttar inte Nästa stopp;
+- spontana besök flyttar inte Nästa ställe;
 - privat innehåll får inte läcka mellan grupper bara för att samma kanoniska
   objekt delas;
 - Min matresa är ett sekundärt personligt lager, inte en ny individuell
@@ -512,7 +512,7 @@ ser ut som den gör.
 - [Issue #431 — Renodla Hem och låt Matställen äga samla-flödet](https://github.com/emibr678/matrundan/issues/431)
   — ansvarsfördelningen mellan Hem och Matställen.
 - [Issue #393 — Gör Nästa stopp självförklarande med en mjuk kö](https://github.com/emibr678/matrundan/issues/393)
-  — Nästa stopp, På tur och relationen mellan planerade och spontana besök.
+  — Nästa ställe, förslagen och relationen mellan planerade och spontana besök.
 - [Issue #179 — Dela egen besöksbild uttryckligen tillsammans med delat besök](https://github.com/emibr678/matrundan/issues/179)
   — kanoniska besök och uttrycklig synlighet för eget innehåll mellan grupper.
 - [Issue #109 — Min matresa: samlad topplista, statistik och besök från mina grupper](https://github.com/emibr678/matrundan/issues/109)

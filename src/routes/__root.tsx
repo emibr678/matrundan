@@ -72,7 +72,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Matrundan är en privat matställeslista för vänner och familj. Lägg till, välj nästa stopp, registrera besök och spara gruppens egna betyg.",
+          "Matrundan är en privat matställeslista för vänner och familj. Lägg till, välj nästa ställe, registrera besök och spara gruppens egna betyg.",
       },
       { property: "og:title", content: `${APP_DISPLAY_NAME} – gruppens matställeslista` },
       {

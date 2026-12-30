@@ -98,7 +98,7 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
   await enterExampleGroup(page);
   await page.goto("/matstallen/p3");
 
-  // Omdömet går först: det är huvudknappen, och förslaget på nästa stopp får vänta (#590).
+  // Omdömet går först: det är huvudknappen, och förslaget på nästa ställe får vänta (#590).
   const pending = page.getByRole("button", { name: /^Lämna ditt omdöme från besöket/ });
   await expect(pending).toBeVisible();
   await expect(pending).toContainText("Lämna ditt omdöme");
@@ -106,7 +106,7 @@ test("Matstället leder till samma pending-besök i stället för nyregistrering
   const register = page.getByRole("button", { name: "Registrera besök igen" });
   await expect(register).toBeVisible();
   expect((await pending.boundingBox())!.y).toBeLessThan((await register.boundingBox())!.y);
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toHaveCount(0);
 
   const pendingVisitRow = page
     .locator("article")

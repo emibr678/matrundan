@@ -157,7 +157,7 @@ test("saknad webbplats och öppettider går att lägga till från raden", async 
   const addWebsite = page.getByRole("button", { name: "Lägg till webbplats" });
   const openingHours = page.getByRole("button", { name: "Lägg till öppettider" });
   const register = page.getByRole("button", { name: "Registrera besök", exact: true });
-  const propose = page.getByRole("button", { name: "Föreslå som nästa stopp", exact: true });
+  const propose = page.getByRole("button", { name: "Föreslå som nästa ställe", exact: true });
 
   await expect(mapsLink).toBeVisible();
   await expect(addWebsite).toBeVisible();

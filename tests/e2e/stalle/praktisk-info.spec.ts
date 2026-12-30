@@ -392,7 +392,7 @@ test("stängt för gott syns direkt och går att ångra", async ({ page }) => {
   await expect(page.getByTestId("place-closed-badge")).toHaveText("Stängt för gott");
   await expect(page.getByRole("button", { name: /^Öppettider:/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: PEN })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Öppna Testköket i Google Maps" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Öppna webbplatsen för Testköket" })).toBeVisible();
   // Ingen rapport skickas: stängt syns direkt i gruppen.

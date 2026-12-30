@@ -14,15 +14,15 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
 });
 
-test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan tom besökssektion", async ({
+test("obesökt Nästa ställe visar gruppens beskrivning före handlingarna utan tom besökssektion", async ({
   page,
 }) => {
   await page.goto("/matstallen/p5?demo=1");
 
   const status = page.getByTestId("place-planning-status");
-  await expect(status).toHaveText("Nästa stopp");
-  await expect(page.getByRole("button", { name: "Nästa stopp" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toHaveCount(0);
+  await expect(status).toHaveText("Nästa ställe");
+  await expect(page.getByRole("button", { name: "Nästa ställe" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toHaveCount(0);
 
   const description = page.getByTestId("place-group-description");
   await expect(description.getByRole("list", { name: "Kök och inriktning" })).toBeVisible();
@@ -41,7 +41,7 @@ test("obesökt Nästa stopp visar gruppens beskrivning före handlingarna utan t
   await expect(page.getByRole("heading", { name: /^Besök/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Om stället" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Registrera besök" })).toBeInViewport();
-  await expectNoHorizontalOverflow(page, "Obesökt Nästa stopp");
+  await expectNoHorizontalOverflow(page, "Obesökt Nästa ställe");
 });
 
 test("Ändra-dialogen börjar med kök, slutar med anteckningen och fäller ut symbolerna vid behov", async ({
