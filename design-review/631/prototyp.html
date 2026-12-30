@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nästa ställe på Hem · Issue 631</title>
+<meta name="claude:search" content="Klickbar prototyp för hur kortet Nästa ställe på Hem i matappen Matrundan kan se ut. Jämför dagens mörka terrakottakort med tre ljusa varianter och slumpkortet, i lägen som ingen dag vald, dagsvar, dagen har passerat och förslag i karusellen. Välj dag, svara Jag kan, bläddra bland förslag och se tallriken glida från slumpkortet in i kortet. Krämvit mobilapp i telefonram bredvid en neutral kontrollpanel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* ---------- Prototypens ram (neutral, utanför appen) ---------- */
+:root{color-scheme:light dark;--pbg:light-dark(#e9e7e4,#161514);--pink:light-dark(#1d1b19,#eeebe7);--pmut:light-dark(#5f5a55,#a9a39c);--ppanel:light-dark(#fbfaf9,#211f1d);--pline:light-dark(#d6d2cd,#3a3633);--psel:light-dark(#1d1b19,#eeebe7);--pselink:light-dark(#fbfaf9,#1d1b19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:var(--pbg);color:var(--pink);font:15px/1.45 Inter,ui-sans-serif,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.proto{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;max-width:1900px;margin:0 auto;padding:20px 20px 32px;align-items:start}
+.panel{background:var(--ppanel);border:1px solid var(--pline);border-radius:14px;padding:18px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}
+.panel h1{font-size:19px;line-height:1.2;margin:0 0 4px;font-weight:650}
+.panel .sub{color:var(--pmut);font-size:13px;margin:0 0 14px}
+.grp{margin:0 0 16px}
+.lbl{display:block;font-size:13px;font-weight:600;margin:0 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:8px 12px;border-radius:999px;border:1px solid var(--pline);background:transparent;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--psel);color:var(--pselink);border-color:var(--psel)}
+.seg button[disabled]{opacity:.4;cursor:default}
+.states{display:grid;gap:4px}
+.states button{display:block;width:100%;text-align:left;border:1px solid var(--pline);background:transparent;border-radius:10px;padding:7px 10px;cursor:pointer;min-height:44px}
+.states button small{display:block;color:var(--pmut);font-size:12px}
+.states button[aria-pressed=true]{border-color:var(--psel);box-shadow:inset 0 0 0 1px var(--psel)}
+.states button[disabled]{opacity:.4;cursor:default}
+.toggles{display:grid;gap:2px}
+.tg{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer;font-size:14px;border-radius:8px}
+.tg input{width:18px;height:18px;accent-color:#1d1b19;margin:0}
+.seg button:focus-visible,.states button:focus-visible,.tg:focus-within,.mbar button:focus-visible{outline:2px solid #2f6fdb;outline-offset:2px}
+.notes{border-top:1px solid var(--pline);padding-top:14px;margin-top:4px;font-size:14px}
+.notes h2{font-size:16px;margin:0 0 4px;font-weight:650}
+.notes p{margin:0 0 10px}
+.notes .rec{border:1px solid var(--pline);border-radius:10px;padding:10px 12px;margin-top:10px}
+.stage{min-width:0}
+.cap{font-size:12.5px;color:var(--pmut);margin:0 0 10px}
+.fwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.frame{position:relative;border-radius:34px;overflow:hidden;box-shadow:0 0 0 10px #1d1b19,0 24px 60px rgba(0,0,0,.28);margin-top:10px}
+.frame.desk{border-radius:12px;box-shadow:0 0 0 6px #1d1b19,0 24px 60px rgba(0,0,0,.28)}
+.frame>.app{transform-origin:0 0}
+.cmp{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.col{flex:none}
+.colh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 6px;font-size:14px}
+.colh b{font-weight:650}
+.colh .hpx{color:var(--pmut);font-size:13px;font-variant-numeric:tabular-nums}
+.mbar,.dlg{display:none}
+
+@media (max-width:900px){
+  .proto{display:block;padding:0}
+  .panel{display:none}
+  .cap{display:none}
+  .mbar{display:block;position:sticky;top:0;z-index:30;background:#1d1b19;color:#f3efe9;padding:6px 8px}
+  .mbar .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+  .mbar .chips::-webkit-scrollbar{display:none}
+  .mbar .chips button{flex:none;min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid #4a4541;background:transparent;color:#f3efe9;font-size:14px;cursor:pointer}
+  .mbar .chips button[aria-pressed=true]{background:#f3efe9;color:#1d1b19;border-color:#f3efe9}
+  .mbar .row{display:flex;gap:6px;margin-top:6px}
+  .mbar .row button{flex:1;min-height:38px;border-radius:10px;border:1px solid #4a4541;background:#2a2725;color:#f3efe9;font-size:13.5px;text-align:left;padding:6px 10px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .mbar .row button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fwrap{gap:0}
+  .frame,.frame.desk{width:100%!important;height:calc(100dvh - var(--mbar-h,96px))!important;border-radius:0;box-shadow:none;margin:0}
+  .frame>.app{transform:none!important;width:100%!important;height:100%!important}
+  .cmp{flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;scrollbar-width:none}
+  .cmp::-webkit-scrollbar{display:none}
+  .col{width:100vw;scroll-snap-align:start;padding:10px 0 0}
+  .col .app.inline{width:100%!important}
+  .colh{margin:0 16px 6px}
+  .dlg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);align-items:flex-end}
+  .dlg.open{display:flex}
+  .dlg .in{background:var(--ppanel);width:100%;max-height:86dvh;overflow:auto;border-radius:16px 16px 0 0;padding:12px 16px 24px}
+  .dlg .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .dlg .top b{font-size:16px}
+  .dlg .x{min-width:44px;min-height:44px;border:0;background:transparent;font-size:22px;cursor:pointer}
+}
+
+/* ---------- Matrundan (appvyn), samma färger som src/styles.css ---------- */
+.app{--background:oklch(0.972 0.014 78);--fg:oklch(0.24 0.03 40);--card:oklch(0.99 0.008 85);--primary:oklch(0.62 0.14 40);--pfg:oklch(0.98 0.01 80);--secondary:oklch(0.92 0.03 75);--muted:oklch(0.93 0.02 80);--mfg:oklch(0.48 0.03 55);--accent:oklch(0.9 0.05 70);--mustard:oklch(0.78 0.13 85);--mustfg:oklch(0.28 0.05 60);--sage:oklch(0.72 0.06 155);--border:oklch(0.88 0.02 75);--danger:oklch(0.55 0.19 27);
+  --pdeep:color-mix(in srgb,var(--primary) 85%,black);--pink2:color-mix(in srgb,var(--primary) 78%,black);--cr:26.4px;--ps:112px;
+  color-scheme:light;position:absolute;inset:0;color:var(--fg);font-family:Inter,ui-sans-serif,system-ui,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;background-color:var(--background);
+  background-image:radial-gradient(circle at 20% 10%,color-mix(in oklab,var(--mustard) 22%,transparent),transparent 45%),radial-gradient(circle at 85% 15%,color-mix(in oklab,var(--primary) 15%,transparent),transparent 40%),radial-gradient(circle at 60% 90%,color-mix(in oklab,var(--sage) 18%,transparent),transparent 50%);overflow:hidden;text-align:left}
+.app.dark{--background:oklch(0.2 0.02 45);--fg:oklch(0.96 0.02 80);--card:oklch(0.26 0.025 45);--primary:oklch(0.72 0.13 40);--pfg:oklch(0.2 0.02 45);--secondary:oklch(0.32 0.03 55);--muted:oklch(0.3 0.02 55);--mfg:oklch(0.72 0.02 70);--accent:oklch(0.34 0.04 60);--mustard:oklch(0.78 0.12 85);--mustfg:oklch(0.22 0.03 60);--sage:oklch(0.68 0.06 155);--border:oklch(1 0 0 / 12%);--danger:oklch(0.65 0.2 27);--pdeep:var(--primary);--pink2:var(--primary);color-scheme:dark}
+.app.inline{position:relative;inset:auto;border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.08)}
+.app *{box-sizing:border-box}
+:where(.app) button{cursor:pointer;border:0;background:none;padding:0;text-align:inherit;color:inherit;font:inherit}
+.app button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.app button[disabled]{opacity:.5;cursor:default}
+.disp{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em}
+.ic{width:16px;height:16px;flex:none}
+.s14{width:14px;height:14px}.s16{width:16px;height:16px}.s20{width:20px;height:20px}
+.mut{color:var(--mfg)}.acc{color:var(--pink2)}.fw{font-weight:500}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding-bottom:84px}
+.pad{padding:16px}
+.app.inline .pad{padding:4px 16px 16px}
+.app.desk .scr{padding-bottom:24px}
+.app.desk .pad{max-width:800px;margin:0 auto;padding:0 16px}
+
+/* hemvyns ram */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;margin-bottom:8px}
+.logo{display:flex;align-items:center;gap:10px;font-size:22px;min-width:0}
+.logo .mk{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#f0a37f,var(--primary));flex:none}
+.grp{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--border);font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;max-width:55%}
+.grp span{overflow:hidden;text-overflow:ellipsis}
+.dnav{display:flex;gap:6px;font-size:14px;font-weight:500;color:var(--mfg)}
+.dnav span{padding:8px 14px;border-radius:999px}.dnav .on{background:color-mix(in oklab,var(--primary) 14%,transparent);color:var(--pink2)}
+.nudge{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:22px;background:color-mix(in oklab,var(--card) 80%,transparent);margin-bottom:16px}
+.nudge .t{flex:1;min-width:0}.nudge b{display:block;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nudge small{display:block;font-size:13px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nudge>.ic:first-child{color:var(--primary)}
+.tab{position:absolute;left:0;right:0;bottom:0;z-index:4;border-top:1px solid color-mix(in oklab,var(--border) 70%,transparent);background:color-mix(in oklab,var(--background) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:grid;grid-template-columns:repeat(3,1fr)}
+.tab span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 14px;font-size:12px;font-weight:500;color:var(--mfg)}
+.tab span.on{color:var(--primary)}.tab .ic{width:20px;height:20px}
+
+/* rubrikraden */
+.nsh{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:8px}
+.nsh .l{display:flex;align-items:center;gap:8px;min-width:0}
+.eyebrow{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--mfg);white-space:nowrap}
+.chip{border-radius:999px;background:var(--muted);padding:4px 8px;font-size:11px;font-weight:500;color:var(--mfg);white-space:nowrap}
+.shuf{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:999px;background:color-mix(in oklab,var(--mustard) 50%,transparent);color:var(--mustfg);font-size:12px;font-weight:500;white-space:nowrap}
+.app.dark .shuf{color:var(--fg)}
+
+/* kort */
+.nc{position:relative;border:1px solid color-mix(in oklab,var(--border) 70%,transparent);border-radius:var(--cr);background:var(--card);box-shadow:0 1px 2px rgba(40,20,10,.06);overflow:hidden;height:100%}
+.veil{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:0}
+.pl{position:relative;display:grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;flex:none;box-shadow:0 4px 6px -1px rgba(0,0,0,.12),0 2px 4px -2px rgba(0,0,0,.1)}
+.pl svg{position:absolute;inset:0;width:100%;height:100%}
+.pl .ps{position:relative;font-size:calc(var(--s) * .54);line-height:1}
+.pl.big{box-shadow:none;filter:drop-shadow(0 3px 5px rgba(90,40,15,.16))}
+.pl.big .ps{font-size:calc(var(--s) * .5)}
+.closed{display:inline-flex;align-items:center;height:20px;border-radius:999px;background:color-mix(in oklab,var(--fg) 80%,transparent);color:var(--background);padding:0 8px;font-size:11px;font-weight:500;white-space:nowrap;vertical-align:1px}
+.more{width:36px;height:36px;border-radius:999px;display:grid;place-items:center;flex:none;position:relative;z-index:2}
+.more.ondark{background:rgba(0,0,0,.1);color:var(--pfg)}
+.more.onlight{background:color-mix(in oklab,var(--fg) 7%,transparent);color:var(--fg)}
+.fchip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;font-size:12px;line-height:16px;font-weight:500;background:color-mix(in oklab,var(--mustard) 38%,var(--card));color:var(--mustfg);white-space:nowrap}
+.app.dark .fchip{color:var(--fg);background:color-mix(in oklab,var(--mustard) 26%,var(--card))}
+.fchip.cur{background:color-mix(in oklab,var(--primary) 12%,transparent);color:var(--pink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:12.4px;font-weight:500;font-size:15px;white-space:nowrap;min-width:0}
+.btn>span{overflow:hidden;text-overflow:ellipsis}
+.btn.pri{background:var(--pdeep);color:var(--pfg)}
+.btn.big{height:48px;width:100%;font-size:16px}
+.btn.out{border:1px solid var(--border);background:var(--card);color:var(--fg)}
+.btn.soft{background:color-mix(in oklab,var(--primary) 13%,var(--card));color:var(--pink2)}
+.btn.sel{background:var(--card);color:var(--pink2);box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--primary) 60%,transparent)}
+.btn.plain{background:transparent;color:var(--mfg);box-shadow:inset 0 0 0 1px var(--border)}
+.btn.ghost{color:var(--pink2)}
+.btn.must{background:var(--mustard);color:var(--mustfg)}
+.btn.msoft{background:color-mix(in oklab,var(--mustard) 34%,var(--card));color:var(--mustfg)}
+.app.dark .btn.msoft{color:var(--fg)}
+
+/* dagens kort och A: rubrikdel */
+.hero{position:relative;padding:12px 16px}
+.hero .hin{position:relative;z-index:1;padding-right:36px}
+.hero .more{position:absolute;right:12px;top:12px}
+.hero.dark{background:linear-gradient(to bottom right,var(--pdeep),color-mix(in srgb,var(--primary) 79%,black));color:var(--pfg)}
+.app.dark .hero.dark{background:var(--primary)}
+.hero.dark .veil{background:linear-gradient(color-mix(in oklab,var(--mustard) 18%,var(--card)),var(--card))}
+.hero.light{background:linear-gradient(165deg,color-mix(in oklab,var(--primary) 16%,var(--card)),var(--card) 80%)}
+.hero.light .veil{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 20%,var(--card)),var(--card) 72%)}
+.hero.light .addr,.hero.light .by{color:var(--mfg)}
+.hero .cat,.ahero .cat{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:24px;margin-bottom:8px;font-size:12px}
+.hrow{display:grid;grid-template-columns:3.25rem minmax(0,1fr);gap:12px;align-items:start;width:100%;border-radius:12px}
+.ht{min-width:0;display:block}
+.hn{display:flex;align-items:center;gap:4px;min-width:0}
+.hn h3{margin:0;font-size:24px;line-height:1.25;overflow-wrap:anywhere}
+.hn .ic{opacity:.7}
+.addr{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:14px;line-height:20px;min-width:0}
+.addr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.by{margin-top:8px;padding-left:64px;font-size:12px;line-height:16px}
+.dayrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 16px;border-top:1px solid color-mix(in oklab,var(--border) 60%,transparent);text-align:left}
+.dayrow.tall{min-height:80px}
+.dayrow .pc{color:var(--primary)}
+.dayrow .t{flex:1;min-width:0;font-size:14px}
+.dayrow .t b{display:block;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dayrow .t i{display:block;font-style:normal;font-size:12px;line-height:16px;margin-top:2px}
+.dayrow .t i.acc{font-weight:500}
+.dayrow .t small{display:block;font-size:11px;line-height:16px;color:var(--mfg);margin-top:2px}
+.btnrow{border-top:1px solid color-mix(in oklab,var(--border) 60%,transparent);padding:12px}
+.pass{border-top:1px solid color-mix(in oklab,var(--border) 60%,transparent);padding:12px}
+.pass h2{margin:0;font-size:20px;line-height:1.3}
+.pass p{margin:4px 0 0;font-size:14px;color:var(--mfg)}
+.vstack{display:grid;gap:8px;margin-top:16px}
+.ahero{position:relative;padding:12px 16px}
+.ahero .hin{padding-right:36px}
+.ahero .more{position:absolute;right:12px;top:12px}
+.nc.alt.cur .ahero{background:linear-gradient(to bottom right,color-mix(in oklab,var(--primary) 20%,transparent),color-mix(in oklab,var(--secondary) 55%,transparent),var(--card))}
+.nc.alt.cur{border-color:color-mix(in oklab,var(--primary) 15%,transparent)}
+.nc.alt.a .ahero{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 22%,var(--card)),var(--card) 80%)}
+.after{display:flex;align-items:center;gap:12px;min-height:80px;padding:14px 20px;border-top:1px solid color-mix(in oklab,var(--primary) 10%,transparent);font-size:14px;font-weight:500}
+.nc.alt.cur .after{background:color-mix(in oklab,var(--primary) 4.5%,transparent)}
+.after .ci{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in oklab,var(--primary) 10%,transparent);color:var(--primary)}
+.nc.alt.a .after .ci{background:color-mix(in oklab,var(--mustard) 30%,transparent);color:var(--mustfg)}
+.app.dark .nc.alt.a .after .ci{color:var(--fg)}
+.after span{overflow-wrap:anywhere}
+
+/* B och slumpkortet: samma form */
+.bc{padding:12px 14px;text-align:center}
+.bc.tp{background:linear-gradient(165deg,color-mix(in oklab,var(--primary) 14%,var(--card)),var(--card) 72%)}
+.bc.tm,.bc.tmd{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 20%,var(--card)),var(--card) 72%)}
+.bc .veil{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 20%,var(--card)),var(--card) 72%)}
+.btop{position:absolute;left:10px;right:10px;top:10px;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+.btop>*{pointer-events:auto}
+.bpl{position:relative;z-index:1;display:flex;justify-content:center}
+.btx{position:relative;z-index:1;margin-top:6px;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%}
+.nmb{display:block;max-width:100%;border-radius:12px;padding:0 4px;text-align:center}
+.btx h2{margin:0;font-size:24px;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
+.btx h2.mid{font-size:20px}
+.btx h2.lng{font-size:19px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.btx h2 .ic{display:inline-block;vertical-align:-2px;margin-left:2px;color:var(--mfg)}
+.btx .meta{margin:0;font-size:14px;line-height:1.35;color:var(--mfg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btx .l3,.btx .l3b{margin-top:2px;font-size:14px;line-height:1.35;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btx .l3b{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:26px;padding:0 6px;border-radius:999px;margin-top:0}
+.btx .l3b>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btx .l3b .pc{color:var(--primary)}
+.btx b{font-weight:600}
+.acts{position:relative;z-index:1;margin-top:8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.acts.one{grid-template-columns:minmax(0,1fr)}
+.acts.auto{grid-template-columns:auto minmax(0,1fr)}
+.acts.yn>.btn:first-child{padding:0 18px}
+.acts .btn{height:48px;padding:0 10px}
+.app.desk .bc .bwrap{max-width:448px;margin:0 auto}
+.filt{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 6px;font-size:13px;font-weight:500;color:var(--pink2)}
+.stg{position:relative;width:var(--ps);height:var(--ps)}
+.stg>svg.plate{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 5px rgba(90,40,15,.16))}
+.stg .dish{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--ps) * .5);line-height:1}
+.stg .rs{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;display:grid;place-items:center;font-size:15px;transform:rotate(var(--a)) translateY(calc(var(--ps) * -.405)) rotate(calc(var(--a) * -1))}
+.stg .rs.dot::before{content:"";width:5px;height:5px;border-radius:50%;background:#e4cfb6}
+.stg .cloche{position:absolute;left:21%;top:25%;width:56%;height:auto;transform-origin:50% 90%;filter:drop-shadow(0 2px 3px rgba(90,40,15,.25));transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.stg.shown .cloche{transform:translate(-36%,-48%) rotate(-30deg)}
+
+/* C: dagen först */
+.ch{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 14px}
+.ch .hrow{flex:1}
+.ch .hn h3{font-size:20px;line-height:1.25}
+.ch .meta{display:block;margin-top:2px;font-size:13px;color:var(--mfg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp{margin:0 10px 10px;border-radius:18px;padding:10px}
+.cp.tp{background:color-mix(in oklab,var(--primary) 11%,var(--card))}
+.cp.tm{background:color-mix(in oklab,var(--mustard) 22%,var(--card))}
+.cpr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:12px}
+.cpr .t{flex:1;min-width:0;font-size:14px}
+.cpr .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpr .t small{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:13px;color:var(--mfg);min-width:0}
+.cpr .t small span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile{width:48px;height:54px;flex:none;border-radius:12px;background:var(--card);box-shadow:0 1px 2px rgba(40,20,10,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;line-height:1.1;color:var(--mfg)}
+.tile b{font-family:Fraunces,Georgia,serif;font-size:21px;line-height:1.05;color:var(--fg);font-weight:600}
+.tile.empty{color:var(--primary);background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--primary) 35%,transparent)}
+.tile.today b{font-size:16px}
+.cp .acts{margin-top:10px}
+.cp .acts .btn{height:44px}
+.cp .wide{width:100%;margin-top:10px;height:44px}
+.ci2{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in oklab,var(--mustard) 34%,transparent);color:var(--mustfg)}
+.app.dark .ci2{color:var(--fg)}
+.cfoot{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin:-4px 0 4px;font-size:15px;font-weight:500;color:var(--pink2)}
+.avs{display:inline-flex;flex:none}
+.avs i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;background:var(--secondary);box-shadow:0 0 0 2px var(--card);line-height:1}
+.avs i+i{margin-left:-5px}
+.avs i.s{background:#f3c969;color:#5a3d00;font-weight:600;font-size:10px}
+
+/* karusell */
+.car{position:relative}
+.vp{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:stretch}
+.vp::-webkit-scrollbar{display:none}
+.sl{flex:0 0 100%;width:100%;scroll-snap-align:center}
+.ctl{display:flex;align-items:center;justify-content:center;gap:4px}
+.ctl .sp{width:44px;height:44px}
+.ctl .ar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mfg)}
+.ctl .ar .ic{width:20px;height:20px}
+.ctl .dt{width:32px;height:44px;display:grid;place-items:center;border-radius:999px}
+.ctl .dt i{display:block;height:6px;width:6px;border-radius:9px;background:color-mix(in oklab,var(--mfg) 35%,transparent);transition:width .2s}
+.ctl .dt.on i{width:16px;background:var(--primary)}
+.soloGap{height:12px}
+
+/* senaste besöken */
+.sech{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:14px 0 8px}
+.sech h2{margin:0;font-size:20px}
+.alla{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:500;color:var(--pink2)}
+.vlist{border-radius:22px;height:auto}
+.vrow{display:grid;grid-template-columns:56px minmax(0,1fr) 16px;gap:12px;align-items:center;padding:12px 14px}
+.vrow+.vrow{border-top:1px solid color-mix(in oklab,var(--border) 70%,transparent)}
+.thumb{width:56px;height:56px;border-radius:18px;background:var(--secondary);display:grid;place-items:center;font-size:26px}
+.vrow h3{margin:0;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow p{margin:3px 0 0;font-size:12px;color:var(--mfg)}
+
+/* lager: meny, ark, notis */
+.ovl{position:absolute;inset:0;pointer-events:none;z-index:8}
+.ovl>*{pointer-events:auto}
+.mscrim{position:absolute;inset:0}
+.menu{position:absolute;z-index:3;background:var(--card);color:var(--fg);border-radius:12px;border:1px solid var(--border);box-shadow:0 8px 24px rgba(60,30,10,.18);padding:4px;min-width:200px}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border-radius:8px;font-size:14px}
+.menu button:hover{background:var(--accent)}
+.scrim{position:absolute;inset:0;background:rgba(40,20,10,.38);display:flex;align-items:flex-end;animation:fade .18s}
+.sheet{background:var(--card);width:100%;max-height:88%;overflow-y:auto;border-radius:26px 26px 0 0;padding:8px 16px 20px;animation:up .24s ease-out}
+.app.desk .scrim{align-items:center;justify-content:center}.app.desk .sheet{max-width:520px;border-radius:22px}
+.grab{width:40px;height:4px;border-radius:9px;background:var(--border);margin:4px auto 8px}
+.sht{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sht h2{margin:6px 0 0;font-size:21px;line-height:1.2}
+.sheet .x{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
+.sheet .sd{margin:4px 0 14px;font-size:14px;color:var(--mfg)}
+.sheet h3{margin:0 0 8px;font-size:14px;font-weight:500}
+.ansg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.ansg .btn{min-height:64px;flex-direction:column;gap:4px}
+.ansg .btn.on{background:var(--secondary)}
+.ansg .btn.no{border-color:color-mix(in oklab,var(--danger) 60%,transparent);background:color-mix(in oklab,var(--danger) 10%,transparent)}
+.resp{border-radius:16px;background:color-mix(in oklab,var(--muted) 35%,transparent);padding:12px;font-size:14px;display:grid;gap:6px}
+.resp b{font-weight:500}
+.sfoot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+.sfoot .del{color:var(--danger)}
+.toast{position:absolute;left:12px;right:12px;bottom:84px;z-index:9;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border);color:var(--fg);font-size:14px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.14);animation:tin .22s ease-out}
+.toast.ok{background:#effbf2;border-color:#c9eed3;color:#14632d}
+.app.dark .toast.ok{background:#173322;border-color:#25523a;color:#c9eed3}
+.toast .t{flex:1}
+.toast button{font-weight:600;text-decoration:underline;min-height:36px;padding:0 4px}
+.app.desk .toast{left:auto;right:24px;bottom:24px;width:360px}
+#govl{position:fixed;inset:0;z-index:20;pointer-events:none;background:none!important}
+#govl .toast{position:fixed;left:50%;right:auto;bottom:24px;width:min(380px,calc(100vw - 24px));transform:translateX(-50%)}
+#govl .scrim{position:fixed;align-items:center;justify-content:center}
+#govl .sheet{max-width:420px;border-radius:22px}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(30%)}}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#govl .toast{animation:none}
+@media (prefers-reduced-motion:reduce){.app *,.app{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="mbar" id="mbar">
+  <div class="chips" id="mchips"></div>
+  <div class="row"><button type="button" id="mstate"><span></span><b aria-hidden="true">▾</b></button><button type="button" id="mmore"><span>Mer</span><b aria-hidden="true">▾</b></button></div>
+</div>
+<div class="proto">
+  <aside class="panel" id="panel" aria-label="Kontroller för prototypen"></aside>
+  <main class="stage" id="stage"></main>
+</div>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgt"><div class="in"><div class="top"><b id="dlgt">Läge och inställningar</b><button type="button" class="x" id="dlgx" aria-label="Stäng">×</button></div><div id="dlgb"></div></div></div>
+<div id="govl" class="app"></div>
+
+<script>
+{
+const IC = {
+  flag:'<path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  right:'<path d="m9 18 6-6-6-6"/>', left:'<path d="m15 18-6-6 6-6"/>', down:'<path d="m6 9 6 6 6-6"/>',
+  pin:'<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  cal:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>', x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  dots:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  corner:'<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>',
+  msg:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  house:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
+  shuffle:'<path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-7.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/>',
+  sliders:'<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>'
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PLATE = cls => `<svg class="${cls}" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="50" fill="#fffaf2" stroke="#e1d3bf" stroke-width="1.4"/><circle cx="52" cy="52" r="47.5" fill="none" stroke="rgba(193,96,66,.45)"/><circle cx="52" cy="52" r="29" fill="#f4eadb"/><circle cx="52" cy="52" r="31" fill="none" stroke="rgba(193,96,66,.3)" stroke-dasharray="2 4"/></svg>`;
+let gid = 0;
+const CLOCHE = () => { const g = 'cg' + (gid++); return `<svg class="cloche" viewBox="0 0 88 64" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="#b9583a"/><stop offset=".32" stop-color="#e59b74"/><stop offset=".55" stop-color="#c46443"/><stop offset="1" stop-color="#8d3d24"/></linearGradient></defs><path d="M6 56A38 38 0 0 1 82 56Z" fill="url(#${g})"/><path d="M19 46a26 26 0 0 1 15-20" stroke="rgba(255,240,225,.7)" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="2" y="54" width="84" height="7" rx="3.5" fill="#8d3d24"/><rect x="40.5" y="14" width="7" height="6" rx="1" fill="#8d3d24"/><circle cx="44" cy="12" r="5.5" fill="#a24a2d"/><circle cx="42.5" cy="10.5" r="1.6" fill="rgba(255,240,225,.7)"/></svg>`; };
+
+/* ---------- Exempelgruppens innehåll ---------- */
+const M = {alex:{n:'Alex', a:'🦊'}, sam:{n:'Sam', a:'S', img:true}, robin:{n:'Robin', a:'🐝'}, kim:{n:'Kim', a:'🦉'}, noor:{n:'Noor', a:'🐿️'}};
+const PL = {
+  gt:{name:'Gröna Terrassen', sym:'🌿', cat:'Restaurang', addr:'Utsiktsgränd 23', by:'alex', note:'”Utsikten ska vara fin en ljus kväll.”'},
+  lg:{name:'Systrarna Lindqvists Kaffestuga och Bageri', sym:'🥐', cat:'Kafé', addr:'Hantverkargatan 41', by:'alex', note:'”Kardemummaknutarna ska vara bäst i stan.”'},
+  rb:{name:'Rundans Bistro', sym:'🍲', cat:'Restaurang', addr:'Exempelgatan 12', by:'sam'},
+  ta:{name:'Tacoateljén', sym:'🌮', cat:'Restaurang', addr:'Smakgränd 2', by:'robin'}
+};
+const VARS = [
+  {id:'cur', short:'Dagens', name:'Dagens kort'},
+  {id:'a', short:'A · Ljus ton', name:'A · Ljus ton'},
+  {id:'b', short:'B · Som slumpkortet', name:'B · Som slumpkortet'},
+  {id:'c', short:'C · Dagen först', name:'C · Dagen först'}
+];
+const STATES = [
+  {id:'none', n:'Ingen dag vald', d:'Välja dag, eller registrera'},
+  {id:'open', n:'Dag vald, du har inte svarat', d:'Ditt svar'},
+  {id:'answered', n:'Dag vald, du har svarat', d:'Hur många som kan'},
+  {id:'today', n:'Dagen är i dag', d:'Extra läge: registrera besöket'},
+  {id:'passed', n:'Dagen har passerat', d:'Blev det av?'},
+  {id:'proposal', n:'Ett förslag i karusellen', d:'Göra det till nästa ställe'},
+  {id:'draw', n:'Inget nästa ställe än', d:'Bara i Prova: slumpa och välj, se rörelsen', prova:true}
+];
+const NOTES = {
+  cur:'<h2>Dagens kort</h2><p>Så ser kortet ut på main. Övre delen är mörk terrakotta och Registrera besök är en fylld knapp i nästan samma färg. Vid 360 px är kortet 295 px högt utan dag och 319 px med dag. Slumpkortet är 276 px.</p>',
+  a:'<h2>A · Ljus ton</h2><p>Samma upplägg och samma knappar som i dag. Övre delen blir ljus med en terrakottaton, på samma sätt som slumpkortet har en senapston. Färgen och de dubbla tunga ytorna blir bättre, men höjden och tallrikens plats är som i dag.</p><p>Förslagen får en senapston i A, B och C, eftersom senap redan betyder föreslå.</p>',
+  b:'<h2>B · Som slumpkortet</h2><p>Kortet får slumpkortets form. Tallriken står mitt i kortet med namnet under, sedan kommer en rad om läget och två knappar. Knapparna följer läget. Dagsvaret ligger direkt i kortet. Registrera besök ligger i menyn tills dagen är här, och sedan blir det huvudknappen.</p><p>Kortet är lika högt som slumpkortet i alla lägen med knappar. När man väljer ett ställe ligger tallriken kvar på samma plats, och bara texten och färgen ändras.</p>',
+  c:'<h2>C · Dagen först</h2><p>Ställets rad står överst, som i Senaste besöken. Dagen är kortets huvudsak, med ett litet datumblad, gruppens svar och ditt svar. Registrera besök syns alltid längst ned som en lätt knapp.</p>'
+};
+const REC = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Pröva särskilt om du hittar Registrera besök i menyn före den planerade dagen.</div>';
+
+const S = {mode:'compare', v:'b', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
+const ANS_FOR = {none:null, open:null, answered:'can', today:'can', passed:'can', proposal:null, draw:null};
+const mobile = () => matchMedia('(max-width:900px)').matches;
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const focus = () => S.long ? PL.lg : PL.gt;
+const canW = () => !S.ro;
+const PS = () => S.w === 'desk' ? 120 : ((mobile() ? innerWidth : S.w) < 380 ? 112 : 120);
+const st = () => S.state === 'proposal' ? 'open' : (S.state === 'draw' ? 'none' : S.state);
+const hasDate = () => st() !== 'none';
+function responses(){ const r = {sam:'can', kim:'cannot'}; if (S.ans) r.alex = S.ans; return r; }
+function counts(){ let c = 0, n = 0; for (const v of Object.values(responses())) v === 'can' ? c++ : n++; return {c, n}; }
+function sumText(){ const {c, n} = counts(); if (!c && !n) return 'Ingen har svarat än'; return [c ? `${c} kan` : null, n ? `${n} kan inte` : null].filter(Boolean).join(' · '); }
+const dateLong = () => st() === 'today' ? 'I dag' : st() === 'passed' ? 'Tisdag 29 december' : 'Torsdag 7 januari';
+const dateShort = () => st() === 'today' ? 'I dag' : 'Tors 7 jan';
+const byLabel = p => `${M[p.by].img ? '' : M[p.by].a + ' '}${M[p.by].n} föreslog`;
+const closedB = (p, idx) => (S.closed && idx === 0) ? '<span class="closed">Stängt för gott</span>' : '';
+const nameSize = p => p.name.length > 30 ? 'lng' : p.name.length > 20 ? 'mid' : '';
+function items(){
+  const f = focus();
+  if (S.solo) return [{p:f}];
+  return [{p:f}, {p:PL.rb, prev:f.name}, {p:PL.ta, prev:PL.rb.name}];
+}
+function avatars(){ const r = responses(); return '<span class="avs">' + Object.keys(r).filter(k => r[k] === 'can').map(k => `<i class="${M[k].img ? 's' : ''}">${M[k].a}</i>`).join('') + '</span>'; }
+const plate = (sym, size, arrive, big) => `<span class="pl ${big ? 'big' : ''}" style="--s:${size}px" ${arrive ? 'data-arrive="plate"' : ''}>${PLATE('')}<span class="ps">${sym}</span></span>`;
+const moreBtn = (name, tone, idx) => `<button type="button" class="more ${tone}" data-act="menu" data-i="${idx}" aria-label="Fler val för ${esc(name)}">${ic('dots')}</button>`;
+
+/* ---------- Dagens kort och A ---------- */
+function heroAB(p, tone){
+  return `<div class="hero ${tone}"><span class="veil" data-arrive="veil"></span><div class="hin">
+    <div class="cat" data-arrive="fade"><span>${esc(p.cat)}</span>${closedB(p, 0)}</div>
+    <button type="button" class="hrow" data-act="open" aria-label="Öppna ${esc(p.name)}">${plate(p.sym, 52, true)}<span class="ht"><span class="hn"><h3 class="disp" data-arrive="name">${esc(p.name)}</h3>${ic('right', 's16')}</span><span class="addr" data-arrive="fade">${ic('pin', 's14')}<span>${esc(p.addr)}, Stockholm</span></span></span></button>
+    <div class="by" data-arrive="fade">${esc(byLabel(p))}</div></div>
+    ${canW() && menuFor(0).length ? moreBtn(p.name, tone === 'dark' ? 'ondark' : 'onlight', 0) : ''}</div>`;
+}
+function dayRow(){
+  if (!hasDate()) return canW() ? `<button type="button" class="dayrow" data-act="pickday">${ic('cal', 's20 pc')}<span class="t mut">Ingen dag vald</span><span class="acc fw" style="font-size:14px">Välj dag</span></button>` : '';
+  const own = S.ans === 'can' ? 'Du kan' : S.ans === 'cannot' ? 'Du kan inte' : 'Du har inte svarat än';
+  return `<button type="button" class="dayrow tall" data-act="sheet">${ic('cal', 's20 pc')}<span class="t"><b>${dateLong()}</b><i class="${S.ans ? 'mut' : 'acc'}">${own}</i><small>${sumText()}</small></span>${ic('right', 's16 mut')}</button>`;
+}
+function abCard(v, it, idx){
+  const p = it.p, tone = v === 'cur' ? 'dark' : 'light';
+  if (idx > 0) return `<div class="nc alt ${v}"><div class="ahero"><div class="hin">
+      <div class="cat"><span class="fchip ${v === 'cur' ? 'cur' : ''}">Förslag</span><span class="mut">${esc(p.cat)}</span></div>
+      <button type="button" class="hrow" data-act="open" aria-label="Öppna ${esc(p.name)}">${plate(p.sym, 52, false)}<span class="ht"><span class="hn"><h3 class="disp">${esc(p.name)}</h3>${ic('right', 's16 mut')}</span><span class="addr mut">${ic('pin', 's14')}<span>${esc(p.addr)}, Stockholm</span></span></span></button>
+      <div class="by mut">${esc(byLabel(p))}</div></div>${canW() ? moreBtn(p.name, 'onlight', idx) : ''}</div>
+    <div class="after"><span class="ci">${ic('corner')}</span><span>Efter ${esc(it.prev)}</span></div>
+    ${canW() ? `<div class="btnrow"><button type="button" class="btn pri big" data-act="switch" data-i="${idx}">Gör till nästa ställe</button></div>` : ''}</div>`;
+  if (st() === 'passed') return `<div class="nc">${heroAB(p, tone)}<div class="pass" data-arrive="fade"><h2 class="disp">Blev det av?</h2><p>Tisdag 29 december var dagen ni hade tänkt gå hit.</p><div class="vstack"><button type="button" class="btn pri big" data-act="reg" ${canW() ? '' : 'disabled'}>${ic('check', 's16')} Registrera besöket</button><button type="button" class="btn out" data-act="notdone" ${canW() ? '' : 'disabled'}>Det blev inte av</button></div></div></div>`;
+  return `<div class="nc" style="min-height:16rem">${heroAB(p, tone)}<div data-arrive="fade">${dayRow()}</div>${canW() ? `<div class="btnrow" data-arrive="fade"><button type="button" class="btn pri big" data-act="reg">${ic('check', 's16')} Registrera besök</button></div>` : ''}</div>`;
+}
+
+/* ---------- B ---------- */
+function answerPair(){
+  const a = S.ans;
+  const b = (val, label, icon) => `<button type="button" class="btn ${!a ? 'soft' : a === val ? 'sel' : 'plain'}" data-act="ans" data-val="${val}" aria-pressed="${a === val}">${ic(icon, 's16')}<span>${label}</span></button>`;
+  return `<div class="acts" data-arrive="fade">${b('can', 'Jag kan', 'check')}${b('cannot', 'Jag kan inte', 'x')}</div>`;
+}
+const lineBtn = html => `<button type="button" class="l3b" data-act="sheet">${html}${ic('right', 's14 mut')}</button>`;
+function bCard(it, idx){
+  const p = it.p, prop = idx > 0, s = st();
+  let l3 = '', acts = '';
+  const btn = (cls, act, label, icon) => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${idx}">${icon ? ic(icon, 's16') : ''}<span>${label}</span></button>`;
+  if (prop){
+    l3 = `<div class="l3 mut">${esc(byLabel(p))} · efter ${esc(it.prev)}</div>`;
+    acts = `<div class="acts one">${btn('pri', 'switch', 'Gör till nästa ställe')}</div>`;
+  } else if (s === 'none'){
+    l3 = `<div class="l3 mut">${esc(byLabel(p))} · ingen dag vald än</div>`;
+    acts = `<div class="acts auto" data-arrive="fade">${btn('soft', 'reg', 'Registrera besök')}${btn('pri', 'pickday', 'Välj dag', 'cal')}</div>`;
+  } else if (s === 'open' || s === 'answered'){
+    l3 = lineBtn(!canW() ? `${ic('cal', 's14 pc')}<span>${dateLong()} · ${sumText()}</span>` : !S.ans ? `${ic('cal', 's14 pc')}<span>${dateLong()} · <b class="acc">Kan du?</b></span>` : `${ic('cal', 's14 pc')}<span>${dateShort()} · <b>${sumText()}</b></span>`);
+    acts = answerPair();
+  } else if (s === 'today'){
+    l3 = lineBtn(`${ic('cal', 's14 pc')}<span>I dag · <b>${sumText()}</b></span>`);
+    acts = `<div class="acts one">${btn('pri', 'reg', 'Registrera besök', 'check')}</div>`;
+  } else if (s === 'passed'){
+    l3 = `<div class="l3"><b>Blev det av i tisdags?</b></div>`;
+    acts = `<div class="acts auto yn">${btn('soft', 'notdone', 'Nej')}${btn('pri', 'reg', 'Ja, registrera besöket', 'check')}</div>`;
+  }
+  if (!canW()) acts = '';
+  const menu = canW() && menuFor(idx).length ? moreBtn(p.name, 'onlight', idx) : '<span></span>';
+  return `<div class="nc bc ${prop ? 'tm' : 'tp'}"><span class="veil" data-arrive="veil"></span><div class="bwrap">
+    <div class="btop">${prop ? '<span class="fchip">Förslag</span>' : '<span></span>'}${menu}</div>
+    <div class="bpl">${plate(p.sym, PS(), !prop, true)}</div>
+    <div class="btx"><button type="button" class="nmb" data-act="open" aria-label="Öppna ${esc(p.name)}"><h2 class="disp ${nameSize(p)}"><span ${prop ? '' : 'data-arrive="name"'}>${esc(p.name)}</span>${ic('right', 's16')}</h2></button>
+      <p class="meta" data-arrive="fade">${closedB(p, idx)} ${esc(p.cat)} · ${esc(p.addr)}</p><span data-arrive="fade" style="max-width:100%;display:block">${l3}</span></div>
+    ${acts}</div></div>`;
+}
+
+/* ---------- C ---------- */
+function cCard(it, idx){
+  const p = it.p, prop = idx > 0, s = st();
+  const head = `<div class="ch"><button type="button" class="hrow" data-act="open" aria-label="Öppna ${esc(p.name)}">${plate(p.sym, 52, !prop)}<span class="ht"><span class="hn"><h3 class="disp" ${prop ? '' : 'data-arrive="name"'}>${esc(p.name)}</h3>${ic('right', 's16 mut')}</span><span class="meta" ${prop ? '' : 'data-arrive="fade"'}>${closedB(p, idx)} ${esc(p.cat)} · ${esc(p.addr)}</span></span></button>${canW() && menuFor(idx).length ? moreBtn(p.name, 'onlight', idx) : ''}</div>`;
+  const btn = (cls, act, label, icon) => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${idx}">${icon ? ic(icon, 's16') : ''}<span>${label}</span></button>`;
+  let panel = '', foot = '';
+  if (prop){
+    panel = `<div class="cp tm"><div class="cpr"><span class="ci2">${ic('corner')}</span><span class="t"><b>Efter ${esc(it.prev)}</b><small><span>${esc(byLabel(p))}</span></small></span></div>${canW() ? `<button type="button" class="btn pri wide" data-act="switch" data-i="${idx}">Gör till nästa ställe</button>` : ''}</div>`;
+  } else if (s === 'none'){
+    panel = `<div class="cp tp" data-arrive="fade"><div class="cpr"><span class="tile empty">${ic('cal', 's20')}</span><span class="t"><b>Ingen dag vald än</b><small><span>${esc(byLabel(p))}</span></small></span></div>${canW() ? `<button type="button" class="btn pri wide" data-act="pickday">${ic('cal', 's16')} Välj dag</button>` : ''}</div>`;
+  } else if (s === 'open' || s === 'answered' || s === 'today'){
+    const today = s === 'today';
+    const tile = today ? '<span class="tile today"><b>I dag</b></span>' : '<span class="tile">tors<b>7</b>jan</span>';
+    const sub = canW() && !S.ans && !today ? `<span class="acc" style="font-weight:500">Kan du?</span><span>· ${sumText()}</span>` : `${avatars()}<span>${sumText()}</span>`;
+    panel = `<div class="cp tp" data-arrive="fade"><button type="button" class="cpr" data-act="sheet">${tile}<span class="t"><b>${today ? 'I dag' : 'Torsdag 7 januari'}</b><small>${sub}</small></span>${ic('right', 's16 mut')}</button>${canW() ? (today ? `<button type="button" class="btn pri wide" data-act="reg">${ic('check', 's16')} Registrera besök</button>` : answerPair()) : ''}</div>`;
+  } else if (s === 'passed'){
+    panel = `<div class="cp tp" data-arrive="fade"><div class="cpr"><span class="tile">tis<b>29</b>dec</span><span class="t"><b>Blev det av?</b><small><span>Ni hade tänkt gå hit i tisdags.</span></small></span></div>${canW() ? `<div class="acts auto yn">${btn('soft', 'notdone', 'Nej')}${btn('pri', 'reg', 'Ja, registrera besöket', 'check')}</div>` : ''}</div>`;
+  }
+  if (!prop && canW() && ['none', 'open', 'answered'].includes(s)) foot = `<button type="button" class="cfoot" data-act="reg" data-arrive="fade">${ic('check', 's16')} Registrera besök</button>`;
+  return `<div class="nc cc"><span class="veil" data-arrive="veil" style="background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 20%,var(--card)),var(--card) 72%)"></span><div style="position:relative">${head}${panel}${foot}</div></div>`;
+}
+
+/* ---------- Slumpkortet (som på main) ---------- */
+function rim(){ const r = ['🌿', null, '🔥', null, '🐟', null, '🍜', null]; return r.map((x, i) => `<span class="rs ${x ? '' : 'dot'}" style="--a:${i * 45}deg" aria-hidden="true">${x || ''}</span>`).join(''); }
+function drawCard(shown){
+  const p = focus();
+  return `<div class="nc bc tmd" data-draw><div class="bwrap">
+    <div class="btop"><span></span><button type="button" class="filt" data-act="filter">${ic('sliders', 's14')} Filter</button></div>
+    <div class="bpl"><span class="stg ${shown ? 'shown' : ''}" data-from="plate">${PLATE('plate')}${shown ? '' : rim()}<span class="dish">${shown ? p.sym : ''}</span>${CLOCHE()}</span></div>
+    <div class="btx">${shown ? `<button type="button" class="nmb" data-act="open"><h2 class="disp ${nameSize(p)}"><span data-from="name">${esc(p.name)}</span>${ic('right', 's16')}</h2></button><p class="meta">${esc(p.cat)} · ${esc(p.addr)}</p><div class="l3" style="font-style:italic">${esc(p.note)}</div>` : '<h2 class="disp">Vad blir nästa ställe?</h2><p class="meta">4 ställen ni inte har provat</p>'}</div>
+    <div class="acts ${shown ? 'auto' : ''}">${shown ? `<button type="button" class="btn msoft" data-act="redraw">${ic('shuffle', 's16')}<span>Slumpa igen</span></button><button type="button" class="btn pri" data-act="choose"><span>Gör till nästa ställe</span></button>` : `<button type="button" class="btn must" data-act="draw">${ic('shuffle', 's16')}<span>Slumpa ställe</span></button><button type="button" class="btn ghost" data-act="self"><span>Välj själv</span>${ic('right', 's16')}</button>`}</div>
+  </div></div>`;
+}
+
+/* ---------- Sektionen ---------- */
+function cardFor(v, it, idx){ return v === 'b' ? bCard(it, idx) : v === 'c' ? cCard(it, idx) : abCard(v, it, idx); }
+function heading(draw, shown){
+  if (draw) return `<div class="nsh"><div class="l"><span class="eyebrow">${ic('flag', 's14')} Nästa ställe</span>${shown ? '<span class="chip">Bara du ser det här</span>' : ''}</div></div>`;
+  const n = items().length - 1;
+  return `<div class="nsh"><div class="l"><span class="eyebrow">${ic('flag', 's14')} Nästa ställe</span>${n ? `<span class="chip">${n} förslag</span>` : ''}</div>${canW() ? `<button type="button" class="shuf" data-act="suggest">${ic('plus', 's14')} Föreslå ställe</button>` : ''}</div>`;
+}
+function controls(list){
+  if (list.length < 2) return '<div class="soloGap"></div>';
+  const i = S.idx;
+  return `<div class="ctl">${i > 0 ? `<button type="button" class="ar" data-act="car" data-to="${i - 1}" aria-label="Föregående ställe: ${esc(list[i - 1].p.name)}">${ic('left')}</button>` : '<span class="sp"></span>'}
+    <div style="display:flex">${list.map((it, k) => `<button type="button" class="dt ${k === i ? 'on' : ''}" data-act="car" data-to="${k}" aria-label="${k ? 'Visa förslag' : 'Visa nästa ställe'}: ${esc(it.p.name)}" ${k === i ? 'aria-current="true"' : ''}><i></i></button>`).join('')}</div>
+    ${i < list.length - 1 ? `<button type="button" class="ar" data-act="car" data-to="${i + 1}" aria-label="Nästa ställe: ${esc(list[i + 1].p.name)}">${ic('right')}</button>` : '<span class="sp"></span>'}</div>`;
+}
+function section(v){
+  if (v === 'draw') return heading(true, true) + drawCard(true);
+  if (S.state === 'draw' && S.mode === 'prova') return heading(true, S.drawShown) + drawCard(S.drawShown);
+  if (st() === 'passed') return heading(false) + `<div class="car">${cardFor(v, items()[0], 0)}</div><div class="soloGap"></div>`;
+  const list = items();
+  return heading(false) + `<div class="car" role="region" aria-roledescription="karusell" aria-label="Nästa ställe och förslag"><div class="vp" data-car>${list.map((it, k) => `<div class="sl" ${k !== S.idx ? 'aria-hidden="true" inert' : ''}>${cardFor(v, it, k)}</div>`).join('')}</div>${controls(list)}</div>`;
+}
+function recent(full){
+  const rows = [['🥐', 'Kardemummaköket', 'För 6 dagar sedan · Fika'], ['🍲', 'Rundans Bistro', 'För 2 veckor sedan · Middag']].slice(0, full ? 2 : 1);
+  return `<div class="sech"><h2 class="disp">Senaste besöken</h2><span class="alla">Alla besök ${ic('right', 's16')}</span></div><div class="nc vlist">${rows.map(r => `<div class="vrow"><span class="thumb">${r[0]}</span><span><h3 class="disp">${r[1]}</h3><p>${r[2]}</p></span>${ic('right', 's16 mut')}</div>`).join('')}</div>`;
+}
+
+/* ---------- Menyer ---------- */
+function menuFor(idx){
+  if (idx > 0) return [['withdraw', 'Ta bort förslag']];
+  const s = st(), v = S.v;
+  if (s === 'passed') return [];
+  const dateItems = ['open', 'answered', 'today'].includes(s) ? [['editday', 'Ändra dag', 'cal'], ['rmday', 'Ta bort dag']] : [];
+  const reg = (v === 'b' && (s === 'open' || s === 'answered')) ? [['reg', 'Registrera besök', 'check']] : [];
+  return [...reg, ...dateItems, ['withdraw', 'Ta bort förslag']];
+}
+
+/* ---------- Rendering ---------- */
+const stage = document.getElementById('stage');
+const appHtml = (desk) => {
+  const top = desk
+    ? `<header class="top" style="max-width:1100px;margin:0 auto 8px;padding:8px 16px 0"><span class="logo"><span class="mk"></span><b class="disp">Matrundan</b></span><span class="dnav"><span class="on">Hem</span><span>Matställen</span><span>Gruppen</span></span><span class="grp">🍝 <span>Fredagsgänget</span> ${ic('down', 's16')}</span></header>`
+    : `<header class="top"><span class="logo"><span class="mk"></span><b class="disp">Matrundan</b></span><span class="grp">🍝 <span>Fredagsgänget</span> ${ic('down', 's16')}</span></header>`;
+  return `<div class="scr">${desk ? top : ''}<div class="pad">${desk ? '' : top}
+    <button type="button" class="nudge" data-act="nudge">${ic('msg', 's20')}<span class="t"><b>Du har 2 besök att tycka till om</b><small>Senast: Tacoateljén · För 2 veckor sedan</small></span>${ic('right', 's16 mut')}</button>
+    <section class="ns">${section(S.v)}</section>${recent(true)}</div></div>
+    ${desk ? '' : `<nav class="tab"><span class="on">${ic('house')}Hem</span><span>${ic('pin')}Matställen</span><span>${ic('users')}Gruppen</span></nav>`}<div class="ovl"></div>`;
+};
+let scale = 1;
+function render(){
+  const cls = `${S.dark ? 'dark' : ''}`;
+  const vars = `--ps:${PS()}px;--cr:${S.smallr ? '22.4px' : '26.4px'}`;
+  if (S.mode === 'compare'){
+    const cols = [{id:'draw', name:'Slumpkortet'}, ...VARS];
+    stage.innerHTML = `<p class="cap">Samma läge i alla kort. Siffran är kortets höjd vid ${S.w} px. Slumpkortet visar samma ställe innan någon har valt det.</p><div class="cmp">${cols.map(c => `<section class="col" data-col="${c.id}"><header class="colh"><b>${c.name}</b><span class="hpx" data-h></span></header><div class="app inline ${cls}" style="width:${S.w}px;${vars}"><div class="pad"><section class="ns">${section(c.id)}</section>${recent(false)}</div></div></section>`).join('')}</div>`;
+  } else {
+    const desk = S.w === 'desk' && !mobile();
+    const W = desk ? 1280 : S.w, H = desk ? 900 : (S.w === 360 ? 800 : 852);
+    const avail = stage.clientWidth - 24;
+    scale = desk ? Math.min(1, avail / W) : 1;
+    stage.innerHTML = `<p class="cap">${VARS.find(x => x.id === S.v).name} · ${STATES.find(x => x.id === S.state).n} · ${desk ? 'desktop 1280 × 900, förminskad' : W + ' × ' + H}</p><div class="fwrap"><div class="frame ${desk ? 'desk' : ''}" style="width:${W * scale}px;height:${Math.min(H * scale, desk ? 9999 : innerHeight - 64)}px"><div class="app ${cls} ${desk ? 'desk' : ''}" style="width:${W}px;height:${desk ? H : Math.min(H, innerHeight - 64)}px;transform:scale(${scale});${vars}">${appHtml(desk)}</div></div></div>`;
+  }
+  afterRender();
+  renderOvl();
+  renderPanel();
+}
+function placeCarousels(){ stage.querySelectorAll('[data-car]').forEach(vp => { vp.scrollLeft = vp.clientWidth * S.idx; }); }
+function afterRender(){
+  requestAnimationFrame(placeCarousels);
+  document.fonts?.ready.then(() => { placeCarousels(); if (S.mode === 'compare') measure(); });
+  stage.querySelectorAll('[data-car]').forEach(vp => {
+    vp.scrollLeft = vp.clientWidth * S.idx;
+    let t;
+    vp.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => {
+      const k = Math.round(vp.scrollLeft / Math.max(1, vp.clientWidth));
+      if (k !== S.idx){ S.idx = k; syncCarousels(vp); }
+    }, 90); }, {passive:true});
+  });
+  if (S.mode === 'compare') measure();
+}
+function syncCarousels(src){
+  stage.querySelectorAll('.car').forEach(car => {
+    const vp = car.querySelector('[data-car]');
+    if (!vp) return;
+    if (vp !== src) vp.scrollLeft = vp.clientWidth * S.idx;
+    [...vp.children].forEach((sl, k) => { if (k === S.idx){ sl.removeAttribute('aria-hidden'); sl.inert = false; } else { sl.setAttribute('aria-hidden', 'true'); sl.inert = true; } });
+    const ctl = car.querySelector('.ctl, .soloGap');
+    if (ctl) ctl.outerHTML = controls(items());
+  });
+  if (S.mode === 'compare') measure();
+}
+function measure(){
+  stage.querySelectorAll('.col').forEach(col => {
+    const card = col.querySelector(`.ns .sl:nth-child(${S.idx + 1}) > .nc`) || col.querySelector('.ns .nc');
+    col.querySelector('[data-h]').textContent = card ? Math.round(card.getBoundingClientRect().height) + ' px' : '';
+  });
+}
+function carTo(k){
+  const vp = stage.querySelector('[data-car]');
+  S.idx = k;
+  if (S.mode === 'compare' || !vp){ syncCarousels(null); return; }
+  vp.scrollTo({left:vp.clientWidth * k, behavior:reduced() ? 'auto' : 'smooth'});
+}
+
+/* ---------- Lager ---------- */
+const ovlHost = () => S.mode === 'compare' ? document.getElementById('govl') : stage.querySelector('.frame .ovl');
+function renderOvl(){
+  const host = ovlHost();
+  const g = document.getElementById('govl');
+  g.className = `app ${S.dark ? 'dark' : ''}`;
+  if (S.mode !== 'compare') g.innerHTML = '';
+  if (!host) return;
+  const u = S.ui; let h = '';
+  if (u.menu) h += `<div class="mscrim" data-act="close"></div><div class="menu" role="menu" style="top:${u.menu.y}px;${u.menu.x}">${u.menu.items.map(m => `<button type="button" role="menuitem" data-act="${m[0]}">${m[2] ? ic(m[2]) : ''}${m[1]}</button>`).join('')}</div>`;
+  if (u.sheet){
+    const r = responses(), can = Object.keys(r).filter(k => r[k] === 'can'), no = Object.keys(r).filter(k => r[k] === 'cannot');
+    const nm = k => `${M[k].img ? '' : M[k].a + ' '}${M[k].n}`;
+    h += `<div class="scrim" data-act="close"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sht" data-stop><div class="grab"></div><div class="sht"><h2 class="disp" id="sht" tabindex="-1">${dateLong()}</h2><button type="button" class="x" data-act="close" aria-label="Stäng">${ic('x', 's20')}</button></div>
+      <p class="sd">Svara om dagen fungerar för dig och se gruppens svar.</p>
+      ${canW() ? `<h3>Kan du den dagen?</h3><div class="ansg"><button type="button" class="btn out ${S.ans === 'can' ? 'on' : ''}" data-act="ans" data-val="can" aria-pressed="${S.ans === 'can'}">${ic('check')}Jag kan</button><button type="button" class="btn out ${S.ans === 'cannot' ? 'no' : ''}" data-act="ans" data-val="cannot" aria-pressed="${S.ans === 'cannot'}">${ic('x')}Jag kan inte</button></div>` : ''}
+      <h3>Gruppens svar</h3><div class="resp">${can.length ? `<div><b>Kan:</b> <span class="mut">${can.map(nm).join(', ')}</span></div>` : ''}${no.length ? `<div><b>Kan inte:</b> <span class="mut">${no.map(nm).join(', ')}</span></div>` : ''}</div>
+      ${canW() ? `<div class="sfoot"><button type="button" class="btn out" data-act="editday">${ic('cal')}Ändra dag</button><button type="button" class="btn del" data-act="rmday">Ta bort dag</button></div>` : ''}</div></div>`;
+  }
+  if (u.toast) h += `<div class="toast ${u.toast.ok ? 'ok' : ''}" role="status"><span class="t">${esc(u.toast.t)}</span>${u.toast.undo ? '<button type="button" data-act="undo">Ångra</button>' : ''}</div>`;
+  host.innerHTML = h;
+  if (u.sheet) host.querySelector('#sht')?.focus({preventScroll:true});
+}
+let tt;
+function toast(t, ok = true, undo = false){ S.ui.toast = {t, ok, undo}; renderOvl(); clearTimeout(tt); tt = setTimeout(() => { S.ui.toast = null; renderOvl(); }, undo ? 6000 : 3400); }
+
+/* ---------- Rörelsen från slumpkortet ---------- */
+function morph(){
+  const app = stage.querySelector('.frame .app');
+  const fromPlate = app.querySelector('[data-from=plate]'), fromName = app.querySelector('[data-from=name]');
+  const ar = app.getBoundingClientRect();
+  const rel = r => ({x:(r.left - ar.left) / scale, y:(r.top - ar.top) / scale, w:r.width / scale, h:r.height / scale});
+  const p1 = rel(fromPlate.getBoundingClientRect()), n1 = fromName ? rel(fromName.getBoundingClientRect()) : null;
+  const fs1 = fromName ? parseFloat(getComputedStyle(fromName).fontSize) : 0;
+  const cl = fromPlate.querySelector('.cloche'), clR = rel(cl.getBoundingClientRect()), clHtml = cl.outerHTML, clT = getComputedStyle(cl).transform;
+  const scrollTop = app.querySelector('.scr').scrollTop;
+  S.state = 'none'; S.ans = null; S.idx = 0; S.solo = true; S.drawShown = false;
+  render();
+  const app2 = stage.querySelector('.frame .app');
+  app2.querySelector('.scr').scrollTop = scrollTop;
+  toast(`${focus().name} är gruppens nästa ställe.`, true, true);
+  if (reduced()) return;
+  const card = app2.querySelector('.sl');
+  const ar2 = app2.getBoundingClientRect();
+  const rel2 = r => ({x:(r.left - ar2.left) / scale, y:(r.top - ar2.top) / scale, w:r.width / scale, h:r.height / scale});
+  const E = 'cubic-bezier(.3,.7,.2,1)', move = {duration:520, easing:E, fill:'backwards'};
+  const plate = card.querySelector('[data-arrive=plate]'), name = card.querySelector('[data-arrive=name]');
+  if (plate){ const p2 = rel2(plate.getBoundingClientRect()); plate.style.transformOrigin = '0 0'; plate.animate([{transform:`translate(${p1.x - p2.x}px,${p1.y - p2.y}px) scale(${p1.w / p2.w})`}, {transform:'none'}], move); }
+  if (name && n1){ const n2 = rel2(name.getBoundingClientRect()); const k = fs1 / parseFloat(getComputedStyle(name).fontSize); name.style.transformOrigin = '0 0'; name.style.display = 'inline-block'; name.animate([{transform:`translate(${n1.x - n2.x}px,${n1.y - n2.y}px) scale(${k})`, color:'var(--fg)'}, {transform:'none'}], move); }
+  const tint = {duration:220, delay:220, fill:'backwards'};
+  card.querySelectorAll('[data-arrive=veil]').forEach(e => e.animate([{opacity:1}, {opacity:0}], tint));
+  card.querySelectorAll('[data-arrive=fade]').forEach(e => e.animate([{opacity:0}, {opacity:1}], {duration:240, delay:240, fill:'backwards'}));
+  const ghost = document.createElement('div');
+  ghost.innerHTML = clHtml;
+  const g = ghost.firstElementChild;
+  Object.assign(g.style, {position:'absolute', left:clR.x + 'px', top:clR.y + 'px', width:clR.w + 'px', height:clR.h + 'px', transform:'none', zIndex:7, pointerEvents:'none'});
+  app2.appendChild(g);
+  g.animate([{opacity:1}, {opacity:0, transform:'translateY(-10px)'}], {duration:260, easing:'ease-out', fill:'forwards'}).finished.then(() => g.remove(), () => g.remove());
+}
+
+/* ---------- Händelser i appen ---------- */
+function act(a, el){
+  const p = focus();
+  const i = +(el.dataset.i || 0);
+  switch (a){
+    case 'close': S.ui.menu = null; S.ui.sheet = false; renderOvl(); return;
+    case 'menu': {
+      const host = ovlHost(), hr = host.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const k = S.mode === 'compare' ? 1 : scale;
+      S.ui.menu = {items:menuFor(i), y:(r.bottom - hr.top) / k + 6, x:`right:${(hr.right - r.right) / k}px`};
+      renderOvl(); host.querySelector('.menu button')?.focus(); return;
+    }
+    case 'open': toast(`Här öppnas ${el.closest('.nc')?.querySelector('h2,h3')?.textContent.trim() || p.name}.`, false); return;
+    case 'pickday': S.ui = {}; S.state = 'open'; S.ans = null; render(); toast('Dagen är vald. I appen väljer du dag först.'); return;
+    case 'sheet': S.ui.sheet = true; renderOvl(); return;
+    case 'ans': {
+      const v = el.dataset.val, was = S.ans;
+      S.ans = was === v ? null : v;
+      if (['open', 'answered'].includes(S.state)) S.state = S.ans ? 'answered' : 'open';
+      const keep = S.ui.sheet; S.ui = {sheet:keep};
+      render();
+      toast(was === v ? 'Ditt svar är borttaget.' : v === 'can' ? 'Du kan den dagen.' : 'Du kan inte den dagen.');
+      return;
+    }
+    case 'reg': S.ui = {}; renderOvl(); toast(`Här öppnas Registrera besök för ${p.name}.`, false); return;
+    case 'notdone': S.state = 'none'; S.ans = null; S.ui = {}; render(); toast(`Dagen är borttagen. ${p.name} ligger kvar som nästa ställe.`); return;
+    case 'rmday': S.state = 'none'; S.ans = null; S.ui = {}; render(); toast('Dagen är borttagen.'); return;
+    case 'editday': S.ui = {}; renderOvl(); toast('Här öppnas dagväljaren.', false); return;
+    case 'withdraw': S.ui = {}; renderOvl(); toast('Här frågar appen om förslaget ska tas bort.', false); return;
+    case 'switch': toast(`Här frågar appen: Göra ${items()[i]?.p.name || 'stället'} till nästa ställe?`, false); return;
+    case 'suggest': toast('Här öppnas arket där du föreslår ett ställe.', false); return;
+    case 'nudge': toast('Här öppnas besöken att tycka till om.', false); return;
+    case 'filter': toast('Här öppnas filtret.', false); return;
+    case 'self': toast('Här öppnas Matställen.', false); return;
+    case 'car': carTo(+el.dataset.to); return;
+    case 'draw': {
+      S.drawShown = true; render();
+      const s = stage.querySelector('.frame [data-from=plate]');
+      if (s && !reduced()){ s.classList.remove('shown'); s.offsetWidth; s.classList.add('shown'); }
+      return;
+    }
+    case 'redraw': {
+      const c = stage.querySelector('.frame .cloche');
+      c?.animate([{transform:'translate(-36%,-48%) rotate(-30deg)'}, {transform:'none'}, {transform:'translate(-36%,-48%) rotate(-30deg)'}], {duration:620, easing:'ease-in-out'});
+      toast('I prototypen blir det alltid samma ställe.', false); return;
+    }
+    case 'choose': if (S.mode === 'prova') morph(); return;
+    case 'undo': S.state = 'draw'; S.drawShown = true; S.solo = false; S.ui = {}; render(); return;
+  }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !el.closest('.app')) return;
+  if (el.classList.contains('scrim') && e.target.closest('[data-stop]')) return;
+  e.preventDefault();
+  act(el.dataset.act, el);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && (S.ui.menu || S.ui.sheet)){ S.ui.menu = null; S.ui.sheet = false; renderOvl(); }
+  const car = e.target.closest?.('.car');
+  if (car && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')){
+    const n = items().length; const k = Math.max(0, Math.min(n - 1, S.idx + (e.key === 'ArrowRight' ? 1 : -1)));
+    if (k !== S.idx){ e.preventDefault(); carTo(k); }
+  }
+});
+
+/* ---------- Kontrollpanelen ---------- */
+const panel = document.getElementById('panel');
+function setState(id){
+  S.state = id; S.ans = ANS_FOR[id]; S.idx = id === 'proposal' ? 1 : 0; S.drawShown = false; S.solo = false; S.ui = {};
+  if (id === 'draw') S.mode = 'prova';
+}
+const TOG = [['long', 'Långt namn'], ['closed', 'Stängt för gott'], ['ro', 'Medlem utan rätt att ändra'], ['dark', 'Mörkt läge'], ['smallr', 'Mindre hörnradie, som Senaste besöken']];
+function controlsHtml(){
+  const pr = (k, v) => `aria-pressed="${S[k] === v}"`;
+  return `<div class="grp"><span class="lbl">Visa</span><div class="seg"><button type="button" data-p="mode" data-v="compare" ${pr('mode', 'compare')}>Jämför alla</button><button type="button" data-p="mode" data-v="prova" ${pr('mode', 'prova')}>Prova en</button></div></div>
+    <div class="grp"><span class="lbl">Variant${S.mode === 'compare' ? ' (i Prova)' : ''}</span><div class="seg">${VARS.map(v => `<button type="button" data-p="v" data-v="${v.id}" ${pr('v', v.id)} ${S.mode === 'compare' ? 'disabled' : ''}>${v.short}</button>`).join('')}</div></div>
+    <div class="grp"><span class="lbl">Läge</span><div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" ${pr('state', s.id)}>${s.n}<small>${s.d}</small></button>`).join('')}</div></div>
+    <div class="grp"><span class="lbl">Bredd</span><div class="seg"><button type="button" data-p="w" data-v="360" ${pr('w', 360)}>360 px</button><button type="button" data-p="w" data-v="393" ${pr('w', 393)}>393 px</button><button type="button" data-p="w" data-v="desk" ${pr('w', 'desk')}>Desktop</button></div></div>
+    <div class="grp"><span class="lbl">Pröva också</span><div class="toggles">${TOG.map(t => `<label class="tg"><input type="checkbox" id="tg-${t[0]}" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div></div>`;
+}
+function notesHtml(){ return `<div class="notes">${S.mode === 'compare' ? NOTES.b.replace('<h2>', '<h2>Rekommenderad: ').replace('</h2>', '</h2>') : NOTES[S.v]}${REC}</div>`; }
+function renderPanel(){
+  panel.innerHTML = `<h1>Nästa ställe på Hem</h1><p class="sub">Prototyp för Issue #631. Tre varianter bredvid dagens kort och slumpkortet, med exempelgruppens innehåll. Ingen implementation är godkänd.</p>${controlsHtml()}${notesHtml()}`;
+  renderMbar();
+}
+function onPanel(e){
+  const b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
+  const k = b.dataset.p, v = b.dataset.v;
+  if (k === 'mode'){ S.mode = v; if (v === 'compare' && S.w === 'desk') S.w = 360; if (v === 'compare' && S.state === 'draw') setState('none'); }
+  else if (k === 'v'){ S.v = v; S.mode = 'prova'; }
+  else if (k === 'state') setState(v);
+  else if (k === 'w'){ S.w = v === 'desk' ? 'desk' : +v; if (v === 'desk') S.mode = 'prova'; }
+  else if (k === 'tg'){ S[v] = b.checked; }
+  S.ui = {};
+  render();
+}
+panel.addEventListener('click', e => { if (!e.target.closest('input')) onPanel(e); });
+panel.addEventListener('change', onPanel);
+
+/* ---------- Mobilens rad ---------- */
+const dlg = document.getElementById('dlg');
+function renderMbar(){
+  document.getElementById('mchips').innerHTML = `<button type="button" data-p="mode" data-v="compare" aria-pressed="${S.mode === 'compare'}">Jämför</button>` + VARS.map(v => `<button type="button" data-p="v" data-v="${v.id}" aria-pressed="${S.mode === 'prova' && S.v === v.id}">${v.short}</button>`).join('');
+  document.querySelector('#mstate span').textContent = STATES.find(s => s.id === S.state).n;
+  const mb = document.getElementById('mbar'); document.documentElement.style.setProperty('--mbar-h', mb.offsetHeight + 'px');
+}
+document.getElementById('mchips').addEventListener('click', onPanel);
+function openDlg(which){
+  document.getElementById('dlgt').textContent = which === 'state' ? 'Läge' : 'Mer';
+  document.getElementById('dlgb').innerHTML = which === 'state'
+    ? `<div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" aria-pressed="${S.state === s.id}">${s.n}<small>${s.d}</small></button>`).join('')}</div>`
+    : `<div class="toggles">${TOG.slice(0, 4).map(t => `<label class="tg"><input type="checkbox" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div><div class="notes" style="margin-top:10px">${NOTES[S.mode === 'compare' ? 'b' : S.v]}${REC}</div>`;
+  dlg.classList.add('open'); document.getElementById('dlgx').focus();
+}
+document.getElementById('mstate').addEventListener('click', () => openDlg('state'));
+document.getElementById('mmore').addEventListener('click', () => openDlg('more'));
+document.getElementById('dlgx').addEventListener('click', () => dlg.classList.remove('open'));
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.classList.remove('open'); });
+document.getElementById('dlgb').addEventListener('click', e => { if (e.target.closest('input')) return; const b = e.target.closest('[data-p]'); if (b){ onPanel(e); dlg.classList.remove('open'); } });
+document.getElementById('dlgb').addEventListener('change', e => { onPanel(e); });
+
+/* För skärmbilder: window.__set({state:'open', mode:'compare', ...}) */
+window.__set = o => { if (o.state) setState(o.state); const {state, ...rest} = o; Object.assign(S, rest); render(); };
+let rt, lastW = innerWidth; addEventListener('resize', () => { if (innerWidth === lastW) return; lastW = innerWidth; clearTimeout(rt); rt = setTimeout(render, 120); });
+if (mobile()) S.mode = 'prova';
+render();
+}
+</script>
+</body>
+</html>
