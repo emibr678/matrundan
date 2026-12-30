@@ -197,6 +197,13 @@ enskild feature:
   medan åtgärden fortsätter, och beskedet kommer som en notis. Efter ett fel
   läses läget om innan åtgärden får göras om. Går det inte att läsa erbjuds
   bara Kontrollera igen, och samma åtgärd skickas aldrig två gånger.
+- **Ett val som hör till en knapp står vid knappen.** Filter och dagsvar är ett
+  bottenark på mobil och mellanbredd, och från 1 024 px en ruta vid knappen
+  utan dämpning, så att det som ändras syns bakom (`ContextPanel`). Ett nästa
+  steg öppnas i samma yta med ← tillbaka, inte som ett nytt lager. Detsamma
+  gäller en profil som öppnas från en lista i en panel: ← går tillbaka till
+  samma rad och position. Esc och Stäng stänger hela ytan. Står konsekvensen
+  av ett val i ytan behövs ingen extra fråga efteråt.
 
 ## När en lokal lärdom blir en princip
 
