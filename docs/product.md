@@ -159,7 +159,8 @@ egna ställen. Förslaget är privat tills någon gör det till gruppens nästa 
 Alla ställen i urvalet har lika stor chans och visas en gång innan något kommer
 igen. Förslaget finns kvar när man läser om stället och går tillbaka, men byte av
 flik eller omladdning börjar om. Kortet är så lågt att besöken fortfarande syns
-direkt.
+direkt. Har gruppen redan ett nästa stopp slumpas förslaget på samma sätt i ett
+ark och läggs sist på tur först när någon väljer det.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.

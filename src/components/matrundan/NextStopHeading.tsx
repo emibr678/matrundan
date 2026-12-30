@@ -1,4 +1,4 @@
-import { Flag, Loader2, Shuffle } from "lucide-react";
+import { Flag, Shuffle } from "lucide-react";
 
 export function NextStopHeading({
   showShuffle = false,
@@ -34,11 +34,7 @@ export function NextStopHeading({
           disabled={busy !== null}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-mustard/50 px-3 py-1.5 text-xs font-medium text-mustard-foreground disabled:opacity-50"
         >
-          {busy === "shuffle" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Shuffle className="h-3.5 w-3.5" />
-          )}
+          <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
           Slumpa förslag
         </button>
       ) : null}

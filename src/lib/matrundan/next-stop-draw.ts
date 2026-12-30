@@ -236,6 +236,19 @@ export function relativeMoment(iso: string, now = new Date()): string {
  * och går tillbaka, eller ångrar sitt val, ska däremot hitta det igen. Det
  * ligger bara i minnet, så en omladdning börjar alltid om.
  */
+/**
+ * Nyckeln hör till ett steg i historiken. Bakåt från stället ger samma nyckel,
+ * medan en flik i menyn ger en ny och börjar om.
+ */
+export function drawKey(
+  userId: string,
+  groupId: string,
+  historyKey: string | undefined,
+  surface: "home" | "queue",
+): string {
+  return [userId, groupId, historyKey ?? "", surface].join(":");
+}
+
 let keptDraw: { key: string; session: DrawSession } | null = null;
 
 export function keepDrawSession(key: string, session: DrawSession): void {

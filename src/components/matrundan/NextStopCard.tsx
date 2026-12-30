@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import {
   CalendarDays,
   Check,
@@ -9,12 +9,11 @@ import {
   Loader2,
   MapPin,
   MoreHorizontal,
-  Shuffle,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
-import { NextStopDraw } from "@/components/matrundan/NextStopDraw";
+import { NextStopDraw, QueueDrawSheet } from "@/components/matrundan/NextStopDraw";
 import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
 import { PlacePlate } from "@/components/matrundan/PlacePlate";
 import { Button } from "@/components/ui/button";
@@ -45,6 +44,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { drawCandidates, drawKey, keptDrawSession } from "@/lib/matrundan/next-stop-draw";
 import {
   defaultNextStopDateValue,
   formatNextStopDate,
@@ -112,6 +112,19 @@ export function NextStopCard({
   const [busy, setBusy] = React.useState<string | null>(null);
   /** Ett valt förslag som ännu inte syns i gruppens planering. */
   const [chosenPlaceId, setChosenPlaceId] = React.useState<string | null>(null);
+  const router = useRouter();
+  // Den som läste om ett förslag från arket och går tillbaka kommer tillbaka till arket.
+  const [queueDrawOpen, setQueueDrawOpen] = React.useState(
+    () =>
+      keptDrawSession(
+        drawKey(
+          state.currentUserId,
+          state.group.id,
+          router.state.location.state.__TSR_key,
+          "queue",
+        ),
+      ) !== null,
+  );
 
   const proposals = React.useMemo<ProposalItem[]>(
     () =>
@@ -144,9 +157,9 @@ export function NextStopCard({
   const plannedDate = focusedItem ? (nextStop?.plannedDate ?? null) : null;
   const passed = plannedDate ? isPastDateValue(plannedDate) : false;
   const canInteract = canWrite && backendReady;
-  const untried = React.useMemo(
-    () => activePlaces.filter((place) => !state.visits.some((visit) => visit.placeId === place.id)),
-    [activePlaces, state.visits],
+  const proposedPlaceIds = React.useMemo(
+    () => new Set(proposals.map((item) => item.place.id)),
+    [proposals],
   );
 
   React.useEffect(() => {
@@ -195,7 +208,8 @@ export function NextStopCard({
     };
   }, [carouselItems]);
 
-  const restoreDrawRef = React.useRef<() => void>(() => undefined);
+  /** Hur valet gjordes. Lägger man på tur finns inget kort att lägga tillbaka förslaget i. */
+  const choiceRef = React.useRef<{ queue: boolean; restore?: () => void }>({ queue: false });
   const withdrawRef = React.useRef(withdraw);
   React.useEffect(() => {
     withdrawRef.current = withdraw;
@@ -211,18 +225,21 @@ export function NextStopCard({
     }
     setChosenPlaceId(null);
     const { proposal, place } = chosen;
-    const restoreDraw = restoreDrawRef.current;
+    const choice = choiceRef.current;
+    setQueueDrawOpen(false);
     toast.success(
       nextStop?.selectedPlaceId === place.id
         ? `${place.name} är gruppens nästa stopp.`
-        : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
+        : choice.queue
+          ? `${place.name} lades sist på tur.`
+          : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
       // Hann någon annan föreslå samma ställe är det inte ditt att ångra.
       proposal.proposedBy === state.currentUserId
         ? {
             action: {
               label: "Ångra",
               onClick: () => {
-                restoreDraw();
+                choice.restore?.();
                 withdrawRef.current(proposal.id).catch((error: unknown) => {
                   toast.error(error instanceof Error ? error.message : "Det gick inte att ångra.");
                 });
@@ -321,52 +338,30 @@ export function NextStopCard({
     );
   }
 
-  async function randomProposal() {
-    if (proposals.length >= 5) {
-      toast.info("Ni har redan fem ställen i planeringen.");
-      return;
-    }
-
-    const alreadyProposed = new Set(proposals.map((item) => item.place.id));
-    // Ett stängt ställe kan ligga kvar i planeringen men slumpas aldrig fram.
-    const canBeDrawn = (place: Place) => !place.permanentlyClosed && !alreadyProposed.has(place.id);
-    const preferredPool = untried.filter(canBeDrawn);
-    const fallbackPool = activePlaces.filter(canBeDrawn);
-    const pool = preferredPool.length > 0 ? preferredPool : fallbackPool;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (!pick) {
+  function openQueueDraw() {
+    if (drawCandidates(activePlaces, state.visits, proposedPlaceIds).length === 0) {
       toast.info("Alla ställen i gruppens samling finns redan i planeringen.");
       return;
     }
-
-    await run(
-      "shuffle",
-      async () => {
-        const storageKey = nextStopProposalRevealStorageKey();
-        if (typeof window !== "undefined") window.sessionStorage.setItem(storageKey, pick.id);
-        try {
-          await propose(pick.id);
-        } catch (error) {
-          if (typeof window !== "undefined") window.sessionStorage.removeItem(storageKey);
-          throw error;
-        }
-      },
-      focusedPlace ? `${pick.name} lades sist på tur.` : `${pick.name} är gruppens nästa stopp.`,
-    );
+    setQueueDrawOpen(true);
   }
 
   /**
    * Väljer det privata förslaget. Bekräftelsen väntar tills gruppens planering
    * har lästs om, eftersom någon annan kan ha hunnit före (se effekten nedan).
    */
-  async function chooseSuggestion(place: Place, restoreDraw: () => void) {
+  async function chooseSuggestion(place: Place, choice: { queue: boolean; restore?: () => void }) {
     if (busy || chosenPlaceId) return;
-    restoreDrawRef.current = restoreDraw;
+    choiceRef.current = choice;
+    const revealKey = nextStopProposalRevealStorageKey();
+    // Karusellen visar det nya stället när det har kommit med.
+    if (choice.queue) window.sessionStorage.setItem(revealKey, place.id);
     setChosenPlaceId(place.id);
     setBusy("choose");
     try {
       await propose(place.id);
     } catch (error) {
+      if (choice.queue) window.sessionStorage.removeItem(revealKey);
       setChosenPlaceId(null);
       toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
     } finally {
@@ -471,7 +466,7 @@ export function NextStopCard({
             key={`${state.currentUserId}:${state.group.id}`}
             activePlaces={activePlaces}
             choosing={busy === "choose" || chosenPlaceId !== null}
-            onChoose={(place, restore) => void chooseSuggestion(place, restore)}
+            onChoose={(place, restore) => void chooseSuggestion(place, { queue: false, restore })}
           />
         );
       }
@@ -522,8 +517,18 @@ export function NextStopCard({
         showShuffle={canInteract && proposals.length < 5}
         queuedCount={otherProposals.length}
         busy={busy}
-        onShuffle={() => void randomProposal()}
+        onShuffle={openQueueDraw}
       />
+      {canInteract ? (
+        <QueueDrawSheet
+          open={queueDrawOpen}
+          onOpenChange={setQueueDrawOpen}
+          activePlaces={activePlaces}
+          proposedPlaceIds={proposedPlaceIds}
+          choosing={busy === "choose" || chosenPlaceId !== null}
+          onChoose={(place) => void chooseSuggestion(place, { queue: true })}
+        />
+      ) : null}
 
       <div
         className="relative"

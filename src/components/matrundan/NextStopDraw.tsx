@@ -19,6 +19,7 @@ import {
   Sheet,
   SheetBody,
   SheetContent,
+  SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
@@ -29,6 +30,7 @@ import {
   DRAW_MODES,
   DRAW_MODE_LABEL,
   drawCandidates,
+  drawKey,
   drawNext,
   drawPool,
   drawPoolSummary,
@@ -70,7 +72,7 @@ const primaryAction =
 const actionSize = "h-12 min-w-0 px-2.5 text-[15px] min-[400px]:px-3 min-[400px]:text-base";
 
 /**
- * Gör till nästa stopp hamnar där man nyss tryckte för att slumpa. Ett otåligt
+ * Valknappen hamnar där man nyss tryckte för att slumpa. Ett otåligt
  * extra tryck ska inte nå hela gruppen.
  */
 const CHOOSE_GUARD_MS = 500;
@@ -86,13 +88,22 @@ function sameFilter(left: DrawFilter, right: DrawFilter): boolean {
   return left.mode === right.mode && left.occasions.join() === right.occasions.join();
 }
 
-/** Hem utan Nästa stopp: slumpa ett förslag som bara du ser tills du väljer det (Issue #602). */
+/** Så lång tid tar det innan arket har glidit upp och kupan kan börja röra sig. */
+const SHEET_SETTLE_MS = 350;
+
+/** Slumpar ett förslag som bara du ser tills du väljer det (Issue #602). */
 export function NextStopDraw({
   activePlaces,
+  proposedPlaceIds,
+  queue = false,
   choosing,
   onChoose,
 }: {
   activePlaces: Place[];
+  /** Ställen som redan står i planeringen. */
+  proposedPlaceIds?: ReadonlySet<string>;
+  /** Gruppen har redan ett nästa stopp, så valet läggs på tur. */
+  queue?: boolean;
   /** Valet sparas just nu. */
   choosing: boolean;
   /** `restore` lägger tillbaka förslaget om valet ångras. */
@@ -102,9 +113,8 @@ export function NextStopDraw({
   const userId = state.currentUserId;
   const groupId = state.group.id;
   const router = useRouter();
-  // Nyckeln hör till just det här steget i historiken. Bakåt från stället ger
-  // samma nyckel, medan en flik i menyn ger en ny och börjar om.
-  const keepKey = () => [userId, groupId, router.state.location.state.__TSR_key ?? ""].join(":");
+  const keepKey = () =>
+    drawKey(userId, groupId, router.state.location.state.__TSR_key, queue ? "queue" : "home");
   const [session, setSession] = React.useState<DrawSession>(
     () => keptDrawSession(keepKey()) ?? EMPTY_DRAW_SESSION,
   );
@@ -113,6 +123,8 @@ export function NextStopDraw({
   /** Det som ligger under kupan medan den rör sig, innan det är avslöjat. */
   const [hiddenDish, setHiddenDish] = React.useState<Place | null>(null);
   const [drawingFilter, setDrawingFilter] = React.useState<DrawFilter | null>(null);
+  /** Det valda stället ligger kvar i arket medan det stängs. */
+  const [pickedPlaceId, setPickedPlaceId] = React.useState<string | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
   const stageRef = React.useRef<ClocheStageHandle>(null);
   const mountedRef = React.useRef(true);
@@ -127,10 +139,11 @@ export function NextStopDraw({
     };
   }, []);
 
-  const candidates = React.useMemo(
-    () => drawCandidates(activePlaces, state.visits),
-    [activePlaces, state.visits],
-  );
+  const candidates = React.useMemo(() => {
+    const proposed = new Set(proposedPlaceIds);
+    if (pickedPlaceId) proposed.delete(pickedPlaceId);
+    return drawCandidates(activePlaces, state.visits, proposed);
+  }, [activePlaces, pickedPlaceId, proposedPlaceIds, state.visits]);
   const { filter } = session;
   const pool = drawPool(candidates, filter);
   // Ett förslag som har tagits bort, stängts eller besökts under tiden visas inte.
@@ -148,13 +161,13 @@ export function NextStopDraw({
   const onlyShown = current !== null && pool.length === 1 && pool[0] === current;
 
   React.useEffect(() => {
-    if (hasNudged || current || prefersReducedMotion()) return;
+    if (queue || hasNudged || current || prefersReducedMotion()) return;
     const timer = window.setTimeout(() => {
       hasNudged = true;
       stageRef.current?.nudge();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [current]);
+  }, [current, queue]);
 
   /** Spelar en rörelse och ritar sedan slutläget innan animationen släpps. */
   async function animate(motion: (stage: ClocheStageHandle) => Promise<void>, done: () => void) {
@@ -222,9 +235,20 @@ export function NextStopDraw({
     );
   }
 
+  // Trycket på Slumpa förslag öppnade arket, så det ska inte behövas ett till.
+  const drawOnOpen = React.useEffectEvent(() => {
+    if (drawsRef.current === 0 && !current) draw();
+  });
+  React.useEffect(() => {
+    if (!queue) return;
+    const timer = window.setTimeout(drawOnOpen, prefersReducedMotion() ? 0 : SHEET_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [queue]);
+
   function choose(place: Place) {
     if (animating || performance.now() - revealedAtRef.current < CHOOSE_GUARD_MS) return;
     const key = keepKey();
+    setPickedPlaceId(place.id);
     onChoose(place, () => keepDrawSession(key, session));
   }
 
@@ -282,6 +306,127 @@ export function NextStopDraw({
         : null
       : { label: "Slumpa igen", icon: Shuffle, run: () => draw() };
 
+  const content = (
+    <>
+      <div className="mx-auto max-w-md">
+        <div className="relative flex flex-col items-center text-center">
+          {history.length > 0 ? (
+            <button
+              type="button"
+              onClick={goBack}
+              className="absolute -left-2 -top-2 z-10 inline-flex min-h-11 items-center gap-0.5 rounded-xl px-2 text-[13px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Visa förra förslaget"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Förra
+            </button>
+          ) : null}
+          {hasTypes || hasBothKinds ? (
+            <DrawFilterSheet
+              open={filterOpen}
+              onOpenChange={setFilterOpen}
+              candidates={candidates}
+              filter={filter}
+              activeCount={activeCount}
+              hasTypes={hasTypes}
+              hasBothKinds={hasBothKinds}
+              shownPlaceId={current?.place.id ?? null}
+              disabled={animating}
+              onDone={settleFilter}
+              onDraw={(nextFilter) => draw(nextFilter)}
+            />
+          ) : null}
+          <ClocheStage
+            ref={stageRef}
+            symbols={visiblePool.map((item) => resolvePlaceSymbol(item.place))}
+            dish={
+              hiddenDish
+                ? resolvePlaceSymbol(hiddenDish)
+                : current
+                  ? resolvePlaceSymbol(current.place)
+                  : null
+            }
+            open={current !== null}
+            onPress={
+              animating
+                ? () => stageRef.current?.skip()
+                : !current && pool.length > 0
+                  ? () => draw()
+                  : undefined
+            }
+          />
+          <div
+            className={cn(
+              "mt-1.5 flex min-h-[4.75rem] w-full flex-col items-center transition-opacity duration-150 motion-reduce:transition-none",
+              animating && current ? "opacity-0" : "opacity-100",
+            )}
+          >
+            {current ? (
+              <Suggestion
+                candidate={current}
+                state={state}
+                onOpen={() => keepDrawSession(keepKey(), session)}
+              />
+            ) : (
+              <div className="flex flex-1 flex-col justify-center">
+                <h2 className="font-display text-2xl font-semibold leading-tight">
+                  {queue ? "Vad blir nästa på tur?" : "Vad blir nästa stopp?"}
+                </h2>
+                <p className="mt-0.5 text-balance text-sm leading-snug text-muted-foreground">
+                  {drawPoolSummary(candidates, visibleFilter)}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+        <div
+          className={cn(
+            "mt-2 grid gap-2",
+            primary && (current ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-2"),
+          )}
+        >
+          {primary ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={primary.run}
+              disabled={choosing}
+              className={cn(
+                actionSize,
+                "text-mustard-foreground hover:text-mustard-foreground",
+                current
+                  ? "bg-[color-mix(in_oklab,var(--mustard)_34%,var(--card))] hover:bg-[color-mix(in_oklab,var(--mustard)_44%,var(--card))]"
+                  : "bg-mustard hover:bg-[color-mix(in_oklab,var(--mustard)_90%,black)]",
+              )}
+            >
+              <primary.icon className="h-4 w-4" aria-hidden="true" /> {primary.label}
+            </Button>
+          ) : null}
+          {current ? (
+            <Button
+              type="button"
+              onClick={() => choose(current.place)}
+              disabled={choosing}
+              className={cn(actionSize, primaryAction)}
+            >
+              {choosing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {queue ? "Lägg på tur" : "Gör till nästa stopp"}
+            </Button>
+          ) : (
+            <Button asChild variant="ghost" className={cn(actionSize, accentText)}>
+              <Link to="/matstallen" aria-label="Välj själv i Matställen">
+                Välj själv <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
+    </>
+  );
+
+  if (queue) return <div data-testid="next-stop-draw">{content}</div>;
   return (
     <section>
       <NextStopHeading note={current ? "Bara du ser förslaget" : null} />
@@ -289,123 +434,33 @@ export function NextStopDraw({
         data-testid="next-stop-draw"
         className="rounded-3xl border border-border/70 bg-[linear-gradient(165deg,color-mix(in_oklab,var(--mustard)_20%,var(--card)),var(--card)_72%)] px-3.5 pb-3 pt-3 shadow-sm min-[380px]:px-4"
       >
-        <div className="mx-auto max-w-md">
-          <div className="relative flex flex-col items-center text-center">
-            {history.length > 0 ? (
-              <button
-                type="button"
-                onClick={goBack}
-                className="absolute -left-2 -top-2 z-10 inline-flex min-h-11 items-center gap-0.5 rounded-xl px-2 text-[13px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Visa förra förslaget"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Förra
-              </button>
-            ) : null}
-            {hasTypes || hasBothKinds ? (
-              <DrawFilterSheet
-                open={filterOpen}
-                onOpenChange={setFilterOpen}
-                candidates={candidates}
-                filter={filter}
-                activeCount={activeCount}
-                hasTypes={hasTypes}
-                hasBothKinds={hasBothKinds}
-                shownPlaceId={current?.place.id ?? null}
-                disabled={animating}
-                onDone={settleFilter}
-                onDraw={(nextFilter) => draw(nextFilter)}
-              />
-            ) : null}
-            <ClocheStage
-              ref={stageRef}
-              symbols={visiblePool.map((item) => resolvePlaceSymbol(item.place))}
-              dish={
-                hiddenDish
-                  ? resolvePlaceSymbol(hiddenDish)
-                  : current
-                    ? resolvePlaceSymbol(current.place)
-                    : null
-              }
-              open={current !== null}
-              onPress={
-                animating
-                  ? () => stageRef.current?.skip()
-                  : !current && pool.length > 0
-                    ? () => draw()
-                    : undefined
-              }
-            />
-            <div
-              className={cn(
-                "mt-1.5 flex min-h-[4.75rem] w-full flex-col items-center transition-opacity duration-150 motion-reduce:transition-none",
-                animating && current ? "opacity-0" : "opacity-100",
-              )}
-            >
-              {current ? (
-                <Suggestion
-                  candidate={current}
-                  state={state}
-                  onOpen={() => keepDrawSession(keepKey(), session)}
-                />
-              ) : (
-                <div className="flex flex-1 flex-col justify-center">
-                  <h2 className="font-display text-2xl font-semibold leading-tight">
-                    Vad blir nästa stopp?
-                  </h2>
-                  <p className="mt-0.5 text-balance text-sm leading-snug text-muted-foreground">
-                    {drawPoolSummary(candidates, visibleFilter)}
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-          <div
-            className={cn(
-              "mt-2 grid gap-2",
-              primary && (current ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-2"),
-            )}
-          >
-            {primary ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={primary.run}
-                disabled={choosing}
-                className={cn(
-                  actionSize,
-                  "text-mustard-foreground hover:text-mustard-foreground",
-                  current
-                    ? "bg-[color-mix(in_oklab,var(--mustard)_34%,var(--card))] hover:bg-[color-mix(in_oklab,var(--mustard)_44%,var(--card))]"
-                    : "bg-mustard hover:bg-[color-mix(in_oklab,var(--mustard)_90%,black)]",
-                )}
-              >
-                <primary.icon className="h-4 w-4" aria-hidden="true" /> {primary.label}
-              </Button>
-            ) : null}
-            {current ? (
-              <Button
-                type="button"
-                onClick={() => choose(current.place)}
-                disabled={choosing}
-                className={cn(actionSize, primaryAction)}
-              >
-                {choosing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                Gör till nästa stopp
-              </Button>
-            ) : (
-              <Button asChild variant="ghost" className={cn(actionSize, accentText)}>
-                <Link to="/matstallen" aria-label="Välj själv i Matställen">
-                  Välj själv <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            )}
-          </div>
-        </div>
-        <p className="sr-only" role="status">
-          {announcement}
-        </p>
+        {content}
       </div>
     </section>
+  );
+}
+
+/** Samma kupa när gruppen redan har ett nästa stopp. Valet läggs då sist på tur. */
+export function QueueDrawSheet({
+  open,
+  onOpenChange,
+  ...draw
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+} & Omit<React.ComponentProps<typeof NextStopDraw>, "queue">) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="bottom" className="sm:mx-auto sm:max-w-lg">
+        <SheetHeader>
+          <SheetTitle>Ett till på tur</SheetTitle>
+          <SheetDescription>Bara du ser förslaget tills du lägger det på tur.</SheetDescription>
+        </SheetHeader>
+        <SheetBody>
+          <NextStopDraw queue {...draw} />
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
   );
 }
 
