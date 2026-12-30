@@ -43,9 +43,9 @@ test("ställe utan besök tas bort från aktiva flöden och kan läggas tillbaka
   await expectNoHorizontalOverflow(page, "Borttaget matställe utan besök");
 
   await page.goto("/?demo=1");
-  const suggest = page.getByRole("link", { name: "Föreslå ett ställe" });
-  await expect(suggest).toBeVisible();
-  await expect(suggest).toHaveAttribute("href", /^\/matstallen/);
+  const chooseOwn = page.getByRole("link", { name: "Välj själv i Matställen" });
+  await expect(chooseOwn).toBeVisible();
+  await expect(chooseOwn).toHaveAttribute("href", /^\/matstallen/);
   await expect(page.getByText("Glöd & Grönska", { exact: true })).toHaveCount(0);
 
   await page.goto("/matstallen?demo=1");

@@ -1,0 +1,35 @@
+import { cn } from "@/lib/utils";
+
+/** Tallriken som bär ställets symbol, både när ett förslag slumpas och i Nästa stopp. */
+export function PlateArtwork({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 104 104" className={className} aria-hidden="true">
+      <circle cx="52" cy="52" r="50" fill="#fffaf2" stroke="#e1d3bf" strokeWidth="1.4" />
+      <circle cx="52" cy="52" r="47.5" fill="none" stroke="rgba(193,96,66,.45)" />
+      <circle cx="52" cy="52" r="29" fill="#f4eadb" />
+      <circle
+        cx="52"
+        cy="52"
+        r="31"
+        fill="none"
+        stroke="rgba(193,96,66,.3)"
+        strokeDasharray="2 4"
+      />
+    </svg>
+  );
+}
+
+export function PlacePlate({ symbol, className }: { symbol: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "relative grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-full shadow-md",
+        className,
+      )}
+      aria-hidden="true"
+    >
+      <PlateArtwork className="absolute inset-0 h-full w-full" />
+      <span className="relative text-[1.75rem] leading-none">{symbol}</span>
+    </span>
+  );
+}

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   CornerDownRight,
   ChevronRight,
-  Flag,
   Loader2,
   MapPin,
   MoreHorizontal,
@@ -15,6 +14,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
+import { NextStopDraw } from "@/components/matrundan/NextStopDraw";
+import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
+import { PlacePlate } from "@/components/matrundan/PlacePlate";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -108,6 +110,8 @@ export function NextStopCard({
   const [activeCarouselIndex, setActiveCarouselIndex] = React.useState(0);
   const carouselViewportRef = React.useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
+  /** Ett valt förslag som ännu inte syns i gruppens planering. */
+  const [chosenPlaceId, setChosenPlaceId] = React.useState<string | null>(null);
 
   const proposals = React.useMemo<ProposalItem[]>(
     () =>
@@ -190,6 +194,41 @@ export function NextStopCard({
       window.clearTimeout(consumeTimer);
     };
   }, [carouselItems]);
+
+  const withdrawRef = React.useRef(withdraw);
+  React.useEffect(() => {
+    withdrawRef.current = withdraw;
+  });
+
+  React.useEffect(() => {
+    if (!chosenPlaceId) return;
+    const chosen = proposals.find((item) => item.place.id === chosenPlaceId);
+    if (!chosen) {
+      // Kommer läsningen aldrig fram ska knapparna gå att använda igen.
+      const timer = window.setTimeout(() => setChosenPlaceId(null), 10_000);
+      return () => window.clearTimeout(timer);
+    }
+    setChosenPlaceId(null);
+    const { proposal, place } = chosen;
+    toast.success(
+      nextStop?.selectedPlaceId === place.id
+        ? `${place.name} är gruppens nästa stopp.`
+        : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
+      // Hann någon annan föreslå samma ställe är det inte ditt att ångra.
+      proposal.proposedBy === state.currentUserId
+        ? {
+            action: {
+              label: "Ångra",
+              onClick: () => {
+                withdrawRef.current(proposal.id).catch((error: unknown) => {
+                  toast.error(error instanceof Error ? error.message : "Det gick inte att ångra.");
+                });
+              },
+            },
+          }
+        : undefined,
+    );
+  }, [chosenPlaceId, nextStop?.selectedPlaceId, proposals, state.currentUserId]);
 
   async function run(key: string, operation: () => Promise<void>, success?: string) {
     if (busy) return;
@@ -313,6 +352,24 @@ export function NextStopCard({
     );
   }
 
+  /**
+   * Väljer det privata förslaget. Bekräftelsen väntar tills gruppens planering
+   * har lästs om, eftersom någon annan kan ha hunnit före (se effekten nedan).
+   */
+  async function chooseSuggestion(place: Place) {
+    if (busy || chosenPlaceId) return;
+    setChosenPlaceId(place.id);
+    setBusy("choose");
+    try {
+      await propose(place.id);
+    } catch (error) {
+      setChosenPlaceId(null);
+      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function confirmSwitch() {
     if (!switching) return;
     const place = getPlace(switching.placeId);
@@ -368,7 +425,7 @@ export function NextStopCard({
   if (passed && plannedDate && focusedItem) {
     return (
       <section>
-        <NextStopHeading showShuffle={false} queuedCount={otherProposals.length} />
+        <NextStopHeading queuedCount={otherProposals.length} />
         <Card className="overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
           <FocusedPlaceHero item={focusedItem} />
           <div className="border-t border-border/60 p-3">
@@ -404,18 +461,24 @@ export function NextStopCard({
 
   if (!focusedItem) {
     if (activePlaces.length > 0) {
+      if (canInteract) {
+        return (
+          <NextStopDraw
+            key={`${state.currentUserId}:${state.group.id}`}
+            activePlaces={activePlaces}
+            choosing={busy === "choose" || chosenPlaceId !== null}
+            onChoose={(place) => void chooseSuggestion(place)}
+          />
+        );
+      }
       return (
         <section>
-          <NextStopHeading
-            showShuffle={canInteract && proposals.length < 5}
-            busy={busy}
-            onShuffle={() => void randomProposal()}
-          />
+          <NextStopHeading />
           <Link
             to="/matstallen"
             className="flex min-h-12 items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary shadow-sm hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {canWrite ? "Föreslå ett ställe" : "Visa matställen"}
+            Visa matställen
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </section>
@@ -423,7 +486,7 @@ export function NextStopCard({
     }
     return (
       <section>
-        <NextStopHeading showShuffle={false} />
+        <NextStopHeading />
         <Card className="rounded-3xl border-dashed border-border bg-card p-6 text-center shadow-sm">
           <h2 className="font-display text-xl">
             {canWrite ? "Börja med ett ställe" : "Inga matställen ännu"}
@@ -590,48 +653,6 @@ export function NextStopCard({
   );
 }
 
-function NextStopHeading({
-  showShuffle,
-  queuedCount = 0,
-  onShuffle,
-  busy = null,
-}: {
-  showShuffle: boolean;
-  queuedCount?: number;
-  onShuffle?: () => void;
-  busy?: string | null;
-}) {
-  return (
-    <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground">
-          <Flag className="h-3.5 w-3.5" aria-hidden="true" /> Nästa stopp
-        </div>
-        {queuedCount > 0 ? (
-          <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-medium text-muted-foreground">
-            {queuedCount} på tur
-          </span>
-        ) : null}
-      </div>
-      {showShuffle && onShuffle ? (
-        <button
-          type="button"
-          onClick={onShuffle}
-          disabled={busy !== null}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-mustard/50 px-3 py-1.5 text-xs font-medium text-mustard-foreground disabled:opacity-50"
-        >
-          {busy === "shuffle" ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Shuffle className="h-3.5 w-3.5" />
-          )}
-          Slumpa förslag
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 function proposerLabel(
   proposal: NextStopPlaceProposal,
   state: ReturnType<typeof useStore>["state"],
@@ -660,12 +681,10 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
         <Link
           to="/matstallen/$placeId"
           params={{ placeId: item.place.id }}
-          className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
+          className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-3 rounded-xl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
           aria-label={`Öppna ${item.place.name}`}
         >
-          <div className="pt-0.5 text-[2.75rem] leading-none" aria-hidden="true">
-            {resolvePlaceSymbol(item.place)}
-          </div>
+          <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
               <h2 className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">
@@ -681,7 +700,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
             </div>
           </div>
         </Link>
-        <div className="mt-2 pl-[3.5rem] text-xs">{proposerLabel(item.proposal, state)}</div>
+        <div className="mt-2 pl-16 text-xs">{proposerLabel(item.proposal, state)}</div>
       </div>
     </div>
   );
@@ -813,12 +832,10 @@ function AlternativeProposalCard({
           <Link
             to="/matstallen/$placeId"
             params={{ placeId: item.place.id }}
-            className="grid grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-3 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-3 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`Öppna ${item.place.name}`}
           >
-            <div className="pt-0.5 text-[2.75rem] leading-none" aria-hidden="true">
-              {resolvePlaceSymbol(item.place)}
-            </div>
+            <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1">
                 <h2 className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">
@@ -837,7 +854,7 @@ function AlternativeProposalCard({
               </div>
             </div>
           </Link>
-          <div className="mt-2 pl-[3.5rem] text-xs text-muted-foreground">
+          <div className="mt-2 pl-16 text-xs text-muted-foreground">
             {proposerLabel(item.proposal, state)}
           </div>
         </div>

@@ -152,8 +152,12 @@ Ytan sammanfattar det som är mest relevant i den aktiva gruppen, framför allt:
 - aktuella inbjudningar och påminnelser när de behövs.
 
 Även besök utan bild, kommentar eller betyg får ta plats. Bara innehåll
-som är synligt i den aktiva gruppen visas. När nästa stopp saknas är vägen
-till ett nytt förslag kompakt så att besöken syns direkt.
+som är synligt i den aktiva gruppen visas.
+
+När nästa stopp saknas bjuder Hem in till att slumpa ett förslag bland gruppens
+egna ställen. Förslaget är privat tills någon gör det till gruppens nästa stopp.
+Alla ställen i urvalet har lika stor chans och visas en gång innan något kommer
+igen. Kortet är så lågt att besöken fortfarande syns direkt.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.
