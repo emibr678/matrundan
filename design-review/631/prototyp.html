@@ -223,6 +223,27 @@ button{font:inherit;color:inherit}
 .acts.yn>.btn:first-child{padding:0 18px}
 .acts .btn{height:48px;padding:0 10px}
 .app.desk .bc .bwrap{max-width:448px;margin:0 auto}
+/* B2: starkare ton */
+.bc.bstrong.tp{background:linear-gradient(165deg,color-mix(in oklab,var(--primary) 30%,var(--card)),color-mix(in oklab,var(--primary) 9%,var(--card)) 80%);border-color:color-mix(in oklab,var(--primary) 24%,transparent)}
+.bc.bstrong.tm{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 38%,var(--card)),color-mix(in oklab,var(--mustard) 12%,var(--card)) 80%);border-color:color-mix(in oklab,var(--mustard) 40%,transparent)}
+.bstrong .pl.big{filter:drop-shadow(0 6px 10px rgba(90,40,15,.24))}
+.bstrong .btn.soft,.bstrong .more.onlight{background:color-mix(in oklab,var(--card) 78%,transparent)}
+/* B3: färgfält bakom tallriken */
+.bc.bband{background:var(--card)}
+.bc.bband::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(12px + var(--ps) * .6);background:linear-gradient(165deg,color-mix(in oklab,var(--primary) 32%,var(--card)),color-mix(in oklab,var(--primary) 18%,var(--card)))}
+.bc.bband.tm::before{background:linear-gradient(165deg,color-mix(in oklab,var(--mustard) 42%,var(--card)),color-mix(in oklab,var(--mustard) 24%,var(--card)))}
+.bband .pl.big{filter:drop-shadow(0 5px 8px rgba(90,40,15,.22))}
+.bband .more.onlight{background:color-mix(in oklab,var(--card) 70%,transparent)}
+/* B4: vänsterställd */
+.bc.bleft{text-align:left;padding:14px}
+.bleft .bwrap{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center}
+.bleft .btx{margin:0;min-height:0;align-items:flex-start}
+.bleft .nmb{padding-right:34px!important}
+.bleft .nmb{text-align:left;padding:0}
+.bleft .btx h2{font-size:21px;text-wrap:pretty}.bleft .btx h2.mid{font-size:19px}.bleft .btx h2.lng{font-size:18px}
+.bleft .btx .l3b{justify-content:flex-start;padding:0}
+.bleft .acts{grid-column:1 / -1;margin-top:12px}
+.bleft .ichip{margin-bottom:4px}
 .filt{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 6px;font-size:13px;font-weight:500;color:var(--pink2)}
 .stg{position:relative;width:var(--ps);height:var(--ps)}
 .stg>svg.plate{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 5px rgba(90,40,15,.16))}
@@ -375,6 +396,13 @@ const VARS = [
   {id:'b', short:'B · Som slumpkortet', name:'B · Som slumpkortet'},
   {id:'c', short:'C · Dagen först', name:'C · Dagen först'}
 ];
+const BVARS = [
+  {id:'b', short:'B', name:'B · Som nu'},
+  {id:'b2', short:'B2 · Starkare ton', name:'B2 · Starkare ton'},
+  {id:'b3', short:'B3 · Färgfält', name:'B3 · Färgfält bakom tallriken'},
+  {id:'b4', short:'B4 · Vänster', name:'B4 · Vänsterställd'}
+];
+const ALLV = [...VARS, ...BVARS.slice(1)];
 const STATES = [
   {id:'none', n:'Ingen dag vald', d:'Välja dag, eller registrera'},
   {id:'open', n:'Dag vald, du har inte svarat', d:'Ditt svar'},
@@ -390,9 +418,13 @@ const NOTES = {
   b:'<h2>B · Som slumpkortet</h2><p>Kortet får slumpkortets form. Tallriken står mitt i kortet med namnet under, sedan kommer en rad om läget och två knappar. Knapparna följer läget. Dagsvaret ligger direkt i kortet, och ett tryck sparar svaret. Registrera besök syns i kortet i alla lägen utom när du inte har svarat än. Då ligger det i menyn, och när du har svarat tar det svarsknapparnas plats. På själva dagen blir det huvudknappen.</p><p>Kortet är lika högt som slumpkortet i alla lägen med knappar. När man väljer ett ställe ligger tallriken kvar på samma plats, och bara texten och färgen ändras.</p>',
   c:'<h2>C · Dagen först</h2><p>Ställets rad står överst, som i Senaste besöken. Dagen är kortets huvudsak, med ett litet datumblad, gruppens svar och ditt svar. Registrera besök syns alltid längst ned som en lätt knapp.</p>'
 };
-const REC = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Vald riktning 30 december: B, med Registrera besök i kortet där det passar.</div>';
+NOTES.b2 = '<h2>B2 · Starkare ton</h2><p>Samma form som B, men terrakottan är ungefär dubbelt så stark och tonar inte ut helt. Tallriken får en djupare skugga och de ljusa knapparna ligger som ytor på tonen. Prövar om B bara är för blek.</p>';
+NOTES.b3 = '<h2>B3 · Färgfält bakom tallriken</h2><p>Ett fält i terrakotta överst som tallriken står i, och text och knappar på ljus botten under. Det påminner om dagens mörka del, fast ljust. Prövar om kortet behöver en tydlig övre del.</p>';
+NOTES.b4 = '<h2>B4 · Vänsterställd</h2><p>Tallriken till vänster och texten bredvid, vänsterställd, med B2:s starkare ton. Knapparna följer läget som i B. Kortet blir ungefär 100 px lägre. Tallriken flyttar sig när ett framslumpat ställe väljs, men namnet behöver inte byta färg.</p>';
+const REC0 = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Vald riktning 30 december: B, med Registrera besök i kortet där det passar.</div>';
+const REC = '<div class="rec"><b>Varv 2.</b> B kändes platt. B2 prövar en starkare ton, B3 ett färgfält överst och B4 vänsterställt innehåll. Knapparna och lägena är desamma i alla fyra.</div>';
 
-const S = {mode:'compare', v:'b', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
+const S = {set:'b', mode:'compare', v:'b', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
 const ANS_FOR = {none:null, open:null, answered:'can', today:'can', passed:'can', proposal:null, draw:null};
 const mobile = () => matchMedia('(max-width:900px)').matches;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -416,7 +448,7 @@ function items(){
 }
 function avatars(){ const r = responses(); return '<span class="avs">' + Object.keys(r).filter(k => r[k] === 'can').map(k => `<i class="${M[k].img ? 's' : ''}">${M[k].a}</i>`).join('') + '</span>'; }
 const plate = (sym, size, arrive, big) => `<span class="pl ${big ? 'big' : ''}" style="--s:${size}px" ${arrive ? 'data-arrive="plate"' : ''}>${PLATE('')}<span class="ps">${sym}</span></span>`;
-const moreBtn = (name, tone, idx) => `<button type="button" class="more ${tone}" data-act="menu" data-i="${idx}" aria-label="Fler val för ${esc(name)}">${ic('dots')}</button>`;
+const moreBtn = (name, tone, idx, v = '') => `<button type="button" class="more ${tone}" data-act="menu" data-i="${idx}" data-v="${v}" aria-label="Fler val för ${esc(name)}">${ic('dots')}</button>`;
 
 /* ---------- Dagens kort och A ---------- */
 function heroAB(p, tone){
@@ -450,8 +482,9 @@ function answerPair(){
   return `<div class="acts" data-arrive="fade">${b('can', 'Jag kan', 'check')}${b('cannot', 'Jag kan inte', 'x')}</div>`;
 }
 const lineBtn = html => `<button type="button" class="l3b" data-act="sheet">${html}${ic('right', 's14 mut')}</button>`;
-function bCard(it, idx){
+function bCard(it, idx, v = 'b'){
   const p = it.p, prop = idx > 0, s = st();
+  const mod = {b2:'bstrong', b3:'bband', b4:'bleft bstrong'}[v] || '', left = v === 'b4';
   let l3 = '', acts = '';
   const btn = (cls, act, label, icon) => `<button type="button" class="btn ${cls}" data-act="${act}" data-i="${idx}">${icon ? ic(icon, 's16') : ''}<span>${label}</span></button>`;
   if (prop){
@@ -471,11 +504,11 @@ function bCard(it, idx){
     acts = `<div class="acts auto yn">${btn('soft', 'notdone', 'Nej')}${btn('pri', 'reg', 'Ja, registrera besöket', 'check')}</div>`;
   }
   if (!canW()) acts = '';
-  const menu = canW() && menuFor(idx).length ? moreBtn(p.name, 'onlight', idx) : '<span></span>';
-  return `<div class="nc bc ${prop ? 'tm' : 'tp'}"><span class="veil" data-arrive="veil"></span><div class="bwrap">
-    <div class="btop">${prop ? '<span class="fchip">Förslag</span>' : '<span></span>'}${menu}</div>
-    <div class="bpl">${plate(p.sym, PS(), !prop, true)}</div>
-    <div class="btx"><button type="button" class="nmb" data-act="open" aria-label="Öppna ${esc(p.name)}"><h2 class="disp ${nameSize(p)}"><span ${prop ? '' : 'data-arrive="name"'}>${esc(p.name)}</span>${ic('right', 's16')}</h2></button>
+  const menu = canW() && menuFor(idx, v).length ? moreBtn(p.name, 'onlight', idx, v) : '<span></span>';
+  return `<div class="nc bc ${prop ? 'tm' : 'tp'} ${mod}"><span class="veil" data-arrive="veil"></span><div class="bwrap">
+    <div class="btop">${prop && !left ? '<span class="fchip">Förslag</span>' : '<span></span>'}${menu}</div>
+    <div class="bpl">${plate(p.sym, left ? 72 : PS(), !prop, true)}</div>
+    <div class="btx">${prop && left ? '<span class="fchip ichip">Förslag</span>' : ''}<button type="button" class="nmb" data-act="open" aria-label="Öppna ${esc(p.name)}"><h2 class="disp ${nameSize(p)}"><span ${prop ? '' : 'data-arrive="name"'}>${esc(p.name)}</span>${ic('right', 's16')}</h2></button>
       <p class="meta" data-arrive="fade">${closedB(p, idx)} ${esc(p.cat)} · ${esc(p.addr)}</p><span data-arrive="fade" style="max-width:100%;display:block">${l3}</span></div>
     ${acts}</div></div>`;
 }
@@ -515,7 +548,7 @@ function drawCard(shown){
 }
 
 /* ---------- Sektionen ---------- */
-function cardFor(v, it, idx){ return v === 'b' ? bCard(it, idx) : v === 'c' ? cCard(it, idx) : abCard(v, it, idx); }
+function cardFor(v, it, idx){ return v[0] === 'b' ? bCard(it, idx, v) : v === 'c' ? cCard(it, idx) : abCard(v, it, idx); }
 function heading(draw, shown){
   if (draw) return `<div class="nsh"><div class="l"><span class="eyebrow">${ic('flag', 's14')} Nästa ställe</span>${shown ? '<span class="chip">Bara du ser det här</span>' : ''}</div></div>`;
   const n = items().length - 1;
@@ -541,12 +574,12 @@ function recent(full){
 }
 
 /* ---------- Menyer ---------- */
-function menuFor(idx){
+function menuFor(idx, v = S.v){
   if (idx > 0) return [['withdraw', 'Ta bort förslag']];
-  const s = st(), v = S.v;
+  const s = st();
   if (s === 'passed') return [];
   const dateItems = ['open', 'answered', 'today'].includes(s) ? [['editday', 'Ändra dag', 'cal'], ['rmday', 'Ta bort dag']] : [];
-  const reg = (v === 'b' && s === 'open' && !S.ans) ? [['reg', 'Registrera besök', 'check']] : [];
+  const reg = (v[0] === 'b' && s === 'open' && !S.ans) ? [['reg', 'Registrera besök', 'check']] : [];
   return [...reg, ...dateItems, ['withdraw', 'Ta bort förslag']];
 }
 
@@ -566,14 +599,14 @@ function render(){
   const cls = `${S.dark ? 'dark' : ''}`;
   const vars = `--ps:${PS()}px;--cr:${S.smallr ? '22.4px' : '26.4px'}`;
   if (S.mode === 'compare'){
-    const cols = [{id:'draw', name:'Slumpkortet'}, ...VARS];
+    const cols = [{id:'draw', name:'Slumpkortet'}, ...(S.set === 'b' ? BVARS : VARS)];
     stage.innerHTML = `<p class="cap">Samma läge i alla kort. Siffran är kortets höjd vid ${S.w} px. Slumpkortet visar samma ställe innan någon har valt det.</p><div class="cmp">${cols.map(c => `<section class="col" data-col="${c.id}"><header class="colh"><b>${c.name}</b><span class="hpx" data-h></span></header><div class="app inline ${cls}" style="width:${S.w}px;${vars}"><div class="pad"><section class="ns">${section(c.id)}</section>${recent(false)}</div></div></section>`).join('')}</div>`;
   } else {
     const desk = S.w === 'desk' && !mobile();
     const W = desk ? 1280 : S.w, H = desk ? 900 : (S.w === 360 ? 800 : 852);
     const avail = stage.clientWidth - 24;
     scale = desk ? Math.min(1, avail / W) : 1;
-    stage.innerHTML = `<p class="cap">${VARS.find(x => x.id === S.v).name} · ${STATES.find(x => x.id === S.state).n} · ${desk ? 'desktop 1280 × 900, förminskad' : W + ' × ' + H}</p><div class="fwrap"><div class="frame ${desk ? 'desk' : ''}" style="width:${W * scale}px;height:${Math.min(H * scale, desk ? 9999 : innerHeight - 64)}px"><div class="app ${cls} ${desk ? 'desk' : ''}" style="width:${W}px;height:${desk ? H : Math.min(H, innerHeight - 64)}px;transform:scale(${scale});${vars}">${appHtml(desk)}</div></div></div>`;
+    stage.innerHTML = `<p class="cap">${ALLV.find(x => x.id === S.v).name} · ${STATES.find(x => x.id === S.state).n} · ${desk ? 'desktop 1280 × 900, förminskad' : W + ' × ' + H}</p><div class="fwrap"><div class="frame ${desk ? 'desk' : ''}" style="width:${W * scale}px;height:${Math.min(H * scale, desk ? 9999 : innerHeight - 64)}px"><div class="app ${cls} ${desk ? 'desk' : ''}" style="width:${W}px;height:${desk ? H : Math.min(H, innerHeight - 64)}px;transform:scale(${scale});${vars}">${appHtml(desk)}</div></div></div>`;
   }
   afterRender();
   renderOvl();
@@ -686,7 +719,7 @@ function act(a, el){
     case 'menu': {
       const host = ovlHost(), hr = host.getBoundingClientRect(), r = el.getBoundingClientRect();
       const k = S.mode === 'compare' ? 1 : scale;
-      S.ui.menu = {items:menuFor(i), y:(r.bottom - hr.top) / k + 6, x:`right:${(hr.right - r.right) / k}px`};
+      S.ui.menu = {items:menuFor(i, el.dataset.v || el.closest('[data-col]')?.dataset.col || S.v), y:(r.bottom - hr.top) / k + 6, x:`right:${(hr.right - r.right) / k}px`};
       renderOvl(); host.querySelector('.menu button')?.focus(); return;
     }
     case 'open': toast(`Här öppnas ${el.closest('.nc')?.querySelector('h2,h3')?.textContent.trim() || p.name}.`, false); return;
@@ -753,12 +786,13 @@ const TOG = [['long', 'Långt namn'], ['closed', 'Stängt för gott'], ['ro', 'M
 function controlsHtml(){
   const pr = (k, v) => `aria-pressed="${S[k] === v}"`;
   return `<div class="grp"><span class="lbl">Visa</span><div class="seg"><button type="button" data-p="mode" data-v="compare" ${pr('mode', 'compare')}>Jämför alla</button><button type="button" data-p="mode" data-v="prova" ${pr('mode', 'prova')}>Prova en</button></div></div>
-    <div class="grp"><span class="lbl">Variant${S.mode === 'compare' ? ' (i Prova)' : ''}</span><div class="seg">${VARS.map(v => `<button type="button" data-p="v" data-v="${v.id}" ${pr('v', v.id)} ${S.mode === 'compare' ? 'disabled' : ''}>${v.short}</button>`).join('')}</div></div>
+    <div class="grp"><span class="lbl">Jämför</span><div class="seg"><button type="button" data-p="set" data-v="b" ${pr('set', 'b')}>Varianter av B</button><button type="button" data-p="set" data-v="main" ${pr('set', 'main')}>Dagens, A, B och C</button></div></div>
+    <div class="grp"><span class="lbl">Variant${S.mode === 'compare' ? ' (i Prova)' : ''}</span><div class="seg">${ALLV.map(v => `<button type="button" data-p="v" data-v="${v.id}" ${pr('v', v.id)} ${S.mode === 'compare' ? 'disabled' : ''}>${v.short}</button>`).join('')}</div></div>
     <div class="grp"><span class="lbl">Läge</span><div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" ${pr('state', s.id)}>${s.n}<small>${s.d}</small></button>`).join('')}</div></div>
     <div class="grp"><span class="lbl">Bredd</span><div class="seg"><button type="button" data-p="w" data-v="360" ${pr('w', 360)}>360 px</button><button type="button" data-p="w" data-v="393" ${pr('w', 393)}>393 px</button><button type="button" data-p="w" data-v="desk" ${pr('w', 'desk')}>Desktop</button></div></div>
     <div class="grp"><span class="lbl">Pröva också</span><div class="toggles">${TOG.map(t => `<label class="tg"><input type="checkbox" id="tg-${t[0]}" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div></div>`;
 }
-function notesHtml(){ return `<div class="notes">${S.mode === 'compare' ? NOTES.b.replace('<h2>', '<h2>Rekommenderad: ').replace('</h2>', '</h2>') : NOTES[S.v]}${REC}</div>`; }
+function notesHtml(){ return `<div class="notes">${S.mode === 'compare' ? (S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${REC}</div>`; }
 function renderPanel(){
   panel.innerHTML = `<h1>Nästa ställe på Hem</h1><p class="sub">Prototyp för Issue #631. Tre varianter bredvid dagens kort och slumpkortet, med exempelgruppens innehåll. Ingen implementation är godkänd.</p>${controlsHtml()}${notesHtml()}`;
   renderMbar();
@@ -766,7 +800,8 @@ function renderPanel(){
 function onPanel(e){
   const b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
   const k = b.dataset.p, v = b.dataset.v;
-  if (k === 'mode'){ S.mode = v; if (v === 'compare' && S.w === 'desk') S.w = 360; if (v === 'compare' && S.state === 'draw') setState('none'); }
+  if (k === 'set'){ S.set = v; S.mode = 'compare'; if (S.w === 'desk') S.w = 360; if (S.state === 'draw') setState('none'); }
+  else if (k === 'mode'){ S.mode = v; if (v === 'compare' && S.w === 'desk') S.w = 360; if (v === 'compare' && S.state === 'draw') setState('none'); }
   else if (k === 'v'){ S.v = v; S.mode = 'prova'; }
   else if (k === 'state') setState(v);
   else if (k === 'w'){ S.w = v === 'desk' ? 'desk' : +v; if (v === 'desk') S.mode = 'prova'; }
@@ -780,7 +815,7 @@ panel.addEventListener('change', onPanel);
 /* ---------- Mobilens rad ---------- */
 const dlg = document.getElementById('dlg');
 function renderMbar(){
-  document.getElementById('mchips').innerHTML = `<button type="button" data-p="mode" data-v="compare" aria-pressed="${S.mode === 'compare'}">Jämför</button>` + VARS.map(v => `<button type="button" data-p="v" data-v="${v.id}" aria-pressed="${S.mode === 'prova' && S.v === v.id}">${v.short}</button>`).join('');
+  document.getElementById('mchips').innerHTML = `<button type="button" data-p="set" data-v="b" aria-pressed="${S.mode === 'compare' && S.set === 'b'}">Jämför B</button><button type="button" data-p="set" data-v="main" aria-pressed="${S.mode === 'compare' && S.set === 'main'}">Jämför alla</button>` + ALLV.map(v => `<button type="button" data-p="v" data-v="${v.id}" aria-pressed="${S.mode === 'prova' && S.v === v.id}">${v.short}</button>`).join('');
   document.querySelector('#mstate span').textContent = STATES.find(s => s.id === S.state).n;
   const mb = document.getElementById('mbar'); document.documentElement.style.setProperty('--mbar-h', mb.offsetHeight + 'px');
 }
@@ -789,7 +824,7 @@ function openDlg(which){
   document.getElementById('dlgt').textContent = which === 'state' ? 'Läge' : 'Mer';
   document.getElementById('dlgb').innerHTML = which === 'state'
     ? `<div class="states">${STATES.map(s => `<button type="button" data-p="state" data-v="${s.id}" aria-pressed="${S.state === s.id}">${s.n}<small>${s.d}</small></button>`).join('')}</div>`
-    : `<div class="toggles">${TOG.slice(0, 4).map(t => `<label class="tg"><input type="checkbox" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div><div class="notes" style="margin-top:10px">${NOTES[S.mode === 'compare' ? 'b' : S.v]}${REC}</div>`;
+    : `<div class="toggles">${TOG.slice(0, 4).map(t => `<label class="tg"><input type="checkbox" data-p="tg" data-v="${t[0]}" ${S[t[0]] ? 'checked' : ''}> ${t[1]}</label>`).join('')}</div><div class="notes" style="margin-top:10px">${S.mode === 'compare' ? (S.set === 'b' ? NOTES.b2 + NOTES.b3 + NOTES.b4 : NOTES.b) : NOTES[S.v]}${REC}</div>`;
   dlg.classList.add('open'); document.getElementById('dlgx').focus();
 }
 document.getElementById('mstate').addEventListener('click', () => openDlg('state'));
