@@ -1,17 +1,16 @@
-import { Flag, Shuffle } from "lucide-react";
+import { Flag, Plus } from "lucide-react";
 
 export function NextStopHeading({
-  showShuffle = false,
   queuedCount = 0,
   note,
-  onShuffle,
+  onSuggest,
   busy = null,
 }: {
-  showShuffle?: boolean;
   queuedCount?: number;
   /** Kort upplysning bredvid rubriken, till exempel vem som ser förslaget. */
   note?: string | null;
-  onShuffle?: () => void;
+  /** Öppnar arket där man slumpar eller själv väljer ett ställe till. */
+  onSuggest?: () => void;
   busy?: string | null;
 }) {
   const badge = note ?? (queuedCount > 0 ? `${queuedCount} på tur` : null);
@@ -27,15 +26,15 @@ export function NextStopHeading({
           </span>
         ) : null}
       </div>
-      {showShuffle && onShuffle ? (
+      {onSuggest ? (
         <button
           type="button"
-          onClick={onShuffle}
+          onClick={onSuggest}
           disabled={busy !== null}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-mustard/50 px-3 py-1.5 text-xs font-medium text-mustard-foreground disabled:opacity-50"
         >
-          <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-          Slumpa förslag
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          Föreslå ett till
         </button>
       ) : null}
     </div>

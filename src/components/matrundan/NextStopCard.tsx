@@ -547,10 +547,9 @@ export function NextStopCard({
   return (
     <section>
       <NextStopHeading
-        showShuffle={canInteract && proposals.length < 5}
         queuedCount={otherProposals.length}
         busy={busy}
-        onShuffle={openQueueDraw}
+        onSuggest={canInteract && proposals.length < 5 ? openQueueDraw : undefined}
       />
       {canInteract ? (
         <QueueDrawSheet

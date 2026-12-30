@@ -243,7 +243,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
   const DECIDED = place("p5", "Redan Bestämt");
   const sheet = (page: Page) => page.getByRole("dialog", { name: "Ett till på tur" });
   const openQueue = async (page: Page) => {
-    await page.getByRole("button", { name: "Slumpa förslag" }).click();
+    await page.getByRole("button", { name: "Föreslå ett till" }).click();
     await expect(
       sheet(page).getByRole("heading", { name: "Vad blir nästa på tur?" }),
     ).toBeVisible();
@@ -263,7 +263,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toBeHidden();
     await expect(queued(page)).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Slumpa förslag" })).toBeFocused();
+    await expect(page.getByRole("button", { name: "Föreslå ett till" })).toBeFocused();
 
     await openQueue(page);
     const chosen = await suggestedName(page);
@@ -307,7 +307,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
 
   test("finns inget kvar att föreslå sägs det direkt", async ({ page }) => {
     await openHome(page, [DECIDED], DECIDED.id);
-    await page.getByRole("button", { name: "Slumpa förslag" }).click();
+    await page.getByRole("button", { name: "Föreslå ett till" }).click();
     await expect(page.getByText(/finns redan i planeringen/)).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -433,7 +433,7 @@ test("tallriken flyttar in i planeringen och lämnar inget efter sig", async ({ 
   await choose(page);
   await expect(selected(page).getByRole("link", { name: `Öppna ${first}` })).toBeFocused();
 
-  await page.getByRole("button", { name: "Slumpa förslag" }).click();
+  await page.getByRole("button", { name: "Föreslå ett till" }).click();
   await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
   await card(page).getByTestId("next-stop-cloche").click();
   const second = await suggestedName(page);
