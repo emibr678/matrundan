@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import {
   CalendarDays,
   Check,
@@ -9,12 +9,16 @@ import {
   Loader2,
   MapPin,
   MoreHorizontal,
-  Shuffle,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
-import { NextStopDraw } from "@/components/matrundan/NextStopDraw";
+import {
+  playHomeArrival,
+  playQueueArrival,
+  type DrawDeparture,
+} from "@/components/matrundan/next-stop-arrival";
+import { NextStopDraw, QueueDrawSheet } from "@/components/matrundan/NextStopDraw";
 import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
 import { PlacePlate } from "@/components/matrundan/PlacePlate";
 import { Button } from "@/components/ui/button";
@@ -45,6 +49,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { drawCandidates, drawKey, keptDrawSession } from "@/lib/matrundan/next-stop-draw";
 import {
   defaultNextStopDateValue,
   formatNextStopDate,
@@ -74,6 +79,13 @@ import {
 type ProposalItem = {
   proposal: NextStopPlaceProposal;
   place: Place;
+};
+
+type DrawChoice = {
+  /** Valet gjordes i arket och läggs på tur. */
+  queue: boolean;
+  restore?: () => void;
+  departure: DrawDeparture | null;
 };
 
 type DayResponse = {
@@ -112,6 +124,19 @@ export function NextStopCard({
   const [busy, setBusy] = React.useState<string | null>(null);
   /** Ett valt förslag som ännu inte syns i gruppens planering. */
   const [chosenPlaceId, setChosenPlaceId] = React.useState<string | null>(null);
+  const router = useRouter();
+  // Den som läste om ett förslag från arket och går tillbaka kommer tillbaka till arket.
+  const [queueDrawOpen, setQueueDrawOpen] = React.useState(
+    () =>
+      keptDrawSession(
+        drawKey(
+          state.currentUserId,
+          state.group.id,
+          router.state.location.state.__TSR_key,
+          "queue",
+        ),
+      ) !== null,
+  );
 
   const proposals = React.useMemo<ProposalItem[]>(
     () =>
@@ -144,9 +169,9 @@ export function NextStopCard({
   const plannedDate = focusedItem ? (nextStop?.plannedDate ?? null) : null;
   const passed = plannedDate ? isPastDateValue(plannedDate) : false;
   const canInteract = canWrite && backendReady;
-  const untried = React.useMemo(
-    () => activePlaces.filter((place) => !state.visits.some((visit) => visit.placeId === place.id)),
-    [activePlaces, state.visits],
+  const proposedPlaceIds = React.useMemo(
+    () => new Set(proposals.map((item) => item.place.id)),
+    [proposals],
   );
 
   React.useEffect(() => {
@@ -195,11 +220,31 @@ export function NextStopCard({
     };
   }, [carouselItems]);
 
-  const restoreDrawRef = React.useRef<() => void>(() => undefined);
+  /** Hur valet gjordes. Lägger man på tur finns inget kort att lägga tillbaka förslaget i. */
+  const choiceRef = React.useRef<DrawChoice>({ queue: false, departure: null });
   const withdrawRef = React.useRef(withdraw);
   React.useEffect(() => {
     withdrawRef.current = withdraw;
   });
+
+  // Före första målningen, annars hinner det färdiga kortet blinka till.
+  React.useLayoutEffect(() => {
+    if (!chosenPlaceId) return;
+    const index = carouselItems.findIndex((item) => item.place.id === chosenPlaceId);
+    const viewport = carouselViewportRef.current;
+    const slide = viewport?.children[index];
+    if (index < 0 || !viewport || !(slide instanceof HTMLElement)) return;
+    const { queue, departure } = choiceRef.current;
+    if (queue) {
+      viewport.scrollLeft = viewport.clientWidth * index;
+      if (departure) playQueueArrival(slide, departure);
+      return;
+    }
+    if (index > 0) return;
+    if (departure) playHomeArrival(slide, departure);
+    // Knappen man tryckte på är borta, så fokus följer med till stället.
+    slide.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+  }, [carouselItems, chosenPlaceId]);
 
   React.useEffect(() => {
     if (!chosenPlaceId) return;
@@ -211,18 +256,21 @@ export function NextStopCard({
     }
     setChosenPlaceId(null);
     const { proposal, place } = chosen;
-    const restoreDraw = restoreDrawRef.current;
+    const choice = choiceRef.current;
+    setQueueDrawOpen(false);
     toast.success(
       nextStop?.selectedPlaceId === place.id
         ? `${place.name} är gruppens nästa stopp.`
-        : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
+        : choice.queue
+          ? `${place.name} lades sist på tur.`
+          : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
       // Hann någon annan föreslå samma ställe är det inte ditt att ångra.
       proposal.proposedBy === state.currentUserId
         ? {
             action: {
               label: "Ångra",
               onClick: () => {
-                restoreDraw();
+                choice.restore?.();
                 withdrawRef.current(proposal.id).catch((error: unknown) => {
                   toast.error(error instanceof Error ? error.message : "Det gick inte att ångra.");
                 });
@@ -321,52 +369,30 @@ export function NextStopCard({
     );
   }
 
-  async function randomProposal() {
-    if (proposals.length >= 5) {
-      toast.info("Ni har redan fem ställen i planeringen.");
-      return;
-    }
-
-    const alreadyProposed = new Set(proposals.map((item) => item.place.id));
-    // Ett stängt ställe kan ligga kvar i planeringen men slumpas aldrig fram.
-    const canBeDrawn = (place: Place) => !place.permanentlyClosed && !alreadyProposed.has(place.id);
-    const preferredPool = untried.filter(canBeDrawn);
-    const fallbackPool = activePlaces.filter(canBeDrawn);
-    const pool = preferredPool.length > 0 ? preferredPool : fallbackPool;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (!pick) {
+  function openQueueDraw() {
+    if (drawCandidates(activePlaces, state.visits, proposedPlaceIds).length === 0) {
       toast.info("Alla ställen i gruppens samling finns redan i planeringen.");
       return;
     }
-
-    await run(
-      "shuffle",
-      async () => {
-        const storageKey = nextStopProposalRevealStorageKey();
-        if (typeof window !== "undefined") window.sessionStorage.setItem(storageKey, pick.id);
-        try {
-          await propose(pick.id);
-        } catch (error) {
-          if (typeof window !== "undefined") window.sessionStorage.removeItem(storageKey);
-          throw error;
-        }
-      },
-      focusedPlace ? `${pick.name} lades sist på tur.` : `${pick.name} är gruppens nästa stopp.`,
-    );
+    setQueueDrawOpen(true);
   }
 
   /**
    * Väljer det privata förslaget. Bekräftelsen väntar tills gruppens planering
    * har lästs om, eftersom någon annan kan ha hunnit före (se effekten nedan).
    */
-  async function chooseSuggestion(place: Place, restoreDraw: () => void) {
+  async function chooseSuggestion(place: Place, choice: DrawChoice) {
     if (busy || chosenPlaceId) return;
-    restoreDrawRef.current = restoreDraw;
+    choiceRef.current = choice;
+    const revealKey = nextStopProposalRevealStorageKey();
+    // Karusellen visar det nya stället när det har kommit med.
+    if (choice.queue) window.sessionStorage.setItem(revealKey, place.id);
     setChosenPlaceId(place.id);
     setBusy("choose");
     try {
       await propose(place.id);
     } catch (error) {
+      if (choice.queue) window.sessionStorage.removeItem(revealKey);
       setChosenPlaceId(null);
       toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
     } finally {
@@ -471,7 +497,9 @@ export function NextStopCard({
             key={`${state.currentUserId}:${state.group.id}`}
             activePlaces={activePlaces}
             choosing={busy === "choose" || chosenPlaceId !== null}
-            onChoose={(place, restore) => void chooseSuggestion(place, restore)}
+            onChoose={(place, restore, departure) =>
+              void chooseSuggestion(place, { queue: false, restore, departure })
+            }
           />
         );
       }
@@ -519,11 +547,22 @@ export function NextStopCard({
   return (
     <section>
       <NextStopHeading
-        showShuffle={canInteract && proposals.length < 5}
         queuedCount={otherProposals.length}
         busy={busy}
-        onShuffle={() => void randomProposal()}
+        onSuggest={canInteract && proposals.length < 5 ? openQueueDraw : undefined}
       />
+      {canInteract ? (
+        <QueueDrawSheet
+          open={queueDrawOpen}
+          onOpenChange={setQueueDrawOpen}
+          activePlaces={activePlaces}
+          proposedPlaceIds={proposedPlaceIds}
+          choosing={busy === "choose" || chosenPlaceId !== null}
+          onChoose={(place, _restore, departure) =>
+            void chooseSuggestion(place, { queue: true, departure })
+          }
+        />
+      ) : null}
 
       <div
         className="relative"
@@ -552,7 +591,7 @@ export function NextStopCard({
                     <div className="relative">
                       <FocusedPlaceHero item={focusedItem} />
                       {showFocusedActions ? (
-                        <div className="absolute right-3 top-3">
+                        <div data-arrive="fade" className="absolute right-3 top-3">
                           <FocusedActionsMenu
                             plannedDate={plannedDate}
                             canRemove={canRemoveFocused}
@@ -565,17 +604,19 @@ export function NextStopCard({
                       ) : null}
                     </div>
 
-                    <DayRow
-                      plannedDate={plannedDate}
-                      dayResponses={dayResponses}
-                      currentUserId={state.currentUserId}
-                      canInteract={canInteract}
-                      onOpenPlanning={() => setPlanningOpen(true)}
-                      onAddDate={openSchedule}
-                    />
+                    <div data-arrive="fade">
+                      <DayRow
+                        plannedDate={plannedDate}
+                        dayResponses={dayResponses}
+                        currentUserId={state.currentUserId}
+                        canInteract={canInteract}
+                        onOpenPlanning={() => setPlanningOpen(true)}
+                        onAddDate={openSchedule}
+                      />
+                    </div>
 
                     {canWrite ? (
-                      <div className="border-t border-border/60 p-3">
+                      <div data-arrive="fade" className="border-t border-border/60 p-3">
                         <Button
                           type="button"
                           onClick={() => onRegisterVisit(focusedItem.place.id)}
@@ -674,10 +715,15 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
     <div
       data-next-stop-proposal="selected"
       data-next-stop-place-id={item.place.id}
-      className="bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
+      className="relative bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
     >
-      <div className="pr-9">
-        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
+      <span
+        data-arrive="veil"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(color-mix(in_oklab,var(--mustard)_18%,var(--card)),var(--card))] opacity-0"
+      />
+      <div className="relative pr-9">
+        <div data-arrive="fade" className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
           <span className="sr-only">Nästa stopp</span>
           <span>{CATEGORY_LABEL[item.place.category]}</span>
           {item.place.permanentlyClosed ? <ClosedBadge /> : null}
@@ -691,12 +737,19 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
           <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <h2 className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">
+              <h2
+                data-arrive="name"
+                className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl"
+              >
                 {item.place.name}
               </h2>
-              <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+              <ChevronRight
+                data-arrive="fade"
+                className="h-4 w-4 shrink-0 opacity-70"
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm">
+            <div data-arrive="fade" className="mt-1 flex min-w-0 items-center gap-1 text-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {item.place.address}, {item.place.city}
@@ -704,7 +757,9 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
             </div>
           </div>
         </Link>
-        <div className="mt-2 pl-16 text-xs">{proposerLabel(item.proposal, state)}</div>
+        <div data-arrive="fade" className="mt-2 pl-16 text-xs">
+          {proposerLabel(item.proposal, state)}
+        </div>
       </div>
     </div>
   );

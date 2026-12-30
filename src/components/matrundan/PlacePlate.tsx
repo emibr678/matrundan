@@ -26,6 +26,7 @@ export function PlacePlate({ symbol, className }: { symbol: string; className?: 
         "relative grid h-[3.25rem] w-[3.25rem] shrink-0 place-items-center rounded-full shadow-md",
         className,
       )}
+      data-arrive="plate"
       aria-hidden="true"
     >
       <PlateArtwork className="absolute inset-0 h-full w-full" />
