@@ -13,6 +13,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
+import {
+  playHomeArrival,
+  playQueueArrival,
+  type DrawDeparture,
+} from "@/components/matrundan/next-stop-arrival";
 import { NextStopDraw, QueueDrawSheet } from "@/components/matrundan/NextStopDraw";
 import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
 import { PlacePlate } from "@/components/matrundan/PlacePlate";
@@ -74,6 +79,13 @@ import {
 type ProposalItem = {
   proposal: NextStopPlaceProposal;
   place: Place;
+};
+
+type DrawChoice = {
+  /** Valet gjordes i arket och läggs på tur. */
+  queue: boolean;
+  restore?: () => void;
+  departure: DrawDeparture | null;
 };
 
 type DayResponse = {
@@ -209,11 +221,30 @@ export function NextStopCard({
   }, [carouselItems]);
 
   /** Hur valet gjordes. Lägger man på tur finns inget kort att lägga tillbaka förslaget i. */
-  const choiceRef = React.useRef<{ queue: boolean; restore?: () => void }>({ queue: false });
+  const choiceRef = React.useRef<DrawChoice>({ queue: false, departure: null });
   const withdrawRef = React.useRef(withdraw);
   React.useEffect(() => {
     withdrawRef.current = withdraw;
   });
+
+  // Före första målningen, annars hinner det färdiga kortet blinka till.
+  React.useLayoutEffect(() => {
+    if (!chosenPlaceId) return;
+    const index = carouselItems.findIndex((item) => item.place.id === chosenPlaceId);
+    const viewport = carouselViewportRef.current;
+    const slide = viewport?.children[index];
+    if (index < 0 || !viewport || !(slide instanceof HTMLElement)) return;
+    const { queue, departure } = choiceRef.current;
+    if (queue) {
+      viewport.scrollLeft = viewport.clientWidth * index;
+      if (departure) playQueueArrival(slide, departure);
+      return;
+    }
+    if (index > 0) return;
+    if (departure) playHomeArrival(slide, departure);
+    // Knappen man tryckte på är borta, så fokus följer med till stället.
+    slide.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+  }, [carouselItems, chosenPlaceId]);
 
   React.useEffect(() => {
     if (!chosenPlaceId) return;
@@ -350,7 +381,7 @@ export function NextStopCard({
    * Väljer det privata förslaget. Bekräftelsen väntar tills gruppens planering
    * har lästs om, eftersom någon annan kan ha hunnit före (se effekten nedan).
    */
-  async function chooseSuggestion(place: Place, choice: { queue: boolean; restore?: () => void }) {
+  async function chooseSuggestion(place: Place, choice: DrawChoice) {
     if (busy || chosenPlaceId) return;
     choiceRef.current = choice;
     const revealKey = nextStopProposalRevealStorageKey();
@@ -466,7 +497,9 @@ export function NextStopCard({
             key={`${state.currentUserId}:${state.group.id}`}
             activePlaces={activePlaces}
             choosing={busy === "choose" || chosenPlaceId !== null}
-            onChoose={(place, restore) => void chooseSuggestion(place, { queue: false, restore })}
+            onChoose={(place, restore, departure) =>
+              void chooseSuggestion(place, { queue: false, restore, departure })
+            }
           />
         );
       }
@@ -526,7 +559,9 @@ export function NextStopCard({
           activePlaces={activePlaces}
           proposedPlaceIds={proposedPlaceIds}
           choosing={busy === "choose" || chosenPlaceId !== null}
-          onChoose={(place) => void chooseSuggestion(place, { queue: true })}
+          onChoose={(place, _restore, departure) =>
+            void chooseSuggestion(place, { queue: true, departure })
+          }
         />
       ) : null}
 
@@ -557,7 +592,7 @@ export function NextStopCard({
                     <div className="relative">
                       <FocusedPlaceHero item={focusedItem} />
                       {showFocusedActions ? (
-                        <div className="absolute right-3 top-3">
+                        <div data-arrive="fade" className="absolute right-3 top-3">
                           <FocusedActionsMenu
                             plannedDate={plannedDate}
                             canRemove={canRemoveFocused}
@@ -570,17 +605,19 @@ export function NextStopCard({
                       ) : null}
                     </div>
 
-                    <DayRow
-                      plannedDate={plannedDate}
-                      dayResponses={dayResponses}
-                      currentUserId={state.currentUserId}
-                      canInteract={canInteract}
-                      onOpenPlanning={() => setPlanningOpen(true)}
-                      onAddDate={openSchedule}
-                    />
+                    <div data-arrive="fade">
+                      <DayRow
+                        plannedDate={plannedDate}
+                        dayResponses={dayResponses}
+                        currentUserId={state.currentUserId}
+                        canInteract={canInteract}
+                        onOpenPlanning={() => setPlanningOpen(true)}
+                        onAddDate={openSchedule}
+                      />
+                    </div>
 
                     {canWrite ? (
-                      <div className="border-t border-border/60 p-3">
+                      <div data-arrive="fade" className="border-t border-border/60 p-3">
                         <Button
                           type="button"
                           onClick={() => onRegisterVisit(focusedItem.place.id)}
@@ -679,10 +716,15 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
     <div
       data-next-stop-proposal="selected"
       data-next-stop-place-id={item.place.id}
-      className="bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
+      className="relative bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
     >
-      <div className="pr-9">
-        <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
+      <span
+        data-arrive="veil"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(color-mix(in_oklab,var(--mustard)_18%,var(--card)),var(--card))] opacity-0"
+      />
+      <div className="relative pr-9">
+        <div data-arrive="fade" className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
           <span className="sr-only">Nästa stopp</span>
           <span>{CATEGORY_LABEL[item.place.category]}</span>
           {item.place.permanentlyClosed ? <ClosedBadge /> : null}
@@ -696,12 +738,19 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
           <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <h2 className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">
+              <h2
+                data-arrive="name"
+                className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl"
+              >
                 {item.place.name}
               </h2>
-              <ChevronRight className="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+              <ChevronRight
+                data-arrive="fade"
+                className="h-4 w-4 shrink-0 opacity-70"
+                aria-hidden="true"
+              />
             </div>
-            <div className="mt-1 flex min-w-0 items-center gap-1 text-sm">
+            <div data-arrive="fade" className="mt-1 flex min-w-0 items-center gap-1 text-sm">
               <MapPin className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 {item.place.address}, {item.place.city}
@@ -709,7 +758,9 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
             </div>
           </div>
         </Link>
-        <div className="mt-2 pl-16 text-xs">{proposerLabel(item.proposal, state)}</div>
+        <div data-arrive="fade" className="mt-2 pl-16 text-xs">
+          {proposerLabel(item.proposal, state)}
+        </div>
       </div>
     </div>
   );

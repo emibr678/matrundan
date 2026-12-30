@@ -15,6 +15,10 @@ export type ClocheStageHandle = {
   reveal: (options: { wasOpen: boolean; quick: boolean; pace: number }) => Promise<void>;
   /** Lägger på kupan igen. */
   cover: () => Promise<void>;
+  /** Tar bort kupan när förslaget har valts. */
+  serve: () => Promise<void>;
+  /** Tallriken, så att den kan flyttas till Nästa stopp. */
+  element: () => HTMLElement | null;
   /** En liten skallra som visar att något finns under kupan. */
   nudge: () => void;
   /** Hoppar direkt till slutläget. */
@@ -27,6 +31,7 @@ const RIM_SLOTS = 8;
 const RIM_RADIUS = 39;
 const OPEN = "translate(-20px,-25px) rotate(-30deg)";
 const UP = "translateY(-34px)";
+const AWAY = "translate(-44px,-40px) rotate(-52deg)";
 const RATTLE: Keyframe[] = [
   { transform: "none" },
   { transform: "rotate(4deg)" },
@@ -62,6 +67,7 @@ export const ClocheStage = React.forwardRef<
   }
 >(function ClocheStage({ symbols, dish, open, onPress }, ref) {
   const gradientId = React.useId();
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const clocheRef = React.useRef<SVGSVGElement>(null);
   const dishRef = React.useRef<HTMLSpanElement>(null);
   const rimRef = React.useRef<HTMLDivElement>(null);
@@ -188,6 +194,19 @@ export const ClocheStage = React.forwardRef<
           play(dishRef.current, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 240),
         ]);
       },
+      async serve() {
+        skipped.current = false;
+        await play(
+          clocheRef.current,
+          [
+            { transform: OPEN, opacity: 1 },
+            { transform: AWAY, opacity: 0 },
+          ],
+          200,
+          { easing: "ease-in" },
+        );
+      },
+      element: () => rootRef.current,
       nudge() {
         clocheRef.current?.animate(RATTLE, { duration: 560 });
       },
@@ -204,6 +223,7 @@ export const ClocheStage = React.forwardRef<
 
   return (
     <div
+      ref={rootRef}
       className="relative h-[calc(104px*var(--plate-scale))] w-[calc(104px*var(--plate-scale))] shrink-0 [--plate-scale:1.15] max-[379px]:[--plate-scale:1.08] [@media(max-height:700px)]:[--plate-scale:1]"
       data-testid="next-stop-cloche"
       data-open={open}

@@ -4,6 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import {
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   ConciergeBell,
   Loader2,
   Shuffle,
@@ -12,6 +13,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ClocheStage, type ClocheStageHandle } from "@/components/matrundan/ClocheStage";
+import {
+  captureDeparture,
+  prefersReducedMotion,
+  type DrawDeparture,
+} from "@/components/matrundan/next-stop-arrival";
+import { OccasionGuideContent } from "@/components/matrundan/OccasionPicker";
 import { MemberAvatar } from "@/components/matrundan/MemberAvatar";
 import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
 import { Button } from "@/components/ui/button";
@@ -80,16 +87,9 @@ const CHOOSE_GUARD_MS = 500;
 /** Den första skallran visas en gång per öppnad app, inte varje gång Hem öppnas. */
 let hasNudged = false;
 
-function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 function sameFilter(left: DrawFilter, right: DrawFilter): boolean {
   return left.mode === right.mode && left.occasions.join() === right.occasions.join();
 }
-
-/** Så lång tid tar det innan arket har glidit upp och kupan kan börja röra sig. */
-const SHEET_SETTLE_MS = 350;
 
 /** Slumpar ett förslag som bara du ser tills du väljer det (Issue #602). */
 export function NextStopDraw({
@@ -106,8 +106,11 @@ export function NextStopDraw({
   queue?: boolean;
   /** Valet sparas just nu. */
   choosing: boolean;
-  /** `restore` lägger tillbaka förslaget om valet ångras. */
-  onChoose: (place: Place, restore: () => void) => void;
+  /**
+   * `restore` lägger tillbaka förslaget om valet ångras. `departure` är var
+   * tallriken stod, eller null när rörelser är avstängda.
+   */
+  onChoose: (place: Place, restore: () => void, departure: DrawDeparture | null) => void;
 }) {
   const { state } = useStore();
   const userId = state.currentUserId;
@@ -130,6 +133,9 @@ export function NextStopDraw({
   const mountedRef = React.useRef(true);
   const drawsRef = React.useRef(0);
   const revealedAtRef = React.useRef(0);
+  /** Kupan lyfts bort efter ett val. Andra tryck väntar under tiden. */
+  const servingRef = React.useRef(false);
+  const nameRef = React.useRef<HTMLSpanElement>(null);
 
   React.useEffect(() => {
     mountedRef.current = true;
@@ -161,13 +167,13 @@ export function NextStopDraw({
   const onlyShown = current !== null && pool.length === 1 && pool[0] === current;
 
   React.useEffect(() => {
-    if (queue || hasNudged || current || prefersReducedMotion()) return;
+    if (hasNudged || current || prefersReducedMotion()) return;
     const timer = window.setTimeout(() => {
       hasNudged = true;
       stageRef.current?.nudge();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [current, queue]);
+  }, [current]);
 
   /** Spelar en rörelse och ritar sedan slutläget innan animationen släpps. */
   async function animate(motion: (stage: ClocheStageHandle) => Promise<void>, done: () => void) {
@@ -187,6 +193,7 @@ export function NextStopDraw({
   }
 
   function draw(nextFilter = filter) {
+    if (servingRef.current) return;
     if (animating) {
       stageRef.current?.skip();
       return;
@@ -235,26 +242,37 @@ export function NextStopDraw({
     );
   }
 
-  // Trycket på Slumpa förslag öppnade arket, så det ska inte behövas ett till.
-  const drawOnOpen = React.useEffectEvent(() => {
-    if (drawsRef.current === 0 && !current) draw();
-  });
+  // Gick valet inte att spara ligger förslaget kvar, och då kommer kupan tillbaka.
   React.useEffect(() => {
-    if (!queue) return;
-    const timer = window.setTimeout(drawOnOpen, prefersReducedMotion() ? 0 : SHEET_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [queue]);
+    if (!choosing) stageRef.current?.settle();
+  }, [choosing]);
 
-  function choose(place: Place) {
-    if (animating || performance.now() - revealedAtRef.current < CHOOSE_GUARD_MS) return;
+  async function choose(place: Place) {
+    if (
+      animating ||
+      servingRef.current ||
+      performance.now() - revealedAtRef.current < CHOOSE_GUARD_MS
+    )
+      return;
     const key = keepKey();
+    const stage = stageRef.current;
     setPickedPlaceId(place.id);
-    onChoose(place, () => keepDrawSession(key, session));
+    if (stage && !prefersReducedMotion()) {
+      servingRef.current = true;
+      await stage.serve();
+      servingRef.current = false;
+      if (!mountedRef.current) return;
+    }
+    onChoose(
+      place,
+      () => keepDrawSession(key, session),
+      captureDeparture(stage?.element() ?? null, nameRef.current),
+    );
   }
 
   function goBack() {
     const previous = history.at(-1);
-    if (!previous || animating) return;
+    if (!previous || animating || servingRef.current) return;
     setSession({ filter: previous.filter, current: previous, history: history.slice(0, -1) });
     const place = candidates.find((item) => item.place.id === previous.placeId)?.place;
     if (place) setAnnouncement(`Förslag: ${place.name}. ${placeMeta(place)}`);
@@ -364,6 +382,7 @@ export function NextStopDraw({
               <Suggestion
                 candidate={current}
                 state={state}
+                nameRef={nameRef}
                 onOpen={() => keepDrawSession(keepKey(), session)}
               />
             ) : (
@@ -404,7 +423,7 @@ export function NextStopDraw({
           {current ? (
             <Button
               type="button"
-              onClick={() => choose(current.place)}
+              onClick={() => void choose(current.place)}
               disabled={choosing}
               className={cn(actionSize, primaryAction)}
             >
@@ -499,10 +518,12 @@ function suggestionReason(candidate: DrawCandidate, state: AppState): React.Reac
 function Suggestion({
   candidate,
   state,
+  nameRef,
   onOpen,
 }: {
   candidate: DrawCandidate;
   state: AppState;
+  nameRef: React.Ref<HTMLSpanElement>;
   onOpen: () => void;
 }) {
   const { place } = candidate;
@@ -527,7 +548,7 @@ function Suggestion({
                 : "text-2xl",
           )}
         >
-          {place.name}
+          <span ref={nameRef}>{place.name}</span>
           <ChevronRight
             className="ml-0.5 inline-block h-4 w-4 align-[-2px] text-muted-foreground"
             aria-hidden="true"
@@ -569,6 +590,7 @@ function DrawFilterSheet({
   onDraw: (filter: DrawFilter) => void;
 }) {
   const [draft, setDraft] = React.useState(filter);
+  const [guideOpen, setGuideOpen] = React.useState(false);
   const pool = drawPool(candidates, draft);
   const mode = effectiveDrawMode(candidates, draft);
   const missing = missingOccasionCount(candidates, draft);
@@ -577,8 +599,10 @@ function DrawFilterSheet({
   function handleOpenChange(next: boolean) {
     // Knappen behåller fokus medan kupan rör sig, men öppnar inget då.
     if (next && disabled) return;
-    if (next) setDraft(filter);
-    else if (!sameFilter(draft, filter)) onDone(draft);
+    if (next) {
+      setDraft(filter);
+      setGuideOpen(false);
+    } else if (!sameFilter(draft, filter)) onDone(draft);
     onOpenChange(next);
   }
 
@@ -609,9 +633,35 @@ function DrawFilterSheet({
         <SheetBody className="space-y-5">
           {hasTypes ? (
             <div className="space-y-2">
-              <div className="text-xs font-medium text-muted-foreground" id="draw-types">
-                Typ av upplevelse <span className="font-normal">· Välj en eller flera</span>
+              <div className="flex min-h-5 items-center text-xs text-muted-foreground">
+                <span className="font-medium" id="draw-types">
+                  Typ av upplevelse <span className="font-normal">· Välj en eller flera</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Så fungerar Typ av upplevelse"
+                  aria-expanded={guideOpen}
+                  aria-controls="draw-types-guide"
+                  onClick={() => setGuideOpen((value) => !value)}
+                  className="-my-3 grid h-11 w-11 shrink-0 place-items-center rounded-full hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CircleHelp className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
+              {guideOpen ? (
+                <div
+                  id="draw-types-guide"
+                  role="region"
+                  aria-label="Så fungerar Typ av upplevelse"
+                  className="rounded-xl bg-muted/40 p-3"
+                >
+                  <OccasionGuideContent
+                    showHeading={false}
+                    showIntro={false}
+                    showConclusion={false}
+                  />
+                </div>
+              ) : null}
               <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby="draw-types">
                 {OCCASION_VALUES.map((occasion) => {
                   const active = draft.occasions.includes(occasion);

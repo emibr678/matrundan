@@ -140,6 +140,12 @@ test.describe("utan rörelse", () => {
     await sheet.getByRole("button", { name: /^Något extra/ }).click();
     await expect(sheet.getByText("Ett ställe har ingen typ av upplevelse än")).toBeVisible();
     await expectNoHorizontalOverflow(page, "Filter");
+    const help = sheet.getByRole("button", { name: "Så fungerar Typ av upplevelse" });
+    await help.click();
+    await expect(
+      sheet.getByRole("region", { name: "Så fungerar Typ av upplevelse" }),
+    ).toBeVisible();
+    await help.click();
     await sheet.getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Fina Salongen");
     await expect(card(page).getByRole("button", { name: "Rensa filter" })).toBeVisible();
@@ -236,7 +242,14 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
   // Demoläget behåller bara planerade ställen vars id finns i den vanliga demogruppen.
   const DECIDED = place("p5", "Redan Bestämt");
   const sheet = (page: Page) => page.getByRole("dialog", { name: "Ett till på tur" });
-  const openQueue = (page: Page) => page.getByRole("button", { name: "Slumpa förslag" }).click();
+  const openQueue = async (page: Page) => {
+    await page.getByRole("button", { name: "Slumpa förslag" }).click();
+    await expect(
+      sheet(page).getByRole("heading", { name: "Vad blir nästa på tur?" }),
+    ).toBeVisible();
+    await expect(suggestion(page)).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+  };
   const queued = (page: Page) => page.locator('[data-next-stop-proposal="alternative"]');
 
   test("förslaget är privat tills det läggs på tur och kan ångras", async ({ page }) => {
@@ -294,7 +307,7 @@ test.describe("när gruppen redan har ett nästa stopp", () => {
 
   test("finns inget kvar att föreslå sägs det direkt", async ({ page }) => {
     await openHome(page, [DECIDED], DECIDED.id);
-    await openQueue(page);
+    await page.getByRole("button", { name: "Slumpa förslag" }).click();
     await expect(page.getByText(/finns redan i planeringen/)).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -410,4 +423,23 @@ test.describe("inloggad", () => {
     await expect(page.getByText("Mitt Val är gruppens nästa stopp.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ångra" })).toHaveCount(0);
   });
+});
+
+test("tallriken flyttar in i planeringen och lämnar inget efter sig", async ({ page }) => {
+  await openHome(page);
+  await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+  await card(page).getByTestId("next-stop-cloche").click();
+  const first = await suggestedName(page);
+  await choose(page);
+  await expect(selected(page).getByRole("link", { name: `Öppna ${first}` })).toBeFocused();
+
+  await page.getByRole("button", { name: "Slumpa förslag" }).click();
+  await card(page).getByRole("button", { name: "Slumpa förslag" }).click();
+  await card(page).getByTestId("next-stop-cloche").click();
+  const second = await suggestedName(page);
+  await choose(page, "Lägg på tur");
+  const queued = page.locator('[data-next-stop-proposal="alternative"]');
+  await expect(queued.getByRole("link", { name: `Öppna ${second}` })).toBeInViewport();
+  await expect(page.locator("[data-arrival-ghost]")).toHaveCount(0);
+  await expect(queued.locator('[data-arrive="plate"]')).toBeVisible();
 });
