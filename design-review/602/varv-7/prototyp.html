@@ -726,11 +726,8 @@ function cands(){
 /* Nytt är slut men det finns återbesök: kortet erbjuder dem, inget händer av sig självt. */
 const offerRev = () => { const c = cands(); return U.mode === 'new' && !c.un.length && c.tr.length > 0; };
 const showList = () => offerRev() ? cands().tr : cands().list;
-/* Ställen som väntat länge kommer lite oftare: högst dubbelt så stor chans efter ett år.
-   Nya räknas från när de sparades, återbesök från senaste besöket. Regeln står i Filter. */
-const waited = id => { const p = pl(id); return p.v ? p.v.d : (p.m || 0) * 30; };
-const weight = id => 1 + Math.min(waited(id) / 365, 1);
-const wpick = list => { let x = Math.random() * list.reduce((a, id) => a + weight(id), 0); for (const id of list){ x -= weight(id); if (x <= 0) return id; } return list[list.length - 1]; };
+/* Lika chans för alla. Allt i urvalet visas en gång innan något kommer igen. */
+const wpick = list => list[Math.floor(Math.random() * list.length)];
 function choose(){
   const c = cands(); if (!c.list.length) return null;
   const key = filterKey(); const seen = U.seen[key] || (U.seen[key] = []);
@@ -922,7 +919,7 @@ function filterSheet(){
   return `<div class="st"><span><h2 class="disp">Filter</h2></span><button class="xbtn" data-act="close" aria-label="Stäng">${ic('x','s20')}</button></div>
     ${hasOcc() ? `<div class="fg"><h4>Typ av upplevelse <small>Välj en eller flera</small></h4><div class="xchips">${occChips(true)}</div></div>` : ''}
     ${canMix() ? `<div class="fg"><h4>Nytt eller återbesök</h4><div class="seg3" role="group" aria-label="Nytt eller återbesök">${Object.keys(MODES).map(m => `<button aria-pressed="${U.mode === m}" data-act="fmode" data-k="${m}">${MODES[m]}<em>${modeN(m)}</em></button>`).join('')}</div></div>` : ''}
-    <p class="fnote">${occOn() ? missLine().replace(/<\/?small[^>]*>/g,'') + ' ' : ''}Ställen som väntat länge kommer lite oftare.</p>
+    ${occOn() && missing() ? `<p class="fnote">${missLine().replace(/<\/?small[^>]*>/g,'')}</p>` : ''}
     <div class="ffoot"><button class="btn ghost" data-act="clear" ${nSel() || U.occ.length ? '' : 'disabled'}>${ic('x')} Rensa</button>${go}</div>`;
 }
 function drawCard(inSheet){
@@ -1057,7 +1054,6 @@ function controlsHtml(){
   return `
   <fieldset class="grp"><legend>Grupp och situation</legend><div class="states">${STATES.map(s => `<button type="button" data-s="${s.id}" aria-pressed="${S.state === s.id}">${s.l}<small>${s.d}</small></button>`).join('')}</div></fieldset>
   <fieldset class="grp"><legend>Hypoteser</legend><div class="toggles">
-    ${tgl('t-vis', S.vis, 'Typerna synliga på kortet', 'Jämför: ett tryck i stället för två, men kortet blir en rad högre. Återbesök ligger kvar i Filter.')}
     ${tgl('t-lie', S.lie, 'Liggande kort', 'Jämför: lägst höjd. Tallriken till vänster som i Nästa stopp, men mindre scen för kupan.')}
     ${tgl('t-plate', S.plate, 'Tallriken följer med till Nästa stopp', 'Gäller alla valda ställen, även de som inte slumpats. Av = kortet som i dag.')}
     ${tgl('t-sym', S.sym === 'idag', 'Symboler som i dag', 'Dagens regler, utan #629: fler 🍽️ på kanten och i listor.')}</div></fieldset>
@@ -1076,7 +1072,7 @@ function notesHtml(){
 </dl>
   <details open><summary>Prova så här</summary><ul>
     <li>Etablerad grupp: tryck på Filter, välj två typer och slumpa direkt från arket.</li>
-    <li>Öppna situationen och slå på Typerna synliga på kortet, eller Liggande kort, och jämför.</li>
+    <li>Öppna situationen och slå på Liggande kort för att jämföra.</li>
     <li>Slumpa fyra, fem gånger i rad. Knappen ligger still.</li>
     <li>Jobblunchen: slumpa och välj sedan Något extra i Filter. Stäng arket med krysset. Kupan läggs på, för stället passar inte längre.</li></ul></details>
   <details open><summary>Nytt i varv 7</summary><ul>
@@ -1084,7 +1080,7 @@ function notesHtml(){
     <li><b>Raden under frågan</b> säger vad som är valt och hur många ställen det ger.</li>
     <li><b>Filter är ett litet ark</b> med typ av upplevelse och nytt eller återbesök. Slumpa bland N ställen stänger arket och slumpar.</li>
     <li><b>Kortet är omkring 100 px lägre</b> än i varv 6.</li>
-    <li><b>Mild viktning:</b> ställen som väntat länge kommer lite oftare, högst dubbelt så ofta. Det står i Filter.</li></ul></details>
+    <li><b>Lika chans för alla.</b> Alla ställen i urvalet visas en gång innan något kommer igen, så även de som väntat länge får sin tur.</li></ul></details>
   <details><summary>Reglerna</summary><ul>
     <li>Ett tryck ger ett privat förslag. Först <b>Gör till nästa stopp</b> påverkar gruppen.</li>
     <li>Inget val av typ betyder alla. Återbesök är av från start.</li>
