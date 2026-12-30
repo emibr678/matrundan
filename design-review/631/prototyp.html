@@ -387,10 +387,10 @@ const STATES = [
 const NOTES = {
   cur:'<h2>Dagens kort</h2><p>Så ser kortet ut på main. Övre delen är mörk terrakotta och Registrera besök är en fylld knapp i nästan samma färg. Vid 360 px är kortet 295 px högt utan dag och 319 px med dag. Slumpkortet är 276 px.</p>',
   a:'<h2>A · Ljus ton</h2><p>Samma upplägg och samma knappar som i dag. Övre delen blir ljus med en terrakottaton, på samma sätt som slumpkortet har en senapston. Färgen och de dubbla tunga ytorna blir bättre, men höjden och tallrikens plats är som i dag.</p><p>Förslagen får en senapston i A, B och C, eftersom senap redan betyder föreslå.</p>',
-  b:'<h2>B · Som slumpkortet</h2><p>Kortet får slumpkortets form. Tallriken står mitt i kortet med namnet under, sedan kommer en rad om läget och två knappar. Knapparna följer läget. Dagsvaret ligger direkt i kortet. Registrera besök ligger i menyn tills dagen är här, och sedan blir det huvudknappen.</p><p>Kortet är lika högt som slumpkortet i alla lägen med knappar. När man väljer ett ställe ligger tallriken kvar på samma plats, och bara texten och färgen ändras.</p>',
+  b:'<h2>B · Som slumpkortet</h2><p>Kortet får slumpkortets form. Tallriken står mitt i kortet med namnet under, sedan kommer en rad om läget och två knappar. Knapparna följer läget. Dagsvaret ligger direkt i kortet, och ett tryck sparar svaret. Registrera besök syns i kortet i alla lägen utom när du inte har svarat än. Då ligger det i menyn, och när du har svarat tar det svarsknapparnas plats. På själva dagen blir det huvudknappen.</p><p>Kortet är lika högt som slumpkortet i alla lägen med knappar. När man väljer ett ställe ligger tallriken kvar på samma plats, och bara texten och färgen ändras.</p>',
   c:'<h2>C · Dagen först</h2><p>Ställets rad står överst, som i Senaste besöken. Dagen är kortets huvudsak, med ett litet datumblad, gruppens svar och ditt svar. Registrera besök syns alltid längst ned som en lätt knapp.</p>'
 };
-const REC = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Pröva särskilt om du hittar Registrera besök i menyn före den planerade dagen.</div>';
+const REC = '<div class="rec"><b>Rekommendation: B.</b> B är den enda varianten som löser alla fem punkterna i ärendet. Kortet passar ihop med slumpkortet, får samma höjd, har en huvudåtgärd per läge och gör rörelsen enklare. Vald riktning 30 december: B, med Registrera besök i kortet där det passar.</div>';
 
 const S = {mode:'compare', v:'b', state:'open', ans:null, long:false, closed:false, ro:false, dark:false, smallr:false, w:360, drawShown:false, idx:0, solo:false, ui:{}};
 const ANS_FOR = {none:null, open:null, answered:'can', today:'can', passed:'can', proposal:null, draw:null};
@@ -462,7 +462,7 @@ function bCard(it, idx){
     acts = `<div class="acts auto" data-arrive="fade">${btn('soft', 'reg', 'Registrera besök')}${btn('pri', 'pickday', 'Välj dag', 'cal')}</div>`;
   } else if (s === 'open' || s === 'answered'){
     l3 = lineBtn(!canW() ? `${ic('cal', 's14 pc')}<span>${dateLong()} · ${sumText()}</span>` : !S.ans ? `${ic('cal', 's14 pc')}<span>${dateLong()} · <b class="acc">Kan du?</b></span>` : `${ic('cal', 's14 pc')}<span>${dateShort()} · <b>${sumText()}</b></span>`);
-    acts = answerPair();
+    acts = !S.ans ? answerPair() : `<div class="acts auto" data-arrive="fade">${btn('soft', 'reg', 'Registrera besök')}<button type="button" class="btn sel" data-act="sheet" aria-label="${S.ans === 'can' ? 'Du kan' : 'Du kan inte'}. Ändra ditt svar">${ic(S.ans === 'can' ? 'check' : 'x', 's16')}<span>${S.ans === 'can' ? 'Du kan' : 'Du kan inte'}</span>${ic('down', 's14')}</button></div>`;
   } else if (s === 'today'){
     l3 = lineBtn(`${ic('cal', 's14 pc')}<span>I dag · <b>${sumText()}</b></span>`);
     acts = `<div class="acts one">${btn('pri', 'reg', 'Registrera besök', 'check')}</div>`;
@@ -546,7 +546,7 @@ function menuFor(idx){
   const s = st(), v = S.v;
   if (s === 'passed') return [];
   const dateItems = ['open', 'answered', 'today'].includes(s) ? [['editday', 'Ändra dag', 'cal'], ['rmday', 'Ta bort dag']] : [];
-  const reg = (v === 'b' && (s === 'open' || s === 'answered')) ? [['reg', 'Registrera besök', 'check']] : [];
+  const reg = (v === 'b' && s === 'open' && !S.ans) ? [['reg', 'Registrera besök', 'check']] : [];
   return [...reg, ...dateItems, ['withdraw', 'Ta bort förslag']];
 }
 
