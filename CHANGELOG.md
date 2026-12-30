@@ -14,6 +14,21 @@ Tidigare historik är bevarad i:
 
 Inga ändringar ännu.
 
+## [1.51.0] – 2026-12-30
+
+### Nytt
+
+- På Hem kan du slumpa fram ett ställe under kupan. Välj typ av upplevelse och om ni vill prova något nytt eller gå tillbaka till en favorit.
+- Bara du ser resultatet tills du delar det med gruppen. Har ni redan valt nästa ställe kan du föreslå ett till.
+- När du sparat ett besök kan du lägga till det i fler grupper direkt från kvittot. Du väljer om din kommentar och dina bilder ska följa med.
+
+### Förbättrat
+
+- Nästa stopp heter nu Nästa ställe och På tur heter Förslag. Du kan välja ställe själv eller låta slumpen avgöra.
+- När du stänger en dialog kommer du tillbaka till det du höll på med. Besökslistan ligger kvar där du lämnade den.
+- På bred skärm öppnas filter och dagsvar vid knappen. När du ändrar dag ser du vad som händer med gruppens svar.
+- Du kan radera ditt konto även om du har kvar innehåll i en arkiverad grupp eller är ensam i en grupp med ställen.
+
 ## [1.50.0] – 2026-12-26
 
 ### Nytt
