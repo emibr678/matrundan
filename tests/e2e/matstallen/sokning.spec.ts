@@ -332,7 +332,7 @@ test("mobilväljare och Typ av upplevelse-hjälp stannar inom en kort 360 px-vy"
     detailsDialog.getByRole("link", { name: `Öppna ${PLACE_NAME} i Google Maps` }),
   ).toBeVisible();
   await expect(
-    detailsDialog.getByRole("button", { name: "Föreslå som nästa stopp", exact: true }),
+    detailsDialog.getByRole("button", { name: "Föreslå som nästa ställe", exact: true }),
   ).toHaveCount(0);
   await expect(
     detailsDialog.getByRole("button", { name: "Registrera besök", exact: true }),
@@ -517,7 +517,7 @@ test("samma ställe behåller detaljidentiteten före och efter tillägg på des
   await expect(savedMark).toHaveAttribute("data-size", "detail");
   expect(await savedMark.textContent()).toBe(pendingSymbol);
   await expect(page.getByTestId("place-practical-info")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Föreslå som nästa stopp" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Tillagd platsdetalj på desktop");
 });
 

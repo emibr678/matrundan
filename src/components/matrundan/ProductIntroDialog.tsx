@@ -56,8 +56,8 @@ const TOUR_STEPS = [
     description: () => (
       <>
         När ni planerar tillsammans kan ni markera ett ställe som{" "}
-        <strong className="font-medium text-foreground">Nästa stopp</strong>. På Hem ser ni vad som
-        står på tur, hur mycket av samlingen ni har provat och gruppens senaste besök.
+        <strong className="font-medium text-foreground">Nästa ställe</strong>. På Hem ser ni vart ni
+        ska härnäst, hur mycket av samlingen ni har provat och gruppens senaste besök.
       </>
     ),
   },
@@ -158,8 +158,8 @@ export function ProductIntroDialog({
               Bygg en gemensam samling av ställen ni vill prova, redan har besökt eller gärna
               återvänder till.
             </IntroRow>
-            <IntroRow icon={Flag} title="Välj nästa stopp">
-              När ni planerar tillsammans kan ni markera vilket ställe som står på tur.
+            <IntroRow icon={Flag} title="Välj nästa ställe">
+              Föreslå ställen för varandra och bestäm vart ni ska härnäst.
             </IntroRow>
             <IntroRow icon={BookOpen} title="Registrera besök">
               När någon eller några i gruppen har varit där sparar ni besöket och vilka som var med.

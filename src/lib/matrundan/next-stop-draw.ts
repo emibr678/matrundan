@@ -2,7 +2,7 @@ import { formatRecentDate } from "./recent-visits";
 import { OCCASION_LABEL, OCCASION_VALUES, type Occasion, type Place, type Visit } from "./types";
 
 /**
- * Slumpar ett privat förslag till Nästa stopp (Issue #602). Inget här skriver
+ * Slumpar ett privat förslag till Nästa ställe (Issue #602). Inget här skriver
  * till gruppen: det sker först när någon väljer förslaget.
  *
  * Alla ställen i urvalet har lika stor chans, och alla visas en gång innan

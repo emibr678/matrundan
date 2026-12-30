@@ -39,7 +39,7 @@ katalog.
 ### Välja nästa gemensamma stopp
 
 Gruppen ska kunna gå från sparade idéer och tidigare erfarenheter till ett
-konkret nästa stopp. Planering och historikbaserad vägledning ska vara tydliga
+konkret nästa ställe. Planering och historikbaserad vägledning ska vara tydliga
 stöd, inte automatiska beslut åt gruppen.
 
 ### Besöka och minnas tillsammans

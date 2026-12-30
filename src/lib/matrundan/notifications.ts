@@ -23,8 +23,8 @@ export const NOTIFICATION_LABELS: Record<NotificationType, { title: string; hint
     hint: "När någon i gruppen registrerar ett besök.",
   },
   next_stop_changed: {
-    title: "Nästa stopp och datum",
-    hint: "När gruppen väljer nästa stopp eller föreslår ett datum.",
+    title: "Nästa ställe och datum",
+    hint: "När gruppen väljer nästa ställe eller föreslår ett datum.",
   },
   added_as_participant: {
     title: "Du var med på besöket",

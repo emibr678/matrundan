@@ -23,12 +23,12 @@ export const Route = createFileRoute("/")({
       { title: appPageTitle("Hem") },
       {
         name: "description",
-        content: "Se gruppens nästa stopp och senaste besök.",
+        content: "Se gruppens nästa ställe och senaste besök.",
       },
       { property: "og:title", content: appPageTitle("Hem") },
       {
         property: "og:description",
-        content: "Nästa stopp och gruppens gemensamma matresa.",
+        content: "Nästa ställe och gruppens gemensamma matresa.",
       },
     ],
   }),

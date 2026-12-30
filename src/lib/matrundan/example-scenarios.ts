@@ -718,7 +718,7 @@ export function buildExampleState(nowInput: Date): AppState {
         memberId: members.sam,
         placeId: places.nextStop,
         at: timestamp(now, -3),
-        text: "Sam valde Gröna Terrassen som nästa stopp",
+        text: "Sam valde Gröna Terrassen som nästa ställe",
         target: { kind: "place", placeId: places.nextStop },
       },
       {

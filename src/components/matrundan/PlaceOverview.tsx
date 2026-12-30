@@ -169,7 +169,7 @@ function PlanningStatusChip({ status }: { status: Exclude<PlacePlanningStatus, n
       className="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-primary/12 px-2 text-[11px] font-medium tracking-normal text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"
     >
       <Flag className="h-3 w-3 shrink-0" aria-hidden="true" />
-      {status === "next" ? "Nästa stopp" : "På tur"}
+      {status === "next" ? "Nästa ställe" : "Förslag"}
     </span>
   );
 }

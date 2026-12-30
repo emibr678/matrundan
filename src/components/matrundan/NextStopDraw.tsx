@@ -102,7 +102,7 @@ export function NextStopDraw({
   activePlaces: Place[];
   /** Ställen som redan står i planeringen. */
   proposedPlaceIds?: ReadonlySet<string>;
-  /** Gruppen har redan ett nästa stopp, så valet läggs på tur. */
+  /** Gruppen har redan ett nästa ställe, så valet blir ett förslag. */
   queue?: boolean;
   /** Valet sparas just nu. */
   choosing: boolean;
@@ -230,7 +230,7 @@ export function NextStopDraw({
           current: { placeId: picked.id, filter: nextFilter },
           history: rememberInHistory(history, current ? session.current : null),
         });
-        setAnnouncement(`Förslag: ${picked.name}. ${placeMeta(picked)}`);
+        setAnnouncement(`${picked.name}. ${placeMeta(picked)}`);
         if (result.restarted && wasOpen) {
           toast.info(
             nextPool.length === 2
@@ -275,7 +275,7 @@ export function NextStopDraw({
     if (!previous || animating || servingRef.current) return;
     setSession({ filter: previous.filter, current: previous, history: history.slice(0, -1) });
     const place = candidates.find((item) => item.place.id === previous.placeId)?.place;
-    if (place) setAnnouncement(`Förslag: ${place.name}. ${placeMeta(place)}`);
+    if (place) setAnnouncement(`${place.name}. ${placeMeta(place)}`);
   }
 
   /** Förslaget och valen hör ihop. Passar stället inte längre läggs kupan på. */
@@ -313,7 +313,7 @@ export function NextStopDraw({
         : null
       : pool.length === 1
         ? { label: "Visa stället", icon: ConciergeBell, run: () => draw() }
-        : { label: "Slumpa förslag", icon: Shuffle, run: () => draw() }
+        : { label: "Slumpa ställe", icon: Shuffle, run: () => draw() }
     : onlyShown
       ? activeCount > 0
         ? {
@@ -333,7 +333,7 @@ export function NextStopDraw({
               type="button"
               onClick={goBack}
               className="absolute -left-2 -top-2 z-10 inline-flex min-h-11 items-center gap-0.5 rounded-xl px-2 text-[13px] font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Visa förra förslaget"
+              aria-label="Visa förra stället"
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Förra
             </button>
@@ -388,7 +388,7 @@ export function NextStopDraw({
             ) : (
               <div className="flex flex-1 flex-col justify-center">
                 <h2 className="font-display text-2xl font-semibold leading-tight">
-                  {queue ? "Vad blir nästa på tur?" : "Vad blir nästa stopp?"}
+                  {queue ? "Vad vill du föreslå?" : "Vad blir nästa ställe?"}
                 </h2>
                 <p className="mt-0.5 text-balance text-sm leading-snug text-muted-foreground">
                   {drawPoolSummary(candidates, visibleFilter)}
@@ -428,7 +428,7 @@ export function NextStopDraw({
               className={cn(actionSize, primaryAction)}
             >
               {choosing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              {queue ? "Lägg på tur" : "Gör till nästa stopp"}
+              {queue ? "Föreslå för gruppen" : "Gör till nästa ställe"}
             </Button>
           ) : (
             <Button asChild variant="ghost" className={cn(actionSize, accentText)}>
@@ -448,7 +448,7 @@ export function NextStopDraw({
   if (queue) return <div data-testid="next-stop-draw">{content}</div>;
   return (
     <section>
-      <NextStopHeading note={current ? "Bara du ser förslaget" : null} />
+      <NextStopHeading note={current ? "Bara du ser det här" : null} />
       <div
         data-testid="next-stop-draw"
         className="rounded-3xl border border-border/70 bg-[linear-gradient(165deg,color-mix(in_oklab,var(--mustard)_20%,var(--card)),var(--card)_72%)] px-3.5 pb-3 pt-3 shadow-sm min-[380px]:px-4"
@@ -459,7 +459,7 @@ export function NextStopDraw({
   );
 }
 
-/** Samma kupa när gruppen redan har ett nästa stopp. Valet läggs då sist på tur. */
+/** Samma kupa när gruppen redan har ett nästa ställe. Valet läggs då sist bland förslagen. */
 export function QueueDrawSheet({
   open,
   onOpenChange,
@@ -472,8 +472,8 @@ export function QueueDrawSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="sm:mx-auto sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>Ett till på tur</SheetTitle>
-          <SheetDescription>Bara du ser förslaget tills du lägger det på tur.</SheetDescription>
+          <SheetTitle>Förslag på nästa ställe</SheetTitle>
+          <SheetDescription>Gruppen ser inget förrän du föreslår stället.</SheetDescription>
         </SheetHeader>
         <SheetBody>
           <NextStopDraw queue {...draw} />

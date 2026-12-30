@@ -170,7 +170,7 @@ export function AppNudges() {
       <HomeAttentionCard
         icon={BellRing}
         title="Slå på notiser"
-        description="Få veta när gruppen registrerar ett besök eller väljer nästa stopp."
+        description="Få veta när gruppen registrerar ett besök eller väljer nästa ställe."
         actions={
           <>
             <Button type="button" size="sm" disabled={busy} onClick={() => void turnOnPush()}>

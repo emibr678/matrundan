@@ -68,8 +68,8 @@ export function LandingScreen() {
           Hitta nästa ställe – och minns rundorna tillsammans.
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Samla matställen ni är nyfikna på, välj nästa stopp och bygg en privat historik av era
-          verkliga besök.
+          Samla matställen ni är nyfikna på, bestäm vart ni ska härnäst och bygg en privat historik
+          av era verkliga besök.
         </p>
       </section>
 
@@ -138,7 +138,7 @@ export function LandingScreen() {
             </div>
             <h2 className="mt-1 font-display text-xl font-semibold">Utforska Fredagsgänget</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-              Prova hur ett påhittat kompisgäng i Stockholm samlar ställen, väljer nästa stopp och
+              Prova hur ett påhittat kompisgäng i Stockholm samlar ställen, väljer nästa ställe och
               minns sina besök. Dina ändringar sparas bara tillfälligt i den här fliken.
             </p>
           </div>

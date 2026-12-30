@@ -65,42 +65,41 @@ async function resetDemo(page: Page) {
   await page.reload({ waitUntil: "domcontentloaded" });
 }
 
-test("fånga nästa stopp och mjuk kö", async ({ page }, testInfo) => {
+test("fånga nästa ställe och mjuk kö", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await resetDemo(page);
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
-  await expect(selected.getByText("Nästa stopp", { exact: true })).toHaveClass("sr-only");
-  await expect(page.getByText("2 på tur", { exact: true })).toBeVisible();
+  await expect(selected.getByText("Nästa ställe", { exact: true })).toHaveClass("sr-only");
+  await expect(page.getByText("2 förslag", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("1 av 3");
   await expect(page.getByRole("button", { name: /Nästa ställe:/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
   await capture(page, testInfo, "issue-393-ko-nasta-stopp");
 
-  await page.getByRole("button", { name: "Visa ställe på tur: Rundans Bistro" }).click();
+  await page.getByRole("button", { name: "Visa förslag: Rundans Bistro" }).click();
   await expectCarouselIndex(page, 1);
   const queued = page
     .locator('[data-next-stop-proposal="alternative"]')
     .filter({ has: page.getByRole("heading", { name: "Rundans Bistro", exact: true }) });
-  await expect(queued.getByText("På tur", { exact: true })).toBeVisible();
+  await expect(queued.getByText("Förslag", { exact: true })).toBeVisible();
   await expect(queued.getByText("Efter Gröna Terrassen", { exact: true })).toBeVisible();
-  await expect(queued).not.toContainText("står näst på tur");
-  await expect(queued.getByRole("button", { name: "Gör till nästa stopp" })).toBeVisible();
+  await expect(queued.getByRole("button", { name: "Gör till nästa ställe" })).toBeVisible();
   await expect(queued.getByText(/Jag vill hit|Flest vill hit|Till stället/)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
   await captureElement(queued, testInfo, "issue-393-ko-pa-tur-kort");
 });
 
-test("fånga nytt förslag sist på tur", async ({ page }, testInfo) => {
+test("fånga nytt förslag sist", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await resetDemo(page);
   await page.goto("/matstallen/p2", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Föreslå som nästa stopp" }).click();
-  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
+  await page.getByRole("button", { name: "Föreslå som nästa ställe" }).click();
+  await expect(page.getByTestId("place-planning-status")).toHaveText("Förslag");
   await page.goto("/exempel", { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByText("3 på tur", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 förslag", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("4 av 4");
   await expectCarouselIndex(page, 3);
   const newest = page.locator(

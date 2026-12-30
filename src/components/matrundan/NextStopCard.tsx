@@ -82,7 +82,7 @@ type ProposalItem = {
 };
 
 type DrawChoice = {
-  /** Valet gjordes i arket och läggs på tur. */
+  /** Valet gjordes i arket och blir ett av gruppens förslag. */
   queue: boolean;
   restore?: () => void;
   departure: DrawDeparture | null;
@@ -220,7 +220,7 @@ export function NextStopCard({
     };
   }, [carouselItems]);
 
-  /** Hur valet gjordes. Lägger man på tur finns inget kort att lägga tillbaka förslaget i. */
+  /** Hur valet gjordes. Från arket finns inget kort att lägga tillbaka stället i. */
   const choiceRef = React.useRef<DrawChoice>({ queue: false, departure: null });
   const withdrawRef = React.useRef(withdraw);
   React.useEffect(() => {
@@ -260,10 +260,10 @@ export function NextStopCard({
     setQueueDrawOpen(false);
     toast.success(
       nextStop?.selectedPlaceId === place.id
-        ? `${place.name} är gruppens nästa stopp.`
+        ? `${place.name} är gruppens nästa ställe.`
         : choice.queue
-          ? `${place.name} lades sist på tur.`
-          : `Gruppen har redan ett nästa stopp. ${place.name} ligger på tur.`,
+          ? `${place.name} lades till bland förslagen på nästa ställe.`
+          : `Gruppen har redan ett nästa ställe. ${place.name} ligger bland förslagen.`,
       // Hann någon annan föreslå samma ställe är det inte ditt att ångra.
       proposal.proposedBy === state.currentUserId
         ? {
@@ -288,7 +288,7 @@ export function NextStopCard({
       await operation();
       if (success) toast.success(success);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
+      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa ställe.");
     } finally {
       setBusy(null);
     }
@@ -394,7 +394,7 @@ export function NextStopCard({
     } catch (error) {
       if (choice.queue) window.sessionStorage.removeItem(revealKey);
       setChosenPlaceId(null);
-      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa stopp.");
+      toast.error(error instanceof Error ? error.message : "Kunde inte uppdatera nästa ställe.");
     } finally {
       setBusy(null);
     }
@@ -409,7 +409,7 @@ export function NextStopCard({
         await select(switching.id);
         setSwitching(null);
       },
-      place ? `${place.name} är gruppens nästa stopp.` : "Nästa stopp är bytt.",
+      place ? `${place.name} är gruppens nästa ställe.` : "Nästa ställe är bytt.",
     );
   }
 
@@ -426,7 +426,7 @@ export function NextStopCard({
       "passed",
       () => setSchedule(null),
       focusedPlace
-        ? `Dagen är borttagen. ${focusedPlace.name} ligger kvar som nästa stopp.`
+        ? `Dagen är borttagen. ${focusedPlace.name} ligger kvar som nästa ställe.`
         : "Dagen är borttagen.",
     );
   }
@@ -527,7 +527,7 @@ export function NextStopCard({
             <>
               <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
                 Lägg till ett ställe ni är nyfikna på. Sedan kan gruppen välja vad som blir nästa
-                stopp.
+                ställe.
               </p>
               <Button asChild className="mt-4">
                 <Link to="/matstallen" search={{ add: "place" }}>
@@ -568,7 +568,7 @@ export function NextStopCard({
         className="relative"
         role="region"
         aria-roledescription="karusell"
-        aria-label="Nästa stopp och ställen på tur"
+        aria-label="Nästa ställe och förslag"
       >
         <div
           ref={carouselViewportRef}
@@ -724,7 +724,7 @@ function FocusedPlaceHero({ item }: { item: ProposalItem }) {
       />
       <div className="relative pr-9">
         <div data-arrive="fade" className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
-          <span className="sr-only">Nästa stopp</span>
+          <span className="sr-only">Nästa ställe</span>
           <span>{CATEGORY_LABEL[item.place.category]}</span>
           {item.place.permanentlyClosed ? <ClosedBadge /> : null}
         </div>
@@ -883,7 +883,7 @@ function AlternativeProposalCard({
         <div className="pr-9">
           <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
-              På tur
+              Förslag
             </span>
             <span className="text-muted-foreground">{CATEGORY_LABEL[item.place.category]}</span>
             {item.place.permanentlyClosed ? <ClosedBadge /> : null}
@@ -951,7 +951,7 @@ function AlternativeProposalCard({
             onClick={onSwitch}
             disabled={busy !== null}
           >
-            Gör till nästa stopp
+            Gör till nästa ställe
           </Button>
         </div>
       ) : null}
@@ -1009,13 +1009,13 @@ function NextStopCarouselControls({
           />
         )}
       </div>
-      <div className="flex items-center" aria-label="Välj mellan nästa stopp och ställen på tur">
+      <div className="flex items-center" aria-label="Välj mellan nästa ställe och förslag">
         {items.map((item, index) => {
           const active = index === activeIndex;
           const label =
             index === 0
-              ? `Visa nästa stopp: ${item.place.name}`
-              : `Visa ställe på tur: ${item.place.name}`;
+              ? `Visa nästa ställe: ${item.place.name}`
+              : `Visa förslag: ${item.place.name}`;
           return (
             <button
               key={item.proposal.id}
@@ -1216,7 +1216,7 @@ function FocusedActionsMenu({
           variant="ghost"
           size="icon"
           className="h-9 w-9 shrink-0 rounded-full bg-black/10 text-primary-foreground hover:bg-black/20 hover:text-primary-foreground"
-          aria-label="Fler val för nästa stopp"
+          aria-label="Fler val för nästa ställe"
           disabled={busy !== null}
         >
           {isBusy ? (
@@ -1314,7 +1314,7 @@ function ScheduleDialog({
           <DialogDescription>
             {plannedDate
               ? "Välj en ny dag. Alla i gruppen får svara på nytt om du ändrar den."
-              : "Välj den dag gruppen tänker göra nästa stopp."}
+              : "Välj den dag gruppen tänker gå dit."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -1428,12 +1428,12 @@ function SwitchDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {target ? `Göra ${target.name} till nästa stopp?` : "Göra det här till nästa stopp?"}
+            {target ? `Göra ${target.name} till nästa ställe?` : "Göra det här till nästa ställe?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {target
-              ? `${currentPlace.name} står kvar på tur.${day ? ` ${day} och gruppens svar följer med.` : ""}`
-              : "Det nuvarande nästa stoppet står kvar på tur."}
+              ? `${currentPlace.name} ligger kvar bland förslagen.${day ? ` ${day} och gruppens svar följer med.` : ""}`
+              : "Det nuvarande stället ligger kvar bland förslagen."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -1448,7 +1448,7 @@ function SwitchDialog({
             {proposal && busy === `select:${proposal.id}` ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : null}
-            Gör till nästa stopp
+            Gör till nästa ställe
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

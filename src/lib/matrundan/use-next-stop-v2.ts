@@ -365,7 +365,7 @@ export function useNextStopV2() {
   async function setSchedule(date: string | null): Promise<void> {
     const revision = nextStop?.revision ?? 1;
     if (date && !nextStop?.selectedPlaceId) {
-      throw new Error("Välj nästa stopp innan ni lägger till en dag.");
+      throw new Error("Välj nästa ställe innan ni lägger till en dag.");
     }
 
     if (mode === "live") {
@@ -387,7 +387,7 @@ export function useNextStopV2() {
 
   async function setDayResponse(response: NextStopDayResponseValue | null): Promise<void> {
     if (!nextStop?.plannedDate || !nextStop.selectedPlaceId) {
-      throw new Error("Lägg till en dag för nästa stopp först.");
+      throw new Error("Lägg till en dag för nästa ställe först.");
     }
 
     if (mode === "live") {

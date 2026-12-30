@@ -28,7 +28,7 @@ export function ActivityRow({ activity }: { activity: Activity }) {
   const isSystem = activity.kind === "place-merged";
   const text =
     activity.kind === "next-picked" && place
-      ? `${member?.name ?? "Någon"} föreslog ${place.name} som nästa stopp`
+      ? `${member?.name ?? "Någon"} föreslog ${place.name} som nästa ställe`
       : isSystem && place
         ? `${place.name}: två ställen har slagits ihop`
         : activity.text;

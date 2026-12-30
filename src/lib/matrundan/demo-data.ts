@@ -319,7 +319,7 @@ export const DEMO_STATE: AppState = {
       memberId: "m2",
       placeId: "p5",
       at: daysAgo(2),
-      text: "Johan valde Glöd & Grönska som nästa stopp",
+      text: "Johan valde Glöd & Grönska som nästa ställe",
       target: { kind: "place", placeId: "p5" },
     },
     {

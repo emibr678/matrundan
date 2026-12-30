@@ -64,8 +64,8 @@ async function registerScorelessVisit(
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
   if (options.fromNextStop) {
-    // Inget förifylls från Nästa stopp (#577 beslut 5); bara ställets rad säger var det kom ifrån.
-    await expect(dialog.getByText(/^Nästa stopp i /)).toBeVisible();
+    // Inget förifylls från Nästa ställe (#577 beslut 5); bara ställets rad säger var det kom ifrån.
+    await expect(dialog.getByText(/^Nästa ställe i /)).toBeVisible();
     await expect(
       dialog.getByRole("group", { name: "Dag" }).getByRole("button", { name: "I dag" }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -77,14 +77,14 @@ async function registerScorelessVisit(
   await finishVisitReceipt(dialog);
 }
 
-test("exempelgruppen visar ett nästa stopp och två ställen på tur", async ({ page }) => {
+test("exempelgruppen visar ett nästa ställe och två förslag", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemo(page);
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
-  await expect(selected.getByText("Nästa stopp", { exact: true })).toHaveClass("sr-only");
+  await expect(selected.getByText("Nästa ställe", { exact: true })).toHaveClass("sr-only");
   await expect(selected.getByRole("heading", { name: "Gröna Terrassen" })).toBeVisible();
-  await expect(page.getByText("2 på tur", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 förslag", { exact: true })).toBeVisible();
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p1"]'),
   ).toContainText("Efter Gröna Terrassen");
@@ -95,46 +95,46 @@ test("exempelgruppen visar ett nästa stopp och två ställen på tur", async ({
   await expect(page.getByText(/Jag vill hit|Flest vill hit/)).toHaveCount(0);
 
   const labels = await page
-    .getByLabel("Välj mellan nästa stopp och ställen på tur")
+    .getByLabel("Välj mellan nästa ställe och förslag")
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   expect(labels).toEqual([
-    "Visa nästa stopp: Gröna Terrassen",
-    "Visa ställe på tur: Rundans Bistro",
-    "Visa ställe på tur: Tacoateljén",
+    "Visa nästa ställe: Gröna Terrassen",
+    "Visa förslag: Rundans Bistro",
+    "Visa förslag: Tacoateljén",
   ]);
   await expectNoHorizontalOverflow(page);
 });
 
-test("ett nytt förslag läggs sist på tur men visas direkt som återkoppling", async ({ page }) => {
+test("ett nytt förslag läggs sist men visas direkt som återkoppling", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemo(page);
 
   await page.goto("/matstallen/p2");
-  await page.getByRole("button", { name: "Föreslå som nästa stopp" }).click();
-  await expect(page.getByTestId("place-planning-status")).toHaveText("På tur");
+  await page.getByRole("button", { name: "Föreslå som nästa ställe" }).click();
+  await expect(page.getByTestId("place-planning-status")).toHaveText("Förslag");
   await page.goto("/exempel");
 
   const alternative = page.locator(
     '[data-next-stop-proposal="alternative"][data-next-stop-place-id="p2"]',
   );
   await expect(alternative).toBeVisible();
-  await expect(alternative.getByText("På tur", { exact: true })).toBeVisible();
-  await expect(alternative.getByRole("button", { name: "Gör till nästa stopp" })).toBeVisible();
+  await expect(alternative.getByText("Förslag", { exact: true })).toBeVisible();
+  await expect(alternative.getByRole("button", { name: "Gör till nästa ställe" })).toBeVisible();
   await expect(alternative.getByRole("link", { name: "Öppna Kardemummaköket" })).toBeVisible();
   await expect(alternative.getByText(/Jag vill hit|Flest vill hit|Till stället/)).toHaveCount(0);
-  await expect(page.getByText("3 på tur", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 förslag", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("4 av 4");
 
   const labels = await page
-    .getByLabel("Välj mellan nästa stopp och ställen på tur")
+    .getByLabel("Välj mellan nästa ställe och förslag")
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   expect(labels).toEqual([
-    "Visa nästa stopp: Gröna Terrassen",
-    "Visa ställe på tur: Rundans Bistro",
-    "Visa ställe på tur: Tacoateljén",
-    "Visa ställe på tur: Kardemummaköket",
+    "Visa nästa ställe: Gröna Terrassen",
+    "Visa förslag: Rundans Bistro",
+    "Visa förslag: Tacoateljén",
+    "Visa förslag: Kardemummaköket",
   ]);
   await expectNoHorizontalOverflow(page);
 });
@@ -168,7 +168,7 @@ test("karusellen glider med horisontell scroll-snap och tydliga overlay-pilar", 
   await expectNoHorizontalOverflow(page);
 });
 
-test("Gör till nästa stopp flyttar fram stället men behåller resten av kön och dagen", async ({
+test("Gör till nästa ställe flyttar fram stället men behåller resten av kön och dagen", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -176,18 +176,18 @@ test("Gör till nästa stopp flyttar fram stället men behåller resten av kön 
   await ensureDay(page);
   const beforeDay = await dayRow(page).getAttribute("aria-label");
 
-  await page.getByRole("button", { name: "Visa ställe på tur: Tacoateljén" }).click();
+  await page.getByRole("button", { name: "Visa förslag: Tacoateljén" }).click();
   const alternative = page
     .locator('[data-next-stop-proposal="alternative"]')
     .filter({ has: page.getByRole("heading", { name: "Tacoateljén", exact: true }) });
-  await alternative.getByRole("button", { name: "Gör till nästa stopp" }).click();
+  await alternative.getByRole("button", { name: "Gör till nästa ställe" }).click();
 
   const switchDialog = page.getByRole("alertdialog", {
-    name: "Göra Tacoateljén till nästa stopp?",
+    name: "Göra Tacoateljén till nästa ställe?",
   });
-  await expect(switchDialog).toContainText("Gröna Terrassen står kvar på tur.");
+  await expect(switchDialog).toContainText("Gröna Terrassen ligger kvar bland förslagen.");
   await expect(switchDialog).toContainText("gruppens svar följer med");
-  await switchDialog.getByRole("button", { name: "Gör till nästa stopp" }).click();
+  await switchDialog.getByRole("button", { name: "Gör till nästa ställe" }).click();
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
   await expect(selected.getByRole("heading", { name: "Tacoateljén" })).toBeVisible();
@@ -195,18 +195,18 @@ test("Gör till nästa stopp flyttar fram stället men behåller resten av kön 
   await expect(dayRow(page)).toHaveAttribute("aria-label", beforeDay ?? "");
 
   const labels = await page
-    .getByLabel("Välj mellan nästa stopp och ställen på tur")
+    .getByLabel("Välj mellan nästa ställe och förslag")
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
   expect(labels).toEqual([
-    "Visa nästa stopp: Tacoateljén",
-    "Visa ställe på tur: Gröna Terrassen",
-    "Visa ställe på tur: Rundans Bistro",
+    "Visa nästa ställe: Tacoateljén",
+    "Visa förslag: Gröna Terrassen",
+    "Visa förslag: Rundans Bistro",
   ]);
   await expectNoHorizontalOverflow(page);
 });
 
-test("Registrera besök från Nästa stopp avancerar kön och nollställer gammal dag", async ({
+test("Registrera besök från Nästa ställe avancerar kön och nollställer gammal dag", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -217,14 +217,14 @@ test("Registrera besök från Nästa stopp avancerar kön och nollställer gamma
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
   await expect(selected.getByRole("heading", { name: "Rundans Bistro" })).toBeVisible();
-  await expect(page.getByText("1 på tur", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 förslag", { exact: true })).toBeVisible();
   await expect(page.getByTestId("next-stop-carousel-position")).toHaveText("1 av 2");
   await expect(dayRow(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Välj dag" })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
-test("ett spontant besök på ett ställe På tur påverkar inte kön", async ({ page }) => {
+test("ett spontant besök på ett föreslaget ställe påverkar inte kön", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemo(page);
 
@@ -234,8 +234,8 @@ test("ett spontant besök på ett ställe På tur påverkar inte kön", async ({
 
   const selected = page.locator('[data-next-stop-proposal="selected"]');
   await expect(selected.getByRole("heading", { name: "Gröna Terrassen" })).toBeVisible();
-  await expect(page.getByText("2 på tur", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Visa ställe på tur: Rundans Bistro" }).click();
+  await expect(page.getByText("2 förslag", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Visa förslag: Rundans Bistro" }).click();
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p1"]'),
   ).toBeVisible();

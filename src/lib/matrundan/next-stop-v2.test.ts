@@ -16,7 +16,7 @@ const proposal: NextStopPlaceProposal = {
   supports: [],
 };
 
-describe("Nästa stopp v2", () => {
+describe("Nästa ställe v2", () => {
   test("legacy-val normaliseras till ett fokuserat stopp utan uppfunnet platsintresse", () => {
     const nextStop = deriveNextStopState({ ...DEMO_STATE, nextStop: undefined });
     expect(nextStop?.selectedPlaceId).toBe("p5");
@@ -71,7 +71,7 @@ describe("Nästa stopp v2", () => {
     expect(canWithdrawNextStopProposal(stateAsMember("m4"), proposal)).toBe(false);
   });
 
-  test("exempelgruppen har ett nästa stopp och två deterministiska ställen på tur", () => {
+  test("exempelgruppen har ett nästa ställe och två deterministiska förslag", () => {
     const now = new Date("2026-08-16T12:00:00.000Z");
     const first = deriveNextStopState(buildExampleState(now));
     const second = deriveNextStopState(buildExampleState(now));
