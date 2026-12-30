@@ -51,6 +51,11 @@ async function openHome(page: Page, places = PLACES) {
 const card = (page: Page) => page.getByTestId("next-stop-draw");
 const suggestion = (page: Page) => card(page).getByRole("link", { name: /^Öppna / });
 const again = (page: Page) => card(page).getByRole("button", { name: "Slumpa igen" });
+/** Knappen tar inte emot tryck precis när förslaget har dykt upp. */
+async function choose(page: Page) {
+  await page.waitForTimeout(550);
+  await card(page).getByRole("button", { name: "Gör till nästa stopp" }).click();
+}
 const selected = (page: Page) => page.locator('[data-next-stop-proposal="selected"]');
 
 async function suggestedName(page: Page) {
@@ -69,12 +74,9 @@ test.describe("utan rörelse", () => {
     await expect(page.getByText("Bara du ser förslaget")).toBeVisible();
     await expectNoHorizontalOverflow(page, "Hem med förslag");
 
-    // Omladdning visar samma förslag, och gruppen har fortfarande inget nästa stopp.
-    await page.reload();
-    expect(await suggestedName(page)).toBe(name);
     await expect(selected(page)).toHaveCount(0);
 
-    await card(page).getByRole("button", { name: "Gör till nästa stopp" }).click();
+    await choose(page);
     await expect(selected(page).getByRole("heading", { name })).toBeVisible();
     await expect(page.getByText(`${name} är gruppens nästa stopp.`)).toBeVisible();
 
@@ -116,9 +118,7 @@ test.describe("utan rörelse", () => {
     await expectNoHorizontalOverflow(page, "Filter");
     await sheet.getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Fina Salongen");
-    await expect(
-      card(page).getByRole("button", { name: "Enda som passar. Rensa filter" }),
-    ).toBeVisible();
+    await expect(card(page).getByRole("button", { name: "Rensa filter" })).toBeVisible();
 
     // Byter man val och stänger slumpas inget, men ett ställe som inte passar göms.
     const trigger = card(page).getByRole("button", { name: "Filter, 1 valda" });
@@ -147,13 +147,50 @@ test.describe("utan rörelse", () => {
     expect(await suggestedName(page)).toBe(name);
   });
 
+  test("omladdning och byte av flik börjar om, men upprepar inte det senaste", async ({ page }) => {
+    await openHome(page, [PLACES[0], PLACES[1]]);
+    const question = page.getByRole("heading", { name: "Vad blir nästa stopp?" });
+    const draw = card(page).getByRole("button", { name: "Slumpa förslag" });
+    await draw.click();
+    const first = await suggestedName(page);
+
+    await page.reload();
+    await expect(question).toBeVisible();
+    await expect(suggestion(page)).toHaveCount(0);
+    await draw.click();
+    expect(await suggestedName(page)).not.toBe(first);
+
+    await page.getByRole("link", { name: "Matställen", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Matställen", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: "Hem", exact: true }).click();
+    await expect(question).toBeVisible();
+    await expect(suggestion(page)).toHaveCount(0);
+  });
+
+  test("ett otåligt extra tryck väljer inte åt gruppen", async ({ page }) => {
+    await openHome(page);
+    await expect(card(page).getByRole("button", { name: "Slumpa förslag" })).toBeVisible();
+    // Trycken sker inne på sidan, så att de säkert kommer tätt.
+    await card(page).evaluate(async (element) => {
+      const press = (label: string) =>
+        [...element.querySelectorAll("button")]
+          .find((button) => button.textContent?.trim() === label)!
+          .click();
+      press("Slumpa förslag");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      press("Gör till nästa stopp");
+    });
+    await expect(suggestion(page)).toBeVisible();
+    await expect(selected(page)).toHaveCount(0);
+  });
+
   test("allt provat ger återbesök direkt", async ({ page }) => {
     await openHome(page, [PLACES[4]]);
     await expect(card(page).getByText("Ni har provat allt. Dags för ett återbesök?")).toBeVisible();
     await card(page).getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Gamla Favoriten");
     await expect(card(page).getByText(/^Återbesök, senast/)).toBeVisible();
-    await expect(card(page).getByText("Det enda stället att slumpa just nu")).toBeVisible();
+    await expect(again(page)).toHaveCount(0);
   });
 
   test("kortet har samma höjd före och efter, även med ett långt namn", async ({ page }) => {
@@ -257,7 +294,7 @@ test.describe("inloggad", () => {
 
   test("valet når gruppen först med Gör till nästa stopp och kan ångras", async ({ page }) => {
     const calls = await openLiveHome(page, [proposal("a1", MINE, ME)]);
-    await card(page).getByRole("button", { name: "Gör till nästa stopp" }).click();
+    await choose(page);
     await expect(page.getByText("Mitt Val är gruppens nästa stopp.")).toBeVisible();
     await page.getByRole("button", { name: "Ångra" }).click();
     await expect(selected(page)).toHaveCount(0);
@@ -266,7 +303,7 @@ test.describe("inloggad", () => {
 
   test("hinner någon annan före hamnar valet på tur, och det sägs", async ({ page }) => {
     await openLiveHome(page, [proposal("b1", KIMS, KIM), proposal("b2", MINE, ME)]);
-    await card(page).getByRole("button", { name: "Gör till nästa stopp" }).click();
+    await choose(page);
     await expect(selected(page).getByRole("heading", { name: "Kims Val" })).toBeVisible();
     await expect(
       page.getByText("Gruppen har redan ett nästa stopp. Mitt Val ligger på tur."),
@@ -275,7 +312,7 @@ test.describe("inloggad", () => {
 
   test("någon annans förslag på samma ställe går inte att ångra", async ({ page }) => {
     await openLiveHome(page, [proposal("c1", MINE, KIM)]);
-    await card(page).getByRole("button", { name: "Gör till nästa stopp" }).click();
+    await choose(page);
     await expect(page.getByText("Mitt Val är gruppens nästa stopp.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Ångra" })).toHaveCount(0);
   });

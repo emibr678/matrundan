@@ -1,11 +1,10 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import {
   ChevronLeft,
   ChevronRight,
   ConciergeBell,
-  Flag,
   Loader2,
   Shuffle,
   SlidersHorizontal,
@@ -35,15 +34,17 @@ import {
   drawPoolSummary,
   effectiveDrawMode,
   EMPTY_DRAW_FILTER,
+  EMPTY_DRAW_SESSION,
+  forgetDrawSession,
+  keepDrawSession,
+  keptDrawSession,
   missingOccasionCount,
   modeCount,
   occasionCount,
-  readDrawSession,
   readSeenPlaces,
   relativeMoment,
   rememberInHistory,
   toggleDrawOccasion,
-  writeDrawSession,
   writeSeenPlaces,
   type DrawCandidate,
   type DrawEntry,
@@ -66,6 +67,14 @@ const accentText = "text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dar
 const primaryAction =
   "bg-[color-mix(in_srgb,var(--primary)_85%,black)] hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90";
 
+const actionSize = "h-12 min-w-0 px-2.5 text-[15px] min-[400px]:px-3 min-[400px]:text-base";
+
+/**
+ * Gör till nästa stopp hamnar där man nyss tryckte för att slumpa. Ett otåligt
+ * extra tryck ska inte nå hela gruppen.
+ */
+const CHOOSE_GUARD_MS = 500;
+
 /** Den första skallran visas en gång per öppnad app, inte varje gång Hem öppnas. */
 let hasNudged = false;
 
@@ -86,12 +95,19 @@ export function NextStopDraw({
   activePlaces: Place[];
   /** Valet sparas just nu. */
   choosing: boolean;
-  onChoose: (place: Place) => void;
+  /** `restore` lägger tillbaka förslaget om valet ångras. */
+  onChoose: (place: Place, restore: () => void) => void;
 }) {
   const { state } = useStore();
   const userId = state.currentUserId;
   const groupId = state.group.id;
-  const [session, setSession] = React.useState<DrawSession>(() => readDrawSession(userId, groupId));
+  const router = useRouter();
+  // Nyckeln hör till just det här steget i historiken. Bakåt från stället ger
+  // samma nyckel, medan en flik i menyn ger en ny och börjar om.
+  const keepKey = () => [userId, groupId, router.state.location.state.__TSR_key ?? ""].join(":");
+  const [session, setSession] = React.useState<DrawSession>(
+    () => keptDrawSession(keepKey()) ?? EMPTY_DRAW_SESSION,
+  );
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [animating, setAnimating] = React.useState(false);
   /** Det som ligger under kupan medan den rör sig, innan det är avslöjat. */
@@ -101,9 +117,11 @@ export function NextStopDraw({
   const stageRef = React.useRef<ClocheStageHandle>(null);
   const mountedRef = React.useRef(true);
   const drawsRef = React.useRef(0);
+  const revealedAtRef = React.useRef(0);
 
   React.useEffect(() => {
     mountedRef.current = true;
+    forgetDrawSession();
     return () => {
       mountedRef.current = false;
     };
@@ -128,11 +146,6 @@ export function NextStopDraw({
   const hasBothKinds =
     candidates.some((item) => item.visited) && candidates.some((item) => !item.visited);
   const onlyShown = current !== null && pool.length === 1 && pool[0] === current;
-
-  function update(next: DrawSession) {
-    setSession(next);
-    writeDrawSession(userId, groupId, next);
-  }
 
   React.useEffect(() => {
     if (hasNudged || current || prefersReducedMotion()) return;
@@ -166,10 +179,12 @@ export function NextStopDraw({
       return;
     }
     const nextPool = drawPool(candidates, nextFilter);
+    const seen = readSeenPlaces(userId, groupId);
     const result = drawNext(
       nextPool.map((item) => item.place.id),
-      readSeenPlaces(userId, groupId),
-      current?.place.id ?? null,
+      seen,
+      // Efter en omladdning är det senast visade också det som inte ska komma igen direkt.
+      current?.place.id ?? seen.at(-1) ?? null,
     );
     const picked = nextPool.find((item) => item.place.id === result?.placeId)?.place;
     if (!result || !picked) return;
@@ -189,7 +204,8 @@ export function NextStopDraw({
       },
       () => {
         window.clearTimeout(swap);
-        update({
+        revealedAtRef.current = performance.now();
+        setSession({
           filter: nextFilter,
           current: { placeId: picked.id, filter: nextFilter },
           history: rememberInHistory(history, current ? session.current : null),
@@ -206,10 +222,16 @@ export function NextStopDraw({
     );
   }
 
+  function choose(place: Place) {
+    if (animating || performance.now() - revealedAtRef.current < CHOOSE_GUARD_MS) return;
+    const key = keepKey();
+    onChoose(place, () => keepDrawSession(key, session));
+  }
+
   function goBack() {
     const previous = history.at(-1);
     if (!previous || animating) return;
-    update({ filter: previous.filter, current: previous, history: history.slice(0, -1) });
+    setSession({ filter: previous.filter, current: previous, history: history.slice(0, -1) });
     const place = candidates.find((item) => item.place.id === previous.placeId)?.place;
     if (place) setAnnouncement(`Förslag: ${place.name}. ${placeMeta(place)}`);
   }
@@ -217,11 +239,11 @@ export function NextStopDraw({
   /** Förslaget och valen hör ihop. Passar stället inte längre läggs kupan på. */
   function settleFilter(nextFilter: DrawFilter) {
     if (!session.current || !current) {
-      update({ ...session, filter: nextFilter, current: null });
+      setSession({ ...session, filter: nextFilter, current: null });
       return;
     }
     if (drawPool(candidates, nextFilter).includes(current)) {
-      update({
+      setSession({
         ...session,
         filter: nextFilter,
         current: { ...session.current, filter: nextFilter },
@@ -232,7 +254,7 @@ export function NextStopDraw({
     void animate(
       (stage) => stage.cover(),
       () => {
-        update({
+        setSession({
           filter: nextFilter,
           current: null,
           history: rememberInHistory(history, entry),
@@ -253,7 +275,7 @@ export function NextStopDraw({
     : onlyShown
       ? activeCount > 0
         ? {
-            label: "Enda som passar. Rensa filter",
+            label: "Rensa filter",
             icon: X,
             run: () => settleFilter(EMPTY_DRAW_FILTER),
           }
@@ -320,7 +342,11 @@ export function NextStopDraw({
               )}
             >
               {current ? (
-                <Suggestion candidate={current} state={state} />
+                <Suggestion
+                  candidate={current}
+                  state={state}
+                  onOpen={() => keepDrawSession(keepKey(), session)}
+                />
               ) : (
                 <div className="flex flex-1 flex-col justify-center">
                   <h2 className="font-display text-2xl font-semibold leading-tight">
@@ -333,7 +359,12 @@ export function NextStopDraw({
               )}
             </div>
           </div>
-          <div className="mt-2 grid gap-1.5">
+          <div
+            className={cn(
+              "mt-2 grid gap-2",
+              primary && (current ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-2"),
+            )}
+          >
             {primary ? (
               <Button
                 type="button"
@@ -341,7 +372,8 @@ export function NextStopDraw({
                 onClick={primary.run}
                 disabled={choosing}
                 className={cn(
-                  "h-12 w-full text-base text-mustard-foreground hover:text-mustard-foreground",
+                  actionSize,
+                  "text-mustard-foreground hover:text-mustard-foreground",
                   current
                     ? "bg-[color-mix(in_oklab,var(--mustard)_34%,var(--card))] hover:bg-[color-mix(in_oklab,var(--mustard)_44%,var(--card))]"
                     : "bg-mustard hover:bg-[color-mix(in_oklab,var(--mustard)_90%,black)]",
@@ -349,31 +381,21 @@ export function NextStopDraw({
               >
                 <primary.icon className="h-4 w-4" aria-hidden="true" /> {primary.label}
               </Button>
-            ) : (
-              <p className="grid min-h-12 place-items-center text-sm text-muted-foreground">
-                {current ? "Det enda stället att slumpa just nu" : ""}
-              </p>
-            )}
+            ) : null}
             {current ? (
               <Button
                 type="button"
-                onClick={() => {
-                  if (!animating) onChoose(current.place);
-                }}
+                onClick={() => choose(current.place)}
                 disabled={choosing}
-                className={cn("h-12 w-full text-base", primaryAction)}
+                className={cn(actionSize, primaryAction)}
               >
-                {choosing ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Flag className="h-4 w-4" aria-hidden="true" />
-                )}
+                {choosing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                 Gör till nästa stopp
               </Button>
             ) : (
-              <Button asChild variant="ghost" className={cn("h-12 w-full text-base", accentText)}>
-                <Link to="/matstallen">
-                  Välj själv i Matställen <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              <Button asChild variant="ghost" className={cn(actionSize, accentText)}>
+                <Link to="/matstallen" aria-label="Välj själv i Matställen">
+                  Välj själv <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
             )}
@@ -419,7 +441,15 @@ function suggestionReason(candidate: DrawCandidate, state: AppState): React.Reac
   );
 }
 
-function Suggestion({ candidate, state }: { candidate: DrawCandidate; state: AppState }) {
+function Suggestion({
+  candidate,
+  state,
+  onOpen,
+}: {
+  candidate: DrawCandidate;
+  state: AppState;
+  onOpen: () => void;
+}) {
   const { place } = candidate;
   const long = place.name.length > 24;
   const reason = long ? null : suggestionReason(candidate, state);
@@ -428,6 +458,7 @@ function Suggestion({ candidate, state }: { candidate: DrawCandidate; state: App
       <Link
         to="/matstallen/$placeId"
         params={{ placeId: place.id }}
+        onClick={onOpen}
         className="block max-w-full rounded-xl px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Öppna ${place.name}`}
       >

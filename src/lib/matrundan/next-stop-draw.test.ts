@@ -7,7 +7,6 @@ import {
   drawPool,
   drawPoolSummary,
   missingOccasionCount,
-  parseDrawSession,
   parseSeenPlaces,
   relativeMoment,
   toggleDrawOccasion,
@@ -109,15 +108,9 @@ describe("slumpen", () => {
 });
 
 describe("det som sparas på telefonen", () => {
-  test("trasig eller okänd data ger tomt läge i stället för fel", () => {
-    expect(parseDrawSession("{")).toEqual(parseDrawSession(null));
+  test("trasig data ger tomt läge i stället för fel", () => {
     expect(parseSeenPlaces('{"a":1}')).toEqual([]);
     expect(parseSeenPlaces('["a",1]')).toEqual(["a"]);
-    expect(
-      parseDrawSession(
-        '{"filter":{"occasions":["snabbt","?"],"mode":"?"},"current":{},"history":[1]}',
-      ),
-    ).toEqual({ filter: { occasions: ["snabbt"], mode: null }, current: null, history: [] });
   });
 });
 

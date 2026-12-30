@@ -229,50 +229,37 @@ export function relativeMoment(iso: string, now = new Date()): string {
   return year === now.getFullYear() ? `i ${month}` : `i ${month} ${year}`;
 }
 
-/* ---------- Lagring på telefonen: bara interna id:n och valen ---------- */
+/* ---------- Förslaget medan man läser om stället ---------- */
 
-const SESSION_PREFIX = "matrundan.nextStopDraw.v1";
+/**
+ * Ett förslag gäller bara så länge man är kvar på Hem. Den som öppnar stället
+ * och går tillbaka, eller ångrar sitt val, ska däremot hitta det igen. Det
+ * ligger bara i minnet, så en omladdning börjar alltid om.
+ */
+let keptDraw: { key: string; session: DrawSession } | null = null;
+
+export function keepDrawSession(key: string, session: DrawSession): void {
+  keptDraw = { key, session };
+}
+
+export function keptDrawSession(key: string): DrawSession | null {
+  return keptDraw?.key === key ? keptDraw.session : null;
+}
+
+export function forgetDrawSession(): void {
+  keptDraw = null;
+}
+
+/* ---------- Sedda ställen på telefonen: bara interna id:n ---------- */
+
 const SEEN_PREFIX = "matrundan.nextStopDraw.seen.v1";
 
-function scopedKey(prefix: string, userId: string, groupId: string): string {
-  return `${prefix}:${userId}:${groupId}`;
+function seenKey(userId: string, groupId: string): string {
+  return `${SEEN_PREFIX}:${userId}:${groupId}`;
 }
 
 function seenStorage(groupId: string): Storage {
   return groupId === EXAMPLE_GROUP_ID ? window.sessionStorage : window.localStorage;
-}
-
-function parseFilter(value: unknown): DrawFilter {
-  const raw = (value ?? {}) as { occasions?: unknown; mode?: unknown };
-  return {
-    occasions: Array.isArray(raw.occasions)
-      ? OCCASION_VALUES.filter((item) => (raw.occasions as unknown[]).includes(item))
-      : [],
-    mode: DRAW_MODES.find((mode) => mode === raw.mode) ?? null,
-  };
-}
-
-function parseEntry(value: unknown): DrawEntry | null {
-  const raw = value as { placeId?: unknown; filter?: unknown } | null;
-  return raw && typeof raw.placeId === "string"
-    ? { placeId: raw.placeId, filter: parseFilter(raw.filter) }
-    : null;
-}
-
-export function parseDrawSession(raw: string | null): DrawSession {
-  if (!raw) return EMPTY_DRAW_SESSION;
-  try {
-    const value = JSON.parse(raw) as { filter?: unknown; current?: unknown; history?: unknown };
-    return {
-      filter: parseFilter(value?.filter),
-      current: parseEntry(value?.current),
-      history: Array.isArray(value?.history)
-        ? value.history.map(parseEntry).filter((entry): entry is DrawEntry => entry !== null)
-        : [],
-    };
-  } catch {
-    return EMPTY_DRAW_SESSION;
-  }
 }
 
 export function parseSeenPlaces(raw: string | null): string[] {
@@ -287,30 +274,9 @@ export function parseSeenPlaces(raw: string | null): string[] {
   }
 }
 
-export function readDrawSession(userId: string, groupId: string): DrawSession {
-  try {
-    return parseDrawSession(
-      window.sessionStorage.getItem(scopedKey(SESSION_PREFIX, userId, groupId)),
-    );
-  } catch {
-    return EMPTY_DRAW_SESSION;
-  }
-}
-
-export function writeDrawSession(userId: string, groupId: string, session: DrawSession): void {
-  try {
-    window.sessionStorage.setItem(
-      scopedKey(SESSION_PREFIX, userId, groupId),
-      JSON.stringify(session),
-    );
-  } catch {
-    /* Lagringen är en bekvämlighet och får aldrig stoppa slumpningen. */
-  }
-}
-
 export function readSeenPlaces(userId: string, groupId: string): string[] {
   try {
-    return parseSeenPlaces(seenStorage(groupId).getItem(scopedKey(SEEN_PREFIX, userId, groupId)));
+    return parseSeenPlaces(seenStorage(groupId).getItem(seenKey(userId, groupId)));
   } catch {
     return [];
   }
@@ -318,8 +284,8 @@ export function readSeenPlaces(userId: string, groupId: string): string[] {
 
 export function writeSeenPlaces(userId: string, groupId: string, seen: readonly string[]): void {
   try {
-    seenStorage(groupId).setItem(scopedKey(SEEN_PREFIX, userId, groupId), JSON.stringify(seen));
+    seenStorage(groupId).setItem(seenKey(userId, groupId), JSON.stringify(seen));
   } catch {
-    /* Se ovan. */
+    /* Lagringen är en bekvämlighet och får aldrig stoppa slumpningen. */
   }
 }

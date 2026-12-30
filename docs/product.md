@@ -157,7 +157,9 @@ som är synligt i den aktiva gruppen visas.
 När nästa stopp saknas bjuder Hem in till att slumpa ett förslag bland gruppens
 egna ställen. Förslaget är privat tills någon gör det till gruppens nästa stopp.
 Alla ställen i urvalet har lika stor chans och visas en gång innan något kommer
-igen. Kortet är så lågt att besöken fortfarande syns direkt.
+igen. Förslaget finns kvar när man läser om stället och går tillbaka, men byte av
+flik eller omladdning börjar om. Kortet är så lågt att besöken fortfarande syns
+direkt.
 
 Hem ska vara en lugn överblick, inte den primära platsen för att bygga eller
 administrera gruppens matställen. Insamling och utforskning ägs av Matställen.

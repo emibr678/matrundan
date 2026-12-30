@@ -204,7 +204,7 @@ export const ClocheStage = React.forwardRef<
 
   return (
     <div
-      className="relative h-[calc(104px*var(--plate-scale))] w-[calc(104px*var(--plate-scale))] shrink-0 [--plate-scale:1.28] max-[379px]:[--plate-scale:1.14] [@media(max-height:700px)]:[--plate-scale:1]"
+      className="relative h-[calc(104px*var(--plate-scale))] w-[calc(104px*var(--plate-scale))] shrink-0 [--plate-scale:1.15] max-[379px]:[--plate-scale:1.08] [@media(max-height:700px)]:[--plate-scale:1]"
       data-testid="next-stop-cloche"
       data-open={open}
       onClick={onPress}

@@ -195,6 +195,7 @@ export function NextStopCard({
     };
   }, [carouselItems]);
 
+  const restoreDrawRef = React.useRef<() => void>(() => undefined);
   const withdrawRef = React.useRef(withdraw);
   React.useEffect(() => {
     withdrawRef.current = withdraw;
@@ -210,6 +211,7 @@ export function NextStopCard({
     }
     setChosenPlaceId(null);
     const { proposal, place } = chosen;
+    const restoreDraw = restoreDrawRef.current;
     toast.success(
       nextStop?.selectedPlaceId === place.id
         ? `${place.name} är gruppens nästa stopp.`
@@ -220,6 +222,7 @@ export function NextStopCard({
             action: {
               label: "Ångra",
               onClick: () => {
+                restoreDraw();
                 withdrawRef.current(proposal.id).catch((error: unknown) => {
                   toast.error(error instanceof Error ? error.message : "Det gick inte att ångra.");
                 });
@@ -356,8 +359,9 @@ export function NextStopCard({
    * Väljer det privata förslaget. Bekräftelsen väntar tills gruppens planering
    * har lästs om, eftersom någon annan kan ha hunnit före (se effekten nedan).
    */
-  async function chooseSuggestion(place: Place) {
+  async function chooseSuggestion(place: Place, restoreDraw: () => void) {
     if (busy || chosenPlaceId) return;
+    restoreDrawRef.current = restoreDraw;
     setChosenPlaceId(place.id);
     setBusy("choose");
     try {
@@ -467,7 +471,7 @@ export function NextStopCard({
             key={`${state.currentUserId}:${state.group.id}`}
             activePlaces={activePlaces}
             choosing={busy === "choose" || chosenPlaceId !== null}
-            onChoose={(place) => void chooseSuggestion(place)}
+            onChoose={(place, restore) => void chooseSuggestion(place, restore)}
           />
         );
       }
