@@ -146,12 +146,27 @@ test.describe("utan rörelse", () => {
       sheet.getByRole("region", { name: "Så fungerar Typ av upplevelse" }),
     ).toBeVisible();
     await help.click();
-    await sheet.getByRole("button", { name: "Visa stället" }).click();
+    await sheet.getByRole("button", { name: "Klar · 1 ställe" }).click();
+    // Filter ställer bara in urvalet. Det man vill se tar man fram på kortet.
+    await expect(sheet).toBeHidden();
+    await expect(suggestion(page)).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Visa stället" }).click();
     expect(await suggestedName(page)).toBe("Fina Salongen");
     await expect(card(page).getByRole("button", { name: "Rensa filter" })).toBeVisible();
 
-    // Byter man val och stänger slumpas inget, men ett ställe som inte passar göms.
+    // Passar stället fortfarande ligger det kvar.
     const trigger = card(page).getByRole("button", { name: "Filter, 1 valda" });
+    await trigger.click();
+    await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
+    await sheet.getByRole("button", { name: /^Klar · / }).click();
+    await expect(sheet).toBeHidden();
+    expect(await suggestedName(page)).toBe("Fina Salongen");
+    await card(page).getByRole("button", { name: "Filter, 2 valda" }).click();
+    await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
+    await sheet.getByRole("button", { name: /^Klar · / }).click();
+    await expect(sheet).toBeHidden();
+
+    // Ett ställe som inte passar göms, men inget nytt slumpas.
     await trigger.click();
     await sheet.getByRole("button", { name: /^Något extra/ }).click();
     await sheet.getByRole("button", { name: /^Återbesök/ }).click();
@@ -390,7 +405,8 @@ async function openLiveHome(page: Page, afterPropose: Proposal[]) {
   await card(page).getByRole("button", { name: "Filter" }).click();
   const sheet = page.getByRole("dialog", { name: "Filter" });
   await sheet.getByRole("button", { name: /^Snabbt & enkelt/ }).click();
-  await sheet.getByRole("button", { name: "Visa stället" }).click();
+  await sheet.getByRole("button", { name: "Klar · 1 ställe" }).click();
+  await card(page).getByRole("button", { name: "Visa stället" }).click();
   expect(await suggestedName(page)).toBe("Mitt Val");
   expect(calls).toEqual([]);
   return calls;
