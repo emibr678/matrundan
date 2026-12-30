@@ -2,16 +2,6 @@ import * as React from "react";
 import { BellRing, Share, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { HomeAttentionCard } from "@/components/matrundan/HomeAttentionCard";
@@ -62,7 +52,26 @@ export function AppNudges() {
   const [nudges, setNudges] = React.useState<NudgeState>({});
   const [pushNeeded, setPushNeeded] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  /** Efter andra Inte nu frågar kortet självt om påminnelsen ska komma igen (Issue #578, A09). */
   const [dismissChoice, setDismissChoice] = React.useState<NudgeKey | null>(null);
+  const choiceTitleRef = React.useRef<HTMLParagraphElement | null>(null);
+  const laterRef = React.useRef<HTMLButtonElement | null>(null);
+  const shownChoice = React.useRef(dismissChoice);
+  // Fokus på frågan, så att ett Enter till inte väljer något. Avbryt går
+  // tillbaka till Inte nu. Försvinner kortet går fokus till sidans innehåll.
+  React.useEffect(() => {
+    const previous = shownChoice.current;
+    shownChoice.current = dismissChoice;
+    if (previous === dismissChoice) return;
+    if (dismissChoice) {
+      choiceTitleRef.current?.focus();
+      return;
+    }
+    const target = laterRef.current?.isConnected
+      ? laterRef.current
+      : document.getElementById("innehall");
+    target?.focus({ preventScroll: true });
+  });
 
   React.useEffect(() => {
     setNudges(readState());
@@ -123,12 +132,14 @@ export function AppNudges() {
     if (!dismissChoice) return;
     update(dismissChoice, dismissNudge(nudges[dismissChoice]));
     setDismissChoice(null);
+    toast.success("Du blir påmind igen om 30 dagar.");
   }
 
   function stopReminding() {
     if (!dismissChoice) return;
     update(dismissChoice, muteNudge(nudges[dismissChoice]));
     setDismissChoice(null);
+    toast.success("Påminnelsen visas inte igen på den här enheten.");
   }
 
   async function turnOnPush() {
@@ -165,8 +176,33 @@ export function AppNudges() {
     }
   }
 
+  const dismissDescription =
+    dismissChoice === "push"
+      ? "Du kan bli påmind igen om 30 dagar eller sluta visa den här påminnelsen på den här enheten. Notiser kan fortfarande slås på i Min profil."
+      : "Du kan bli påmind igen om 30 dagar eller sluta visa den här påminnelsen på den här enheten. Matrundan kan fortfarande läggas på hemskärmen via Min profil.";
+
   const nudgeCard =
-    active === "push" ? (
+    dismissChoice === active ? (
+      <HomeAttentionCard
+        icon={active === "push" ? BellRing : Smartphone}
+        title="Vill du få påminnelsen igen?"
+        titleRef={choiceTitleRef}
+        description={dismissDescription}
+        actions={
+          <>
+            <Button type="button" size="sm" variant="outline" onClick={remindLater}>
+              Påminn om 30 dagar
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={stopReminding}>
+              Visa inte igen
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setDismissChoice(null)}>
+              Avbryt
+            </Button>
+          </>
+        }
+      />
+    ) : active === "push" ? (
       <HomeAttentionCard
         icon={BellRing}
         title="Slå på notiser"
@@ -176,7 +212,13 @@ export function AppNudges() {
             <Button type="button" size="sm" disabled={busy} onClick={() => void turnOnPush()}>
               Slå på notiser
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => dismiss("push")}>
+            <Button
+              ref={laterRef}
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => dismiss("push")}
+            >
               Inte nu
             </Button>
           </>
@@ -208,12 +250,24 @@ export function AppNudges() {
               >
                 Lägg till på hemskärmen
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => dismiss("install")}>
+              <Button
+                ref={laterRef}
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => dismiss("install")}
+              >
                 Inte nu
               </Button>
             </>
           ) : (
-            <Button type="button" size="sm" variant="ghost" onClick={() => dismiss("install")}>
+            <Button
+              ref={laterRef}
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => dismiss("install")}
+            >
               Inte nu
             </Button>
           )
@@ -221,33 +275,7 @@ export function AppNudges() {
       />
     );
 
-  const dismissDescription =
-    dismissChoice === "push"
-      ? "Du kan bli påmind igen om 30 dagar eller sluta visa den här påminnelsen på den här enheten. Notiser kan fortfarande slås på i Min profil."
-      : "Du kan bli påmind igen om 30 dagar eller sluta visa den här påminnelsen på den här enheten. Matrundan kan fortfarande läggas på hemskärmen via Min profil.";
-
-  return (
-    <>
-      {nudgeCard}
-      <AlertDialog
-        open={dismissChoice !== null}
-        onOpenChange={(open) => {
-          if (!open) setDismissChoice(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Vill du få påminnelsen igen?</AlertDialogTitle>
-            <AlertDialogDescription>{dismissDescription}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter layout="stack">
-            <AlertDialogCancel onClick={remindLater}>Påminn om 30 dagar</AlertDialogCancel>
-            <AlertDialogAction onClick={stopReminding}>Visa inte igen</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
+  return nudgeCard;
 }
 
 /** Permanent hjälpavsnitt i profilen för den som avfärdat kortet. */

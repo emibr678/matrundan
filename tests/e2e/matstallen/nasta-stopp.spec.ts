@@ -262,47 +262,43 @@ test("dagen använder bara Jag kan och Jag kan inte i en bottom sheet", async ({
   await expectNoHorizontalOverflow(page);
 });
 
-test("ändra dag kräver bekräftelse och låter gruppen svara på nytt", async ({ page }) => {
+test("ändra dag visar vad som händer med svaren och låter gruppen svara på nytt", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemo(page);
   await ensureDay(page);
 
   await dayRow(page).click();
-  let sheet = page.getByRole("dialog");
-  const canButton = sheet.getByRole("button", { name: "Jag kan", exact: true });
+  const panel = page.getByRole("dialog");
+  const canButton = panel.getByRole("button", { name: "Jag kan", exact: true });
   if ((await canButton.getAttribute("aria-pressed")) !== "true") await canButton.click();
   await expect(canButton).toHaveAttribute("aria-pressed", "true");
 
-  await sheet.getByRole("button", { name: "Ändra dag" }).click();
-  let dateDialog = page.getByRole("dialog", { name: "Ändra dag" });
-  await dateDialog.getByLabel("Dag").fill(futureDate(14));
-  await dateDialog.getByRole("button", { name: "Fortsätt" }).click();
+  // Dagvalet öppnas i samma yta och säger vad ett byte gör med svaren.
+  await panel.getByRole("button", { name: "Ändra dag" }).click();
+  await expect(panel.getByRole("heading", { name: "Ändra dag" })).toBeVisible();
+  const save = panel.getByRole("button", { name: "Ändra dag" });
+  await expect(save).toBeDisabled();
+  await expect(panel).toContainText(/har svarat på .*Byter du dag tas svaren bort/);
+  await panel.getByLabel("Dag").fill(futureDate(14));
+  await expect(save).toBeEnabled();
 
-  let confirmDialog = page.getByRole("alertdialog", { name: /Ändra till .*\?/ });
-  await expect(confirmDialog).toContainText("ersätts. Alla i gruppen får svara på nytt.");
-  await confirmDialog.getByRole("button", { name: "Avbryt" }).click();
+  // Avbryt går tillbaka till svaren utan att något ändras.
+  await panel.getByRole("button", { name: "Avbryt" }).click();
+  await expect(canButton).toHaveAttribute("aria-pressed", "true");
 
-  await dayRow(page).click();
-  sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("button", { name: "Jag kan", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-
-  await sheet.getByRole("button", { name: "Ändra dag" }).click();
-  dateDialog = page.getByRole("dialog", { name: "Ändra dag" });
-  await dateDialog.getByLabel("Dag").fill(futureDate(14));
-  await dateDialog.getByRole("button", { name: "Fortsätt" }).click();
-  confirmDialog = page.getByRole("alertdialog", { name: /Ändra till .*\?/ });
-  await confirmDialog.getByRole("button", { name: "Ändra dag" }).click();
+  await panel.getByRole("button", { name: "Ändra dag" }).click();
+  await panel.getByLabel("Dag").fill(futureDate(14));
+  await save.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await dayRow(page).click();
-  sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("button", { name: "Jag kan", exact: true })).toHaveAttribute(
+  await expect(panel.getByRole("button", { name: "Jag kan", exact: true })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
-  await expect(sheet.getByText("Ingen har svarat än.", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Ingen har svarat än.", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
