@@ -111,7 +111,7 @@ test("fånga nytt förslag sist", async ({ page }, testInfo) => {
   await captureElement(newest, testInfo, "issue-393-ko-nytt-sist-kort");
 });
 
-test("fånga tydlig bekräftelse när gruppens dag ändras", async ({ page }, testInfo) => {
+test("fånga vad ett byte av dag gör med gruppens svar", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await resetDemo(page);
 
@@ -119,18 +119,14 @@ test("fånga tydlig bekräftelse när gruppens dag ändras", async ({ page }, te
   await expect(dayButton).toBeVisible();
   await dayButton.click();
 
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("button", { name: "Ändra dag" }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: "Ändra dag" }).click();
 
-  const dateDialog = page.getByRole("dialog", { name: "Ändra dag" });
   const date = new Date();
   date.setDate(date.getDate() + 14);
-  await dateDialog.getByLabel("Dag").fill(date.toISOString().slice(0, 10));
-  await dateDialog.getByRole("button", { name: "Fortsätt" }).click();
-
-  const confirm = page.getByRole("dialog", { name: /Ändra till .*\?/ });
-  await expect(confirm).toContainText("Alla i gruppen får svara på nytt.");
+  await panel.getByLabel("Dag").fill(date.toISOString().slice(0, 10));
+  await expect(panel).toContainText("alla i gruppen får svara på nytt.");
   await expectNoHorizontalOverflow(page);
   await stabilize(page);
-  await capture(page, testInfo, "issue-393-andra-dag-bekraftelse");
+  await capture(page, testInfo, "issue-578-andra-dag-i-dagsvaren");
 });

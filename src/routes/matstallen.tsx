@@ -16,15 +16,15 @@ import { Input } from "@/components/ui/input";
 import { appPageTitle } from "@/lib/app-environment";
 
 import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+  ContextPanel,
+  ContextPanelBody,
+  ContextPanelContent,
+  ContextPanelDescription,
+  ContextPanelFooter,
+  ContextPanelHeader,
+  ContextPanelTitle,
+  ContextPanelTrigger,
+} from "@/components/ui/context-panel";
 import { rankPlacesForOccasions, rankPlacesOverall } from "@/lib/matrundan/occasions";
 import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import {
@@ -341,8 +341,8 @@ function PlacesIndex() {
             aria-label="Sök bland gruppens ställen"
           />
         </div>
-        <Sheet open={filterOpen} onOpenChange={setFilterOpen}>
-          <SheetTrigger asChild>
+        <ContextPanel open={filterOpen} onOpenChange={setFilterOpen}>
+          <ContextPanelTrigger asChild>
             <Button
               variant="outline"
               size="sm"
@@ -357,13 +357,15 @@ function PlacesIndex() {
                 </span>
               ) : null}
             </Button>
-          </SheetTrigger>
-          <SheetContent side="bottom">
-            <SheetHeader>
-              <SheetTitle>Filter & sortering</SheetTitle>
-              <SheetDescription>Samma urval används i både listan och kartan.</SheetDescription>
-            </SheetHeader>
-            <SheetBody className="space-y-5">
+          </ContextPanelTrigger>
+          <ContextPanelContent>
+            <ContextPanelHeader>
+              <ContextPanelTitle>Filter & sortering</ContextPanelTitle>
+              <ContextPanelDescription>
+                Samma urval används i både listan och kartan.
+              </ContextPanelDescription>
+            </ContextPanelHeader>
+            <ContextPanelBody className="space-y-5">
               <FilterGroup label="Typ av ställe">
                 <ChipRow
                   options={[
@@ -424,16 +426,16 @@ function PlacesIndex() {
                   onChange={(value) => setSort(value as Sort)}
                 />
               </FilterGroup>
-            </SheetBody>
+            </ContextPanelBody>
             {/* Rensa och Visa N ligger fast under urvalet (O4). */}
-            <SheetFooter>
+            <ContextPanelFooter>
               <Button variant="ghost" onClick={clearAdvanced}>
                 <X className="h-4 w-4" /> Rensa
               </Button>
               <Button onClick={() => setFilterOpen(false)}>Visa {filtered.length}</Button>
-            </SheetFooter>
-          </SheetContent>
-        </Sheet>
+            </ContextPanelFooter>
+          </ContextPanelContent>
+        </ContextPanel>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
