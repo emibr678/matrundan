@@ -59,8 +59,7 @@ export type NotificationDevice = z.infer<typeof DEVICE_SCHEMA>;
 export type NotificationSettings = z.infer<typeof SETTINGS_SCHEMA>;
 
 export type PushSupport =
-  | { supported: true }
-  | { supported: false; reason: "ios-needs-install" | "unsupported" };
+  { supported: true } | { supported: false; reason: "ios-needs-install" | "unsupported" };
 
 export function isIosLike(): boolean {
   if (typeof navigator === "undefined") return false;
