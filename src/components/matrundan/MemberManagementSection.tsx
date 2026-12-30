@@ -102,6 +102,7 @@ export function MemberManagementSection({
   isAdmin,
   groupId,
   onChanged,
+  onOpenProfile,
 }: {
   members: Member[];
   currentUserId: string;
@@ -109,6 +110,8 @@ export function MemberManagementSection({
   isAdmin: boolean;
   groupId: string | null;
   onChanged: () => Promise<void>;
+  /** Visar profilen i den panel som listan ligger i, i stället för ett eget ark. */
+  onOpenProfile?: (memberId: string) => void;
 }) {
   const { state, mode, demoReadOnly } = useStore();
   const { exampleMode } = useSession();
@@ -175,7 +178,10 @@ export function MemberManagementSection({
               <button
                 type="button"
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 text-left outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => setProfileMemberId(member.id)}
+                data-member-row={member.id}
+                onClick={() =>
+                  onOpenProfile ? onOpenProfile(member.id) : setProfileMemberId(member.id)
+                }
                 aria-label={`Öppna profil för ${member.name}`}
               >
                 <MemberAvatar member={member} size={40} />
