@@ -62,7 +62,7 @@ test("Issue #578: ett lager som öppnas från en meny lämnar fokus till menykna
   await page.goto("/exempel");
   const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
   await press(page, menu);
-  await page.keyboard.press("Enter");
+  await press(page, page.getByRole("menuitem", { name: "Ändra dag" }));
   const dayDialog = page.getByRole("dialog");
   await expect(dayDialog.getByLabel("Dag")).toBeVisible();
   // Menyn ska vara helt borta, annars lämnar den själv fokus till sin knapp
@@ -70,6 +70,18 @@ test("Issue #578: ett lager som öppnas från en meny lämnar fokus till menykna
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dayDialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
+test("avbruten registrering från Nästa ställe lämnar fokus på menyknappen", async ({ page }) => {
+  await page.goto("/exempel");
+  const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
+  await press(page, menu);
+  await press(page, page.getByRole("menuitem", { name: "Registrera besök" }));
+  const flow = page.getByRole("dialog", { name: "Registrera besök" });
+  await expect(flow.getByRole("heading", { name: "Registrera besök" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(flow).toHaveCount(0);
   await expect(menu).toBeFocused();
 });
 
@@ -117,7 +129,7 @@ test("Issue #578: dagvalet är ett steg i dagsvaren och Esc stänger hela ytan",
   // Menyval → Ändra dag: dagvalet direkt, utan steget bakåt.
   const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
   await press(page, menu);
-  await page.keyboard.press("Enter");
+  await press(page, page.getByRole("menuitem", { name: "Ändra dag" }));
   await expect(panel.getByLabel("Dag")).toBeFocused();
   await expect(panel.getByRole("button", { name: "Tillbaka till svaren" })).toHaveCount(0);
   await panel.getByLabel("Dag").fill(futureDate(9));

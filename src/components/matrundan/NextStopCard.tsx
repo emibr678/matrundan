@@ -1437,6 +1437,8 @@ function FocusedActionsMenu({
   onRemoveDate: () => void;
   onWithdraw: () => void;
 }) {
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const registerOnClose = React.useRef(false);
   const isBusy =
     busy === "schedule" || busy === "remove-date" || Boolean(busy?.startsWith("withdraw:"));
 
@@ -1444,6 +1446,7 @@ function FocusedActionsMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          ref={trigger}
           type="button"
           variant="ghost"
           size="icon"
@@ -1458,17 +1461,32 @@ function FocusedActionsMenu({
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {onRegister ? (
-          <DropdownMenuItem onSelect={onRegister}>
-            <Check /> Registrera besök
-          </DropdownMenuItem>
-        ) : null}
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          if (!registerOnClose.current) return;
+          registerOnClose.current = false;
+          // Flödesskalet minns det fokuserade elementet när det öppnas.
+          // Menyvalet försvinner, men knappen finns kvar efter avbruten registrering.
+          event.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+          onRegister?.();
+        }}
+      >
         {plannedDate ? (
           <>
             <DropdownMenuItem onSelect={onEditDate}>
               <CalendarDays className="h-4 w-4" /> Ändra dag
             </DropdownMenuItem>
+            {onRegister ? (
+              <DropdownMenuItem
+                onSelect={() => {
+                  registerOnClose.current = true;
+                }}
+              >
+                <Check /> Registrera besök
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={onRemoveDate}>Ta bort dag</DropdownMenuItem>
           </>
         ) : null}
