@@ -25,6 +25,28 @@ material trade-offs and challenge assumptions, including the user's and your
 own. Consider simpler alternatives, a different approach or leaving things as
 they are. Work autonomously within approval and minimise manual handovers.
 
+### UX exploration and design judgment
+
+For open UX questions and substantial redesigns, work from the whole experience
+towards the details. Keep small, well-defined fixes lightweight.
+
+1. Explore the user's situation. Look at the surrounding flow and the group's
+   next decision. Name the problem in your own words, distinguish observations
+   from hypotheses and question assumptions about the current layout.
+2. Compare two or three genuinely different approaches against the same user
+   needs. Include one that challenges the current structure or interaction.
+   Use realistic prototypes when they help resolve the choice. Explain what
+   each approach gains and loses, including what works well enough to keep.
+3. Recommend a direction and explain why. Once a direction is chosen, refine
+   the details and check the result in the full flow.
+
+When someone says a design feels off, investigate what might cause that
+reaction. Take responsibility for proposing solutions. Explain when feedback
+changes your judgment and why. If repeated tweaks leave the same concern
+unresolved, revisit the original problem before drawing another variant.
+Keep exploration within the agreed task and seek approval before expanding
+implementation scope.
+
 ## Read by task
 
 - Before proposing, implementing or reviewing a product change, read the
