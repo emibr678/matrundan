@@ -4,11 +4,12 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
-  CornerDownRight,
   ChevronRight,
+  CornerDownRight,
+  Flag,
   Loader2,
-  MapPin,
   MoreHorizontal,
   X,
 } from "lucide-react";
@@ -108,6 +109,7 @@ export function NextStopCard({
     setDayResponse,
   } = useNextStopV2();
   /** Dagsvaren och dagvalet är två steg i samma yta (Issue #578, B2). */
+  const dayRowRef = React.useRef<HTMLButtonElement>(null);
   const [dayStep, setDayStep] = React.useState<DayStep | null>(null);
   const [date, setDate] = React.useState(defaultNextStopDateValue);
   const [switching, setSwitching] = React.useState<NextStopPlaceProposal | null>(null);
@@ -421,34 +423,39 @@ export function NextStopCard({
     return (
       <section>
         <NextStopHeading queuedCount={otherProposals.length} />
-        <Card className="overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
-          <FocusedPlaceHero item={focusedItem} />
-          <div className="border-t border-border/60 p-3">
-            <h2 className="font-display text-xl font-semibold">Blev det av?</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {formatNextStopDate(plannedDate, null)} var dagen ni hade tänkt gå hit.
-            </p>
-            <div className="mt-4 grid gap-2">
-              <Button
-                type="button"
-                className="min-h-12"
-                onClick={() => onRegisterVisit(focusedItem.place.id)}
-                disabled={!canWrite}
-              >
-                <Check className="h-4 w-4" /> Registrera besöket
-              </Button>
+        <Card className={planCard}>
+          <PlanPlace item={focusedItem} />
+          <div className={detailRow}>
+            <CalendarDays className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <div>
+              <h2 className="font-semibold">Blev det av?</h2>
+              <p className="text-sm text-muted-foreground">
+                {formatNextStopDate(plannedDate, null)}
+              </p>
+            </div>
+          </div>
+          {canWrite ? (
+            <div className="grid grid-cols-[1fr_2.5fr] gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className={quietAction}
                 onClick={() => void clearPassedDate()}
                 disabled={!canInteract || busy !== null}
               >
-                {busy === "passed" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                Det blev inte av
+                {busy === "passed" ? <Loader2 className="animate-spin" /> : null}
+                Nej
+              </Button>
+              <Button
+                type="button"
+                className={primaryAction}
+                onClick={() => onRegisterVisit(focusedItem.place.id)}
+                disabled={busy !== null}
+              >
+                <Check /> Ja, registrera besöket
               </Button>
             </div>
-          </div>
+          ) : null}
         </Card>
       </section>
     );
@@ -506,6 +513,11 @@ export function NextStopCard({
     );
   }
 
+  const own = ownDayResponseSummary(dayResponses, state.currentUserId);
+  const today = plannedDate === localDateValue(new Date());
+  const ask = canInteract && !!plannedDate && !today && !own.answered;
+  const register = () => onRegisterVisit(focusedItem.place.id);
+  const openAnswers = () => setDayStep("answers");
   const canRemoveFocused = canInteract && canWithdrawNextStopProposal(state, focusedItem.proposal);
   const showFocusedActions = canInteract && (Boolean(plannedDate) || canRemoveFocused);
 
@@ -552,23 +564,20 @@ export function NextStopCard({
                 inert={!active}
               >
                 {selected ? (
-                  <Card className="h-full min-h-[16rem] overflow-hidden rounded-3xl border-border/70 bg-card p-0 shadow-sm">
-                    <div className="relative">
-                      <FocusedPlaceHero item={focusedItem} />
+                  <Card className={planCard}>
+                    <PlanPlace item={focusedItem}>
                       {showFocusedActions ? (
-                        <div data-arrive="fade" className="absolute right-3 top-3">
-                          <FocusedActionsMenu
-                            plannedDate={plannedDate}
-                            canRemove={canRemoveFocused}
-                            busy={busy}
-                            onEditDate={openSchedule}
-                            onRemoveDate={() => void removeDate()}
-                            onWithdraw={() => withdrawProposal(focusedItem)}
-                          />
-                        </div>
+                        <FocusedActionsMenu
+                          plannedDate={plannedDate}
+                          canRemove={canRemoveFocused}
+                          busy={busy}
+                          onRegister={ask ? register : undefined}
+                          onEditDate={openSchedule}
+                          onRemoveDate={() => void removeDate()}
+                          onWithdraw={() => withdrawProposal(focusedItem)}
+                        />
                       ) : null}
-                    </div>
-
+                    </PlanPlace>
                     <DayPanel
                       step={dayStep}
                       onStepChange={setDayStep}
@@ -586,30 +595,59 @@ export function NextStopCard({
                       onRemoveDate={() => void removeDate()}
                       onSave={() => void saveSchedule()}
                     >
-                      <div data-arrive="fade">
-                        <DayRow
-                          plannedDate={plannedDate}
-                          dayResponses={dayResponses}
-                          currentUserId={state.currentUserId}
-                          canInteract={canInteract}
-                          onOpenPlanning={() => setDayStep("answers")}
-                          onAddDate={openSchedule}
-                        />
+                      <div data-arrive="fade" className="flex flex-1 flex-col gap-2.5">
+                        {plannedDate ? (
+                          <button
+                            type="button"
+                            className={detailRow + " w-full text-left hover:bg-secondary"}
+                            ref={dayRowRef}
+                            onClick={openAnswers}
+                            aria-label={`Öppna dagsvaren för ${formatNextStopDate(plannedDate, null)}. ${canInteract ? own.text : ""} ${dayResponseSummary(dayResponses)}`}
+                          >
+                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                              <CalendarDays className="size-5" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold">
+                                {today ? "I dag" : formatNextStopDate(plannedDate, null)}
+                              </span>
+                              <span className="block text-xs text-muted-foreground">
+                                {ask ? (
+                                  <strong className="text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
+                                    Kan du? ·{" "}
+                                  </strong>
+                                ) : null}
+                                {today && canInteract && own.answered ? own.text + " · " : null}
+                                {dayResponseSummary(dayResponses)}
+                              </span>
+                            </span>
+                            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                          </button>
+                        ) : (
+                          <PlaceNote place={focusedItem.place} />
+                        )}
+                        {canWrite ? (
+                          <PlanActions
+                            ask={ask}
+                            busy={busy}
+                            onRegister={register}
+                            onRespond={(response) => {
+                              // Svarsknapparna försvinner vid sparat svar.
+                              dayRowRef.current?.focus({ preventScroll: true });
+                              void respondToDay(response);
+                            }}
+                            onPlan={
+                              canInteract && !today
+                                ? plannedDate
+                                  ? openAnswers
+                                  : openSchedule
+                                : undefined
+                            }
+                            answer={plannedDate && own.answered ? own.text : null}
+                          />
+                        ) : null}
                       </div>
                     </DayPanel>
-
-                    {canWrite ? (
-                      <div data-arrive="fade" className="border-t border-border/60 p-3">
-                        <Button
-                          type="button"
-                          onClick={() => onRegisterVisit(focusedItem.place.id)}
-                          className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
-                          size="lg"
-                        >
-                          <Check className="h-4 w-4" /> Registrera besök
-                        </Button>
-                      </div>
-                    ) : null}
                   </Card>
                 ) : (
                   <AlternativeProposalCard
@@ -661,58 +699,122 @@ function proposerLabel(
     : "Föreslaget tidigare";
 }
 
-function FocusedPlaceHero({ item }: { item: ProposalItem }) {
+const planCard = "flex h-full flex-col gap-3 rounded-3xl border-border/70 bg-card p-3.5 shadow-sm";
+const detailRow =
+  "flex min-h-14 flex-1 items-center gap-3 rounded-2xl bg-secondary/45 px-3 py-2 text-[0.9375rem]";
+const action = "h-auto min-h-12 whitespace-normal rounded-xl px-2 py-2 leading-snug";
+const primaryAction =
+  action +
+  " bg-[color-mix(in_srgb,var(--primary)_85%,black)] hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90";
+const quietAction = action + " bg-transparent text-muted-foreground shadow-none";
+const answerAction =
+  action +
+  " bg-primary/10 text-[color:color-mix(in_srgb,var(--primary)_78%,black)] hover:bg-primary/15 dark:text-primary";
+
+function PlanPlace({
+  item,
+  alternative = false,
+  children,
+}: {
+  item: ProposalItem;
+  alternative?: boolean;
+  children?: React.ReactNode;
+}) {
   const { state } = useStore();
+  const { place, proposal } = item;
   return (
     <div
-      data-next-stop-proposal="selected"
-      data-next-stop-place-id={item.place.id}
-      className="relative bg-gradient-to-br from-[color-mix(in_srgb,var(--primary)_85%,black)] to-[color-mix(in_srgb,var(--primary)_79%,black)] dark:from-primary dark:to-primary px-4 py-3 text-primary-foreground"
+      className="relative"
+      data-next-stop-proposal={alternative ? undefined : "selected"}
+      data-next-stop-place-id={place.id}
     >
-      <span
-        data-arrive="veil"
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(color-mix(in_oklab,var(--mustard)_18%,var(--card)),var(--card))] opacity-0"
-      />
-      <div className="relative pr-9">
-        <div data-arrive="fade" className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
-          <span className="sr-only">Nästa ställe</span>
-          <span>{CATEGORY_LABEL[item.place.category]}</span>
-          {item.place.permanentlyClosed ? <ClosedBadge /> : null}
-        </div>
-        <Link
-          to="/matstallen/$placeId"
-          params={{ placeId: item.place.id }}
-          className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-3 rounded-xl hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground"
-          aria-label={`Öppna ${item.place.name}`}
-        >
-          <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1">
-              <h2
-                data-arrive="name"
-                className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl"
-              >
-                {item.place.name}
-              </h2>
-              <ChevronRight
-                data-arrive="fade"
-                className="h-4 w-4 shrink-0 opacity-70"
-                aria-hidden="true"
-              />
-            </div>
-            <div data-arrive="fade" className="mt-1 flex min-w-0 items-center gap-1 text-sm">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">
-                {item.place.address}, {item.place.city}
+      <Link
+        to="/matstallen/$placeId"
+        params={{ placeId: place.id }}
+        aria-label={`Öppna ${place.name}`}
+        className="flex items-start gap-3 rounded-xl outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <PlacePlate
+          symbol={resolvePlaceSymbol(place)}
+          className={alternative ? "size-16" : "size-[4.5rem]"}
+          accent={!alternative}
+        />
+        <div className="min-w-0 flex-1">
+          <div
+            data-arrive="fade"
+            className={`flex min-h-5 flex-wrap items-center gap-1.5 text-xs text-muted-foreground ${children ? "pr-9" : ""}`}
+          >
+            {alternative ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-mustard/40 px-2 py-0.5 text-[11px] font-medium text-mustard-foreground">
+                <Flag className="size-3" /> Förslag
               </span>
-            </div>
+            ) : (
+              <span className="sr-only">Nästa ställe</span>
+            )}
+            {place.permanentlyClosed ? <ClosedBadge /> : null}
+            <span className="min-w-0 flex-1 truncate">
+              {CATEGORY_LABEL[place.category]}
+              {place.address || place.city ? (
+                <span
+                  className={
+                    alternative || place.permanentlyClosed ? "hidden sm:inline" : undefined
+                  }
+                >
+                  {" "}
+                  · {place.address || place.city}
+                </span>
+              ) : null}
+            </span>
           </div>
-        </Link>
-        <div data-arrive="fade" className="mt-2 pl-16 text-xs">
-          {proposerLabel(item.proposal, state)}
+          <div className="flex items-center gap-1">
+            <h2
+              data-arrive="name"
+              className="min-w-0 font-display text-xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-2xl"
+            >
+              {place.name}
+            </h2>
+            <ChevronRight
+              data-arrive="fade"
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
+          <p data-arrive="fade" className="mt-0.5 truncate text-[0.8125rem] text-muted-foreground">
+            {proposerLabel(proposal, state)}
+          </p>
         </div>
+      </Link>
+      {children ? (
+        <div data-arrive="fade" className="absolute -right-1.5 -top-2">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function PlaceNote({ place, previousPlaceName }: { place: Place; previousPlaceName?: string }) {
+  const note = place.notes?.trim();
+  if (note)
+    return (
+      <div className="flex min-h-14 flex-1 items-center px-1">
+        <p
+          className={`line-clamp-2 border-l-2 pl-3 text-sm text-muted-foreground [overflow-wrap:anywhere] ${previousPlaceName ? "border-mustard" : "border-primary/40"}`}
+        >
+          {note}
+        </p>
       </div>
+    );
+  return (
+    <div className={detailRow + " text-muted-foreground"}>
+      {previousPlaceName ? (
+        <CornerDownRight className="size-5 shrink-0" />
+      ) : (
+        <CalendarDays className="size-5 shrink-0" />
+      )}
+      <span className="line-clamp-2 text-sm [overflow-wrap:anywhere]">
+        {previousPlaceName ? `Efter ${previousPlaceName}` : "Ingen dag vald än"}
+      </span>
     </div>
   );
 }
@@ -748,62 +850,80 @@ function ownDayResponseSummary(
   return { text: "Du har inte svarat än", answered: false };
 }
 
-function DayRow({
-  plannedDate,
-  dayResponses,
-  currentUserId,
-  canInteract,
-  onOpenPlanning,
-  onAddDate,
+function PlanActions({
+  ask,
+  busy,
+  onRegister,
+  onRespond,
+  onPlan,
+  answer,
 }: {
-  plannedDate: string | null;
-  dayResponses: DayResponse[];
-  currentUserId: string;
-  canInteract: boolean;
-  onOpenPlanning: () => void;
-  onAddDate: () => void;
+  ask: boolean;
+  busy: string | null;
+  onRegister: () => void;
+  onRespond: (response: NextStopDayResponseValue) => void;
+  onPlan?: () => void;
+  answer: string | null;
 }) {
-  if (!plannedDate) {
-    if (!canInteract) return null;
+  if (ask)
     return (
-      <button
-        type="button"
-        className="flex min-h-14 w-full items-center gap-3 border-t border-border/60 px-4 py-2.5 text-left transition-colors hover:bg-muted/30"
-        onClick={onAddDate}
-      >
-        <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 text-sm text-muted-foreground">Ingen dag vald</span>
-        <span className="text-sm font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
-          Välj dag
-        </span>
-      </button>
+      <div className="grid grid-cols-2 gap-2">
+        {(["can", "cannot"] as const).map((value) => (
+          <Button
+            key={value}
+            type="button"
+            variant="ghost"
+            className={answerAction}
+            disabled={busy !== null}
+            onClick={() => onRespond(value)}
+          >
+            {busy === `day-response:${value}` ? (
+              <Loader2 className="animate-spin" />
+            ) : value === "can" ? (
+              <Check />
+            ) : (
+              <X />
+            )}
+            {value === "can" ? "Jag kan" : "Jag kan inte"}
+          </Button>
+        ))}
+      </div>
     );
-  }
-
-  const own = ownDayResponseSummary(dayResponses, currentUserId);
+  if (!onPlan)
+    return (
+      <Button type="button" className={primaryAction} onClick={onRegister} disabled={busy !== null}>
+        <Check /> Registrera besök
+      </Button>
+    );
   return (
-    <button
-      type="button"
-      className="flex min-h-20 w-full items-center gap-3 border-t border-border/60 px-4 py-2.5 text-left transition-colors hover:bg-muted/30"
-      onClick={onOpenPlanning}
-      aria-label={`Öppna dagsvaren för ${formatNextStopDate(plannedDate, null)}. ${own.text}`}
-    >
-      <CalendarDays className="h-5 w-5 shrink-0 text-primary" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">
-          {formatNextStopDate(plannedDate, null)}
-        </span>
-        <span
-          className={`mt-0.5 block text-xs ${own.answered ? "text-muted-foreground" : "font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary"}`}
-        >
-          {own.text}
-        </span>
-        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-          {dayResponseSummary(dayResponses)}
-        </span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-    </button>
+    <div className="grid grid-cols-[1.1fr_1fr] gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        className={quietAction}
+        disabled={busy !== null}
+        onClick={onRegister}
+      >
+        Registrera besök
+      </Button>
+      <Button
+        type="button"
+        variant={answer ? "ghost" : "default"}
+        className={answer ? answerAction : primaryAction}
+        onClick={onPlan}
+        aria-label={answer ? `${answer}. Ändra ditt svar` : undefined}
+      >
+        {answer ? (
+          <>
+            {answer} <ChevronDown />
+          </>
+        ) : (
+          <>
+            <CalendarDays /> Välj dag
+          </>
+        )}
+      </Button>
+    </div>
   );
 }
 
@@ -827,85 +947,24 @@ function AlternativeProposalCard({
 
   return (
     <Card
+      className={planCard}
       data-next-stop-proposal="alternative"
       data-next-stop-place-id={item.place.id}
-      className="flex h-full min-h-[16rem] flex-col overflow-hidden rounded-3xl border-primary/15 bg-card p-0 shadow-sm"
     >
-      <div className="relative bg-gradient-to-br from-primary/20 via-secondary/55 to-card px-4 py-3">
-        <div className="pr-9">
-          <div className="mb-2 flex min-h-6 flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-primary/12 px-2 py-1 font-medium text-[color:color-mix(in_srgb,var(--primary)_78%,black)] dark:text-primary">
-              Förslag
-            </span>
-            <span className="text-muted-foreground">{CATEGORY_LABEL[item.place.category]}</span>
-            {item.place.permanentlyClosed ? <ClosedBadge /> : null}
-          </div>
-          <Link
-            to="/matstallen/$placeId"
-            params={{ placeId: item.place.id }}
-            className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-3 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`Öppna ${item.place.name}`}
-          >
-            <PlacePlate symbol={resolvePlaceSymbol(item.place)} />
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-1">
-                <h2 className="min-w-0 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere] sm:text-3xl">
-                  {item.place.name}
-                </h2>
-                <ChevronRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  {item.place.address}, {item.place.city}
-                </span>
-              </div>
-            </div>
-          </Link>
-          <div className="mt-2 pl-16 text-xs text-muted-foreground">
-            {proposerLabel(item.proposal, state)}
-          </div>
-        </div>
+      <PlanPlace item={item} alternative>
         {canRemove ? (
-          <div className="absolute right-3 top-3">
-            <ProposalMenu
-              placeName={item.place.name}
-              busy={busy === `withdraw:${item.proposal.id}`}
-              onWithdraw={onWithdraw}
-            />
-          </div>
+          <ProposalMenu
+            placeName={item.place.name}
+            busy={busy === `withdraw:${item.proposal.id}`}
+            onWithdraw={onWithdraw}
+          />
         ) : null}
-      </div>
-
-      <div className="flex min-h-20 flex-1 items-center gap-3 border-t border-primary/10 bg-primary/[0.045] px-5 py-3.5">
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
-          aria-hidden="true"
-        >
-          <CornerDownRight className="h-4 w-4" />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-medium [overflow-wrap:anywhere]">
-            Efter {previousPlaceName}
-          </span>
-        </span>
-      </div>
-
+      </PlanPlace>
+      <PlaceNote place={item.place} previousPlaceName={previousPlaceName} />
       {canInteract ? (
-        <div className="border-t border-border/60 p-3">
-          <Button
-            type="button"
-            className="h-12 w-full bg-[color-mix(in_srgb,var(--primary)_85%,black)] text-base hover:bg-[color-mix(in_srgb,var(--primary)_78%,black)] dark:bg-primary dark:hover:bg-primary/90"
-            size="lg"
-            onClick={onSwitch}
-            disabled={busy !== null}
-          >
-            Gör till nästa ställe
-          </Button>
-        </div>
+        <Button type="button" className={primaryAction} onClick={onSwitch} disabled={busy !== null}>
+          Gör till nästa ställe
+        </Button>
       ) : null}
     </Card>
   );
@@ -1365,6 +1424,7 @@ function FocusedActionsMenu({
   plannedDate,
   canRemove,
   busy,
+  onRegister,
   onEditDate,
   onRemoveDate,
   onWithdraw,
@@ -1372,6 +1432,7 @@ function FocusedActionsMenu({
   plannedDate: string | null;
   canRemove: boolean;
   busy: string | null;
+  onRegister?: () => void;
   onEditDate: () => void;
   onRemoveDate: () => void;
   onWithdraw: () => void;
@@ -1386,7 +1447,7 @@ function FocusedActionsMenu({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0 rounded-full bg-black/10 text-primary-foreground hover:bg-black/20 hover:text-primary-foreground"
+          className="h-9 w-9 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-secondary"
           aria-label="Fler val för nästa ställe"
           disabled={busy !== null}
         >
@@ -1398,6 +1459,11 @@ function FocusedActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {onRegister ? (
+          <DropdownMenuItem onSelect={onRegister}>
+            <Check /> Registrera besök
+          </DropdownMenuItem>
+        ) : null}
         {plannedDate ? (
           <>
             <DropdownMenuItem onSelect={onEditDate}>
@@ -1430,7 +1496,7 @@ function ProposalMenu({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-9 w-9 shrink-0 rounded-full bg-background/55 text-muted-foreground hover:bg-background/80"
+          className="h-9 w-9 shrink-0 rounded-full bg-muted text-muted-foreground hover:bg-secondary"
           aria-label={`Fler val för ${placeName}`}
         >
           {busy ? (

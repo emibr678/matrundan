@@ -84,7 +84,7 @@ test("fånga nästa ställe och mjuk kö", async ({ page }, testInfo) => {
     .locator('[data-next-stop-proposal="alternative"]')
     .filter({ has: page.getByRole("heading", { name: "Rundans Bistro", exact: true }) });
   await expect(queued.getByText("Förslag", { exact: true })).toBeVisible();
-  await expect(queued.getByText("Efter Gröna Terrassen", { exact: true })).toBeVisible();
+  await expect(queued.getByText(/Ett klassiskt stopp/)).toBeVisible();
   await expect(queued.getByRole("button", { name: "Gör till nästa ställe" })).toBeVisible();
   await expect(queued.getByText(/Jag vill hit|Flest vill hit|Till stället/)).toHaveCount(0);
   await expectNoHorizontalOverflow(page);

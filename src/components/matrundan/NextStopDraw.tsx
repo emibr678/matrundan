@@ -135,6 +135,7 @@ export function NextStopDraw({
   /** Kupan lyfts bort efter ett val. Andra tryck väntar under tiden. */
   const servingRef = React.useRef(false);
   const nameRef = React.useRef<HTMLSpanElement>(null);
+  const cardRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     mountedRef.current = true;
@@ -259,7 +260,7 @@ export function NextStopDraw({
     onChoose(
       place,
       () => keepDrawSession(key, session),
-      captureDeparture(stage?.element() ?? null, nameRef.current),
+      captureDeparture(stage?.element() ?? null, nameRef.current, cardRef.current),
     );
   }
 
@@ -441,6 +442,7 @@ export function NextStopDraw({
     <section>
       <NextStopHeading note={current ? "Bara du ser det här" : null} />
       <div
+        ref={cardRef}
         data-testid="next-stop-draw"
         className="rounded-3xl border border-border/70 bg-[linear-gradient(165deg,color-mix(in_oklab,var(--mustard)_20%,var(--card)),var(--card)_72%)] px-3.5 pb-3 pt-3 shadow-sm min-[380px]:px-4"
       >
