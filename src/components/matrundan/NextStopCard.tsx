@@ -486,7 +486,7 @@ export function NextStopCard({
     return (
       <section>
         <NextStopHeading queuedCount={otherProposals.length} />
-        <Card className={planCard}>
+        <Card className={selectedPlanCard}>
           <PlanPlace item={focusedItem}>
             {canInteract && focusedItem.proposal.proposedBy === state.currentUserId ? (
               <ProposalMenu
@@ -637,7 +637,7 @@ export function NextStopCard({
                 inert={!active}
               >
                 {selected ? (
-                  <Card className={planCard}>
+                  <Card className={selectedPlanCard}>
                     <PlanPlace item={focusedItem}>
                       {showFocusedActions ? (
                         <FocusedActionsMenu
@@ -780,7 +780,8 @@ function proposerLabel(
     : "Föreslaget tidigare";
 }
 
-const planCard = "flex h-full flex-col gap-3 rounded-3xl border-border/70 bg-card p-3.5 shadow-sm";
+const planCard = "flex h-full flex-col gap-3 rounded-3xl bg-card p-3.5 shadow-sm";
+const selectedPlanCard = planCard + " border-primary/40";
 const detailRow =
   "flex min-h-14 flex-1 items-center gap-3 rounded-2xl bg-secondary/45 px-3 py-2 text-[0.9375rem]";
 const action = "h-auto min-h-12 whitespace-normal rounded-xl px-2 py-2 leading-snug";
@@ -1133,7 +1134,7 @@ function AlternativeProposalCard({
 
   return (
     <Card
-      className={planCard}
+      className={planCard + " border-border/70"}
       data-next-stop-proposal="alternative"
       data-next-stop-place-id={item.place.id}
     >

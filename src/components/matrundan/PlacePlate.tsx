@@ -41,7 +41,7 @@ export function PlacePlate({
       {accent ? (
         <span
           data-arrive="ring"
-          className="absolute -inset-px rounded-full ring-1 ring-primary/60"
+          className="absolute -inset-px rounded-full ring-[1.5px] ring-primary/85"
         />
       ) : null}
       <span
