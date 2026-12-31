@@ -114,6 +114,7 @@ function mapNextStop(row: NextStopStateRow | null | undefined): NextStopState | 
       id: proposal.id,
       placeId: proposal.placeId,
       proposedBy: proposal.proposedBy ?? null,
+      comment: proposal.comment ?? null,
       createdAt: proposal.createdAt,
       supports: (proposal.supports ?? []).map((support) => ({
         memberId: support.memberId,

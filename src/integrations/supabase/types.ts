@@ -4047,6 +4047,10 @@ export type Database = {
         Args: { _group_id: string; _proposal_id: string; _supported: boolean }
         Returns: undefined
       }
+      set_next_stop_proposal_comment_v1: {
+        Args: { _comment: string; _group_id: string; _proposal_id: string }
+        Returns: undefined
+      }
       set_next_stop_schedule_v2: {
         Args: {
           _expected_revision?: number

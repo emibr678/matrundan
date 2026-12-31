@@ -24,6 +24,16 @@ import { NextStopDraw, QueueDrawSheet } from "@/components/matrundan/NextStopDra
 import { NextStopHeading } from "@/components/matrundan/NextStopHeading";
 import { PlacePlate } from "@/components/matrundan/PlacePlate";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import {
   ContextPanel,
@@ -105,6 +115,7 @@ export function NextStopCard({
     propose,
     select,
     withdraw,
+    setProposalComment,
     setSchedule,
     setDayResponse,
   } = useNextStopV2();
@@ -112,6 +123,7 @@ export function NextStopCard({
   const dayRowRef = React.useRef<HTMLButtonElement>(null);
   const [dayStep, setDayStep] = React.useState<DayStep | null>(null);
   const [date, setDate] = React.useState(defaultNextStopDateValue);
+  const [comment, setComment] = React.useState<{ id: string; mode: CommentMode } | null>(null);
   const [switching, setSwitching] = React.useState<NextStopPlaceProposal | null>(null);
   const [activeCarouselIndex, setActiveCarouselIndex] = React.useState(0);
   const carouselViewportRef = React.useRef<HTMLDivElement | null>(null);
@@ -419,12 +431,73 @@ export function NextStopCard({
     setActiveCarouselIndex((current) => (current === nextIndex ? current : nextIndex));
   }
 
+  const commentItem = proposals.find(({ proposal }) => proposal.id === comment?.id);
+  const commentDialog =
+    comment &&
+    commentItem &&
+    (comment.mode === "read" ||
+      (canInteract && commentItem.proposal.proposedBy === state.currentUserId)) ? (
+      <ProposalCommentDialog
+        key={comment.id}
+        item={commentItem}
+        mode={comment.mode}
+        busy={busy !== null}
+        onClose={() => setComment(null)}
+        onSave={(value) =>
+          void run(
+            "comment",
+            async () => {
+              await setProposalComment(comment.id, value);
+              setComment(null);
+            },
+            value ? "Kommentaren är sparad." : "Kommentaren är borttagen.",
+          )
+        }
+      />
+    ) : null;
+  function commentOptions({ proposal }: ProposalItem) {
+    if (!canInteract || proposal.proposedBy !== state.currentUserId) return null;
+    return (
+      <>
+        <DropdownMenuItem onSelect={() => setComment({ id: proposal.id, mode: "edit" })}>
+          {proposal.comment ? "Ändra kommentar" : "Lägg till en kommentar"}
+        </DropdownMenuItem>
+        {proposal.comment ? (
+          <DropdownMenuItem onSelect={() => setComment({ id: proposal.id, mode: "remove" })}>
+            Ta bort kommentar
+          </DropdownMenuItem>
+        ) : null}
+      </>
+    );
+  }
+  const readFocused = () =>
+    focusedItem && setComment({ id: focusedItem.proposal.id, mode: "read" });
+  const datedComment = focusedItem?.proposal.comment ? (
+    <button
+      type="button"
+      className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline py-1"
+      onClick={readFocused}
+    >
+      Visa kommentar
+    </button>
+  ) : null;
+
   if (passed && plannedDate && focusedItem) {
     return (
       <section>
         <NextStopHeading queuedCount={otherProposals.length} />
         <Card className={planCard}>
-          <PlanPlace item={focusedItem} />
+          <PlanPlace item={focusedItem}>
+            {canInteract && focusedItem.proposal.proposedBy === state.currentUserId ? (
+              <ProposalMenu
+                placeName={focusedItem.place.name}
+                busy={busy !== null}
+                commentOptions={commentOptions(focusedItem)}
+              />
+            ) : null}
+          </PlanPlace>
+          {datedComment}
+          {commentDialog}
           <div className={detailRow}>
             <CalendarDays className="size-5 shrink-0 text-primary" aria-hidden="true" />
             <div>
@@ -568,6 +641,7 @@ export function NextStopCard({
                     <PlanPlace item={focusedItem}>
                       {showFocusedActions ? (
                         <FocusedActionsMenu
+                          commentOptions={commentOptions(focusedItem)}
                           plannedDate={plannedDate}
                           canRemove={canRemoveFocused}
                           busy={busy}
@@ -624,8 +698,12 @@ export function NextStopCard({
                             <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
                           </button>
                         ) : (
-                          <PlaceNote place={focusedItem.place} />
+                          <ProposalDetail
+                            note={focusedItem.proposal.comment}
+                            onRead={readFocused}
+                          />
                         )}
+                        {plannedDate ? datedComment : null}
                         {canWrite ? (
                           <PlanActions
                             ask={ask}
@@ -651,6 +729,8 @@ export function NextStopCard({
                   </Card>
                 ) : (
                   <AlternativeProposalCard
+                    commentOptions={commentOptions(item)}
+                    onRead={() => setComment({ id: item.proposal.id, mode: "read" })}
                     item={item}
                     previousPlaceName={
                       carouselItems[index - 1]?.place.name ?? focusedItem.place.name
@@ -675,6 +755,7 @@ export function NextStopCard({
         ) : null}
       </div>
 
+      {commentDialog}
       <SwitchDialog
         proposal={switching}
         currentPlace={focusedItem.place}
@@ -793,17 +874,118 @@ function PlanPlace({
   );
 }
 
-function PlaceNote({ place, previousPlaceName }: { place: Place; previousPlaceName?: string }) {
-  const note = place.notes?.trim();
+type CommentMode = "read" | "edit" | "remove";
+
+function ProposalCommentDialog({
+  item,
+  mode,
+  busy,
+  onClose,
+  onSave,
+}: {
+  item: ProposalItem;
+  mode: CommentMode;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (value: string) => void;
+}) {
+  const { state } = useStore();
+  const original = item.proposal.comment ?? "";
+  const [value, setValue] = React.useState(original);
+  const length = Array.from(value).length;
+  const remove = mode === "remove";
+  const title =
+    mode === "read"
+      ? "Kommentar"
+      : remove
+        ? "Ta bort kommentaren?"
+        : original
+          ? "Ändra kommentar"
+          : "Lägg till en kommentar";
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <DialogContent closeButtonDisabled={busy}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="[overflow-wrap:anywhere]">
+            {proposerLabel(item.proposal, state)} {item.place.name}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          {mode === "edit" ? (
+            <label className="block text-sm font-medium">
+              Vad lockar med stället?
+              <Textarea
+                className="mt-2 rounded-xl"
+                rows={3}
+                aria-invalid={length > 280}
+                value={value}
+                disabled={busy}
+                onChange={(event) => setValue(event.target.value)}
+              />
+              <span aria-hidden className="mt-1 block text-right text-xs text-muted-foreground">
+                {length}/280
+              </span>
+              {length > 280 ? (
+                <span role="alert" className="text-destructive">
+                  Korta kommentaren till högst 280 tecken.
+                </span>
+              ) : null}
+            </label>
+          ) : (
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{original}</p>
+          )}
+        </DialogBody>
+        {mode !== "read" ? (
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+              Avbryt
+            </Button>
+            <Button
+              type="button"
+              variant={remove ? "destructive" : "default"}
+              disabled={
+                busy || (!remove && (!value.trim() || length > 280 || value.trim() === original))
+              }
+              onClick={() => onSave(remove ? "" : value.trim())}
+            >
+              {remove ? "Ta bort kommentar" : "Spara"}
+            </Button>
+          </DialogFooter>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProposalDetail({
+  note,
+  previousPlaceName,
+  onRead,
+}: {
+  note?: string | null;
+  previousPlaceName?: string;
+  onRead: () => void;
+}) {
   if (note)
     return (
-      <div className="flex min-h-14 flex-1 items-center px-1">
-        <p
+      <button
+        type="button"
+        onClick={onRead}
+        className="flex min-h-14 flex-1 items-center px-1 text-left"
+      >
+        <span
           className={`line-clamp-2 border-l-2 pl-3 text-sm text-muted-foreground [overflow-wrap:anywhere] ${previousPlaceName ? "border-mustard" : "border-primary/40"}`}
         >
           {note}
-        </p>
-      </div>
+        </span>
+        <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
+      </button>
     );
   return (
     <div className={detailRow + " text-muted-foreground"}>
@@ -928,6 +1110,8 @@ function PlanActions({
 }
 
 function AlternativeProposalCard({
+  commentOptions,
+  onRead,
   item,
   previousPlaceName,
   canInteract,
@@ -935,6 +1119,8 @@ function AlternativeProposalCard({
   onSwitch,
   onWithdraw,
 }: {
+  commentOptions: React.ReactNode;
+  onRead: () => void;
   item: ProposalItem;
   previousPlaceName: string;
   canInteract: boolean;
@@ -954,13 +1140,18 @@ function AlternativeProposalCard({
       <PlanPlace item={item} alternative>
         {canRemove ? (
           <ProposalMenu
+            commentOptions={commentOptions}
             placeName={item.place.name}
             busy={busy === `withdraw:${item.proposal.id}`}
             onWithdraw={onWithdraw}
           />
         ) : null}
       </PlanPlace>
-      <PlaceNote place={item.place} previousPlaceName={previousPlaceName} />
+      <ProposalDetail
+        note={item.proposal.comment}
+        previousPlaceName={previousPlaceName}
+        onRead={onRead}
+      />
       {canInteract ? (
         <Button type="button" className={primaryAction} onClick={onSwitch} disabled={busy !== null}>
           Gör till nästa ställe
@@ -1421,6 +1612,7 @@ function DayChange({
   );
 }
 function FocusedActionsMenu({
+  commentOptions,
   plannedDate,
   canRemove,
   busy,
@@ -1429,6 +1621,7 @@ function FocusedActionsMenu({
   onRemoveDate,
   onWithdraw,
 }: {
+  commentOptions: React.ReactNode;
   plannedDate: string | null;
   canRemove: boolean;
   busy: string | null;
@@ -1490,6 +1683,7 @@ function FocusedActionsMenu({
             <DropdownMenuItem onSelect={onRemoveDate}>Ta bort dag</DropdownMenuItem>
           </>
         ) : null}
+        {commentOptions}
         {canRemove ? (
           <DropdownMenuItem onSelect={onWithdraw}>Ta bort förslag</DropdownMenuItem>
         ) : null}
@@ -1499,13 +1693,15 @@ function FocusedActionsMenu({
 }
 
 function ProposalMenu({
+  commentOptions,
   placeName,
   busy,
   onWithdraw,
 }: {
+  commentOptions: React.ReactNode;
   placeName: string;
   busy: boolean;
-  onWithdraw: () => void;
+  onWithdraw?: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -1525,7 +1721,10 @@ function ProposalMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onWithdraw}>Ta bort förslag</DropdownMenuItem>
+        {commentOptions}
+        {onWithdraw ? (
+          <DropdownMenuItem onSelect={onWithdraw}>Ta bort förslag</DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

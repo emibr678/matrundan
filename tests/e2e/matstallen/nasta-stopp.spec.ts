@@ -92,7 +92,7 @@ test("exempelgruppen visar ett nästa ställe och två förslag", async ({ page 
   await expect(page.getByText("2 förslag", { exact: true })).toBeVisible();
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p1"]'),
-  ).toContainText("Ett klassiskt stopp");
+  ).toContainText("Ska vi dela på några smårätter");
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p3"]'),
   ).toContainText("Efter Rundans Bistro");
@@ -365,4 +365,41 @@ test("passerad dag frågar vad som hände utan att återinföra tid", async ({ p
   await expect(page.getByRole("heading", { name: "Blev det av?" })).toHaveCount(0);
   await expect(page.locator('[data-next-stop-proposal="selected"]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test("förslagsgivaren kan kommentera utan att ändra dagen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await resetDemo(page);
+  const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
+  const dialog = page.getByRole("dialog");
+  const read = page.getByRole("button", { name: "Visa kommentar", exact: true });
+  async function choose(name: string) {
+    await menu.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  }
+  await choose("Lägg till en kommentar");
+  const input = dialog.getByRole("textbox");
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  await input.fill(" ");
+  await expect(save).toBeDisabled();
+  await input.fill("a".repeat(281));
+  await expect(save).toBeDisabled();
+  await input.fill("Vi kan sitta ute!");
+  await save.click();
+  await expect(read).toBeVisible();
+  await expect(dayRow(page)).toBeVisible();
+  await choose("Ändra kommentar");
+  await expect(input).toHaveValue("Vi kan sitta ute!");
+  await input.fill("Ska vi boka ett bord på terrassen?");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await read.click();
+  await expect(dialog).toContainText("Ska vi boka ett bord på terrassen?");
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole("button", { name: "Stäng", exact: true }).click();
+  await choose("Ta bort kommentar");
+  await dialog.getByRole("button", { name: "Ta bort kommentar", exact: true }).click();
+  await expect(read).toHaveCount(0);
+  await expect(dayRow(page)).toBeVisible();
 });
