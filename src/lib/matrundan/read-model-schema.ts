@@ -102,6 +102,7 @@ const nextStopStateRow = z.object({
       id: z.string(),
       placeId: z.string(),
       proposedBy: z.string().nullable(),
+      comment: z.string().nullable().optional(),
       createdAt: z.string(),
       supports: z.array(
         z.object({

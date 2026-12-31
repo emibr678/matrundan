@@ -19,7 +19,15 @@ export function PlateArtwork({ className }: { className?: string }) {
   );
 }
 
-export function PlacePlate({ symbol, className }: { symbol: string; className?: string }) {
+export function PlacePlate({
+  symbol,
+  className,
+  accent = false,
+}: {
+  symbol: string;
+  className?: string;
+  accent?: boolean;
+}) {
   return (
     <span
       className={cn(
@@ -30,7 +38,17 @@ export function PlacePlate({ symbol, className }: { symbol: string; className?: 
       aria-hidden="true"
     >
       <PlateArtwork className="absolute inset-0 h-full w-full" />
-      <span className="relative text-[1.75rem] leading-none">{symbol}</span>
+      {accent ? (
+        <span
+          data-arrive="ring"
+          className="absolute -inset-px rounded-full ring-[1.5px] ring-primary/85"
+        />
+      ) : null}
+      <span
+        className={accent ? "relative text-4xl leading-none" : "relative text-[2rem] leading-none"}
+      >
+        {symbol}
+      </span>
     </span>
   );
 }

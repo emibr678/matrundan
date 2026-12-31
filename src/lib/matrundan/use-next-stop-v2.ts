@@ -8,6 +8,7 @@ import {
   liveSetNextStopDayResponseV2,
   liveSetNextStopDayV2,
   liveSetNextStopPlaceSupportV2,
+  liveSetProposalComment,
   liveWithdrawNextStopPlaceV2,
   type NextStopDayResponseValue,
 } from "./next-stop-v2";
@@ -333,6 +334,28 @@ export function useNextStopV2() {
     });
   }
 
+  async function setProposalComment(proposalId: string, value: string) {
+    const comment = value.trim();
+    const proposal = nextStop?.proposals.find((item) => item.id === proposalId);
+    if (!proposal || proposal.proposedBy !== state.currentUserId) {
+      throw new Error("Du kan bara ändra kommentaren på ditt eget förslag.");
+    }
+    if (mode === "live") {
+      await liveSetProposalComment(state.group.id, proposalId, comment);
+      dispatchReload();
+      return;
+    }
+    setDemoState(
+      (current) =>
+        current && {
+          ...current,
+          proposals: current.proposals.map((item) =>
+            item.id === proposalId ? { ...item, comment: comment || null } : item,
+          ),
+        },
+    );
+  }
+
   async function withdraw(proposalId: string): Promise<void> {
     if (mode === "live") {
       await liveWithdrawNextStopPlaceV2(state.group.id, proposalId);
@@ -413,6 +436,7 @@ export function useNextStopV2() {
     setSupport,
     select,
     withdraw,
+    setProposalComment,
     setSchedule,
     setDayResponse,
   };

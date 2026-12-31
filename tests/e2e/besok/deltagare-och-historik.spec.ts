@@ -15,7 +15,9 @@ test("exempelgruppen visar personlig status, gäster, historik och avsiktlig kar
   await page.goto("/exempel");
 
   await expect(page.getByText("Du testar gruppen som Alex, gruppens ägare.")).toBeVisible();
-  await expect(page.getByText("Du har inte svarat än").first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Öppna dagsvaren för .*Du har inte svarat än/ }),
+  ).toBeVisible();
   await expectNoHorizontalOverflow(page, "Hem i exempelgruppen");
 
   await page.getByRole("button", { name: /Öppna dagsvaren för/ }).click();

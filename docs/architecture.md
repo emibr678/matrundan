@@ -514,6 +514,13 @@ köhuvudet. Gruppen får uttryckligen flytta fram ett senare ställe; då blir d
 Nästa ställe medan den tidigare köplatsen och övriga ställen behåller sin
 inbördes skapade ordning.
 
+En frivillig kommentar (högst 280 tecken) hör till förslagets id i
+`private.next_stop_proposal_comments`. Gruppens läsmodell visar den på
+förslaget. Bara den aktiva förslagsgivaren i en aktiv grupp kan skriva via
+`set_next_stop_proposal_comment_v1`. Tom text tar bort kommentaren.
+Köbyte behåller den. Radering av förslag eller profil raderar även texten.
+Platsanteckning, dagsvar och besöksomdömen är separata.
+
 `group_next_place` är den bakåtkompatibla och auktoritativa projektionen av
 köhuvudet. Den är inte en ranking. Eventuell `next_stop_place_supports`-data
 (**Jag vill hit**) är privat kompatibilitets-/preferensdata och får varken

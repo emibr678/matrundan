@@ -4,13 +4,14 @@
  * Från arket flyger tallriken upp till förslagen medan arket stängs.
  *
  * Kortet är redan på plats när rörelsen spelas. Elementen märks med
- * data-arrive: plate, name, veil och fade.
+ * data-arrive: plate, name, ring och fade.
  */
 
 export type DrawDeparture = {
   /** Tallriken som lämnas. */
   plate: HTMLElement;
   plateRect: DOMRect;
+  cardHeight: number;
   nameRect: DOMRect | null;
   nameSize: number;
 };
@@ -24,11 +25,13 @@ export function prefersReducedMotion(): boolean {
 export function captureDeparture(
   plate: HTMLElement | null,
   name: HTMLElement | null,
+  card: HTMLElement | null,
 ): DrawDeparture | null {
   if (!plate || prefersReducedMotion()) return null;
   return {
     plate,
     plateRect: plate.getBoundingClientRect(),
+    cardHeight: card?.getBoundingClientRect().height ?? 0,
     nameRect: name?.getBoundingClientRect() ?? null,
     nameSize: name ? parseFloat(getComputedStyle(name).fontSize) : 0,
   };
@@ -43,7 +46,7 @@ export function playHomeArrival(card: HTMLElement, from: DrawDeparture): void {
   const part = (name: string) => card.querySelector<HTMLElement>(`[data-arrive="${name}"]`);
   const plate = part("plate");
   const name = part("name");
-  const move: KeyframeAnimationOptions = { duration: 520, easing: EASING, fill: "backwards" };
+  const move: KeyframeAnimationOptions = { duration: 560, easing: EASING, fill: "backwards" };
 
   if (plate) {
     const to = plate.getBoundingClientRect();
@@ -62,14 +65,21 @@ export function playHomeArrival(card: HTMLElement, from: DrawDeparture): void {
     name.style.transformOrigin = "0 0";
     name.animate([{ transform: moveFrom(from.nameRect, to, scale) }, { transform: "none" }], move);
   }
-  // Färgen kommer först när flytten nästan är klar, och namnet byter samtidigt.
-  const tint: KeyframeAnimationOptions = { duration: 200, delay: 200, fill: "backwards" };
-  part("veil")?.animate([{ opacity: 1 }, { opacity: 0 }], tint);
-  name?.animate([{ color: "var(--foreground)" }, {}], tint);
+  // Låt även innehållet under kortet följa med när slumpkortet krymper.
+  const height = card.getBoundingClientRect().height;
+  if (from.cardHeight > height) {
+    card.animate([{ height: `${from.cardHeight}px` }, { height: `${height}px` }], move);
+  }
+  // Ringen markerar gruppens val när tallriken landar. Planeringen kommer sist.
+  part("ring")?.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 220,
+    delay: 300,
+    fill: "backwards",
+  });
   card.querySelectorAll('[data-arrive="fade"]').forEach((element) =>
     element.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 240,
-      delay: 240,
+      delay: 360,
       fill: "backwards",
     }),
   );

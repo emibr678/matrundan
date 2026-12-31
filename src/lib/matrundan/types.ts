@@ -275,6 +275,7 @@ export interface NextStopPlaceProposal {
   placeId: string;
   /** Null när kontot har raderats; förslaget kan ändå ligga kvar som gruppens idé. */
   proposedBy?: string | null;
+  comment?: string | null;
   createdAt: string;
   supports: NextStopPlaceSupport[];
 }

@@ -73,6 +73,11 @@ har besökt. Samlingen är alltså inte en att-göra-lista som töms efter ett b
 **Nästa ställe** är gruppens tydligaste planerade kandidat. Övriga är **förslag
 på nästa ställe** och ligger i en mjuk kö, där det äldsta tar över.
 
+Att föreslå tar ett tryck. Förslagsgivaren kan sedan lägga till, ändra
+eller ta bort en kort kommentar till gruppen. Kommentaren följer förslaget
+även när det blir Nästa ställe och försvinner med det. Gruppens anteckning
+på ställets sida är separat.
+
 Planeringen ska hjälpa gruppen att komma vidare utan att bli ett formellt
 boknings- eller röstningssystem. Ett spontant besök ska inte flytta planeringen.
 Kön går vidare när det aktuella planerade stället registreras från

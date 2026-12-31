@@ -24,7 +24,7 @@ test("Fredagsgänget är interaktivt och sparar bara i den aktuella fliken", asy
   await expect(page.getByText("Exempelgrupp · Stockholm", { exact: true })).toBeVisible();
   await expect(page.getByText(/ändringar sparas bara tillfälligt i den här fliken/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Gröna Terrassen" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Registrera besök" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Jag kan", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Lägg till ställe" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Föreslå ställe" })).toBeVisible();
   await expect(page.getByText("Gammal lokal demo")).toHaveCount(0);

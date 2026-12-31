@@ -60,7 +60,12 @@ async function registerScorelessVisit(
   buttonName: RegExp | string,
   options: { fromNextStop?: boolean } = {},
 ) {
-  await page.getByRole("button", { name: buttonName }).first().click();
+  if (options.fromNextStop) {
+    await page.getByRole("button", { name: "Fler val för nästa ställe" }).click();
+    await page.getByRole("menuitem", { name: buttonName }).click();
+  } else {
+    await page.getByRole("button", { name: buttonName }).first().click();
+  }
   const dialog = page.getByRole("dialog", { name: "Registrera besök" });
   await expect(dialog).toBeVisible();
   if (options.fromNextStop) {
@@ -87,7 +92,7 @@ test("exempelgruppen visar ett nästa ställe och två förslag", async ({ page 
   await expect(page.getByText("2 förslag", { exact: true })).toBeVisible();
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p1"]'),
-  ).toContainText("Efter Gröna Terrassen");
+  ).toContainText("Ska vi dela på några smårätter");
   await expect(
     page.locator('[data-next-stop-proposal="alternative"][data-next-stop-place-id="p3"]'),
   ).toContainText("Efter Rundans Bistro");
@@ -242,6 +247,30 @@ test("ett spontant besök på ett föreslaget ställe påverkar inte kön", asyn
   await expectNoHorizontalOverflow(page);
 });
 
+test("svara direkt på Hem och ändra svaret i dagsraden", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await resetDemo(page);
+  await expect(page.getByRole("button", { name: "Registrera besök", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Jag kan inte" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const own = page.getByRole("button", { name: "Du kan inte. Ändra ditt svar" });
+  await expect(own).toBeVisible();
+  await expect(dayRow(page)).toBeFocused();
+  await expect(dayRow(page)).toContainText("2 kan inte");
+  await expect(page.getByRole("button", { name: "Registrera besök", exact: true })).toBeVisible();
+  await own.click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: "Jag kan", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Jag kan", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Du kan. Ändra ditt svar" })).toBeFocused();
+  await expect(dayRow(page)).toContainText("2 kan · 1 kan inte");
+  await expectNoHorizontalOverflow(page);
+});
+
 test("dagen använder bara Jag kan och Jag kan inte i en bottom sheet", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await resetDemo(page);
@@ -330,10 +359,47 @@ test("passerad dag frågar vad som hände utan att återinföra tid", async ({ p
 
   await expect(page.getByRole("heading", { name: "Blev det av?" })).toBeVisible();
   await expect(page.getByText(/18:30/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Registrera besöket" })).toBeVisible();
-  await page.getByRole("button", { name: "Det blev inte av" }).click();
+  await expect(page.getByRole("button", { name: "Ja, registrera besöket" })).toBeVisible();
+  await page.getByRole("button", { name: "Nej", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Blev det av?" })).toHaveCount(0);
   await expect(page.locator('[data-next-stop-proposal="selected"]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+});
+
+test("förslagsgivaren kan kommentera utan att ändra dagen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await resetDemo(page);
+  const menu = page.getByRole("button", { name: "Fler val för nästa ställe" });
+  const dialog = page.getByRole("dialog");
+  const read = page.getByRole("button", { name: "Visa kommentar", exact: true });
+  async function choose(name: string) {
+    await menu.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  }
+  await choose("Lägg till en kommentar");
+  const input = dialog.getByRole("textbox");
+  const save = dialog.getByRole("button", { name: "Spara", exact: true });
+  await input.fill(" ");
+  await expect(save).toBeDisabled();
+  await input.fill("a".repeat(281));
+  await expect(save).toBeDisabled();
+  await input.fill("Vi kan sitta ute!");
+  await save.click();
+  await expect(read).toBeVisible();
+  await expect(dayRow(page)).toBeVisible();
+  await choose("Ändra kommentar");
+  await expect(input).toHaveValue("Vi kan sitta ute!");
+  await input.fill("Ska vi boka ett bord på terrassen?");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await read.click();
+  await expect(dialog).toContainText("Ska vi boka ett bord på terrassen?");
+  await expectNoHorizontalOverflow(page);
+  await dialog.getByRole("button", { name: "Stäng", exact: true }).click();
+  await choose("Ta bort kommentar");
+  await dialog.getByRole("button", { name: "Ta bort kommentar", exact: true }).click();
+  await expect(read).toHaveCount(0);
+  await expect(dayRow(page)).toBeVisible();
 });

@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 \ir helpers/fixtures.psql
 
-SELECT plan(29);
+SELECT plan(38);
 
 -- Nästa stopp. Medlemmar föreslår upp till fem ställen. Det första förslaget
 -- blir gruppens nästa stopp och senare förslag tar inte över. Var och en kan
@@ -88,6 +88,31 @@ SELECT pg_temp.act_as('cecilia');
 SELECT public.propose_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Bistron'));
 SELECT is(pg_temp.selected('Vännerna'), 'Pizzerian', 'det första förslaget blir nästa stopp och senare förslag tar inte över');
 
+CREATE FUNCTION pg_temp.bistro_comment() RETURNS text LANGUAGE sql AS $$
+  SELECT p ->> 'comment' FROM jsonb_array_elements(pg_temp.next_stop('Vännerna') -> 'proposals') p
+  WHERE p ->> 'placeId' = pg_temp.uid('Bistron')::text
+$$;
+
+SELECT ok(NOT has_function_privilege('anon', 'public.set_next_stop_proposal_comment_v1(uuid,uuid,text)', 'EXECUTE'),
+  'anonyma kan inte skriva kommentarer');
+SELECT is(pg_temp.bistro_comment(), NULL::text, 'förslag kräver ingen kommentar');
+SELECT public.set_next_stop_proposal_comment_v1(pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), '  Testa pastan! ');
+SELECT is(pg_temp.bistro_comment(), 'Testa pastan!', 'förslagsgivaren kan kommentera');
+SELECT throws_ok(
+  format('SELECT public.set_next_stop_proposal_comment_v1(%L,%L,%L)', pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), repeat('x',281)),
+  'P0001','Kommentaren får ha högst 280 tecken','för lång kommentar nekas');
+SELECT public.set_next_stop_proposal_comment_v1(pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), ' ');
+SELECT is(pg_temp.bistro_comment(), NULL::text, 'tom text tar bort kommentaren');
+SELECT public.set_next_stop_proposal_comment_v1(pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), 'Pasta');
+SELECT public.set_next_stop_proposal_comment_v1(pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), 'Pasta på fredag?');
+SELECT pg_temp.act_as('anna');
+SELECT throws_ok(
+  format('SELECT public.set_next_stop_proposal_comment_v1(%L,%L,%L)', pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'), ''),
+  'P0001','Du kan bara ändra kommentaren på ditt eget aktiva förslag','inte ens ägaren får radera någon annans kommentar');
+SELECT throws_ok(
+  format('SELECT public.set_next_stop_proposal_comment_v1(%L,%L,%L)', pg_temp.uid('Tomma'), pg_temp.proposal('Vännerna','Bistron'), 'test'),
+  'P0001','Du kan bara ändra kommentaren på ditt eget aktiva förslag','fel grupp nekas');
+SELECT pg_temp.act_as('cecilia');
 SELECT public.propose_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Kaféet'));
 SELECT public.propose_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Baren'));
 SELECT public.propose_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Krogen'));
@@ -191,6 +216,7 @@ SELECT is(
   'ett nytt nästa stopp behåller dagen, svaren och Jag vill hit'
 );
 
+SELECT is(pg_temp.bistro_comment(), 'Pasta på fredag?', 'andra medlemmar ser uppdaterad kommentar efter byte');
 -- En ny dag nollställer svaren men inte Jag vill hit.
 SELECT public.set_next_stop_schedule_v2(pg_temp.uid('Vännerna'), current_date + 8);
 SELECT is(
@@ -216,6 +242,9 @@ SELECT is(
   'när nästa stopp tas bort blir det äldsta förslaget nästa stopp och dagen behålls'
 );
 
+SELECT public.propose_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Bistron'));
+SELECT is(pg_temp.bistro_comment(), NULL::text, 'ett nytt förslag för samma ställe är tomt');
+SELECT public.withdraw_next_stop_place_v2(pg_temp.uid('Vännerna'), pg_temp.proposal('Vännerna','Bistron'));
 -- Arkivering av nästa stopp flyttar till nästa förslag.
 SELECT pg_temp.act_as('anna');
 SELECT public.archive_group_place(pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian'));

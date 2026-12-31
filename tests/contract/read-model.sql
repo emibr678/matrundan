@@ -110,6 +110,9 @@ VALUES (pg_temp.uid('Vännerna'), DATE '2026-10-01', pg_temp.uid('anna'));
 INSERT INTO public.next_stop_place_supports (proposal_id, member_id)
 SELECT id, pg_temp.uid('bertil') FROM public.next_stop_place_proposals
 WHERE group_id = pg_temp.uid('Vännerna') AND place_id = pg_temp.uid('Pizzerian');
+INSERT INTO private.next_stop_proposal_comments (proposal_id, author_id, body)
+SELECT id, proposed_by, 'Ska vi dela på en pizza?' FROM public.next_stop_place_proposals
+WHERE group_id = pg_temp.uid('Vännerna') AND place_id = pg_temp.uid('Pizzerian');
 INSERT INTO public.next_stop_date_proposals
   (id, group_id, place_id, proposed_date, proposed_time, created_by, status,
    confirmed_at, confirmed_by, cancelled_at, cancelled_by)

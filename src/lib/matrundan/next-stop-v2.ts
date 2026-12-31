@@ -64,6 +64,7 @@ function exampleNextStopState(state: AppState): NextStopState | null {
       id: `example-next-stop-queued-${index + 1}`,
       placeId,
       proposedBy: index === 0 ? "m2" : "m3",
+      comment: placeId === "p1" ? "Ska vi dela på några smårätter här?" : null,
       createdAt: new Date(createdBase + (index + 1) * 60_000).toISOString(),
       supports: [],
     });
@@ -123,6 +124,14 @@ export async function liveProposeNextStopPlaceV2(
   );
   scheduleNotificationFlush();
   return proposalId;
+}
+
+export async function liveSetProposalComment(groupId: string, proposalId: string, comment: string) {
+  await rpcClient.callVoid("set_next_stop_proposal_comment_v1", {
+    _group_id: groupId,
+    _proposal_id: proposalId,
+    _comment: comment,
+  });
 }
 
 export async function liveSetNextStopPlaceSupportV2(

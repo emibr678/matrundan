@@ -306,7 +306,7 @@ export function buildExampleState(nowInput: Date): AppState {
       addedBy: members.kim,
       addedAt: timestamp(now, -48),
       photo: "🥙",
-      notes: "Ett manuellt ställe där adress, webbplats och öppettider behöver kompletteras.",
+      notes: "Testa falafeln med picklad rödkål och extra tahini.",
       origin: "manual",
     }),
     examplePlace({
@@ -355,7 +355,7 @@ export function buildExampleState(nowInput: Date): AppState {
       addedBy: members.robin,
       addedAt: timestamp(now, -4),
       photo: "🍲",
-      notes: "Ett avsiktligt layoutfall med långt men naturligt namn och lång adress.",
+      notes: "På innergården finns ett långbord där hela gänget får plats.",
       origin: "manual",
     }),
   ];
