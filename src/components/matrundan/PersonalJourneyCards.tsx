@@ -8,7 +8,6 @@ import type {
   PersonalJourneyVisit,
 } from "@/lib/matrundan/personal-journey";
 import { formatPersonalJourneyGroups } from "@/lib/matrundan/personal-journey-presentation";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { formatOwnVisitDate } from "@/lib/matrundan/sharing-selection";
 import type { PlaceCategory } from "@/lib/matrundan/types";
 import { visitMealLabel } from "@/lib/matrundan/visit-context";
@@ -82,8 +81,7 @@ export function PersonalJourneyVisitCard({
         reviewCount={visit.reviewCount}
         leading={
           <PlaceIdentityMark
-            category={category}
-            symbol={resolvePlaceSymbol({ category })}
+            place={{ id: visit.placeId, name: visit.placeName, category }}
             size="sm"
           />
         }

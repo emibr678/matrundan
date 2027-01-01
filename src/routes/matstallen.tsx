@@ -26,7 +26,6 @@ import {
   ContextPanelTrigger,
 } from "@/components/ui/context-panel";
 import { rankPlacesForOccasions, rankPlacesOverall } from "@/lib/matrundan/occasions";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import {
   ratingForPlaceInVisitContext,
   type RankableVisitMeal,
@@ -252,7 +251,7 @@ function PlacesIndex() {
       ? `${CATEGORY_LABEL[place.category]} · Stängt för gott`
       : CATEGORY_LABEL[place.category],
     description: [place.address, place.area, place.city].filter(Boolean).join(" · "),
-    markerLabel: resolvePlaceSymbol(place),
+    symbolSource: place,
   }));
   const MapComponent = exampleMode ? ExamplePlaceMap : PlaceMap;
 

@@ -11,7 +11,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { PlaceIdentityMark } from "./PlaceIdentityMark";
 import { useStore, formatDate } from "@/lib/matrundan/store";
 import type { Member, Place, Visit } from "@/lib/matrundan/types";
 import { formatVisitContext } from "@/lib/matrundan/visit-context";
@@ -216,9 +216,7 @@ export function MemberProfileContent({
               onClick={close}
               className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 transition-colors hover:bg-accent"
             >
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-mustard/30 text-2xl">
-                {resolvePlaceSymbol(profile.lastVisit.place)}
-              </div>
+              <PlaceIdentityMark place={profile.lastVisit.place} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{profile.lastVisit.place.name}</div>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
@@ -246,9 +244,7 @@ export function MemberProfileContent({
               onClick={close}
               className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-3 transition-colors hover:bg-accent"
             >
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-2xl">
-                {profile.currentFavorite.photo ?? "🍽️"}
-              </div>
+              <PlaceIdentityMark place={profile.currentFavorite} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{profile.currentFavorite.name}</div>
                 <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
@@ -298,7 +294,7 @@ export function MemberProfileContent({
                   onClick={close}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs transition-colors hover:bg-accent"
                 >
-                  <span>{p.photo ?? "🍽️"}</span>
+                  <PlaceIdentityMark place={p} size="chip" />
                   <span className="truncate max-w-[10rem]">{p.name}</span>
                 </Link>
               ))}

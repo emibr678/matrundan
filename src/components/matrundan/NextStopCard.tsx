@@ -65,7 +65,6 @@ import {
   nextStopProposalRevealStorageKey,
   type NextStopDayResponseValue,
 } from "@/lib/matrundan/next-stop-v2";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { useStore } from "@/lib/matrundan/store";
 import { CATEGORY_LABEL, type NextStopPlaceProposal, type Place } from "@/lib/matrundan/types";
 import { useNextStopV2 } from "@/lib/matrundan/use-next-stop-v2";
@@ -817,7 +816,7 @@ function PlanPlace({
         className="flex items-start gap-3 rounded-xl outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         <PlacePlate
-          symbol={resolvePlaceSymbol(place)}
+          place={place}
           className={alternative ? "size-16" : "size-[4.5rem]"}
           accent={!alternative}
         />

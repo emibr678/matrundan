@@ -1,5 +1,8 @@
 import * as React from "react";
-import { PlateArtwork } from "@/components/matrundan/PlacePlate";
+import type { PlaceIdentity } from "@/components/matrundan/PlaceIdentityMark";
+import { PlaceFoodArt, PlaceGroundArt, PlaceMotifArt } from "@/components/matrundan/PlaceSymbolArt";
+import { decorForPlace } from "@/lib/matrundan/place-decor";
+import { resolvePlaceSymbol, type PlaceMotif } from "@/lib/matrundan/place-symbol";
 
 /**
  * Tallriken med kupan (Issue #602). Kupan lyfts, gruppens symboler dras in
@@ -41,16 +44,19 @@ const RATTLE: Keyframe[] = [
   { transform: "none" },
 ];
 
-/** Olika symboler först. Ett enda ställe visas bara som prickar, så att det inte avslöjas. */
-function rimSymbols(symbols: readonly string[]): (string | null)[] {
-  const rim = Array<string | null>(RIM_SLOTS).fill(null);
-  if (symbols.length < 2) return rim;
-  const unique = [...new Set(symbols)];
-  const rest = [...symbols];
-  for (const symbol of unique) rest.splice(rest.indexOf(symbol), 1);
+/**
+ * Olika motiv först. Ett enda ställe visas bara som prickar, så att det inte avslöjas.
+ * Undefined är en prick, null är bestick.
+ */
+function rimMotifs(motifs: readonly (PlaceMotif | null)[]): (PlaceMotif | null | undefined)[] {
+  const rim = Array<PlaceMotif | null | undefined>(RIM_SLOTS).fill(undefined);
+  if (motifs.length < 2) return rim;
+  const unique = [...new Set(motifs)];
+  const rest = [...motifs];
+  for (const motif of unique) rest.splice(rest.indexOf(motif), 1);
   const picked = [...unique, ...rest].slice(0, RIM_SLOTS);
-  picked.forEach((symbol, index) => {
-    rim[Math.floor((index * RIM_SLOTS) / picked.length)] = symbol;
+  picked.forEach((motif, index) => {
+    rim[Math.floor((index * RIM_SLOTS) / picked.length)] = motif;
   });
   return rim;
 }
@@ -58,22 +64,25 @@ function rimSymbols(symbols: readonly string[]): (string | null)[] {
 export const ClocheStage = React.forwardRef<
   ClocheStageHandle,
   {
-    /** Symbolerna för allt som kan slumpas fram. */
-    symbols: readonly string[];
-    /** Symbolen under kupan. */
-    dish: string | null;
+    /** Motiven för allt som kan slumpas fram. */
+    motifs: readonly (PlaceMotif | null)[];
+    /** Stället under kupan. */
+    dish: PlaceIdentity | null;
     open: boolean;
     onPress?: () => void;
   }
->(function ClocheStage({ symbols, dish, open, onPress }, ref) {
+>(function ClocheStage({ motifs, dish, open, onPress }, ref) {
   const gradientId = React.useId();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const clocheRef = React.useRef<SVGSVGElement>(null);
   const dishRef = React.useRef<HTMLSpanElement>(null);
+  /** Ställets eget underlag ligger ovanpå den omålade tallriken och tonas in när kupan lyfts. */
+  const groundRef = React.useRef<HTMLSpanElement>(null);
+  const blankRef = React.useRef<HTMLSpanElement>(null);
   const rimRef = React.useRef<HTMLDivElement>(null);
   const running = React.useRef<Animation[]>([]);
   const skipped = React.useRef(false);
-  const rim = rimSymbols(symbols);
+  const rim = rimMotifs(motifs);
 
   React.useEffect(() => {
     const animations = running;
@@ -92,6 +101,29 @@ export const ClocheStage = React.forwardRef<
       running.current.push(animation);
       if (skipped.current) animation.finish();
       return animation.finished.catch(() => undefined);
+    };
+
+    /** Det nya underlaget tonas in ovanpå det gamla, som försvinner först när det är täckt. */
+    const swapGround = (to: "place" | "blank", duration: number, delay = 0) => {
+      const place = to === "place";
+      return Promise.all([
+        play(
+          groundRef.current,
+          [{ opacity: place ? 0 : 1 }, { opacity: place ? 1 : 0 }],
+          duration,
+          {
+            delay,
+          },
+        ),
+        play(
+          blankRef.current,
+          place
+            ? [{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }]
+            : [{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1 }],
+          duration,
+          { delay },
+        ),
+      ]);
     };
 
     return {
@@ -114,12 +146,13 @@ export const ClocheStage = React.forwardRef<
               ? play(
                   plate,
                   [
-                    { opacity: 1, transform: "translateX(-50%)" },
-                    { opacity: 0, transform: "translateX(-50%) scale(.4)" },
+                    { opacity: 1, transform: "none" },
+                    { opacity: 0, transform: "scale(.4)" },
                   ],
                   140,
                 )
               : null,
+            wasOpen ? swapGround("blank", 140) : null,
             ...slots.map((slot, index) => {
               const at = (turn: number, radius: number, scale: number) =>
                 `rotate(${index * 45 + turn}deg) translateY(${-radius}px) scale(${scale})`;
@@ -169,13 +202,14 @@ export const ClocheStage = React.forwardRef<
           play(
             plate,
             [
-              { opacity: 0, transform: "translateX(-50%) scale(.45)" },
-              { opacity: 1, transform: "translateX(-50%) scale(1.14)", offset: 0.65 },
-              { opacity: 1, transform: "translateX(-50%) scale(1)" },
+              { opacity: 0, transform: "scale(.45)" },
+              { opacity: 1, transform: "scale(1.14)", offset: 0.65 },
+              { opacity: 1, transform: "scale(1)" },
             ],
             0.72 * lift,
             { delay: 0.3 * lift, easing: "ease-out" },
           ),
+          swapGround("place", 0.4 * lift, 0.3 * lift),
         ]);
       },
       async cover() {
@@ -192,6 +226,7 @@ export const ClocheStage = React.forwardRef<
             { easing: "cubic-bezier(.5,0,.7,.6)" },
           ),
           play(dishRef.current, [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], 240),
+          swapGround("blank", 60, 200),
         ]);
       },
       async serve() {
@@ -231,27 +266,58 @@ export const ClocheStage = React.forwardRef<
       aria-hidden="true"
     >
       <div className="absolute left-0 top-0 h-[104px] w-[104px] origin-top-left scale-[var(--plate-scale)] select-none">
-        <PlateArtwork className="absolute inset-0 drop-shadow-md" />
+        <span
+          ref={blankRef}
+          className="absolute inset-0 drop-shadow-md"
+          style={{ opacity: open ? 0 : 1 }}
+        >
+          <PlaceGroundArt className="size-full" />
+        </span>
+        <span
+          ref={groundRef}
+          className="absolute inset-0 drop-shadow-md"
+          style={{ opacity: open ? 1 : 0 }}
+        >
+          {dish ? (
+            <PlaceGroundArt
+              category={dish.category}
+              decor={dish.id ? decorForPlace(dish.id) : null}
+              className="size-full"
+            />
+          ) : null}
+        </span>
         <div ref={rimRef}>
-          {rim.map((symbol, index) => (
+          {rim.map((motif, index) => (
             <span
               key={index}
-              className="absolute left-1/2 top-1/2 -ml-[11px] -mt-[11px] grid h-[22px] w-[22px] place-items-center text-[15px] leading-none"
+              className="absolute left-1/2 top-1/2 -ml-[11px] -mt-[11px] grid h-[22px] w-[22px] place-items-center"
               style={{
                 transform: `rotate(${index * 45}deg) translateY(${-RIM_RADIUS}px)`,
                 opacity: open ? 0 : 1,
               }}
             >
-              {symbol ?? <span className="h-[5px] w-[5px] rounded-full bg-[#e4cfb6]" />}
+              {motif === undefined ? (
+                <span className="h-[5px] w-[5px] rounded-full bg-[#e4cfb6]" />
+              ) : (
+                <PlaceMotifArt motif={motif} className="size-5" />
+              )}
             </span>
           ))}
         </div>
         <span
           ref={dishRef}
-          className="absolute left-1/2 top-[31px] text-[40px] leading-none"
-          style={{ transform: "translateX(-50%)", opacity: open ? 1 : 0 }}
+          className="absolute inset-0"
+          style={{ opacity: open ? 1 : 0 }}
+          data-motif={dish ? (resolvePlaceSymbol(dish).motif ?? "bestick") : undefined}
         >
-          {dish}
+          {dish ? (
+            <PlaceFoodArt
+              symbol={resolvePlaceSymbol(dish)}
+              category={dish.category}
+              decor={dish.id ? decorForPlace(dish.id) : null}
+              className="size-full"
+            />
+          ) : null}
         </span>
         <svg
           ref={clocheRef}

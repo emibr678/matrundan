@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Star } from "lucide-react";
 import { MemberAvatar } from "./MemberAvatar";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { PlaceIdentityMark } from "./PlaceIdentityMark";
 import { previewComment, summarizeVisitPeople } from "@/lib/matrundan/recent-visits";
 import { useStore } from "@/lib/matrundan/store";
 import type { Place, Visit } from "@/lib/matrundan/types";
@@ -47,11 +47,7 @@ export function VisitRow({
     <article className="relative px-4 py-3 hover:bg-accent/35">
       <div className="grid grid-cols-[4rem_minmax(0,1fr)_1rem] items-center gap-x-3 sm:grid-cols-[5rem_minmax(0,1fr)_1rem]">
         <div className={featured ? "flex justify-center self-start" : "flex justify-center"}>
-          <VisitThumbnail
-            visit={visit}
-            symbol={fallbackSymbol ?? resolvePlaceSymbol(place)}
-            featured={featured}
-          />
+          <VisitThumbnail visit={visit} place={place} symbol={fallbackSymbol} featured={featured} />
         </div>
         <div className="min-w-0">
           <h3 className="font-display font-semibold leading-tight [overflow-wrap:anywhere] [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:after:rounded-2xl [&_a:focus-visible]:outline-none [&_a:focus-visible]:after:ring-2 [&_a:focus-visible]:after:ring-inset [&_a:focus-visible]:after:ring-ring">
@@ -82,17 +78,20 @@ export function VisitRow({
 
 function VisitThumbnail({
   visit,
+  place,
   symbol,
   featured,
 }: {
   visit: Visit;
-  symbol: string;
+  place: Place;
+  symbol?: string;
   featured: boolean;
 }) {
   const photos = getVisitPhotos(visit);
   const url = photos[0]?.url;
   const [failedUrl, setFailedUrl] = React.useState<string>();
   if (!url || failedUrl === url) {
+    if (!symbol) return <PlaceIdentityMark place={place} />;
     return (
       <span
         aria-hidden="true"

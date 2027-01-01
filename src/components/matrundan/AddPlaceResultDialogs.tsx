@@ -35,7 +35,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { emojiForCategory, safeParse } from "@/lib/matrundan/add-place-utils";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import {
   hideDemoPlaceSuggestion,
   hideGroupPlaceSuggestion,
@@ -93,8 +92,7 @@ function PendingPlaceSummary({
           className="grid min-h-16 grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 min-[390px]:min-h-20 min-[390px]:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-4"
         >
           <PlaceIdentityMark
-            category={pending.category}
-            symbol={resolvePlaceSymbol({ category: pending.category, cuisines })}
+            place={{ category: pending.category, cuisines, name: pending.name }}
             size="detail"
           />
           <div className="min-w-0 self-center">

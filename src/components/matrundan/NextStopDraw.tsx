@@ -60,7 +60,7 @@ import {
   type DrawFilter,
   type DrawSession,
 } from "@/lib/matrundan/next-stop-draw";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { cuisinesBySymbol, resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { compactPersonName } from "@/lib/matrundan/recent-visits";
 import { useStore } from "@/lib/matrundan/store";
 import {
@@ -347,14 +347,8 @@ export function NextStopDraw({
           ) : null}
           <ClocheStage
             ref={stageRef}
-            symbols={pool.map((item) => resolvePlaceSymbol(item.place))}
-            dish={
-              hiddenDish
-                ? resolvePlaceSymbol(hiddenDish)
-                : current
-                  ? resolvePlaceSymbol(current.place)
-                  : null
-            }
+            motifs={pool.map((item) => resolvePlaceSymbol(item.place).motif)}
+            dish={hiddenDish ?? current?.place ?? null}
             open={current !== null}
             onPress={
               animating
@@ -477,7 +471,7 @@ export function QueueDrawSheet({
 }
 
 function placeMeta(place: Place): string {
-  const kind = place.cuisines.slice(0, 2).join(" · ") || CATEGORY_LABEL[place.category];
+  const kind = cuisinesBySymbol(place).slice(0, 2).join(" · ") || CATEGORY_LABEL[place.category];
   return [kind.charAt(0).toLocaleUpperCase("sv-SE") + kind.slice(1), place.area || place.city]
     .filter(Boolean)
     .join(" · ");

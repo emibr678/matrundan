@@ -1,3 +1,4 @@
+import type { PlaceIdentity } from "./PlaceIdentityMark";
 import * as React from "react";
 import { PlaceDataAttribution } from "./PlaceDataAttribution";
 import type { Feature, FeatureCollection, Point, Polygon } from "geojson";
@@ -22,7 +23,8 @@ export interface PlaceMapItem {
   category?: PlaceCategory;
   eyebrow?: string;
   description?: string;
-  markerLabel?: string;
+  /** Exempelkartan ritar ställets symbol. Den riktiga kartan visar typ av ställe. */
+  symbolSource?: PlaceIdentity;
 }
 
 type ClusterProfile = "group" | "discovery";
@@ -183,13 +185,6 @@ function makeFallbackStyle(backgroundColor: string): StyleSpecification {
 
 function inferCategory(item: PlaceMapItem): PlaceCategory {
   if (item.category) return item.category;
-
-  const marker = item.markerLabel ?? "";
-  if (marker.includes("☕")) return "café";
-  if (marker.includes("🥐")) return "bageri";
-  if (marker.includes("🍔")) return "snabbmat";
-  if (marker.includes("🍺") || marker.includes("🍷")) return "pub";
-  if (marker.includes("🌭")) return "matvagn";
 
   const eyebrow = item.eyebrow?.toLocaleLowerCase("sv-SE") ?? "";
   for (const category of PLACE_CATEGORIES) {

@@ -10,7 +10,6 @@ import { PersonalJourneyOwnStats } from "@/components/matrundan/PersonalJourneyS
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { appPageTitle } from "@/lib/app-environment";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import {
   loadPersonalJourneyOverview,
   loadPersonalJourneyStats,
@@ -241,8 +240,7 @@ function PersonalJourneyOverview() {
                 rank: index + 1,
                 leading: (
                   <PlaceIdentityMark
-                    category={category}
-                    symbol={resolvePlaceSymbol({ category })}
+                    place={{ id: place.id, name: place.name, category }}
                     size="sm"
                   />
                 ),

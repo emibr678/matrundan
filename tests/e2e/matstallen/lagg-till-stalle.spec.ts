@@ -721,9 +721,9 @@ for (const width of [360, 1280]) {
     await expect(direct).toBeVisible();
     await expect(geo).toBeVisible();
     await expect(mixed).toContainText("Restaurang · Ramen, Bowl, Japanskt");
-    await expect(direct).toContainText("🍜");
+    await expect(direct.locator('[data-motif="ramen"]')).toBeVisible();
     await expect(direct).toContainText("Restaurang · Ramen");
-    await expect(geo).toContainText("🍜");
+    await expect(geo.locator('[data-motif="ramen"]')).toBeVisible();
     await expect(direct.getByText("~1 km", { exact: true })).toBeVisible();
     await expect(mixed.getByText("~1,3 km", { exact: true })).toBeVisible();
     await expect(search).not.toContainText(/Direkt taggat|inte verifierad meny|noodle|japanese/);
