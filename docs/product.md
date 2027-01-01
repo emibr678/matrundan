@@ -230,7 +230,7 @@ Varje ställe har en ritad symbol som ser likadan ut på alla ytor. Den besvarar
 två frågor: vad äter man där, och vilket av ställena är det?
 
 - **Maten** visar vad stället serverar, **underlaget** typen av ställe (tallrik,
-  bricka, linneduk eller kapsyl) och **dekoren** hör till just det stället. Dekoren
+  bricka, duk på tallrik eller kapsyl) och **dekoren** hör till just det stället. Dekoren
   räknas fram ur ställets id, så den ändras aldrig. Den som inte har lagt till
   stället än ser en omålad tallrik.
 - Det som väger tyngst går först: gruppens eget val, en känd rätt, köket, ord från

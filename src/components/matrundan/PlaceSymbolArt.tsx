@@ -24,7 +24,7 @@ const UNPAINTED_CUTLERY = "#93795c";
 const FOOD_SCALE: Record<PlaceCategory, number> = {
   restaurang: 0.68,
   café: 0.68,
-  bageri: 0.74,
+  bageri: 0.65,
   snabbmat: 0.72,
   matvagn: 0.72,
   pub: 0.66,
@@ -45,7 +45,7 @@ const GROUND_RADIUS_CLASS: Record<Ground, string> = {
   plate: "rounded-full",
   cap: "rounded-full",
   tray: "rounded-[22%]",
-  cloth: "rounded-[8%]",
+  cloth: "rounded-full",
 };
 
 /** Rundningen för ramar och markeringar som ska följa underlaget. */
@@ -192,18 +192,24 @@ function GroundArt({ category, decor }: { category: PlaceCategory; decor: PlaceD
       const { at, width } = CLOTH_STRIPES[pattern];
       return (
         <>
-          <rect x="6" y="7.5" width="92" height="92" rx="6" fill={SHADOW} opacity=".14" />
-          <path
-            d={CLOTH_FRINGE}
-            stroke={strong}
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            opacity=".55"
-          />
-          <rect x="7" y="5" width="90" height="94" rx="5" fill={CREAM} />
-          <g stroke={strong} strokeWidth={width}>
-            <path d={at.map((x) => `M${x} 5V99`).join("")} opacity=".8" />
-            <path d={at.map((y) => `M7 ${y}H97`).join("")} opacity=".42" />
+          <circle cx="52" cy="53.5" r="50" fill={SHADOW} opacity=".16" />
+          <circle cx="52" cy="52" r="50" fill={CREAM} />
+          <circle cx="52" cy="52" r="48.7" fill="none" stroke={strong} strokeWidth="2.6" />
+          {/* Duken ligger på en tallrik, så att kupan kan vila bakom något med tjocklek. */}
+          <g transform="rotate(-9 52 52) translate(52 52) scale(.71) translate(-52 -52)">
+            <rect x="6" y="8" width="92" height="93" rx="6" fill={SHADOW} opacity=".16" />
+            <path
+              d={CLOTH_FRINGE}
+              stroke={strong}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              opacity=".55"
+            />
+            <rect x="7" y="5" width="90" height="94" rx="5" fill="#fffdf8" />
+            <g stroke={strong} strokeWidth={width}>
+              <path d={at.map((x) => `M${x} 5V99`).join("")} opacity=".8" />
+              <path d={at.map((y) => `M7 ${y}H97`).join("")} opacity=".42" />
+            </g>
           </g>
         </>
       );
@@ -288,7 +294,7 @@ function SmallGroundArt({
 }) {
   const edge = decor ? PLACE_DECOR_COLORS[decor.color].strong : UNPAINTED.strong;
   const ground = GROUND[category];
-  if (ground === "plate" || ground === "cap") {
+  if (ground !== "tray") {
     return <circle cx="52" cy="52" r="46.7" fill={CREAM} stroke={edge} strokeWidth="6.5" />;
   }
   return (
@@ -297,7 +303,7 @@ function SmallGroundArt({
       y="6.5"
       width="91"
       height="91"
-      rx={ground === "tray" ? 21 : 7}
+      rx="21"
       fill={CREAM}
       stroke={edge}
       strokeWidth="7"
@@ -362,7 +368,7 @@ function FoodArt({
 }: ArtProps & { small: boolean; side: boolean }) {
   const color = decor ? PLACE_DECOR_COLORS[decor.color].strong : UNPAINTED_CUTLERY;
   const ground = GROUND[category];
-  const smallScale = ground === "tray" || ground === "cloth" ? 0.8 : 0.82;
+  const smallScale = ground === "tray" ? 0.8 : 0.82;
   return (
     <>
       {symbol.motif ? (
