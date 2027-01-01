@@ -32,9 +32,9 @@ export type ClocheStageHandle = {
 
 const RIM_SLOTS = 8;
 const RIM_RADIUS = 39;
-const OPEN = "translate(-20px,-25px) rotate(-30deg)";
+const OPEN = "translate(-32px,-29px) rotate(-38deg)";
 const UP = "translateY(-34px)";
-const AWAY = "translate(-44px,-40px) rotate(-52deg)";
+const AWAY = "translate(-56px,-44px) rotate(-60deg)";
 const RATTLE: Keyframe[] = [
   { transform: "none" },
   { transform: "rotate(4deg)" },
