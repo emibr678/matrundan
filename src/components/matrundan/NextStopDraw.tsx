@@ -208,16 +208,16 @@ export function NextStopDraw({
     drawsRef.current += 1;
     const pace = drawsRef.current === 1 ? 1 : drawsRef.current === 2 ? 0.6 : 0.3;
     const wasOpen = current !== null;
-    let swap: number | undefined;
     void animate(
       async (stage) => {
-        // Den gamla rätten syns tills den dras undan. Bytet sker under kupan.
-        if (!wasOpen) flushSync(() => setHiddenDish(picked));
-        else swap = window.setTimeout(() => setHiddenDish(picked), 180);
-        await stage.reveal({ wasOpen, quick: pool.length === 1, pace });
+        await stage.reveal({
+          wasOpen,
+          quick: pool.length === 1,
+          pace,
+          onCleared: () => flushSync(() => setHiddenDish(picked)),
+        });
       },
       () => {
-        window.clearTimeout(swap);
         revealedAtRef.current = performance.now();
         setSession({
           filter,

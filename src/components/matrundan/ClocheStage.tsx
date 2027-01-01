@@ -15,7 +15,13 @@ import { resolvePlaceSymbol, type PlaceMotif } from "@/lib/matrundan/place-symbo
 
 export type ClocheStageHandle = {
   /** Spelar avslöjandet. Löftet är klart när kupan är lyft eller hoppas över. */
-  reveal: (options: { wasOpen: boolean; quick: boolean; pace: number }) => Promise<void>;
+  reveal: (options: {
+    wasOpen: boolean;
+    quick: boolean;
+    pace: number;
+    /** Det förra stället syns inte längre. Först då får det nya läggas under kupan. */
+    onCleared: () => void;
+  }) => Promise<void>;
   /** Lägger på kupan igen. */
   cover: () => Promise<void>;
   /** Tar bort kupan när förslaget har valts. */
@@ -127,12 +133,13 @@ export const ClocheStage = React.forwardRef<
     };
 
     return {
-      async reveal({ wasOpen, quick, pace }) {
+      async reveal({ wasOpen, quick, pace, onCleared }) {
         skipped.current = false;
         const cloche = clocheRef.current;
         const plate = dishRef.current;
         if (quick) {
           if (wasOpen) await play(cloche, [{ transform: OPEN }, { transform: "none" }], 180);
+          onCleared();
         } else {
           const slots = Array.from(rimRef.current?.children ?? []);
           await Promise.all([
@@ -143,16 +150,18 @@ export const ClocheStage = React.forwardRef<
               { easing: "ease-out" },
             ),
             wasOpen
-              ? play(
-                  plate,
-                  [
-                    { opacity: 1, transform: "none" },
-                    { opacity: 0, transform: "scale(.4)" },
-                  ],
-                  140,
-                )
-              : null,
-            wasOpen ? swapGround("blank", 140) : null,
+              ? Promise.all([
+                  play(
+                    plate,
+                    [
+                      { opacity: 1, transform: "none" },
+                      { opacity: 0, transform: "scale(.4)" },
+                    ],
+                    140,
+                  ),
+                  swapGround("blank", 140),
+                ]).then(onCleared)
+              : onCleared(),
             ...slots.map((slot, index) => {
               const at = (turn: number, radius: number, scale: number) =>
                 `rotate(${index * 45 + turn}deg) translateY(${-radius}px) scale(${scale})`;
