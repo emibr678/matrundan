@@ -9,6 +9,6 @@ Slutsatser, siffror, källor och öppna beslut finns i Issue #629.
 - **Trycket** (`art-b.js`): få toner och stora former, ritat för små storlekar.
 - **Porslinet** (`art-c.js`): dukat bord ovanifrån. Maten visar vad, kärlet typen och dekoren vilket ställe.
 - `logic.js`: dagens regler från `8df2159` intill det nya förslaget.
-- `data.js`: 42 påhittade ställen, testfall och aggregerade tal. © OpenStreetMap-bidragsgivare.
+- `data.js`: 42 påhittade ställen, utbudet i tre städer, testfall och aggregerade tal. © OpenStreetMap-bidragsgivare.
 
 Illustrationerna är egna SVG-teckningar. Skärmbilder: `app-porslinet`, `jamfor-*` och `bibliotek-*`.

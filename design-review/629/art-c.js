@@ -50,6 +50,9 @@
     snabbmat: () => p("M8 24 15 17 22 24 29 17 36 24 43 17 50 24 57 17 62 22V90H8Z", "#d7a96d") + p("M50 24 57 17 62 22V90H50Z", "#b5854a") + p("M8 24 15 17 22 24 29 17 36 24 43 17 50 24V34H8Z", "#ebc893") + c(30, 60, 15, "#fff3dc") + l("M25 52v5c0 4 2.500 4 2.500 6v7M25 52v5M30 52v5c0 4-2.500 4-2.500 6M36 70V51c3 3 3 9 0 11", "#b5452c", 2.600) + p("M64 42H96L91 90H68Z", "#c9503a") + p("M84 42H96L91 90H81Z", "#a43c28") + p("M65.500 56H94.500L93 70H67Z", "#fff3dc") + `<rect x="60" y="33" width="40" height="11" rx="4.500" fill="#fffaf0"/>` + l("M80 33 84 10 94 7", "#dd9430", 4.600),
     pub: () => l("M70 40H80C96 40 96 76 80 76H70", "#cfae73", 11) + l("M70 40H80C96 40 96 76 80 76H70", "#fbf0d6", 6.500) + p("M14 28H74V86C74 95 14 95 14 86Z", "#f6ead0") + p("M20 34H68V84C68 89 20 89 20 84Z", "#eaa22c") + p("M54 34H68V84C68 87 62 88 54 88Z", "#c97f17") + l("M29 46V78", "#fddb8d", 6) + l("M42 48V80M55 48V80", "#c97f17", 2.800, 'opacity=".6"') + p("M9 30C4 17 17 10 25 15 30 4 48 3 53 12 63 5 78 12 76 23 84 32 74 41 67 36 63 46 52 46 50 38 46 44 36 53 31 39 23 43 11 41 9 30Z", "#fffdf6") + p("M67 36C63 46 52 46 50 38 58 37 72 34 76 23 84 32 74 41 67 36Z", "#e8dabd"),
     glass: () => window.ART_A.glass(),
+    smorgas: () => [[0, 0], [7, 31]].map(([dx, dy]) => `<g transform="translate(${dx} ${dy})">` + p("M6 56 80 8C86 5 90 10 88 16L82 60Z", "#b87838") + p("M9 53 79 9C84 7 87 10 85 16L79 53Z", "#f3d6a0") + p("M26 46 76 15 72 46Z", "#fbe7bd") + p("M5 54C18 48 24 58 36 52S58 58 66 52 78 50 84 54L83 61H8Z", "#7fa850") + `<rect x="8" y="56" width="74" height="5" rx="2.500" fill="#f08a70"/><rect x="7" y="60" width="76" height="4" rx="2" fill="#f5bd40"/><rect x="5" y="63" width="79" height="8" rx="4" fill="#c98d4a"/></g>`).join(""),
+    korv: () => at(50, 50, -32, 1.06, `<rect x="-42" y="-24" width="84" height="48" rx="22" fill="#b87032"/><rect x="-41" y="-24" width="82" height="45" rx="21" fill="#e0a056"/>` + l("M-26-18H22", "#f6cb8d", 4) + `<rect x="-38" y="-9" width="76" height="20" rx="9" fill="#8a4f20"/><rect x="-50" y="-11" width="100" height="21" rx="10.500" fill="#a83a24"/><rect x="-48" y="-10" width="96" height="16" rx="8" fill="#d2593a"/>` + l("M-38-1-29-6-20 3-11-6-2 3 7-6 16 3 25-6 35 0", "#f8cf4a", 4.600)),
+    bubbelte: () => l("M58 30 70-2", "#b5352f", 8) + l("M58 30 69-1", "#e2735c", 4) + p("M20 22H80L72 90C71 96 29 96 28 90Z", "#e6d3b4") + p("M24 32H76L69 88C68 92 32 92 31 88Z", "#d3a06a") + p("M24 32H76L74.500 46C60 54 42 38 25.500 46Z", "#f2dcb8") + `<rect x="14" y="16" width="72" height="11" rx="5.500" fill="#fffaf0"/><rect x="14" y="22" width="72" height="5" rx="2.500" fill="#dcc7a5"/>` + [[38, 84], [50, 86], [62, 84], [35, 73], [46, 75], [57, 74], [67, 73], [42, 64], [60, 63]].map(([x, y]) => c(x, y, 5.300, "#3b211b") + c(x - 1.500, y - 1.600, 1.400, "#8d6a5c")).join(""),
   });
 
   // ---- Porslin: 6 färger × 6 mönster, räknas fram ur ställets id ----
@@ -94,21 +97,37 @@
   };
   const SC = { restaurang: 0.68, café: 0.68, bageri: 0.74, snabbmat: 0.72, matvagn: 0.72, pub: 0.66 };
   const mono = (ch, d) => `<text x="52" y="53" text-anchor="middle" dominant-baseline="central" font-family="Fraunces,Georgia,serif" font-weight="600" font-size="44" fill="${["#b04f30", "#a8741a", "#54795f", "#3f6c83", "#7b3f55", "#4a3a35"][d.hue]}">${ch}</text>`;
-  const cutlery = (d) => { const h = HUES[d.hue][0]; return `<g fill="${h}"><path d="M40 33V44C40 48 43 48.500 43 52V70A2 2 0 0 0 47 70V52C47 48.500 50 48 50 44V33H47.800V43H46.100V33H43.900V43H42.200V33Z"/><path d="M58 33C64 36 65 48 62 56H60.500V70A2 2 0 0 1 56.500 70V35C56.500 33 57 32.500 58 33Z"/></g>`; };
+  // Bestick i ställets egen färg: standard när vi inte vet vad som serveras.
+  const cutlery = (d, k = 1.02) => { const h = HUES[d.hue][0]; return `<g fill="${h}"><path transform="translate(${52 - 10 * k} 52) scale(${k})" d="M-6-24V-10C-6-4-2.600-3-2.600 1V24A2.600 2.600 0 0 0 2.600 24V1C2.600-3 6-4 6-10V-24H3.400V-11H1.300V-24H-1.300V-11H-3.400V-24Z"/><path transform="translate(${52 + 10 * k} 52) scale(${k})" d="M-2.400-24C5-20 6.500-4 3 5H2.600V24A2.600 2.600 0 0 1-2.600 24V-23C-2.600-24-2.600-24-2.400-24Z"/></g>`; };
+  // Alternativ: tallrikens egen målning fortsätter in mot mitten.
+  const painted = (d) => {
+    const h = HUES[d.hue][0], dot = (r) => `<circle cx="52" cy="52" r="${r}" fill="${h}"/>`, rng = (r, w) => `<circle cx="52" cy="52" r="${r}" fill="none" stroke="${h}" stroke-width="${w}"/>`;
+    switch (PAT[d.pat]) {
+      case "band": return rng(22, 5) + dot(9);
+      case "linjer": return rng(27, 2.6) + rng(19, 2.6) + rng(11, 2.6) + dot(4);
+      case "prickar": return dot(5) + q(13, 6, (x, y) => `<circle cx="${x}" cy="${y}" r="4" fill="${h}"/>`) + q(25, 12, (x, y) => `<circle cx="${x}" cy="${y}" r="3.200" fill="${h}"/>`);
+      case "strålar": return q(17, 16, (x, y, a) => `<rect x="-9" y="-1.900" width="18" height="3.800" rx="1.900" fill="${h}" transform="translate(${x} ${y}) rotate(${a})"/>`) + dot(4.5);
+      case "blad": return q(15, 8, (x, y, a) => `<ellipse rx="11" ry="5" fill="${h}" transform="translate(${x} ${y}) rotate(${a})"/>`) + `<circle cx="52" cy="52" r="5" fill="#fffaf2"/>`;
+      default: return [-2, -1, 0, 1, 2].flatMap((i) => [-2, -1, 0, 1, 2].map((j) => ((i + j) % 2 || Math.hypot(i, j) > 2.3 ? "" : `<rect x="${47 + i * 10}" y="${47 + j * 10}" width="10" height="10" fill="${h}"/>`))).join("");
+    }
+  };
+  const nothing = (o, d, k) => o.neutral === "bokstav" ? mono(o.initial || "M", d) : o.neutral === "malad" ? painted(d) : o.neutral === "kupa" ? KUPA() : cutlery(d, k);
   window.VESSEL_MONO = mono;
   // Liten nivå (under 34 px): dekoren blir en ren färgkant och maten får ta nästan hela ytan.
   const small = (o, type, d, px) => {
     const h = HUES[d.hue][0], tray = type === "snabbmat" || type === "matvagn";
     const base = type === "bageri" || tray ? `<rect x="3" y="3" width="98" height="98" rx="${tray ? 24 : 9}" fill="${h}"/><rect x="10" y="10" width="84" height="84" rx="${tray ? 18 : 4}" fill="#fffaf2"/>` : `<circle cx="52" cy="52" r="50" fill="${h}"/><circle cx="52" cy="52" r="43.500" fill="#fffaf2"/>`;
-    const body = o.food && A[o.food] ? `<g transform="translate(52 52) scale(${tray || type === "bageri" ? 0.8 : 0.82}) translate(-50 -50)">${A[o.food]()}</g>` : o.neutral === "bestick" ? cutlery(d) : o.neutral === "kupa" ? KUPA() : mono(o.initial || "M", d).replace('font-size="44"', 'font-size="60"');
+    const body = o.food && A[o.food] ? `<g transform="translate(52 52) scale(${tray || type === "bageri" ? 0.8 : 0.82}) translate(-50 -50)">${A[o.food]()}</g>` : nothing(o, d, 1.34).replace('font-size="44"', 'font-size="60"');
     return `<svg viewBox="0 0 104 104" width="${px}" height="${px}" style="overflow:visible">${base}${body}</svg>`;
   };
   // opts: {type, food, side, decor, initial, neutral}
   window.renderC = (o, px) => {
     const d = o.decor || { hue: 0, pat: 0 }, type = o.type || "restaurang", s = SC[type] || 0.68;
     const art = (k, sc, x, y) => `<g transform="translate(${x} ${y}) scale(${sc}) translate(-50 -50)">${A[k]()}</g>`;
-    const body = o.food && A[o.food] ? art(o.food, s, 52, 52) : o.neutral === "bestick" ? cutlery(d) : o.neutral === "kupa" ? KUPA(px) : mono(o.initial || "M", d);
-    const side = o.side && px >= 40 ? `<g><circle cx="84" cy="85" r="20" fill="#4a2413" opacity=".16"/><circle cx="84" cy="84" r="20" fill="#fffaf2"/><circle cx="84" cy="84" r="18.300" fill="none" stroke="${HUES[d.hue][0]}" stroke-width="1.800"/>${art(o.side, 0.29, 84, 84)}</g>` : "";
+    const body = o.food && A[o.food] ? art(o.food, s, 52, 52) : nothing(o, d);
+    // Tillbehöret: 48 % av tallriken. Maten på det blir då 21 px i en 56 px symbol, strax över vår minsta nivå på 20.
+    const R = o.sideR || 25, X = 104 - R * 0.92;
+    const side = o.side && px >= 52 ? `<g><circle cx="${X}" cy="${X + 1}" r="${R + 1.5}" fill="#4a2413" opacity=".18"/><circle cx="${X}" cy="${X}" r="${R}" fill="#fffaf2"/><circle cx="${X}" cy="${X}" r="${R - 1.6}" fill="none" stroke="${HUES[d.hue][0]}" stroke-width="1.800"/>${art(o.side, R * 0.0152, X, X)}</g>` : "";
     if (px < 34) return small(o, type, d, px);
     return `<svg viewBox="0 0 104 104" width="${px}" height="${px}" style="overflow:visible">${vessel(type, d)}${body}${side}</svg>`;
   };

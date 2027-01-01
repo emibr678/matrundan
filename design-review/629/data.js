@@ -58,10 +58,18 @@ window.CASES = [
   ["Italienskt", "restaurang", ["Italienskt"]], ["Italienskt + pizza", "restaurang", ["Italienskt", "Pizza"]], ["Italienskt + pizza + pasta", "restaurang", ["Italienskt", "Pizza", "Pasta"]], ["… + fisk", "restaurang", ["Italienskt", "Pizza", "Pasta", "Fisk och skaldjur"]],
   ["Pizza + kebab", "restaurang", ["Pizza", "Kebab"]], ["Japanskt + sushi", "restaurang", ["Japanskt", "Sushi"]], ["Japanskt + ramen", "restaurang", ["Japanskt", "Ramen"]], ["Japanskt + smårätter", "restaurang", ["Japanskt", "Smårätter"]],
   ["Thailändskt", "restaurang", ["Thailändskt"]], ["Indiskt", "restaurang", ["Indiskt"]], ["Vietnamesiskt", "restaurang", ["Vietnamesiskt"]], ["Kinesiskt", "restaurang", ["Kinesiskt"]], ["Koreanskt", "restaurang", ["Koreanskt"]], ["Svenskt/nordiskt", "restaurang", ["Svenskt/nordiskt"]], ["Mellanöstern", "restaurang", ["Mellanöstern"]], ["Persiskt", "restaurang", ["Persiskt"]],
-  ["Franskt café", "café", ["Franskt"]], ["Bageri, flera", "bageri", ["Surdeg", "Bakverk", "Wienerbröd"]], ["Pub med burgare", "pub", ["Burgare"]], ["Snabbmat", "snabbmat", []], ["Restaurang", "restaurang", []], ["Thai + sushi", "restaurang", ["Thailändskt", "Sushi"]],
+  ["Franskt café", "café", ["Franskt"]], ["Bageri, flera", "bageri", ["Surdeg", "Bakverk", "Wienerbröd"]], ["Pub med burgare", "pub", ["Burgare"]], ["Snabbmat", "snabbmat", []], ["Restaurang", "restaurang", []], ["Thai + sushi", "restaurang", ["Thailändskt", "Sushi"]], ["Pizza + pasta", "restaurang", ["Pizza", "Pasta"]], ["Pizza, kebab, burgare och sallad", "restaurang", ["Pizza", "Kebab", "Burgare", "Sallad"]], ["Japanskt, koreanskt och thai", "restaurang", ["Japanskt", "Koreanskt", "Thailändskt"]], ["Indiskt + italienskt", "restaurang", ["Indiskt", "Italienskt"]], ["Korv + burgare", "snabbmat", ["Korv", "Burgare"]], ["Smörgåsar", "snabbmat", ["Smörgåsar"]],
 ];
 // Hela Sverige, OSM-index i staging, namngivna ställen. Andel i procent.
 window.STATS = [
   { l: "Restauranger", n: "11 507", v: [28.4, 14.5, 4.4, 7.3, 45.4] },
   { l: "Snabbmat", n: "4 043", v: [54.2, 8.9, 12.7, 2.3, 21.9] },
 ];
+
+// Tre städer: namngivna ställen inom 5 km från centrum i Stockholm, Göteborg och Malmö (OSM-index, 1 januari 2027).
+// [uppgift, antal ställen, 1 = sparas inte som tagg i dag]
+window.CITY = { n: 5549, tags: [["Pizza", 427], ["Sushi", 287], ["Burgare", 270], ["Kaffe", 233, 1], ["Italienskt", 204], ["Thailändskt", 150], ["Indiskt", 139], ["Asiatiskt", 132, 1], ["Kebab", 123, 1], ["Smörgåsar", 118, 1], ["Japanskt", 105], ["Mellanöstern", 94], ["Kinesiskt", 81], ["Sallad", 76, 1], ["Mexikanskt/latinamerikanskt", 56], ["Grillat", 54], ["Bakverk", 49, 1], ["Vietnamesiskt", 45], ["Fisk och skaldjur", 44], ["Svenskt/nordiskt", 43], ["Grekiskt", 41], ["Pasta", 40], ["Franskt", 37], ["Internationellt", 37], ["Falafel", 36], ["Ramen", 34], ["Korv", 32, 1], ["Tapas", 28], ["Steakhouse", 26, 1], ["Glass", 25, 1], ["Amerikanskt", 25], ["Koreanskt", 23], ["Persiskt", 19], ["Spanskt", 19], ["Bowl", 17], ["Medelhavsmat", 17], ["Bubbelte", 14, 1]],
+  // Antal uppgifter per restaurang och snabbmatsställe: ingen, en, två, tre eller fler
+  many: [1482, 2040, 213, 83] };
+// Vad ställen med båda uppgifterna heter, hela Sverige: [a, b, antal, namnet pekar på a, namnet pekar på b]
+window.NAMES = [["Pizza", "Kebab", 415, 208, 15], ["Pizza", "Burgare", 306, 126, 4], ["Sushi", "Japanskt", 73, 47, 3], ["Pizza", "Pasta", 104, 27, 1], ["Kebab", "Burgare", 226, 9, 3], ["Pizza", "Grillat", 28, 11, 4], ["Thailändskt", "Sushi", 48, 12, 7], ["Pizza", "Italienskt", 84, 10, 7], ["Falafel", "Kebab", 55, 7, 5]];
