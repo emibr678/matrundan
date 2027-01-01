@@ -62,17 +62,18 @@ window.CASES = [
 ];
 // Hela Sverige, OSM-index i staging, namngivna ställen. Andel i procent.
 window.STATS = [
-  // Räknat av rakna.cjs på stader.json med reglerna i logic.js.
-  { l: "Restauranger", n: "2 913", v: [27.6, 17.4, 3.2, 12.4, 39.4] },
-  { l: "Snabbmat", n: "905", v: [33.8, 27.2, 17.1, 4.1, 17.8] },
+  // Räknat av rakna.cjs på sverige.json med reglerna i logic.js.
+  { l: "Restauranger", n: "11 134", v: [28.6, 15.1, 4.6, 7.2, 44.5] },
+  { l: "Snabbmat", n: "3 898", v: [29.0, 35.3, 13.8, 1.2, 20.7] },
 ];
 
-// Tre städer: namngivna ställen inom 5 km från centrum i Stockholm, Göteborg och Malmö (OSM-index, 1 januari 2027).
-// [uppgift, antal ställen, 1 = sparas inte som tagg i dag]
-window.CITY = { n: 5549, tags: [["Pizza", 427], ["Sushi", 287], ["Burgare", 270], ["Kaffe", 233, 1], ["Italienskt", 204], ["Thailändskt", 150], ["Indiskt", 139], ["Asiatiskt", 132, 1], ["Kebab", 123, 1], ["Smörgåsar", 118, 1], ["Japanskt", 105], ["Mellanöstern", 94], ["Kinesiskt", 81], ["Sallad", 76, 1], ["Mexikanskt/latinamerikanskt", 56], ["Grillat", 54], ["Bakverk", 49, 1], ["Vietnamesiskt", 45], ["Fisk och skaldjur", 44], ["Svenskt/nordiskt", 43], ["Grekiskt", 41], ["Pasta", 40], ["Franskt", 37], ["Internationellt", 37], ["Falafel", 36], ["Ramen", 34], ["Korv", 32, 1], ["Tapas", 28], ["Steakhouse", 26, 1], ["Glass", 25, 1], ["Amerikanskt", 25], ["Koreanskt", 23], ["Persiskt", 19], ["Spanskt", 19], ["Bowl", 17], ["Medelhavsmat", 17], ["Bubbelte", 14, 1]],
-  // Antal uppgifter per restaurang och snabbmatsställe: ingen, en, två, tre eller fler
-  many: [1482, 2040, 213, 83] };
+// Hela Sverige: 20 957 namngivna ställen i appens OSM-index, 25 december 2026.
+// [uppgift, antal ställen, 1 = sparas inte som egen tagg i dag]
+window.CITY = { n: 20957, tags: [["Pizza", 2859], ["Burgare", 1703], ["Sushi", 794], ["Kebab", 686, 1], ["Kaffe", 685, 1], ["Thailändskt", 608], ["Asiatiskt", 486, 1], ["Italienskt", 462], ["Smörgåsar", 407, 1], ["Indiskt", 312], ["Sallad", 250, 1], ["Japanskt", 230], ["Kinesiskt", 228], ["Glass", 202, 1], ["Mellanöstern", 188], ["Fisk och skaldjur", 185], ["Pasta", 165], ["Bakverk", 161, 1], ["Grillat", 152], ["Svenskt/nordiskt", 134], ["Grekiskt", 127], ["Korv", 124, 1], ["Mexikanskt/latinamerikanskt", 123], ["Internationellt", 111], ["Steakhouse", 110, 1], ["Tapas", 87], ["Vietnamesiskt", 86], ["Amerikanskt", 79], ["Falafel", 76], ["Kyckling", 71, 1], ["Franskt", 64], ["Ramen", 56], ["Koreanskt", 40], ["Persiskt", 37], ["Bowl", 37], ["Spanskt", 31], ["Bubbelte", 25, 1]] };
+// Motiv med föreslagna taggar: [motiv, antal ställen, 1 = kräver ny tagg]
+window.USE = [["pizza", 2786], ["burgare", 1343], ["sushi", 780], ["thai", 501], ["asiatiskt", 415, 1], ["pasta", 377], ["indiskt", 292], ["kebab", 257, 1], ["smorgas", 199, 1], ["kinesiskt", 186], ["kott", 139], ["japanskt", 136], ["glass", 127, 1], ["mellanostern", 126], ["taco", 113], ["fisk", 110], ["grekiskt", 99], ["husman", 94], ["tapas", 77], ["sallad", 74], ["vietnamesiskt", 66], ["korv", 56, 1], ["ramen", 45], ["persiskt", 30], ["kyckling", 30, 1], ["koreanskt", 26], ["bubbelte", 24, 1], ["spanskt", 21], ["falafel", 15]];
+// Samma sex områden i båda källorna: [uppgift, Geoapify 23 oktober, OSM-index 25 december]
+window.BOTH = [["Pizza", 197, 191], ["Burgare", 143, 148], ["Sushi", 121, 128], ["Italienskt", 107, 122], ["Smörgåsar", 80, 83], ["Indiskt", 72, 75], ["Asiatiskt", 71, 74], ["Kebab", 72, 69], ["Thailändskt", 70, 73], ["Regionalt", 54, 55], ["Japanskt", 51, 54], ["Sallad", 45, 48]];
+
 // Vad ställen med båda uppgifterna heter, hela Sverige: [a, b, antal, namnet pekar på a, namnet pekar på b]
 window.NAMES = [["Pizza", "Kebab", 415, 208, 15], ["Pizza", "Burgare", 306, 126, 4], ["Sushi", "Japanskt", 73, 47, 3], ["Pizza", "Pasta", 104, 27, 1], ["Kebab", "Burgare", 226, 9, 3], ["Pizza", "Grillat", 28, 11, 4], ["Thailändskt", "Sushi", 48, 12, 7], ["Pizza", "Italienskt", 84, 10, 7], ["Falafel", "Kebab", 55, 7, 5]];
-// Motiv med dagens taggar: [motiv, antal, 1 = ingår i granskningens tolv]
-window.TWELVE = [["pizza", 401, 1], ["sushi", 282, 1], ["burgare", 221, 1], ["pasta", 177, 1], ["thai", 135, 1], ["indiskt", 130, 1], ["mellanostern", 74], ["kinesiskt", 68], ["japanskt", 62], ["vietnamesiskt", 39], ["kott", 39], ["taco", 38], ["grekiskt", 36], ["fisk", 29, 1], ["tapas", 27], ["ramen", 26, 1], ["falafel", 26], ["koreanskt", 17], ["persiskt", 15], ["spanskt", 14], ["sallad", 4], ["husman", 3]];

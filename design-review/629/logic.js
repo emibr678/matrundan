@@ -12,13 +12,13 @@
   };
 
   // Rätter som ger ett ställe dess namn: "pizzerian", "sushistället". Ordningen gäller bara när flera finns
-  // och följer vad sådana ställen faktiskt heter i OSM (se fliken Tre städer).
+  // och följer vad sådana ställen faktiskt heter i OSM (se fliken Så väljs symbolen).
   const DISH = { Pizza: "pizza", Sushi: "sushi", Kebab: "kebab", Burgare: "burgare", Ramen: "ramen", Tacos: "taco", Tapas: "tapas", Steakhouse: "kott", Dumplings: "kinesiskt", Falafel: "falafel", Korv: "korv", Smörgåsar: "smorgas", Bubbelte: "bubbelte", Glass: "glass" };
   // Ord från menyn. De räknas först när varken rätt eller kök med eget motiv finns.
-  const MENU = { "Fisk och skaldjur": "fisk", Husmanskost: "husman", Pasta: "pasta", Grillat: "kott", Sallad: "sallad", Bowl: "sallad", Smårätter: "tapas", Bakverk: "bulle", Wienerbröd: "bulle", Surdeg: "bageri", Kaffe: "cafe", Fika: "cafe" };
-  const CUISINE = { Italienskt: "pasta", Japanskt: "japanskt", Koreanskt: "koreanskt", Kinesiskt: "kinesiskt", Thailändskt: "thai", Vietnamesiskt: "vietnamesiskt", Indiskt: "indiskt", Mellanöstern: "mellanostern", Persiskt: "persiskt", "Mexikanskt/latinamerikanskt": "taco", Grekiskt: "grekiskt", Spanskt: "spanskt" };
+  const MENU = { "Fisk och skaldjur": "fisk", Husmanskost: "husman", Pasta: "pasta", Grillat: "kott", Sallad: "sallad", Bowl: "sallad", Kyckling: "kyckling", Smårätter: "tapas", Bakverk: "bulle", Wienerbröd: "bulle", Surdeg: "bageri", Kaffe: "cafe", Fika: "cafe" };
+  const CUISINE = { Italienskt: "pasta", Japanskt: "japanskt", Koreanskt: "koreanskt", Kinesiskt: "kinesiskt", Thailändskt: "thai", Vietnamesiskt: "vietnamesiskt", Indiskt: "indiskt", Mellanöstern: "mellanostern", Persiskt: "persiskt", "Mexikanskt/latinamerikanskt": "taco", Grekiskt: "grekiskt", Spanskt: "spanskt", Amerikanskt: "burgare", "Svenskt/nordiskt": "husman", Asiatiskt: "asiatiskt" };
   // Riktiga kök utan eget motiv. De räknas i konflikter men ritas aldrig.
-  const PLAIN = ["Svenskt/nordiskt", "Franskt", "Amerikanskt", "Asiatiskt"];
+  const PLAIN = ["Franskt"];
   const VAGUE = ["Medelhavsmat", "Internationellt", "Street food"];
   const HOME = { Italienskt: ["Pizza", "Pasta"], Japanskt: ["Sushi", "Ramen"], "Mexikanskt/latinamerikanskt": ["Tacos"], Spanskt: ["Tapas"], Kinesiskt: ["Dumplings"], Mellanöstern: ["Kebab", "Falafel"], Amerikanskt: ["Burgare"] };
   const EAST = ["Japanskt", "Koreanskt", "Kinesiskt", "Thailändskt", "Vietnamesiskt", "Indiskt"];
@@ -47,7 +47,10 @@
       const src = [dishes[0], ...(second ? [second] : []), ...cuis];
       return ans(DISH[dishes[0]], second ? DISH[second] || MENU[second] : null, src, `${dishes[0]} ger stället dess namn i vardagen.` + (second ? ` ${second} blir tillbehör.` : "") + (cuis.length ? ` ${cuis.join(" och ")} står i texten.` : ""));
     }
+    // Fisk och husmanskost säger mer än att köket är svenskt.
+    if (cuis.length === 1 && cuis[0] === "Svenskt/nordiskt" && menu.length) return ans(MENU[menu[0]], menu[1] ? MENU[menu[1]] : null, [...menu.slice(0, 2), ...cuis], `${menu[0]} säger mer om maten än köket.`);
     if (cuis.length === 1 && CUISINE[cuis[0]]) return ans(CUISINE[cuis[0]], null, [cuis[0], ...menu], "Ingen uppgift pekar ut en rätt som ger stället dess namn, så symbolen visar köket.");
+    if (cuis.length > 1 && cuis.every((t) => t !== "Indiskt" && EAST.includes(t))) return ans("asiatiskt", null, cuis, "Flera östasiatiska kök och ingen rätt som leder. Symbolen visar det de har gemensamt.");
     if (cuis.length > 1) return ans(null, null, cuis, "Flera kök och ingen rätt som leder. Symbolen blir neutral och köken står i texten.");
     if (menu.length) return ans(MENU[menu[0]], menu[1] ? MENU[menu[1]] : null, [...menu.slice(0, 2), ...cuis], `${menu[0]} är det mest bestämda vi vet om maten.` + (cuis.length ? ` ${cuis[0]} har inget eget motiv.` : ""));
     if (has(VEG)) return ans("gront", null, [VEG], "Vegetariskt är den enda uppgiften och visas därför.");
@@ -57,7 +60,7 @@
   window.orderTags = (type, tags) => { const { src } = resolve(type, tags); return [...src, ...tags.filter((t) => !src.includes(t))]; };
   const SKIP = ["restaurang", "restaurant", "café", "cafe", "kafé", "pizzeria", "trattoria", "osteria", "izakaya", "krogen", "hos", "da", "den", "det", "the", "lilla", "stora"];
   window.initialOf = (n) => { const w = n.split(/\s+/); return (w.find((x) => !SKIP.includes(x.toLowerCase())) || w[0])[0].toUpperCase(); };
-  window.MOTIF = { pizza: "Pizza", pasta: "Pasta och italienskt", burgare: "Burgare", sushi: "Sushi", ramen: "Ramen och nudlar", kebab: "Kebab", falafel: "Falafel", taco: "Tacos och mexikanskt", fisk: "Fisk och skaldjur", kott: "Kött och grill", sallad: "Sallad och bowl", husman: "Husmanskost", svenskt: "Svenskt/nordiskt", japanskt: "Japanskt", kinesiskt: "Kinesiskt och dumplings", asiatiskt: "Asiatiskt", thai: "Thailändskt", indiskt: "Indiskt", vietnamesiskt: "Vietnamesiskt", koreanskt: "Koreanskt", mellanostern: "Mellanöstern", persiskt: "Persiskt", grekiskt: "Grekiskt", spanskt: "Spanskt", tapas: "Tapas och smårätter", restaurang: "Restaurang", cafe: "Café", bageri: "Bageri och surdeg", bulle: "Fika och bakverk", snabbmat: "Snabbmat", pub: "Pub", glass: "Glass", smorgas: "Smörgåsar", korv: "Korv", bubbelte: "Bubbelte", gront: "Vegetariskt", gryta: "Gryta och soppa" };
+  window.MOTIF = { pizza: "Pizza", pasta: "Pasta och italienskt", burgare: "Burgare", sushi: "Sushi", ramen: "Ramen och nudlar", kebab: "Kebab", falafel: "Falafel", taco: "Tacos och mexikanskt", fisk: "Fisk och skaldjur", kott: "Kött och grill", sallad: "Sallad och bowl", husman: "Svenskt och husmanskost", kyckling: "Kyckling", svenskt: "Svenskt/nordiskt", japanskt: "Japanskt", kinesiskt: "Kinesiskt och dumplings", asiatiskt: "Asiatiskt", thai: "Thailändskt", indiskt: "Indiskt", vietnamesiskt: "Vietnamesiskt", koreanskt: "Koreanskt", mellanostern: "Mellanöstern", persiskt: "Persiskt", grekiskt: "Grekiskt", spanskt: "Spanskt", tapas: "Tapas och smårätter", restaurang: "Restaurang", cafe: "Café", bageri: "Bageri och surdeg", bulle: "Fika och bakverk", snabbmat: "Snabbmat", pub: "Pub", glass: "Glass", smorgas: "Smörgåsar", korv: "Korv", bubbelte: "Bubbelte", gront: "Vegetariskt", gryta: "Gryta och soppa" };
   // Gruppens 26 möjliga emoji-val översätts vid visning. Det sparade värdet behöver inte ändras.
   window.EMOJI_MOTIF = { "🍽️": null, "🍕": "pizza", "🍣": "sushi", "🍜": "ramen", "🍛": "indiskt", "🍝": "pasta", "🍔": "burgare", "🌮": "taco", "🥙": "kebab", "🧆": "falafel", "🥟": "kinesiskt", "🥗": "sallad", "🥘": "gryta", "🍲": "gryta", "🍤": "fisk", "🐟": "fisk", "🥩": "kott", "🌭": "korv", "🥐": "bulle", "🍞": "bageri", "☕": "cafe", "🍰": "bulle", "🍦": "glass", "🌿": "gront", "🔥": "kott", "🫒": "tapas" };
   window.MOTIF_EMOJI = { pizza: "🍕", pasta: "🍝", burgare: "🍔", sushi: "🍣", ramen: "🍜", kebab: "🥙", falafel: "🧆", taco: "🌮", fisk: "🐟", kott: "🥩", sallad: "🥗", husman: "🍲", japanskt: "🍱", kinesiskt: "🥟", tapas: "🫒", restaurang: "🍽️", cafe: "☕", bageri: "🍞", bulle: "🥐", snabbmat: "🍔", pub: "🍺", glass: "🍦", indiskt: "🍛" };
