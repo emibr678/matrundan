@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Heart, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { cuisinesBySymbol } from "@/lib/matrundan/place-symbol";
 import { CATEGORY_LABEL, type Place } from "@/lib/matrundan/types";
 import { useStore } from "@/lib/matrundan/store";
 import { ClosedBadge } from "./ClosedBadge";
@@ -23,9 +23,7 @@ export function formatCompactPlaceAddress(address: string, city: string): string
 }
 
 export function PlaceThumb({ place, size = "md" }: { place: Place; size?: PlaceIdentityMarkSize }) {
-  return (
-    <PlaceIdentityMark category={place.category} symbol={resolvePlaceSymbol(place)} size={size} />
-  );
+  return <PlaceIdentityMark place={place} size={size} />;
 }
 
 export function PlaceCard({ place, readOnly = false }: { place: Place; readOnly?: boolean }) {
@@ -48,9 +46,11 @@ export function PlaceCard({ place, readOnly = false }: { place: Place; readOnly?
         meta={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span>{CATEGORY_LABEL[place.category]}</span>
-            {place.cuisines.slice(0, 2).map((c) => (
-              <span key={c}>· {c}</span>
-            ))}
+            {cuisinesBySymbol(place)
+              .slice(0, 2)
+              .map((c) => (
+                <span key={c}>· {c}</span>
+              ))}
           </span>
         }
         rating={rating.count > 0 ? rating.overall : null}

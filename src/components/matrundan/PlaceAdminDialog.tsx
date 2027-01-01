@@ -3,6 +3,7 @@ import { Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FoodTagMultiSelect } from "@/components/matrundan/FoodTagMultiSelect";
 import { OccasionPicker } from "@/components/matrundan/OccasionPicker";
+import { PlaceIdentityMark } from "./PlaceIdentityMark";
 import { PlaceSymbolPicker } from "@/components/matrundan/PlaceSymbolPicker";
 import { ConfirmActionDialog } from "@/components/matrundan/ConfirmActionDialog";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { normalizeFoodTags } from "@/lib/matrundan/food-tags";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { usePlaceAdminAccess } from "@/lib/matrundan/use-place-admin-access";
 import { useStore } from "@/lib/matrundan/store";
 import {
@@ -177,12 +177,10 @@ export function PlaceAdminDialog({
             <div className="space-y-1.5">
               <div className="flex min-h-11 items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary text-xl"
-                  >
-                    {resolvePlaceSymbol({ ...place, category, cuisines, symbolOverride })}
-                  </span>
+                  <PlaceIdentityMark
+                    place={{ ...place, category, cuisines, symbolOverride }}
+                    size="sm"
+                  />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium leading-none">Symbol</span>
                     <span className="mt-1 block text-xs text-muted-foreground">

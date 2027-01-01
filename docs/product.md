@@ -224,6 +224,28 @@ användaren väljer den.
 Topplistan är ett stöd för återupptäckt och val utifrån gruppens faktiska
 erfarenheter, inte ett offentligt eller globalt Matrundan-betyg.
 
+#### Ställets symbol
+
+Varje ställe har en ritad symbol som ser likadan ut på alla ytor. Den besvarar
+två frågor: vad äter man där, och vilket av ställena är det?
+
+- **Maten** visar vad stället serverar, **underlaget** typen av ställe (tallrik,
+  bricka, duk på tallrik eller kapsyl) och **dekoren** hör till just det stället. Dekoren
+  räknas fram ur ställets id, så den ändras aldrig. Den som inte har lagt till
+  stället än ser en omålad tallrik.
+- Det som väger tyngst går först: gruppens eget val, en känd rätt, köket, ord från
+  menyn och sist namnet. Är maten okänd visas bestick i stället för en gissning.
+  Kafé, bageri och pub visar sin typ.
+- Namnet används bara när uppgift om maten saknas och säger bara något om symbolen.
+  Det sparas inte och visas aldrig som kök.
+- En ny rätt ska gå att känna igen utan text. Ett nytt kök ska kännas rätt med
+  namnet bredvid och får aldrig leda fel.
+- Gruppens val gäller bara i gruppen. I Min matresa, som blandar grupper, visas
+  tills vidare bara typen av ställe och det namnet säger.
+
+Symbolen är inte en bild av maten på stället och ersätter aldrig text. Grupper,
+profiler, utmärkelser och tillfällen har fortsatt emoji.
+
 ### Gruppen — människorna bakom rundan
 
 **Gruppen** svarar främst på: _Vilka gör den här resan tillsammans och vad har

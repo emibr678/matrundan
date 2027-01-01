@@ -41,7 +41,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9676,
       addedBy: "m1",
       addedAt: daysAgo(52),
-      photo: "🌿",
       notes: "Sparad till en fredag när alla kan stanna länge.",
       origin: "manual",
     },
@@ -58,7 +57,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9552,
       addedBy: "m3",
       addedAt: daysAgo(135),
-      photo: "☕",
       origin: "provider",
     },
     {
@@ -74,7 +72,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9491,
       addedBy: "m2",
       addedAt: daysAgo(38),
-      photo: "🌮",
       origin: "provider",
     },
     {
@@ -90,7 +87,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9627,
       addedBy: "m4",
       addedAt: daysAgo(68),
-      photo: "🥐",
       origin: "manual",
     },
     {
@@ -106,7 +102,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9588,
       addedBy: "m1",
       addedAt: daysAgo(18),
-      photo: "🔥",
       notes:
         "Menyn ser ut att passa hela gänget – flera vegetariska smårätter och grillat på vedeld. Öppnar först 17 på vardagar men har lunch på lördagar. Boka gärna bord till fredagar, det blir snabbt fullt.",
       origin: "provider",
@@ -124,7 +119,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9517,
       addedBy: "m5",
       addedAt: daysAgo(9),
-      photo: "🐟",
       origin: "provider",
     },
     {
@@ -140,7 +134,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9702,
       addedBy: "m2",
       addedAt: daysAgo(82),
-      photo: "🍺",
       origin: "manual",
     },
     {
@@ -153,7 +146,7 @@ export const DEMO_STATE: AppState = {
       city: "Göteborg",
       addedBy: "m4",
       addedAt: daysAgo(4),
-      photo: "🍜",
+      symbolOverride: "🍜",
       notes: "Manuellt tillagt utan kartposition för att testa reservläget.",
       origin: "manual",
     },
@@ -170,7 +163,6 @@ export const DEMO_STATE: AppState = {
       lng: 11.9247,
       addedBy: "m5",
       addedAt: daysAgo(28),
-      photo: "🥣",
       origin: "provider",
     },
   ],

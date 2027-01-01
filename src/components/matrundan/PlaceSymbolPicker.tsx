@@ -1,5 +1,6 @@
-import type { PlaceSymbolSource } from "@/lib/matrundan/place-symbol";
-import { resolveAutomaticPlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { PlaceIdentityMark, type PlaceIdentity } from "./PlaceIdentityMark";
+import { PlaceMotifArt } from "./PlaceSymbolArt";
+import { motifForSavedSymbol, resolveAutomaticPlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { PLACE_SYMBOL_OPTIONS } from "@/lib/matrundan/place-symbol-options";
 
 export function PlaceSymbolPicker({
@@ -8,12 +9,14 @@ export function PlaceSymbolPicker({
   onChange,
   disabled = false,
 }: {
-  source: PlaceSymbolSource;
+  source: PlaceIdentity;
   value: string | null;
   onChange: (symbol: string | null) => void;
   disabled?: boolean;
 }) {
-  const automaticSymbol = resolveAutomaticPlaceSymbol(source);
+  const automatic = resolveAutomaticPlaceSymbol(source);
+  // Ett äldre val kan vara sparat med en annan symbol som delar motiv, till exempel soppa och gryta.
+  const selectedMotif = motifForSavedSymbol(value);
 
   return (
     <fieldset className="space-y-3" disabled={disabled}>
@@ -28,20 +31,21 @@ export function PlaceSymbolPicker({
           value == null ? "border-primary bg-primary/10" : "border-border/70 hover:bg-muted",
         ].join(" ")}
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-xl">
-          {automaticSymbol}
-        </span>
+        <PlaceIdentityMark place={{ ...source, symbolOverride: null }} size="sm" />
         <span className="min-w-0">
           <span className="block text-sm font-medium">Automatisk</span>
           <span className="block text-xs text-muted-foreground">
-            Utifrån typ, kök och inriktning
+            {automatic.basis === "name"
+              ? "Utifrån namnet, eftersom kök saknas"
+              : "Utifrån typ, kök och inriktning"}
           </span>
         </span>
       </button>
 
       <div className="flex min-w-0 flex-wrap gap-2">
         {PLACE_SYMBOL_OPTIONS.map((option) => {
-          const selected = value === option.symbol;
+          const motif = motifForSavedSymbol(option.symbol) ?? null;
+          const selected = selectedMotif === motif;
           return (
             <button
               key={option.symbol}
@@ -51,14 +55,14 @@ export function PlaceSymbolPicker({
               aria-pressed={selected}
               onClick={() => onChange(option.symbol)}
               className={[
-                "grid h-11 w-11 place-items-center rounded-xl border text-2xl transition",
+                "grid h-12 w-12 place-items-center rounded-xl border transition",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 selected
                   ? "border-primary bg-primary/10 shadow-sm"
                   : "border-border/70 hover:bg-muted",
               ].join(" ")}
             >
-              <span aria-hidden="true">{option.symbol}</span>
+              <PlaceMotifArt motif={motif} className="size-9" />
             </button>
           );
         })}

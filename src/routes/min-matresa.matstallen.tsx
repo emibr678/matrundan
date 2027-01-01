@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { appPageTitle } from "@/lib/app-environment";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import {
   loadPersonalJourneyPlace,
   loadPersonalJourneyToplist,
@@ -117,13 +116,7 @@ function PersonalJourneyToplist() {
       reviewCount: place.reviewCount,
       rank: place.rank,
       visitCount: place.visitCount,
-      leading: (
-        <PlaceIdentityMark
-          category={category}
-          symbol={resolvePlaceSymbol({ category })}
-          size="sm"
-        />
-      ),
+      leading: <PlaceIdentityMark place={{ id: place.id, name: place.name, category }} size="sm" />,
       context: formatPersonalJourneyGroups(place.groups),
     };
   }

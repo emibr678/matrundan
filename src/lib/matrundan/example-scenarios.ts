@@ -193,7 +193,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.074,
       addedBy: members.sam,
       addedAt: timestamp(now, -150),
-      photo: "🍽️",
       notes: "Ett klassiskt stopp när hela gänget kan ses över middag.",
       origin: "provider",
       sources: [
@@ -221,7 +220,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0501,
       addedBy: members.robin,
       addedAt: timestamp(now, -138),
-      photo: "☕",
       origin: "manual",
     }),
     examplePlace({
@@ -237,7 +235,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0571,
       addedBy: members.sam,
       addedAt: timestamp(now, -112),
-      photo: "🌮",
       origin: "manual",
     }),
     examplePlace({
@@ -253,7 +250,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0359,
       addedBy: members.kim,
       addedAt: timestamp(now, -94),
-      photo: "🥐",
       origin: "manual",
       collectionStatus: "archived",
       archivedAt: timestamp(now, -12),
@@ -272,7 +268,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.091,
       addedBy: members.alex,
       addedAt: timestamp(now, -20),
-      photo: "🌿",
       notes:
         "Utsikten och det vegetariska utbudet känns rätt för gänget. Terrassen är öppen till sent på sommaren, men inomhus blir det trångt – boka gärna bord om vi är fler än fyra. Lunchen ska vara prisvärd.",
       origin: "manual",
@@ -290,7 +285,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0814,
       addedBy: members.noor,
       addedAt: timestamp(now, -70),
-      photo: "🧆",
       origin: "manual",
       permanentlyClosed: true,
     }),
@@ -305,7 +299,6 @@ export function buildExampleState(nowInput: Date): AppState {
       city: "Stockholm",
       addedBy: members.kim,
       addedAt: timestamp(now, -48),
-      photo: "🥙",
       notes: "Testa falafeln med picklad rödkål och extra tahini.",
       origin: "manual",
     }),
@@ -322,7 +315,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0643,
       addedBy: members.alex,
       addedAt: timestamp(now, -34),
-      photo: "🍜",
       origin: "manual",
     }),
     examplePlace({
@@ -338,7 +330,6 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0777,
       addedBy: members.noor,
       addedAt: timestamp(now, -58),
-      photo: "🍺",
       origin: "shared",
     }),
     examplePlace({
@@ -354,7 +345,7 @@ export function buildExampleState(nowInput: Date): AppState {
       lng: 18.0368,
       addedBy: members.robin,
       addedAt: timestamp(now, -4),
-      photo: "🍲",
+      symbolOverride: "🍲",
       notes: "På innergården finns ett långbord där hela gänget får plats.",
       origin: "manual",
     }),

@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { appPageTitle } from "@/lib/app-environment";
 import { getAttentionPendingVisitReviews } from "@/lib/matrundan/pending-visit-reviews";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { PlaceIdentityMark } from "@/components/matrundan/PlaceIdentityMark";
 import { getPersonalJourneyNavigationState } from "@/lib/matrundan/personal-journey-routes";
 import { useSession } from "@/lib/matrundan/session";
 import { formatDate, useStore } from "@/lib/matrundan/store";
@@ -174,9 +174,7 @@ function VisitHistory() {
                     {visit.photo?.url ? (
                       <VisitPhotoThumb visit={visit} className="h-20 w-24" />
                     ) : (
-                      <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-secondary text-3xl">
-                        {resolvePlaceSymbol(place)}
-                      </div>
+                      <PlaceIdentityMark place={place} />
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex min-w-0 items-start justify-between gap-2">

@@ -1,52 +1,56 @@
-import type { PlaceCategory } from "@/lib/matrundan/types";
+import { PlaceSymbolArt } from "@/components/matrundan/PlaceSymbolArt";
+import { decorForPlace } from "@/lib/matrundan/place-decor";
+import { resolvePlaceSymbol, type PlaceSymbolSource } from "@/lib/matrundan/place-symbol";
 import { cn } from "@/lib/utils";
 
-const CATEGORY_GRADIENT: Record<PlaceCategory, string> = {
-  restaurang: "from-primary/25 to-mustard/30",
-  café: "from-mustard/35 to-secondary",
-  bageri: "from-mustard/45 to-primary/15",
-  snabbmat: "from-primary/20 to-sage/30",
-  pub: "from-sage/40 to-secondary",
-  matvagn: "from-sage/30 to-mustard/30",
-};
-
 const SIZE_CLASS = {
-  sm: "h-11 w-11 text-2xl",
-  md: "h-14 w-14 text-3xl",
-  lg: "h-20 w-20 text-4xl",
-  detail: "-top-0.5 h-16 w-16 text-3xl min-[390px]:h-20 min-[390px]:w-20 min-[390px]:text-4xl",
+  chip: "size-5",
+  row: "size-9 sm:size-10",
+  sm: "size-11",
+  md: "size-14",
+  detail: "-top-0.5 size-16 min-[390px]:size-20",
+  /** Ytan runt om bestämmer måtten. */
+  fill: "size-full",
 } as const;
+
+/** Under 48 px ritas symbolen förenklad. */
+const SMALL_SIZES: PlaceIdentityMarkSize[] = ["chip", "row", "sm"];
 
 export type PlaceIdentityMarkSize = keyof typeof SIZE_CLASS;
 
+export type PlaceIdentity = PlaceSymbolSource & {
+  /** Ställets id ger tallriken dess dekor. Sökträffar saknar id och får en omålad tallrik. */
+  id?: string;
+};
+
+/** Ställets symbol, likadan på alla ytor. Namnet står alltid bredvid. */
 export function PlaceIdentityMark({
-  category,
-  symbol,
+  place,
   size = "md",
   className,
 }: {
-  category: PlaceCategory;
-  symbol?: string | null;
+  place: PlaceIdentity;
   size?: PlaceIdentityMarkSize;
   className?: string;
 }) {
-  const visibleSymbol = symbol?.trim() || "🍽️";
+  const symbol = resolvePlaceSymbol(place);
+  const side = size === "detail";
   return (
-    <div
+    <span
       data-slot="place-identity-mark"
       data-size={size}
-      className={cn("relative shrink-0", SIZE_CLASS[size], className)}
+      data-motif={symbol.motif ?? "bestick"}
+      className={cn("relative block shrink-0", SIZE_CLASS[size], className)}
       aria-hidden="true"
     >
-      <div
-        data-slot="place-identity-mark-visual"
-        className={cn(
-          "grid h-full w-full place-items-center overflow-hidden rounded-xl border border-border/50 bg-gradient-to-br",
-          CATEGORY_GRADIENT[category],
-        )}
-      >
-        <span className="drop-shadow-sm">{visibleSymbol}</span>
-      </div>
-    </div>
+      <PlaceSymbolArt
+        symbol={symbol}
+        category={place.category}
+        decor={place.id ? decorForPlace(place.id) : null}
+        small={SMALL_SIZES.includes(size)}
+        side={side}
+        className="block size-full"
+      />
+    </span>
   );
 }

@@ -14,7 +14,7 @@ import { matchingPlace } from "@/lib/matrundan/add-place-utils";
 import type { ManualSourceMatchReason } from "@/lib/matrundan/manual-place-source-linking";
 import { MANUAL_SOURCE_MATCH_REASON_LABEL } from "@/lib/matrundan/manual-place-source-linking";
 import { placeSignalKey, type PlaceDataSignal } from "@/lib/matrundan/place-data-signals";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { PlaceIdentityMark } from "./PlaceIdentityMark";
 import type { PlaceSuggestion } from "@/lib/matrundan/places-provider";
 import { formatSearchDistanceKm } from "@/lib/matrundan/search-distance";
 import { useOwnOpenPlaceSuggestionReportKeys } from "@/lib/matrundan/use-own-place-suggestion-reports";
@@ -424,9 +424,10 @@ function SuggestionRow({
         aria-label={interactionLabel}
         aria-pressed={bulkMode ? bulkSelected : selected}
       >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-secondary text-xl sm:h-10 sm:w-10">
-          {resolvePlaceSymbol({ category: result.category, cuisines: result.cuisines })}
-        </span>
+        <PlaceIdentityMark
+          place={{ category: result.category, cuisines: result.cuisines, name: result.name }}
+          size="row"
+        />
         <span className="min-w-0 flex-1">
           <span className="block break-words font-medium leading-snug">{result.name}</span>
           <span className="block break-words text-xs leading-snug text-muted-foreground">

@@ -1,6 +1,8 @@
 import { ArrowRight, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PlaceMotifArt } from "./PlaceSymbolArt";
+import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import type { PlaceMapItem } from "./PlaceMap";
 
 interface ExamplePlaceMapProps {
@@ -89,7 +91,10 @@ export function ExamplePlaceMap({
             }`}
             style={{ left: `${left}%`, top: `${top}%` }}
           >
-            <span aria-hidden>{item.markerLabel ?? "🍽️"}</span>
+            <PlaceMotifArt
+              motif={item.symbolSource ? resolvePlaceSymbol(item.symbolSource).motif : null}
+              className="size-8"
+            />
           </button>
         );
       })}

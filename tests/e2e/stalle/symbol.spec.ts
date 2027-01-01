@@ -11,7 +11,9 @@ test("gruppen kan välja och återställa matställets symbol från detaljsidan"
     name: "Ändra symbol för Lilla Myntans Matrum",
   });
   await expect(symbolButton).toBeVisible();
-  await expect(symbolButton).toContainText("🌿");
+  const mark = symbolButton.locator('[data-slot="place-identity-mark"]');
+  // Nordiskt kök visas som husmanskost.
+  await expect(mark).toHaveAttribute("data-motif", "husman");
 
   await symbolButton.click();
   let dialog = page.getByRole("dialog", { name: "Välj symbol" });
@@ -21,7 +23,7 @@ test("gruppen kan välja och återställa matställets symbol från detaljsidan"
 
   await dialog.getByRole("button", { name: "Pizza" }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
-  await expect(symbolButton).toContainText("🍕");
+  await expect(mark).toHaveAttribute("data-motif", "pizza");
 
   let storedOverride = await page.evaluate(() => {
     const raw = window.localStorage.getItem("matrundan.state.v1");
@@ -37,7 +39,7 @@ test("gruppen kan välja och återställa matställets symbol från detaljsidan"
   dialog = page.getByRole("dialog", { name: "Välj symbol" });
   await dialog.getByRole("button", { name: /Automatisk/ }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
-  await expect(symbolButton).toContainText("🌿");
+  await expect(mark).toHaveAttribute("data-motif", "husman");
 
   storedOverride = await page.evaluate(() => {
     const raw = window.localStorage.getItem("matrundan.state.v1");

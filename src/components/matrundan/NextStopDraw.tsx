@@ -60,7 +60,7 @@ import {
   type DrawFilter,
   type DrawSession,
 } from "@/lib/matrundan/next-stop-draw";
-import { resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
+import { cuisinesBySymbol, resolvePlaceSymbol } from "@/lib/matrundan/place-symbol";
 import { compactPersonName } from "@/lib/matrundan/recent-visits";
 import { useStore } from "@/lib/matrundan/store";
 import {
@@ -208,16 +208,16 @@ export function NextStopDraw({
     drawsRef.current += 1;
     const pace = drawsRef.current === 1 ? 1 : drawsRef.current === 2 ? 0.6 : 0.3;
     const wasOpen = current !== null;
-    let swap: number | undefined;
     void animate(
       async (stage) => {
-        // Den gamla rätten syns tills den dras undan. Bytet sker under kupan.
-        if (!wasOpen) flushSync(() => setHiddenDish(picked));
-        else swap = window.setTimeout(() => setHiddenDish(picked), 180);
-        await stage.reveal({ wasOpen, quick: pool.length === 1, pace });
+        await stage.reveal({
+          wasOpen,
+          quick: pool.length === 1,
+          pace,
+          onCleared: () => flushSync(() => setHiddenDish(picked)),
+        });
       },
       () => {
-        window.clearTimeout(swap);
         revealedAtRef.current = performance.now();
         setSession({
           filter,
@@ -347,14 +347,8 @@ export function NextStopDraw({
           ) : null}
           <ClocheStage
             ref={stageRef}
-            symbols={pool.map((item) => resolvePlaceSymbol(item.place))}
-            dish={
-              hiddenDish
-                ? resolvePlaceSymbol(hiddenDish)
-                : current
-                  ? resolvePlaceSymbol(current.place)
-                  : null
-            }
+            motifs={pool.map((item) => resolvePlaceSymbol(item.place).motif)}
+            dish={hiddenDish ?? current?.place ?? null}
             open={current !== null}
             onPress={
               animating
@@ -477,7 +471,7 @@ export function QueueDrawSheet({
 }
 
 function placeMeta(place: Place): string {
-  const kind = place.cuisines.slice(0, 2).join(" · ") || CATEGORY_LABEL[place.category];
+  const kind = cuisinesBySymbol(place).slice(0, 2).join(" · ") || CATEGORY_LABEL[place.category];
   return [kind.charAt(0).toLocaleUpperCase("sv-SE") + kind.slice(1), place.area || place.city]
     .filter(Boolean)
     .join(" · ");

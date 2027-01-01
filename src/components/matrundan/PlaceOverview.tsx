@@ -3,6 +3,8 @@ import { OccasionGuide } from "@/components/matrundan/OccasionPicker";
 import { ClosedBadge } from "@/components/matrundan/ClosedBadge";
 import { PlaceAdminDialog } from "@/components/matrundan/PlaceAdminDialog";
 import { PlaceThumb } from "@/components/matrundan/PlaceCard";
+import { placeSymbolRadiusClass } from "@/components/matrundan/PlaceSymbolArt";
+import { cuisinesBySymbol } from "@/lib/matrundan/place-symbol";
 import { PlaceSymbolDialog } from "@/components/matrundan/PlaceSymbolDialog";
 import { usePlacePracticalInfo } from "@/components/matrundan/PlacePracticalInfoContext";
 import { Button } from "@/components/ui/button";
@@ -64,7 +66,10 @@ export function PlaceOverview({
           className={cn(
             "grid",
             belowPhotos &&
-              "relative z-10 -mt-10 rounded-xl bg-secondary ring-4 ring-secondary min-[390px]:-mt-11",
+              cn(
+                "relative z-10 -mt-10 bg-secondary ring-4 ring-secondary min-[390px]:-mt-11",
+                placeSymbolRadiusClass(place.category),
+              ),
           )}
         >
           {canChangeSymbol ? (
@@ -73,7 +78,10 @@ export function PlaceOverview({
               trigger={
                 <button
                   type="button"
-                  className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className={cn(
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                    placeSymbolRadiusClass(place.category),
+                  )}
                   aria-label={`Ändra symbol för ${place.name}`}
                 >
                   <PlaceThumb place={place} size="detail" />
@@ -216,7 +224,7 @@ function PlaceGroupDescription({ place }: { place: Place }) {
     >
       {place.cuisines.length > 0 ? (
         <ul aria-label="Kök och inriktning" className="flex flex-wrap gap-1.5">
-          {place.cuisines.map((cuisine) => (
+          {cuisinesBySymbol(place).map((cuisine) => (
             <li
               key={cuisine}
               className="rounded-full border border-foreground/15 bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground"

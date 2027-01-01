@@ -310,7 +310,10 @@ test("mobilväljare och Typ av upplevelse-hjälp stannar inom en kort 360 px-vy"
   const searchDialog = await openPlaceSearch(page);
   const candidate = placeSuggestionButton(searchDialog);
 
-  await expect(candidate.locator('[data-slot="place-identity-mark"]')).toHaveCount(0);
+  await expect(candidate.locator('[data-slot="place-identity-mark"]')).toHaveAttribute(
+    "data-size",
+    "row",
+  );
   await expect(
     searchDialog.getByRole("link", { name: `Öppna webbplatsen för ${PLACE_NAME}` }),
   ).toHaveCount(0);
@@ -499,7 +502,7 @@ test("samma ställe behåller detaljidentiteten före och efter tillägg på des
     .getByTestId("pending-place-identity-grid")
     .locator('[data-slot="place-identity-mark"]');
   await expect(pendingMark).toHaveAttribute("data-size", "detail");
-  const pendingSymbol = await pendingMark.textContent();
+  const pendingSymbol = await pendingMark.getAttribute("data-motif");
   await expect(pendingDialog.getByTestId("pending-place-practical-info")).toBeVisible();
 
   await pendingDialog.getByRole("button", { name: "Lägg till i gruppen", exact: true }).click();
@@ -515,7 +518,7 @@ test("samma ställe behåller detaljidentiteten före och efter tillägg på des
     .getByTestId("place-identity-grid")
     .locator('[data-slot="place-identity-mark"]');
   await expect(savedMark).toHaveAttribute("data-size", "detail");
-  expect(await savedMark.textContent()).toBe(pendingSymbol);
+  await expect(savedMark).toHaveAttribute("data-motif", pendingSymbol!);
   await expect(page.getByTestId("place-practical-info")).toBeVisible();
   await expect(page.getByRole("button", { name: "Föreslå som nästa ställe" })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Tillagd platsdetalj på desktop");
