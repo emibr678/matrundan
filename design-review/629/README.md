@@ -1,0 +1,14 @@
+# Prototyp till Issue #629 – Ge fler matställen en träffande symbol från kök och inriktning
+
+Granskningsmaterial. Inget här används av appen och inget är godkänt för implementation.
+Slutsatser, siffror, källor och öppna beslut finns i Issue #629.
+
+Öppna `index.html` direkt i en webbläsare. Inga byggsteg behövs.
+
+- **Skafferiet** (`art-a.js`): målade rätter snett framifrån.
+- **Trycket** (`art-b.js`): få toner och stora former, ritat för små storlekar.
+- **Porslinet** (`art-c.js`): dukat bord ovanifrån. Maten visar vad, kärlet typen och dekoren vilket ställe.
+- `logic.js`: dagens regler från `8df2159` intill det nya förslaget.
+- `data.js`: 42 påhittade ställen, testfall och aggregerade tal. © OpenStreetMap-bidragsgivare.
+
+Illustrationerna är egna SVG-teckningar. Skärmbilder: `app-porslinet`, `jamfor-*` och `bibliotek-*`.

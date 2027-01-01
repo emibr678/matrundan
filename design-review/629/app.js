@@ -1,0 +1,203 @@
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const I = {
+    house: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.600 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    pin: '<path d="M20 10c0 5-5.500 10.200-7.400 11.800a1 1 0 0 1-1.200 0C9.500 20.200 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.100a4 4 0 0 1 0 7.800M22 21v-2a4 4 0 0 0-3-3.900"/><circle cx="9" cy="7" r="4"/>',
+    heart: '<path d="M2 9.500a5.500 5.500 0 0 1 9.600-3.700.6.6 0 0 0 .8 0A5.500 5.500 0 0 1 22 9.500c0 2.300-1.500 4-3 5.500l-5.500 5.300a2 2 0 0 1-3 0L5 15c-1.500-1.500-3-3.200-3-5.500"/>',
+    search: '<path d="m21 21-4.300-4.300"/><circle cx="11" cy="11" r="8"/>', right: '<path d="m9 18 6-6-6-6"/>', left: '<path d="m12 19-7-7 7-7M19 12H5"/>', plus: '<path d="M5 12h14M12 5v14"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    cal: '<path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/>',
+    star: '<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z"/>',
+  };
+  const ico = (n, c = "") => `<svg class="ico ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (m) => `&#${m.charCodeAt(0)};`);
+  const CAT = { restaurang: "Restaurang", café: "Café", bageri: "Bageri", snabbmat: "Snabbmat", pub: "Pub", matvagn: "Matvagn" };
+  const GRAD = { restaurang: "var(--pri) 25%,var(--mus) 30%", café: "var(--mus) 35%,var(--sec) 100%", bageri: "var(--mus) 45%,var(--pri) 15%", snabbmat: "var(--pri) 20%,var(--sage) 30%", pub: "var(--sage) 40%,var(--sec) 100%", matvagn: "var(--sage) 30%,var(--mus) 30%" };
+  const CON = {
+    idag: { s: "I dag", h: "I dag: emoji", p: "Systemets egna tecken på en tonad platta. Varje plattform ritar sina egna, så gruppen ser inte samma bild." },
+    a: { s: "A", l: "Skafferiet", h: "Skafferiet", p: "Målade rätter snett framifrån med ljus och skugga. Närmast den riktning ni redan har börjat utforska." },
+    b: { s: "B", l: "Trycket", h: "Trycket", p: "Få toner, stora former och en egen färg per motiv. Ritat för att fungera vid 20 pixlar." },
+    c: { s: "C", l: "Porslinet", h: "Porslinet", p: "Ett dukat bord ovanifrån. Maten säger vad, kärlet vilken typ och dekoren vilket ställe." },
+  };
+  const LIST = [
+    ["idag", "I dag"], ["a", "Skafferiet"], ["b", "Trycket"], ["c", "Porslinet"]];
+  const TABS = [["appen", "I appen"], ["jamfor", "Jämför"], ["bibliotek", "Bibliotek"], ["regler", "Så väljs symbolen"], ["bedomning", "Bedömning"]];
+  const st = { con: "c", tab: "appen", view: "lista", place: "p01", list: "blandat", q: "", anon: false, side: true, size: 44, cmp: "blandat", wall: false, libsize: 92, type: "restaurang", tags: ["Pizza", "Kebab"], over: {}, next: "p02", prev: "lista", score: {}, quiz: null };
+  try { Object.assign(st, JSON.parse(sessionStorage.getItem("sym629") || "{}"), { quiz: null }); } catch {}
+  const keep = () => { try { const { con, over, next, list, side, score } = st; sessionStorage.setItem("sym629", JSON.stringify({ con, over, next, list, side, score })); } catch {} };
+  const P = Object.fromEntries(PLACES.map((p) => [p.id, p]));
+  // Förslaget räknar även med uppgifter som leverantören har men som tappas i dag.
+  const res = (p) => { const r = resolve(p.t, [...p.tags, ...(p.raw || [])]); return st.over[p.id] ? { main: st.over[p.id], side: null, why: "Gruppen har valt symbolen själv. Den ligger kvar även när uppgifterna ändras.", own: true } : r; };
+
+  // ---- En symbol, i valt koncept ----
+  const tile = (type, px, inner) => `<span class="sym" style="width:${px}px;height:${px}px;border-radius:${Math.min(18, px * 0.32)}px;border:1px solid color-mix(in oklab,var(--line) 60%,transparent);background:linear-gradient(135deg,${GRAD[type].split(",").map((g) => { const [c, a] = g.split(" "); return `color-mix(in oklab,${c} ${a},transparent)`; }).join(",")}),var(--card)">${inner}</span>`;
+  const aSvg = (m, px) => `<svg viewBox="0 0 100 100" width="${px}" height="${px}" style="overflow:visible">${ART_A[m]()}</svg>`;
+  const badge = (px, inner) => `<span style="position:absolute;right:${-px * 0.1}px;bottom:${-px * 0.1}px">${inner}</span>`;
+  function sym(con, o, px) {
+    const main = o.main || TYPE_MOTIF[o.type], side = st.side && px >= 40 ? o.side : null;
+    if (con === "idag") return tile(o.type, px, `<span style="font-size:${px * 0.54}px;filter:drop-shadow(0 1px 1px rgb(0 0 0/.15))">${o.emoji}</span>`);
+    if (con === "a") return tile(o.type, px, aSvg(main, px * (px < 34 ? 0.94 : 0.84)) + (side ? badge(px, `<span class="sym" style="width:${px * 0.46}px;height:${px * 0.46}px;border-radius:${px * 0.15}px;background:var(--card);box-shadow:0 0 0 1px var(--line)">${aSvg(side, px * 0.4)}</span>`) : ""));
+    if (con === "b") return `<span class="sym" style="width:${px}px;height:${px}px">${renderB(main, px)}${side ? badge(px, `<span class="sym" style="border-radius:${px * 0.13}px;box-shadow:0 0 0 2px var(--card)">${renderB(side, px * 0.42)}</span>`) : ""}</span>`;
+    const empty = !o.main && o.type === "restaurang" || (!o.main && o.type === "matvagn");
+    return `<span class="sym" style="width:${px}px;height:${px}px">${renderC({ type: o.type, food: empty ? null : main, side, decor: o.decor, initial: o.initial, neutral: o.neutral }, px)}</span>`;
+  }
+  const own = (p) => { const r = res(p); return { type: p.t, main: r.main, side: r.side, decor: decorFor(p.id + p.n), initial: initialOf(p.n), emoji: r.own ? MOTIF_EMOJI[r.main] || "🍽️" : today(p.t, p.tags) }; };
+  const S = (p, px, con = st.con) => sym(con, own(p), px);
+  // På Hem ligger dagens symbol på en tallrik. I Porslinet är symbolen redan en tallrik.
+  const plated = (o, px, con = st.con) => {
+    if (con === "c") return sym("c", o, px);
+    const inner = con === "idag" ? `<span style="font-size:${px * 0.5}px">${o.emoji}</span>` : con === "a" ? aSvg(o.main || TYPE_MOTIF[o.type], px * 0.62) : `<span style="border-radius:50%;overflow:hidden;width:${px * 0.62}px;height:${px * 0.62}px;display:grid;place-items:center">${renderB(o.main || TYPE_MOTIF[o.type], px * 0.74)}</span>`;
+    return `<span class="sym" style="width:${px}px;height:${px}px"><svg viewBox="0 0 104 104" width="${px}" height="${px}" style="position:absolute;inset:0"><circle cx="52" cy="52" r="50" fill="#fffaf2" stroke="#e1d3bf" stroke-width="1.400"/><circle cx="52" cy="52" r="47.500" fill="none" stroke="rgba(193,96,66,.45)"/><circle cx="52" cy="52" r="29" fill="#f4eadb"/><circle cx="52" cy="52" r="31" fill="none" stroke="rgba(193,96,66,.3)" stroke-dasharray="2 4"/></svg><span style="position:relative;display:grid;line-height:1">${inner}</span></span>`;
+  };
+  const meta = (p) => `<span class="nm">${[CAT[p.t], ...p.tags.slice(0, 2)].map(esc).join(" · ")}</span>`;
+  const stars = (r) => `<span class="st">${ico("star")}<b>${String(r.toFixed(1)).replace(".", ",")}</b></span>`;
+
+  // ---- Appens vyer ----
+  const head = () => `<div class="ah"><span class="logo"><img src="matrundan-mark.png" alt="">Matrundan</span><span class="grp">Fredagsgänget</span></div>`;
+  const visits = [["p06", "För 5 dagar sedan · Fika", "Emilia, Sara", "Emilia", "Kardemummabullen vann hela eftermiddagen."], ["p13", "För en vecka sedan · Middag", "Emilia, Johan", ""], ["p09", "För 2 veckor sedan · Ett glas", "Johan, Alex", ""], ["p05", "För 3 veckor sedan · Middag", "Alex, Sara", "Alex", "Lugnt, varmt och god service."], ["p10", "För en månad sedan · Hämtmat", "Hela gänget", ""]];
+  const V = {
+    hem() {
+      const p = P[st.next];
+      return `${head()}<div class="row"><h2>Nästa ställe</h2><button class="pill" data-do="draw">${ico("plus")}Föreslå ställe</button></div>
+<div class="card next"><button class="top" data-open="${p.id}">${`<span class="sym ring" style="width:76px;height:76px">${plated(own(p), 76)}</span>`}<span><span class="sm">${meta(p)}</span><h3 class="nm">${esc(p.n)}</h3><span class="sm">Johan föreslog</span></span></button><div class="day">${ico("cal")}Ingen dag vald än</div><div class="two"><button class="btn" data-do="draw">Slumpa igen</button><button class="btn p" data-open="${p.id}">Visa stället</button></div></div>
+<div class="row" style="margin-top:28px"><h2>Senaste besöken</h2></div><div class="card visits">${visits.map(([id, w, who, by, q]) => `<button class="visit" data-open="${id}">${S(P[id], 56)}<span><h3 class="nm">${esc(P[id].n)}</h3><span class="sm">${w}</span><span class="meta">${stars(P[id].r)}<span class="sm">${who}</span></span></span>${ico("right")}</button>${q ? `<p class="quote"><b>${by}</b> · ${q}</p>` : ""}`).join("")}</div>`;
+    },
+    lista() {
+      return `${head()}<h2 style="font-size:24px">Matställen</h2><p class="sm" style="font-size:14px">Vad gruppen vill prova och har provat</p><label class="search">${ico("search")}<input id="q" placeholder="Sök bland gruppens ställen" aria-label="Sök bland gruppens ställen" value="${esc(st.q)}"></label><div class="seg" aria-label="Urval">${Object.entries(LISTS).map(([k, v]) => `<button class="chip s" data-list="${k}" aria-pressed="${st.list === k}">${v.l}</button>`).join("")}</div><div class="places" id="places">${places()}</div>`;
+    },
+    detalj() {
+      const p = P[st.place], r = res(p), o = own(p);
+      return `${head()}<button class="back" data-do="back">${ico("left")}Tillbaka</button><div class="card det"><div class="hd"><button data-do="pick" aria-label="Ändra symbol för ${esc(p.n)}">${sym(st.con, o, 80)}</button><div><span class="sm nm">${CAT[p.t]} · ${esc(p.a.split(", ").pop())}</span><h2 class="nm">${esc(p.n)}</h2><span class="meta">${p.r ? `${stars(p.r)}<span class="sm">${p.c} omdömen</span>` : '<span class="sm">Inga besök än</span>'}</span></div></div>${p.tags.length ? `<div class="tags">${p.tags.map((t) => `<span class="tag nm">${esc(t)}</span>`).join("")}</div>` : `<button class="sm" style="margin-top:14px;color:var(--pri-text);font-size:14px;min-height:32px">+ Lägg till kök, upplevelse och anteckning</button>`}
+<button class="btn p" style="width:100%;margin-top:18px" data-do="next">${ico("plus")}Gör till nästa ställe</button></div>
+<div class="why"><b style="color:var(--fg)">Varför den här symbolen?</b><br>${st.con === "idag" ? "Dagens regler. Två inriktningar tar ut varandra och bara tre kök har en egen symbol." : esc(r.why) + (p.raw && !r.own ? ` ${p.raw.join(", ")} finns hos leverantören men sparas inte som tagg i dag.` : "")}<br><br>Förklaringen hör till prototypen. Tryck på symbolen för att välja en egen.</div>`;
+    },
+  };
+  const places = () => {
+    const q = st.q.trim().toLowerCase();
+    const ids = q ? PLACES.map((p) => p.id).filter((id) => [P[id].n, CAT[P[id].t], ...P[id].tags].join(" ").toLowerCase().includes(q)) : LISTS[st.list].ids;
+    return ids.map((id) => { const p = P[id]; return `<button class="card pc" data-open="${id}">${S(p, 56)}<span><h3 class="nm">${esc(p.n)}</h3><span class="sm">${meta(p)}</span><span class="rt">${p.r ? `${stars(p.r)}<span class="sm">${p.c} omdömen</span>` : '<em class="sm">Inga omdömen än</em>'}</span><span class="sm ad">${ico("pin")}<span class="nm">${esc(p.a)}</span></span></span>${ico("heart", "h")}</button>`; }).join("") || `<p class="sm">Inget ställe matchar sökningen.</p>`;
+  };
+  const appTab = () => {
+    const c = CON[st.con], ex = [["p01"], ["p04"], ["p05"]];
+    const legend = st.con === "c" ? [["p02", "Maten", "Persiskt ris och grillspett"], ["p09", "Kärlet", "Kapsyl betyder pub, bricka snabbmat, duk bageri"], ["p31", "Dekoren", "Hör till just det här stället. Utan uppgift om maten får tallriken en bokstav"]]
+      : st.con === "b" ? [["p08", "Formen", "Ett motiv, två eller tre detaljer"], ["p04", "Färgen", "Följer motivet, så att listan går att skanna"], ["p05", "Utan uppgift", "Alla okända restauranger ser likadana ut"]]
+      : st.con === "a" ? [["p07", "Motivet", "En rätt eller ett kök med volym och ljus"], ["p06", "Plattan", "Samma toner per typ som i dag"], ["p05", "Utan uppgift", "Alla okända restauranger ser likadana ut"]]
+      : [["p01", "Italienskt, pizza, pasta", "Två inriktningar ger neutral symbol"], ["p04", "Thailändskt", "Köket saknar symbol"], ["p05", "Utan uppgift", "Samma symbol som de två ovanför"]];
+    return `<div class="mopts"><p>${c.p}</p><button class="chip s" data-t="anon" aria-pressed="${st.anon}">Dölj text</button></div><div id="stage"><div class="side l"><h2>${c.h}</h2><p>${c.p}</p><ul>${legend.map(([id, b, t]) => `<li>${S(P[id], 56)}<span><b style="color:var(--fg)">${b}</b><span style="color:var(--mfg)">${t}</span></span></li>`).join("")}</ul></div>
+<div class="phone${st.anon ? " anon" : ""}"><div class="screen" id="screen">${V[st.view]()}</div><div class="tabbar">${[["hem", "house", "Hem"], ["lista", "pin", "Matställen"], ["detalj", "users", "Platsdetalj"]].map(([v, i, l]) => `<button data-view="${v}" ${st.view === v ? 'aria-current="page"' : ""}>${ico(i)}${l}</button>`).join("")}</div></div>
+<div class="side r"><h3>Prova i appen</h3><div class="opts"><button class="chip" data-t="anon" aria-pressed="${st.anon}">Dölj namn och taggar</button><button class="chip" data-t="side" aria-pressed="${st.side}">Visa tillbehör</button><button class="chip" data-do="draw">Slumpa nästa ställe</button></div><p style="margin-top:20px">Tillbehöret är en andra uppgift om maten, till exempel kebab på en pizzeria. Det visas från 40 pixlar.</p><p>Öppna ett ställe och tryck på symbolen för att välja en egen.</p></div></div>`;
+  };
+
+  // ---- Jämför ----
+  const SIZES = [20, 28, 44, 56, 80];
+  const cmpTab = () => `<div class="wrap"><h2>Samma ställen, fyra uttryck</h2><p class="lead">Listan är densamma i alla kolumner. Dölj namnen och se vilka ställen du fortfarande känner igen.</p><div class="ctl">${Object.entries(LISTS).map(([k, v]) => `<button class="chip" data-cmp="${k}" aria-pressed="${st.cmp === k}">${v.l}</button>`).join("")}</div><div class="ctl"><span class="lab">Storlek</span>${SIZES.map((s) => `<button class="chip s" data-size="${s}" aria-pressed="${st.size === s}">${s} px</button>`).join("")}<button class="chip s" data-t="wall" aria-pressed="${st.wall}">Dölj namnen</button></div>
+${st.wall ? `<div class="walls">${LIST.map(([k, l]) => `<div><h3>${l}</h3><div class="w">${LISTS[st.cmp].ids.map((id) => S(P[id], st.size, k)).join("")}</div></div>`).join("")}</div>` : `<div class="cmp"><div class="cr head"><div class="who"></div>${LIST.map(([k, l]) => `<div class="${k === st.con ? "on" : ""}">${l}</div>`).join("")}</div>${LISTS[st.cmp].ids.map((id) => `<div class="cr"><div class="who"><b>${esc(P[id].n)}</b><span class="sm">${[CAT[P[id].t], ...P[id].tags, ...(P[id].raw || [])].map(esc).join(" · ")}</span></div>${LIST.map(([k]) => `<div>${S(P[id], st.size, k)}</div>`).join("")}</div>`).join("")}</div>`}
+<section class="quiz" id="quiz"></section></div>`;
+  const QK = ["pizza", "pasta", "burgare", "sushi", "ramen", "kebab", "falafel", "taco", "fisk", "kott", "sallad", "husman", "svenskt", "japanskt", "kinesiskt", "asiatiskt", "thai", "indiskt", "vietnamesiskt", "koreanskt", "mellanostern", "persiskt", "grekiskt", "spanskt", "tapas"];
+  const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const newQ = () => { const k = shuffle(QK.filter((x) => x !== st.quiz?.k))[0]; st.quiz = { k, opts: shuffle([k, ...shuffle(QK.filter((x) => x !== k)).slice(0, 3)]), got: null }; };
+  const qCon = () => (st.con === "idag" ? "c" : st.con);
+  const drawQuiz = () => {
+    const el = $("#quiz"); if (!el) return; if (!st.quiz) newQ();
+    const c = qCon(), { k, opts, got } = st.quiz;
+    el.innerHTML = `<div><h2>Vad serveras här?</h2><p class="lead">Gissa utan etikett. Byt koncept och storlek högre upp och jämför dina träffar.</p><div class="score">${["a", "b", "c"].map((x) => { const s = st.score[x] || [0, 0]; return `<div><span>${CON[x].l}</span><i><b style="width:${s[1] ? (100 * s[0]) / s[1] : 0}%"></b></i><span>${s[0]} av ${s[1]}</span></div>`; }).join("")}</div></div><div class="q"><div>${sym(c, { type: "restaurang", main: k, decor: decorFor(k + st.score[c]), emoji: "" }, Math.max(st.size, 20))}</div><div class="ans">${opts.map((o) => `<button class="btn ${got ? (o === k ? "ok" : o === got ? "no" : "") : ""}" data-ans="${o}" ${got ? "disabled" : ""}>${MOTIF[o]}</button>`).join("")}</div><button class="btn p" data-do="nextq" style="width:100%;${got ? "" : "visibility:hidden"}">Nästa</button></div>`;
+  };
+
+  // ---- Bibliotek ----
+  const libTab = () => {
+    const c = qCon(), ks = Object.keys(MOTIF).filter((k) => c !== "c" || k !== "restaurang"), D = { type: "restaurang", emoji: "" };
+    const typeFor = (k) => ({ cafe: "café", bageri: "bageri", bulle: "bageri", snabbmat: "snabbmat", pub: "pub" })[k] || "restaurang";
+    return `<div class="wrap"><h2>${CON[c].h}: ${ks.length} motiv</h2><p class="lead">${{ a: "Rikast på detaljer. Volymen gör maten aptitlig i 80 pixlar men mycket av den försvinner under 28.", b: "Lägst detaljnivå. Siluetten och färgen gör jobbet, så samma teckning räcker i alla storlekar.", c: "Maten ritas uppifrån, utom när en annan vinkel är lättare att känna igen. Burgare, öl och strut visas från sidan." }[c]}</p><div class="ctl"><span class="lab">Storlek</span>${[20, 28, 56, 92].map((s) => `<button class="chip s" data-lib="${s}" aria-pressed="${st.libsize === s}">${s} px</button>`).join("")}<button class="chip s" data-t="anon" aria-pressed="${st.anon}">Dölj namn</button></div>
+<div class="lib" style="--s:${st.libsize}px">${ks.map((k, i) => `<figure><div class="box">${sym(c, { ...D, type: typeFor(k), main: k, decor: { hue: (i * 5 + Math.floor(i / 6)) % 6, pat: (i * 7 + 2) % 6 } }, st.libsize)}</div>${st.anon ? "" : `<figcaption>${MOTIF[k]}</figcaption>`}</figure>`).join("")}</div>
+${c === "c" ? `<section class="sec"><h2>Kärlet visar typen</h2><p>Samma dekor och bokstav i alla sex, så att bara kärlet skiljer.</p><div class="three six">${Object.entries(CAT).map(([t, l]) => `<div>${`<span class="sym">${renderC({ type: t, food: { café: "cafe", bageri: "bageri", snabbmat: "snabbmat", pub: "pub" }[t], decor: { hue: 2, pat: 4 }, initial: "M" }, 88)}</span>`}<p>${l}</p></div>`).join("")}</div></section>
+<section class="sec"><h2>Dekoren hör till stället</h2><p>Sex färger och sex mönster ger 36 tallrikar. Valet räknas fram ur ställets id, så det blir samma för alla i gruppen och ändras aldrig av grannar i listan. Dekoren betyder inget om maten.</p><div class="decor">${[0, 1, 2, 3, 4, 5].flatMap((p) => [0, 1, 2, 3, 4, 5].map((h) => `<span class="sym">${renderC({ decor: { hue: h, pat: p }, initial: "MATRUN"[h] }, 64)}</span>`)).join("")}</div></section>` : ""}
+<section class="sec"><h2>När vi inte vet vad som serveras</h2><p>45 procent av Sveriges restauranger i OpenStreetMap saknar uppgift om kök. Den här symbolen blir alltså den vanligaste.</p><div class="three"><div>${`<span class="sym">${renderC({ initial: "N", decor: { hue: 3, pat: 4 } }, 92)}</span>`}<h3>Bokstav på eget porslin</h3><p>Min rekommendation. Lika genomarbetad som de andra, olika för varje ställe och säger inget som inte är sant.</p></div><div>${`<span class="sym">${renderC({ neutral: "bestick", decor: { hue: 1, pat: 2 } }, 92)}</span>`}<h3>Bestick</h3><p>Tydligt ”mat”, men bara dekoren skiljer två ställen åt. Bra reserv om bokstaven förväxlas med en profilbild.</p></div><div>${`<span class="sym">${renderC({ neutral: "kupa", decor: { hue: 0, pat: 1 } }, 92)}</span>`}<h3>Serveringskupa</h3><p>Avråds. På Hem betyder kupan att något snart avslöjas. Lyfts den och det står en kupa under har skämtet tappat poängen.</p></div></div></section></div>`;
+  };
+
+  // ---- Regler ----
+  const out = () => {
+    const r = resolve(st.type, st.tags), o = { type: st.type, ...r, decor: decorFor("exempel7"), initial: "L", emoji: today(st.type, st.tags.filter((t) => !["Kebab", "Steakhouse", "Dumplings", "Tacos", "Sallad", "Glass", "Asiatiskt"].includes(t))) };
+    return `<div class="big">${LIST.map(([k, l]) => `<div>${sym(k, o, 64)}${l}</div>`).join("")}</div><p>${esc(r.why)}</p>`;
+  };
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const ruleTab = () => `<div class="wrap"><h2>Vad skulle du säga när du föreslår stället?</h2><p class="lead">”Ska vi ta pizzerian?” Den rätt som ger stället dess namn blir huvudrätt. En andra uppgift blir tillbehör. Köket visas när ingen rätt redan förklarar det.</p><div class="ctl">${CASES.map(([l, t, g], i) => `<button class="chip s" data-case="${i}" aria-pressed="${st.type === t && same(st.tags, g)}">${l}</button>`).join("")}</div>
+<div class="lab2"><div><span class="lab">Typ av ställe</span><div class="tg">${Object.entries(CAT).map(([k, l]) => `<button class="chip s" data-type="${k}" aria-pressed="${st.type === k}">${l}</button>`).join("")}</div>${[["Rätter som ger namn åt ett ställe", TAGSETS.rätt], ["Kök", TAGSETS.kök], ["Ord från menyn", TAGSETS.meny]].map(([l, a]) => `<span class="lab">${l}</span><div class="tg">${a.map((t) => `<button class="chip s" data-tag="${t}" aria-pressed="${st.tags.includes(t)}">${t}</button>`).join("")}</div>`).join("")}</div><div class="out" id="out">${out()}</div></div>
+<section class="sec"><h2>Reglerna ger mer än ny data</h2><p>Hur stor del av Sveriges ställen som får en symbol med betydelse, i dag och med förslaget.</p><div class="bars">${STATS.map((s) => `<div><div class="row" style="margin-bottom:8px"><b>${s.l}</b><span class="sm">${s.n} ställen</span></div><div class="b">${s.v.map((v, i) => `<span style="width:${v}%;background:${["var(--pri-deep)", "var(--mus)", "var(--sage)", "var(--sec)", "var(--muted)"][i]};color:${["var(--pri-fg)", "#3a2410", "#1d2f22", "var(--fg)", "var(--mfg)"][i]}">${v >= 7 ? Math.round(v) + " %" : ""}</span>`).join("")}</div></div>`).join("")}</div><div class="key">${[["var(--pri-deep)", "Har egen symbol i dag"], ["var(--mus)", "Nya regler och motiv, samma taggar som redan sparas"], ["var(--sage)", "Nya taggar, till exempel kebab, asiatiskt, smörgåsar och steakhouse"], ["var(--sec)", "Uppgiften är för bred, till exempel regional eller franskt"], ["var(--muted)", "Ingen uppgift om kök alls"]].map(([c, t]) => `<div><i style="background:${c};box-shadow:inset 0 0 0 1px var(--line)"></i>${t}</div>`).join("")}</div><p class="note">Räknat på namngivna ställen i appens OSM-index i staging, 1 januari 2027. © OpenStreetMap-bidragsgivare. Måttet säger hur många som får en symbol, inte att uppgiften stämmer på plats.</p></section></div>`;
+
+  // ---- Bedömning ----
+  const verdTab = () => `<div class="wrap"><h2>Välj Porslinet, men ta med Tryckets disciplin</h2><p class="lead">Vanligast är att vi inte vet vad som serveras. Porslinet är det enda av de tre som tar hand om det.</p><div class="hero">${["p31", "p01", "p04", "p07", "p12", "p09", "p24"].map((id) => S(P[id], 84, "c")).join("")}</div>
+<div class="verd"><div>
+<section><h3>Varför Porslinet</h3><p>Med bättre regler får 47 procent av restaurangerna en symbol med betydelse, mot 28 i dag. Mer än hälften står ändå kvar utan. Hur fina matbilderna än är blir listan full av samma neutrala tecken i både Skafferiet och Trycket.</p><p>Porslinet skiljer på två frågor som en emoji blandar ihop: vad som serveras och vilket ställe det är. Tio pizzerior visar fortfarande pizza, men på tio tallrikar. Och tallriken finns redan i Nästa ställe, så den kan följa med från listan, in under kupan och ut på Hem.</p></section>
+<section><h3>Det som talar emot</h3><ul><li>Maten blir mindre än i Trycket. Under 34 pixlar krävs en förenklad variant, och den är sämre än Trycket på 20.</li><li>Fler detaljer per rad. En lång lista blir livligare, och det kan kännas oroligt intill bilder och betyg.</li><li>Dekoren kan läsas som en kod för något. Den måste vara rent dekorativ, och 36 varianter räcker inte för att alla ska bli unika.</li><li>Det enklare alternativet är Trycket med bokstav för okända ställen. Det löser halva problemet till en bråkdel av arbetet och är reserven om Porslinet känns för mycket.</li><li>Bokstaven kan förväxlas med en medlems profilbild. Det behöver prövas med er.</li></ul></section>
+<section><h3>Idéer att släppa</h3><ul><li>Att en unik symbol per kök löser likheten. Den hjälper bara ställen där köket är känt.</li><li>Att motstridiga taggar ska ge neutral symbol. Pizza och kebab är båda sanna.</li><li>Kupan som neutral symbol. Den hör till stunden då något avslöjas.</li><li>Symboler för franskt, amerikanskt och internationellt. Underlaget räcker inte.</li></ul></section></div><div>
+<section><h3>Osäkrast bland motiven</h3><ul><li>Vietnamesiskt: färska vårrullar eller pho?</li><li>Svenskt/nordiskt: knäckebröd är tryggt men torrt.</li><li>Mellanöstern: hummus är sant för Libanon, mindre för Turkiet.</li><li>Persiskt och thailändskt är rätter, inte hela kök.</li></ul></section>
+<section><h3>Beslut som återstår</h3><ol><li>Välj riktning, eller be om ett varv till.</li><li>Får dekoren bära variation som inte har någon betydelse?</li><li>Bokstav eller bestick för okända ställen?</li><li>Ska tillbehör visas i listor eller bara på platsdetaljen?</li><li>Ska kebab, steakhouse, smörgåsar och asiatiskt bli egna taggar?</li><li>Hur översätts grupper som redan valt en egen emoji?</li></ol></section>
+<section><h3>Nästa steg</h3><p>Låt fem till åtta personer göra igenkänningstestet på 28 och 56 pixlar i Trycket och Porslinet. Under sju av tio rätt ritas motivet om eller får typens symbol.</p></section></div></div><p class="note">Ställena är påhittade. Inget i prototypen är byggt i appen. Underlag och siffror finns i Issue #629.</p></div>`;
+
+  // ---- Slumpning och eget val ----
+  let drawn = null, run = 0;
+  const closeSheet = () => { $("#sheet").hidden = true; $("#sheet").innerHTML = ""; run++; if (opener?.isConnected) opener.focus(); };
+  let opener = null;
+  const openSheet = (html) => { opener = document.activeElement; const s = $("#sheet"); s.hidden = false; s.innerHTML = `<div class="sh" role="dialog" aria-modal="true" aria-labelledby="sht">${html}</div>`; $("#sht").focus(); };
+  const pool = ["p01", "p04", "p07", "p05", "p08", "p13", "p11", "p12", "p40", "p31", "p24", "p25"];
+  const cloche = `<svg class="cl" viewBox="0 0 88 64"><defs><linearGradient id="kg" x1="0" x2="1"><stop offset="0" stop-color="#b9583a"/><stop offset=".32" stop-color="#e59b74"/><stop offset=".55" stop-color="#c46443"/><stop offset="1" stop-color="#8d3d24"/></linearGradient></defs><path d="M6 56A38 38 0 0 1 82 56Z" fill="url(#kg)"/><path d="M19 46a26 26 0 0 1 15-20" stroke="rgba(255,240,225,.7)" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="2" y="54" width="84" height="7" rx="3.500" fill="#8d3d24"/><circle cx="44" cy="12" r="5.500" fill="#a24a2d"/></svg>`;
+  const draw = async () => {
+    const me = ++run, c = st.con; drawn = shuffle(pool.filter((x) => x !== drawn && x !== st.next))[0];
+    const o = own(P[drawn]), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rim = shuffle(pool).slice(0, 8).map((id, i) => `<span style="transform:translate(-50%,-50%) rotate(${i * 45}deg) translateY(-92px) rotate(${-i * 45}deg)">${c === "idag" ? `<span style="font-size:24px">${own(P[id]).emoji}</span>` : c === "b" ? renderB(own(P[id]).main || TYPE_MOTIF[P[id].t], 28) : c === "a" ? aSvg(own(P[id]).main || TYPE_MOTIF[P[id].t], 30) : sym("c", own(P[id]), 32)}</span>`).join("");
+    openSheet(`<div class="row"><h2 id="sht" tabindex="-1">Föreslå ställe</h2><button class="x" data-do="close" aria-label="Stäng">${ico("x")}</button></div><div class="scene busy" id="scene"><div class="dish"><svg viewBox="0 0 104 104" width="${c === "c" ? 140 : 190}" style="position:absolute"><circle cx="52" cy="52" r="50" fill="#fffaf2" stroke="#e1d3bf" stroke-width="1.400"/><circle cx="52" cy="52" r="36" fill="#f4eadb"/></svg><span class="food hide">${c === "c" ? sym("c", o, 150) : `<span style="display:grid;place-items:center">${c === "idag" ? `<span style="font-size:74px;line-height:1">${o.emoji}</span>` : c === "a" ? aSvg(o.main || TYPE_MOTIF[o.type], 104) : renderB(o.main || TYPE_MOTIF[o.type], 92)}</span>`}</span></div><div class="orb">${rim}</div>${cloche}</div><div class="reveal" id="rev" aria-live="polite"></div><div class="two"><button class="btn" data-do="draw">Slumpa igen</button><button class="btn p" data-do="choose" disabled id="cho">Välj stället</button></div>`);
+    await new Promise((r) => setTimeout(r, calm ? 50 : 1100)); if (me !== run || !$("#scene")) return;
+    $("#scene").className = "scene open"; $("#rev").innerHTML = `<h3>${esc(P[drawn].n)}</h3><p class="sm" style="font-size:14px;margin-top:6px">${[CAT[P[drawn].t], ...P[drawn].tags].map(esc).join(" · ")}</p>`; $("#cho").disabled = false;
+  };
+  const pick = () => {
+    const p = P[st.place], c = st.con, auto = resolve(p.t, [...p.tags, ...(p.raw || [])]), o = { ...own(p), main: auto.main, side: auto.side, emoji: today(p.t, p.tags) };
+    const ks = Object.keys(MOTIF).filter((k) => c !== "idag" || MOTIF_EMOJI[k]);
+    openSheet(`<div class="row"><h2 id="sht" tabindex="-1">Välj symbol</h2><button class="x" data-do="close" aria-label="Stäng">${ico("x")}</button></div><button class="auto" data-pick="" aria-pressed="${!st.over[p.id]}">${sym(c, o, 48)}<span><b>Automatisk</b><br><span class="sm">Utifrån typ, kök och inriktning</span></span></button><div class="grid">${ks.map((k) => `<button class="pick" data-pick="${k}" aria-label="${MOTIF[k]}" title="${MOTIF[k]}" aria-pressed="${st.over[p.id] === k}">${c === "c" ? renderC({ type: p.t, food: k, decor: o.decor }, 50).replace(/^/, "") : sym(c, { ...o, main: k, side: null, emoji: MOTIF_EMOJI[k] }, 48)}</button>`).join("")}</div>${c === "c" ? '<p class="sm" style="margin-top:14px">Gruppen väljer maten. Tallriken är alltid ställets egen.</p>' : ""}`);
+  };
+
+  // ---- Rita och lyssna ----
+  function render(top) {
+    $("#concepts").innerHTML = Object.entries(CON).map(([k, c]) => `<button role="radio" aria-checked="${st.con === k}" data-con="${k}" aria-label="${c.h}">${c.l && innerWidth > 420 ? c.l : c.l ? c.l : c.s}</button>`).join("");
+    $("#tabs").innerHTML = TABS.map(([k, l]) => `<a href="#${k}" ${st.tab === k ? 'aria-current="page"' : ""}>${l}</a>`).join("");
+    const cur = $("#tabs [aria-current]"); $("#tabs").scrollLeft = cur.offsetLeft - innerWidth / 2 + cur.offsetWidth / 2;
+    const sc = $("#screen")?.scrollTop || 0;
+    $("#main").innerHTML = { appen: appTab, jamfor: cmpTab, bibliotek: libTab, regler: ruleTab, bedomning: verdTab }[st.tab]();
+    if (st.tab === "jamfor") drawQuiz();
+    if (top) { scrollTo(0, 0); } else if ($("#screen")) $("#screen").scrollTop = sc;
+    keep();
+  }
+  const go = () => { const h = location.hash.slice(1); st.tab = TABS.some(([k]) => k === h) ? h : "appen"; render(true); };
+  addEventListener("hashchange", go);
+  const refocus = (sel) => $(sel)?.focus({ preventScroll: true });
+  document.addEventListener("click", (e) => {
+    if (e.target.id === "sheet") return closeSheet();
+    const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+    if (d.con) { st.con = d.con; render(); refocus(`[data-con=${d.con}]`); }
+    else if (d.view) { st.view = d.view; render(true); refocus(`[data-view=${d.view}]`); }
+    else if (d.open) { st.prev = st.view === "detalj" ? st.prev : st.view; st.place = d.open; st.view = "detalj"; render(true); }
+    else if (d.list) { st.list = d.list; st.q = ""; render(); refocus(`[data-list=${d.list}]`); }
+    else if (d.cmp) { st.cmp = d.cmp; render(); refocus(`[data-cmp=${d.cmp}]`); }
+    else if (d.size) { st.size = +d.size; render(); refocus(`[data-size="${d.size}"]`); }
+    else if (d.lib) { st.libsize = +d.lib; render(); refocus(`[data-lib="${d.lib}"]`); }
+    else if (d.t) { st[d.t] = !st[d.t]; render(); refocus(`[data-t=${d.t}]`); }
+    else if (d.case) { [, st.type, st.tags] = CASES[+d.case]; st.tags = [...st.tags]; render(); refocus(`[data-case="${d.case}"]`); }
+    else if (d.type) { st.type = d.type; render(); refocus(`[data-type="${d.type}"]`); }
+    else if (d.tag) { st.tags = st.tags.includes(d.tag) ? st.tags.filter((t) => t !== d.tag) : [...st.tags, d.tag]; render(); refocus(`[data-tag="${d.tag}"]`); }
+    else if (d.ans) { const c = qCon(), s = (st.score[c] ||= [0, 0]); s[1]++; if (d.ans === st.quiz.k) s[0]++; st.quiz.got = d.ans; drawQuiz(); keep(); refocus("[data-do=nextq]"); }
+    else if ("pick" in d) { if (d.pick) st.over[st.place] = d.pick; else delete st.over[st.place]; closeSheet(); render(); refocus("[data-do=pick]"); }
+    else if (d.do === "nextq") { newQ(); drawQuiz(); refocus("[data-ans]"); }
+    else if (d.do === "draw") draw();
+    else if (d.do === "choose") { st.next = drawn; closeSheet(); st.tab = "appen"; st.view = "hem"; render(true); }
+    else if (d.do === "next") { st.next = st.place; st.view = "hem"; render(true); }
+    else if (d.do === "pick") pick();
+    else if (d.do === "close") closeSheet();
+    else if (d.do === "back") { st.view = st.prev; render(true); }
+  });
+  document.addEventListener("input", (e) => { if (e.target.id === "q") { st.q = e.target.value; $("#places").innerHTML = places(); } });
+  document.addEventListener("keydown", (e) => {
+    const s = $("#sheet"); if (s.hidden) return;
+    if (e.key === "Escape") closeSheet();
+    if (e.key === "Tab") { const f = [...s.querySelectorAll("button:not(:disabled)")]; if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && document.activeElement === f.at(-1)) { e.preventDefault(); f[0].focus(); } }
+  });
+  go();
+}
