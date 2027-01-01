@@ -62,8 +62,9 @@ window.CASES = [
 ];
 // Hela Sverige, OSM-index i staging, namngivna ställen. Andel i procent.
 window.STATS = [
-  { l: "Restauranger", n: "11 507", v: [28.4, 14.5, 4.4, 7.3, 45.4] },
-  { l: "Snabbmat", n: "4 043", v: [54.2, 8.9, 12.7, 2.3, 21.9] },
+  // Räknat av rakna.cjs på stader.json med reglerna i logic.js.
+  { l: "Restauranger", n: "2 913", v: [27.6, 17.4, 3.2, 12.4, 39.4] },
+  { l: "Snabbmat", n: "905", v: [33.8, 27.2, 17.1, 4.1, 17.8] },
 ];
 
 // Tre städer: namngivna ställen inom 5 km från centrum i Stockholm, Göteborg och Malmö (OSM-index, 1 januari 2027).
@@ -73,3 +74,5 @@ window.CITY = { n: 5549, tags: [["Pizza", 427], ["Sushi", 287], ["Burgare", 270]
   many: [1482, 2040, 213, 83] };
 // Vad ställen med båda uppgifterna heter, hela Sverige: [a, b, antal, namnet pekar på a, namnet pekar på b]
 window.NAMES = [["Pizza", "Kebab", 415, 208, 15], ["Pizza", "Burgare", 306, 126, 4], ["Sushi", "Japanskt", 73, 47, 3], ["Pizza", "Pasta", 104, 27, 1], ["Kebab", "Burgare", 226, 9, 3], ["Pizza", "Grillat", 28, 11, 4], ["Thailändskt", "Sushi", 48, 12, 7], ["Pizza", "Italienskt", 84, 10, 7], ["Falafel", "Kebab", 55, 7, 5]];
+// Motiv med dagens taggar: [motiv, antal, 1 = ingår i granskningens tolv]
+window.TWELVE = [["pizza", 401, 1], ["sushi", 282, 1], ["burgare", 221, 1], ["pasta", 177, 1], ["thai", 135, 1], ["indiskt", 130, 1], ["mellanostern", 74], ["kinesiskt", 68], ["japanskt", 62], ["vietnamesiskt", 39], ["kott", 39], ["taco", 38], ["grekiskt", 36], ["fisk", 29, 1], ["tapas", 27], ["ramen", 26, 1], ["falafel", 26], ["koreanskt", 17], ["persiskt", 15], ["spanskt", 14], ["sallad", 4], ["husman", 3]];
