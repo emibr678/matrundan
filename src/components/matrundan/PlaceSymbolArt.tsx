@@ -414,28 +414,11 @@ export function PlaceSymbolArt({
   );
 }
 
-/** Bara underlaget. Kupan byter underlag och mat var för sig. Utan ställe är det en omålad tallrik. */
-export function PlaceGroundArt({
-  category = "restaurang",
-  decor = null,
-  className,
-}: {
-  category?: PlaceCategory;
-  decor?: PlaceDecor | null;
-  className?: string;
-}) {
+/** En omålad tallrik utan mat. Den avslöjar inget om stället under kupan. */
+export function BlankPlateArt({ className }: { className?: string }) {
   return (
     <svg viewBox={VIEW_BOX} className={className} overflow="visible" aria-hidden="true">
-      <GroundArt category={category} decor={decor} />
-    </svg>
-  );
-}
-
-/** Bara maten, i samma läge och storlek som på underlaget. */
-export function PlaceFoodArt({ className, ...art }: ArtProps & { className?: string }) {
-  return (
-    <svg viewBox={VIEW_BOX} className={className} overflow="visible" aria-hidden="true">
-      <FoodArt {...art} small={false} side />
+      <GroundArt category="restaurang" decor={null} />
     </svg>
   );
 }
