@@ -56,6 +56,13 @@
     if (has(VEG)) return ans("gront", null, [VEG], "Vegetariskt är den enda uppgiften och visas därför.");
     return ans(null, null, cuis, cuis.length || tags.some((t) => VAGUE.includes(t)) ? `${cuis[0] || tags[0]} är för brett för en enda rätt. Vi gissar inte.` : "Inga uppgifter om maten. Vi gissar inte.");
   };
+  // Beslutat: saknas all uppgift om maten får namnet avgöra symbolen. Bara fem ord som är prövade mot OSM, och det sparas aldrig.
+  const NAMED = [[/pizz/i, "Pizza"], [/sushi/i, "Sushi"], [/(^|[^a-zåäö])thai/i, "Thailändskt"], [/burgar|(^|[^a-zåäö])burgers?($|[^a-zåäö])|hamburger/i, "Burgare"], [/(^|[^a-zåäö])(indisk|indian|tandoori)/i, "Indiskt"]];
+  window.fromName = (n) => NAMED.filter(([x]) => x.test(n)).map(([, t]) => t);
+  window.resolvePlace = (type, tags, name) => {
+    const g = tags.length || ["café", "bageri", "pub"].includes(type) ? [] : fromName(name);
+    return g.length ? { ...resolve(type, g), src: [], why: `Uppgift om maten saknas, men namnet säger ${g.join(" och ").toLocaleLowerCase("sv")}. Det styr bara symbolen och sparas inte.`, byName: true } : resolve(type, tags);
+  };
   // Taggarna i den ordning texten bör visa dem: först de som förklarar symbolen.
   window.orderTags = (type, tags) => { const { src } = resolve(type, tags); return [...src, ...tags.filter((t) => !src.includes(t))]; };
   const SKIP = ["restaurang", "restaurant", "café", "cafe", "kafé", "pizzeria", "trattoria", "osteria", "izakaya", "krogen", "hos", "da", "den", "det", "the", "lilla", "stora"];
