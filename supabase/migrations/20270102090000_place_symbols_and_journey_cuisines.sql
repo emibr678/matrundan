@@ -692,4 +692,22 @@ BEGIN
 END;
 $function$;
 
+-- Samma rättigheter som förut.
+REVOKE ALL ON FUNCTION public.update_group_place_metadata_v2(uuid, uuid, text, text[], text, text[], text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.update_group_place_metadata_v2(uuid, uuid, text, text[], text, text[], text)
+  TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.list_personal_journey_places_v2(text, boolean, boolean, text, jsonb, integer)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_personal_journey_places_v2(text, boolean, boolean, text, jsonb, integer)
+  TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.get_personal_journey_toplist_v1(text, text[], text[], boolean, jsonb, integer)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_personal_journey_toplist_v1(text, text[], text[], boolean, jsonb, integer)
+  TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.list_personal_journey_visits_v1(boolean, date, uuid, integer)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_personal_journey_visits_v1(boolean, date, uuid, integer)
+  TO authenticated, service_role;
+
 COMMIT;
