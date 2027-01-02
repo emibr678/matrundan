@@ -150,6 +150,8 @@ SELECT jsonb_build_object(
   'practicalInfo', jsonb_build_array(
     public.get_group_place_practical_info_v3(pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian')),
     public.get_group_place_practical_info_v3(pg_temp.uid('Vännerna'), pg_temp.uid('Kaféet'))
-  )
+  ),
+  'personalJourneyPlaces', public.list_personal_journey_places_v2()->'items',
+  'personalJourneyVisits', public.list_personal_journey_visits_v1()->'items'
 );
 ROLLBACK;

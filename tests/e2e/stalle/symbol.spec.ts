@@ -21,9 +21,9 @@ test("gruppen kan välja och återställa matställets symbol från detaljsidan"
   await expect(dialog.getByText("Automatisk", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page, "Symbolväljaren");
 
-  await dialog.getByRole("button", { name: "Pizza" }).click();
+  await dialog.getByRole("button", { name: "Thailändskt" }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
-  await expect(mark).toHaveAttribute("data-motif", "pizza");
+  await expect(mark).toHaveAttribute("data-motif", "thai");
 
   let storedOverride = await page.evaluate(() => {
     const raw = window.localStorage.getItem("matrundan.state.v1");
@@ -33,10 +33,12 @@ test("gruppen kan välja och återställa matställets symbol från detaljsidan"
     };
     return state.places?.find((place) => place.id === "p1")?.symbolOverride;
   });
-  expect(storedOverride).toBe("🍕");
+  expect(storedOverride).toBe("thai");
 
   await symbolButton.click();
   dialog = page.getByRole("dialog", { name: "Välj symbol" });
+  // Valet ligger långt ned i listan och ska synas direkt.
+  await expect(dialog.getByRole("button", { name: "Thailändskt" })).toBeInViewport({ ratio: 1 });
   await dialog.getByRole("button", { name: /Automatisk/ }).click();
   await dialog.getByRole("button", { name: "Spara", exact: true }).click();
   await expect(mark).toHaveAttribute("data-motif", "husman");

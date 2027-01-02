@@ -38,6 +38,7 @@ function visit({
     address: "Testgatan 1",
     area: null,
     city: "Stockholm",
+    cuisines: [],
     visitedOn,
     mealType: "middag",
     isTakeaway: false,

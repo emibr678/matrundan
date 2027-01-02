@@ -149,7 +149,10 @@ const NAME_TAGS: [pattern: RegExp, tagId: string][] = [
   [/(^|[^a-zåäö])(indisk|indian|tandoori)/i, "cuisine:indian"],
 ];
 
-/** Gruppens sparade val är emoji i databasen och översätts först när de visas. */
+/**
+ * Gruppens sparade val. De äldre är emoji, de nyare motivets namn. Databasen
+ * godtar bara värdena här, se `group_places_symbol_override_check`.
+ */
 const SAVED_SYMBOL_MOTIF = new Map<string, PlaceMotif | null>([
   ["🍽️", null],
   ["🍕", "pizza"],
@@ -177,6 +180,21 @@ const SAVED_SYMBOL_MOTIF = new Map<string, PlaceMotif | null>([
   ["🌿", "gront"],
   ["🔥", "kott"],
   ["🫒", "tapas"],
+  ...(
+    [
+      "thai",
+      "vietnamesiskt",
+      "koreanskt",
+      "japanskt",
+      "asiatiskt",
+      "mellanostern",
+      "persiskt",
+      "grekiskt",
+      "spanskt",
+      "husman",
+      "pub",
+    ] as const
+  ).map((motif) => [motif, motif] as const),
 ]);
 
 const CATEGORY_EMOJI: Record<PlaceCategory, string> = {

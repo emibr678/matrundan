@@ -8,6 +8,10 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { z } from "zod";
+import {
+  personalJourneyPlaceSchema,
+  personalJourneyVisitSchema,
+} from "../../src/lib/matrundan/personal-journey";
 import { practicalInfoSchema } from "../../src/lib/matrundan/practical-info";
 import {
   groupStatePayloadSchema,
@@ -157,6 +161,20 @@ const contracts: Contract[] = [
     },
     alwaysEmpty: {
       answeredQuestionIds: "Fylls i av appen efter ett svar och skickas inte av databasen.",
+    },
+  },
+  {
+    response: "personalJourneyPlaces",
+    schema: personalJourneyPlaceSchema,
+    unread: {},
+    alwaysEmpty: {},
+  },
+  {
+    response: "personalJourneyVisits",
+    schema: personalJourneyVisitSchema,
+    unread: {},
+    alwaysEmpty: {
+      "groups[].isFavorite": "Favoriter gäller ställen och skickas inte med besök.",
     },
   },
 ];

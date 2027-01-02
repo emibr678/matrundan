@@ -81,7 +81,12 @@ export function PersonalJourneyVisitCard({
         reviewCount={visit.reviewCount}
         leading={
           <PlaceIdentityMark
-            place={{ id: visit.placeId, name: visit.placeName, category }}
+            place={{
+              id: visit.placeId,
+              name: visit.placeName,
+              category,
+              cuisines: visit.cuisines,
+            }}
             size="sm"
           />
         }

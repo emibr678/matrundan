@@ -116,7 +116,12 @@ function PersonalJourneyToplist() {
       reviewCount: place.reviewCount,
       rank: place.rank,
       visitCount: place.visitCount,
-      leading: <PlaceIdentityMark place={{ id: place.id, name: place.name, category }} size="sm" />,
+      leading: (
+        <PlaceIdentityMark
+          place={{ id: place.id, name: place.name, category, cuisines: place.cuisines }}
+          size="sm"
+        />
+      ),
       context: formatPersonalJourneyGroups(place.groups),
     };
   }
