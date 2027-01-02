@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(59);
+SELECT plan(61);
 
 INSERT INTO auth.users (id, email, raw_user_meta_data)
 VALUES
@@ -104,6 +104,11 @@ VALUES
     'Privat för vännen',
     ARRAY['avslappnat']::text[]
   );
+
+-- Gruppens egna val. De får inte synas i en vy som blandar flera grupper.
+UPDATE public.group_places
+SET cuisines_override = ARRAY['gruppens egen inriktning'], symbol_override = 'thai'
+WHERE place_id = '10920000-0000-4000-8000-000000000001';
 
 INSERT INTO public.favorites (user_id, place_id, group_id)
 VALUES
@@ -569,6 +574,28 @@ SELECT is(
   (public.list_personal_journey_visits_v1()->'items'->0->>'reviewCount')::integer,
   1,
   'visit rating aggregates deduplicate review visibility rows'
+);
+
+-- Alla listor där symbolen visas: överblicken, Matställen, Topplistan och besöken.
+SELECT is(
+  ARRAY[
+    public.get_personal_journey_overview_v2()->'topRatedPlaces'->0->'cuisines',
+    public.get_personal_journey_overview_v2()->'favoritePlaces'->1->'cuisines',
+    public.get_personal_journey_overview_v2()->'recentVisits'->0->'cuisines',
+    public.list_personal_journey_places_v2()->'items'->0->'cuisines',
+    public.get_personal_journey_toplist_v1()->'items'->0->'cuisines',
+    public.list_personal_journey_visits_v1()->'items'->0->'cuisines'
+  ],
+  array_fill('["svenskt", "italienskt"]'::jsonb, ARRAY[6]),
+  'varje lista i Min matresa har ställets gemensamma kök och inriktning'
+);
+
+SELECT ok(
+  concat(
+    public.get_personal_journey_overview_v2(), public.list_personal_journey_places_v2(),
+    public.get_personal_journey_toplist_v1(), public.list_personal_journey_visits_v1()
+  ) !~ 'gruppens egen inriktning|thai',
+  'gruppens egna taggar och symbolval skickas inte till Min matresa'
 );
 
 SELECT isnt(

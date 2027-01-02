@@ -18,6 +18,8 @@ export const personalJourneyPlaceSchema = z.object({
   address: z.string(),
   area: z.string().nullable(),
   city: z.string(),
+  /** Ställets gemensamma kök och inriktning. Gruppernas egna val skickas inte. */
+  cuisines: z.array(z.string()).optional().default([]),
   isFavorite: z.boolean(),
   visitedByMe: z.boolean().optional().default(false),
   rating: z.coerce.number().nullable(),
@@ -36,7 +38,6 @@ const personalJourneyLeaderboardPlaceSchema = personalJourneyPlaceSchema.extend(
 export type PersonalJourneyLeaderboardPlace = z.infer<typeof personalJourneyLeaderboardPlaceSchema>;
 
 const personalJourneyPlaceDetailSchema = personalJourneyPlaceSchema.extend({
-  cuisines: z.array(z.string()).default([]),
   lat: z.coerce.number().nullable(),
   lng: z.coerce.number().nullable(),
 });
@@ -48,6 +49,7 @@ export const personalJourneyVisitSchema = z.object({
   placeId: z.string().uuid(),
   placeName: z.string(),
   category: z.string().nullable().optional().default(null),
+  cuisines: z.array(z.string()).optional().default([]),
   address: z.string(),
   area: z.string().nullable(),
   city: z.string(),

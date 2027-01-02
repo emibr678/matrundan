@@ -8,7 +8,8 @@ import {
   resolvePlaceSymbol,
   type PlaceSymbolSource,
 } from "./place-symbol";
-import { PLACE_SYMBOL_OPTIONS } from "./place-symbol-options";
+import { PLACE_MOTIF_URL } from "@/components/matrundan/place-motif-images";
+import { placeSymbolLabel, PLACE_SYMBOL_OPTIONS } from "./place-symbol-options";
 import { CATEGORY_LABEL, type PlaceCategory } from "./types";
 
 const at = (category: PlaceSymbolSource["category"], ...cuisines: string[]) =>
@@ -17,8 +18,22 @@ const restaurant = (...cuisines: string[]) => at("restaurang", ...cuisines);
 const named = (name: string, ...cuisines: string[]) =>
   resolvePlaceSymbol({ category: "restaurang", cuisines, name });
 
-/** Värdena som databasen godtar som gruppens val. */
-const SAVED_SYMBOLS = [..."🍕🍣🍜🍛🍝🍔🌮🥙🧆🥟🥗🥘🍲🍤🐟🥩🌭🥐🍞☕🍰🍦🌿🔥🫒", "🍽️"];
+/** Värdena som databasen godtar som gruppens val, samma lista som i `practical-info.test.sql`. */
+const SAVED_SYMBOLS = [
+  ..."🍕🍣🍜🍛🍝🍔🌮🥙🧆🥟🥗🥘🍲🍤🐟🥩🌭🥐🍞☕🍰🍦🌿🔥🫒",
+  "🍽️",
+  "thai",
+  "vietnamesiskt",
+  "koreanskt",
+  "japanskt",
+  "asiatiskt",
+  "mellanostern",
+  "persiskt",
+  "grekiskt",
+  "spanskt",
+  "husman",
+  "pub",
+];
 
 describe("vad maten ger för symbol", () => {
   test("varje tagg för kök och inriktning har ett beslut", () => {
@@ -150,10 +165,20 @@ describe("gruppens eget val", () => {
     expect(resolveAutomaticPlaceSymbol({ ...source, symbolOverride: "🍜" }).motif).toBe("pizza");
   });
 
-  test("väljaren visar varje motiv en gång och når alla sparade val", () => {
+  test("väljaren visar varje motiv i appen en gång, och bara värden som går att spara", () => {
     const offered = PLACE_SYMBOL_OPTIONS.map((option) => motifForSavedSymbol(option.symbol));
     expect(new Set(offered).size).toBe(offered.length);
-    expect(new Set(offered)).toEqual(new Set(SAVED_SYMBOLS.map(motifForSavedSymbol)));
+    expect(new Set(offered)).toEqual(new Set([null, ...Object.keys(PLACE_MOTIF_URL)] as never));
+    const unsavable = PLACE_SYMBOL_OPTIONS.filter(
+      (option) => !SAVED_SYMBOLS.includes(option.symbol),
+    );
+    expect(unsavable).toEqual([]);
+  });
+
+  test("ett sparat val har ett namn, även när det delar motiv med ett annat", () => {
+    expect(placeSymbolLabel("thai")).toBe("Thailändskt");
+    expect(placeSymbolLabel("🍲")).toBe("Gryta och soppa");
+    expect(SAVED_SYMBOLS.filter((symbol) => placeSymbolLabel(symbol) === symbol)).toEqual([]);
   });
 
   test("äldre symboler i photo översätts, men typens automatiska symbol räknas inte", () => {

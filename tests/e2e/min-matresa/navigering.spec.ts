@@ -21,6 +21,11 @@ test("mobilen öppnar Min matresa som lokal yta och återgår till exakt ursprun
   await expect(page.getByRole("button", { name: "Profil och grupp: Fredagsgänget" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Min matresa", level: 1 })).toBeVisible();
 
+  // Symbolen visar maten på stället, precis som i gruppens listor.
+  await expect(
+    page.getByRole("button", { name: "Visa besöket på Tacoateljén" }).locator("[data-motif]"),
+  ).toHaveAttribute("data-motif", "taco");
+
   const personalNav = page.getByRole("navigation", { name: "Min matresa" });
   await expect(personalNav).toBeVisible();
   await expect(personalNav.getByRole("link", { name: "Översikt" })).toHaveAttribute(

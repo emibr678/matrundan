@@ -2,7 +2,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 \ir helpers/fixtures.psql
 
-SELECT plan(32);
+SELECT plan(33);
 
 -- Praktisk information om ett ställe: webbplats, öppettider, egen symbol och
 -- signaler om att stället kan ha stängt. Varje grupp äger sina egna uppgifter.
@@ -254,6 +254,44 @@ SELECT throws_ok(
          pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian'), '🦄'),
   'P0001', 'Ogiltig symbol',
   'bara symboler ur den kuraterade listan kan väljas'
+);
+-- Värdena som appen erbjuder eller kan ha sparat tidigare. Samma lista finns i
+-- `place-symbol.test.ts`.
+CREATE FUNCTION pg_temp.accepted_symbols(_symbols text[])
+RETURNS text[]
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  _symbol text;
+  _accepted text[] := '{}';
+BEGIN
+  FOREACH _symbol IN ARRAY _symbols LOOP
+    PERFORM public.update_group_place_metadata_v2(
+      pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian'), NULL, NULL, _symbol
+    );
+    _accepted := _accepted || (jsonb_path_query_first(
+      public.get_group_app_state_v5o(pg_temp.uid('Vännerna')),
+      '$.places[*] ? (@.name == "Pizzerian") .symbolOverride'
+    ) #>> '{}');
+  END LOOP;
+  RETURN _accepted;
+END;
+$$;
+CREATE FUNCTION pg_temp.all_symbols()
+RETURNS text[]
+LANGUAGE sql
+AS $$
+  SELECT ARRAY[
+    '🍽️','🍕','🍣','🍜','🍛','🍝','🍔','🌮','🥙','🧆','🥟','🥗','🥘',
+    '🍲','🍤','🐟','🥩','🌭','🥐','🍞','☕','🍰','🍦','🌿','🔥','🫒',
+    'thai','vietnamesiskt','koreanskt','japanskt','asiatiskt','mellanostern',
+    'persiskt','grekiskt','spanskt','husman','pub'
+  ];
+$$;
+SELECT is(
+  pg_temp.accepted_symbols(pg_temp.all_symbols()),
+  pg_temp.all_symbols(),
+  'alla äldre och nya symboler kan sparas'
 );
 SELECT public.update_group_place_metadata_v2(pg_temp.uid('Vännerna'), pg_temp.uid('Pizzerian'), NULL, NULL, '🍕');
 SELECT is(

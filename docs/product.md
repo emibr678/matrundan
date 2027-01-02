@@ -240,8 +240,10 @@ två frågor: vad äter man där, och vilket av ställena är det?
   Det sparas inte och visas aldrig som kök.
 - En ny rätt ska gå att känna igen utan text. Ett nytt kök ska kännas rätt med
   namnet bredvid och får aldrig leda fel.
-- Gruppens val gäller bara i gruppen. I Min matresa, som blandar grupper, visas
-  tills vidare bara typen av ställe och det namnet säger.
+- Gruppen kan välja alla symboler som appen kan visa. Valet gäller bara i gruppen och
+  avser maten. Den lilla andra symbolen, som visas där det finns plats, väljer appen.
+- Min matresa blandar grupper och utgår därför från ställets gemensamma kök och
+  inriktning, aldrig från en grupps egna val.
 
 Symbolen är inte en bild av maten på stället och ersätter aldrig text. Grupper,
 profiler, utmärkelser och tillfällen har fortsatt emoji.

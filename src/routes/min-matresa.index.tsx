@@ -240,7 +240,7 @@ function PersonalJourneyOverview() {
                 rank: index + 1,
                 leading: (
                   <PlaceIdentityMark
-                    place={{ id: place.id, name: place.name, category }}
+                    place={{ id: place.id, name: place.name, category, cuisines: place.cuisines }}
                     size="sm"
                   />
                 ),

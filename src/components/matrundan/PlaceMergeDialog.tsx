@@ -10,6 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PlaceMotifArt } from "@/components/matrundan/PlaceSymbolArt";
+import { motifForSavedSymbol } from "@/lib/matrundan/place-symbol";
+import { placeSymbolLabel } from "@/lib/matrundan/place-symbol-options";
 import type { MergeDecisions, MergeReview, MergeResult } from "@/lib/matrundan/place-merge.schemas";
 
 const labels = {
@@ -37,6 +40,17 @@ function label(value: unknown): string {
       .join("\n");
   }
   return "";
+}
+
+/** Samma ritade symbol som i appen i övrigt, med namnet bredvid. */
+function SymbolChoice({ value }: { value: string }) {
+  const motif = motifForSavedSymbol(value);
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      {motif !== undefined ? <PlaceMotifArt motif={motif} className="size-9 shrink-0" /> : null}
+      <span className="min-w-0">{placeSymbolLabel(value)}</span>
+    </span>
+  );
 }
 
 function Identity({
@@ -234,7 +248,11 @@ export function PlaceMergeDialog({ review, example, onClose, onReload, onConfirm
                           checked={picked[key] === side}
                           onChange={() => setPicked({ ...picked, [key]: side })}
                         />
-                        <span className="min-w-0 whitespace-pre-wrap">{label(pair[side])}</span>
+                        {key === "symbol" ? (
+                          <SymbolChoice value={label(pair[side])} />
+                        ) : (
+                          <span className="min-w-0 whitespace-pre-wrap">{label(pair[side])}</span>
+                        )}
                       </label>
                     ))
                   )}
