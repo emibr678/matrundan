@@ -14,7 +14,6 @@ export const PLACE_SYMBOL_GROUPS: readonly {
   {
     title: "Mat",
     options: [
-      { symbol: "🍽️", label: "Bestick" },
       { symbol: "🍕", label: "Pizza" },
       { symbol: "🍝", label: "Pasta" },
       { symbol: "🍔", label: "Hamburgare" },
@@ -58,6 +57,11 @@ export const PLACE_SYMBOL_GROUPS: readonly {
       { symbol: "🍦", label: "Glass" },
       { symbol: "pub", label: "Öl och pub" },
     ],
+  },
+  {
+    // Bestick säger inget om maten och hör därför inte till någon av grupperna ovan.
+    title: "Övrigt",
+    options: [{ symbol: "🍽️", label: "Bestick" }],
   },
 ];
 
